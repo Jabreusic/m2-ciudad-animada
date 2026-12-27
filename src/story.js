@@ -151,7 +151,17 @@ export const props={
  wallet:'Cartera / Billetera',
  watchProp:'Reloj de pulsera',
  chainProp:'Cadena / Prenda',
- clothes:'Ropa / Prenda doblada'
+ clothes:'Ropa / Prenda doblada',
+ laptop:'Laptop / Portátil',
+ cameraProp:'Cámara fotográfica',
+ plate:'Plato de comida',
+ pan:'Sartén de cocina',
+ broom:'Escoba',
+ wrench:'Llave inglesa / Herramienta',
+ dumbbell:'Mancuerna / Pesa',
+ trophy:'Trofeo dorado',
+ clipboard:'Carpeta / Portapapeles',
+ headphones:'Audífonos / Cascos'
 };
 export const emotes={
  none:'Sin ícono',

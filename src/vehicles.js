@@ -10,9 +10,14 @@ const colorHex=(x,f)=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x)?x:f;
 
 export const vehicleTypes={
  motorcycle:'Motocicleta / Motor',
+ scooter:'Pasola / Scooter urbano',
+ bicycle:'Bicicleta urbana',
  car:'Carro / Sedán',
- bus:'Autobús / Guagua',
- pickup:'Camioneta / Pickup'
+ taxi:'Taxi / Carro público',
+ policeCar:'Patrulla policial',
+ suv:'Jeepeta / SUV',
+ pickup:'Camioneta / Pickup',
+ bus:'Autobús / Guagua'
 };
 
 // Local-space seat offsets (sprite feet anchor at y = 0.15 + seat.y;
@@ -23,11 +28,36 @@ export const vehicleSeatLayouts={
   {x:0,y:.14,z:-.22,role:'driver',exitX:1.05,exitZ:-.15},
   {x:0,y:.20,z:-.88,role:'passenger',exitX:-1.05,exitZ:-.75}
  ],
+ scooter:[
+  {x:0,y:.14,z:-.18,role:'driver',exitX:1.0,exitZ:-.1},
+  {x:0,y:.18,z:-.78,role:'passenger',exitX:-1.0,exitZ:-.65}
+ ],
+ bicycle:[
+  {x:0,y:.18,z:-.22,role:'driver',exitX:.95,exitZ:-.15}
+ ],
  car:[
   {x:-.46,y:.10,z:.15,role:'driver',exitX:-1.38,exitZ:.15},
   {x:.46,y:.10,z:.15,role:'passenger',exitX:1.38,exitZ:.15},
   {x:-.46,y:.10,z:-.72,role:'passenger',exitX:-1.38,exitZ:-.72},
   {x:.46,y:.10,z:-.72,role:'passenger',exitX:1.38,exitZ:-.72}
+ ],
+ taxi:[
+  {x:-.46,y:.10,z:.15,role:'driver',exitX:-1.38,exitZ:.15},
+  {x:.46,y:.10,z:.15,role:'passenger',exitX:1.38,exitZ:.15},
+  {x:-.46,y:.10,z:-.72,role:'passenger',exitX:-1.38,exitZ:-.72},
+  {x:.46,y:.10,z:-.72,role:'passenger',exitX:1.38,exitZ:-.72}
+ ],
+ policeCar:[
+  {x:-.46,y:.10,z:.15,role:'driver',exitX:-1.38,exitZ:.15},
+  {x:.46,y:.10,z:.15,role:'passenger',exitX:1.38,exitZ:.15},
+  {x:-.46,y:.10,z:-.72,role:'passenger',exitX:-1.38,exitZ:-.72},
+  {x:.46,y:.10,z:-.72,role:'passenger',exitX:1.38,exitZ:-.72}
+ ],
+ suv:[
+  {x:-.5,y:.22,z:.28,role:'driver',exitX:-1.46,exitZ:.28},
+  {x:.5,y:.22,z:.28,role:'passenger',exitX:1.46,exitZ:.28},
+  {x:-.5,y:.22,z:-.74,role:'passenger',exitX:-1.46,exitZ:-.74},
+  {x:.5,y:.22,z:-.74,role:'passenger',exitX:1.46,exitZ:-.74}
  ],
  pickup:[
   {x:-.48,y:.22,z:.48,role:'driver',exitX:-1.45,exitZ:.48},
@@ -42,7 +72,7 @@ export const vehicleSeatLayouts={
  ]
 };
 
-const wheelRadii={motorcycle:.48,car:.42,pickup:.46,bus:.52};
+const wheelRadii={motorcycle:.48,scooter:.32,bicycle:.46,car:.42,taxi:.42,policeCar:.42,suv:.46,pickup:.46,bus:.52};
 
 export function normalizeVehicle(raw={},index=0,characters=[]){
  const type=Object.hasOwn(vehicleTypes,raw.type)?raw.type:'motorcycle';
@@ -68,11 +98,15 @@ export function normalizeVehicle(raw={},index=0,characters=[]){
    }
   });
  }
+ const defaultColors={
+  motorcycle:'#d93b3b',scooter:'#3ca8a8',bicycle:'#e05a3f',car:'#4f7aa6',
+  taxi:'#f2c12e',policeCar:'#1f2a38',suv:'#384d63',pickup:'#4a6b54',bus:'#3b78b8'
+ };
  return {
   id,
   type,
   label:String(raw.label??vehicleTypes[type]).slice(0,32),
-  color:colorHex(raw.color,type==='motorcycle'?'#d93b3b':type==='bus'?'#3b78b8':type==='pickup'?'#4a6b54':'#4f7aa6'),
+  color:colorHex(raw.color,defaultColors[type]||'#4f7aa6'),
   x:Number.isFinite(+raw.x)?clamp(+raw.x,-24,24):-2.5,
   z:Number.isFinite(+raw.z)?clamp(+raw.z,-4,5):.4,
   yaw:Number.isFinite(+raw.yaw)?+raw.yaw:Math.PI/2,
@@ -252,6 +286,7 @@ export function createVehicleMesh(spec){
  // Headlight cone glow (subtle so it never washes out close-ups)
  const beamMat=new THREE.MeshBasicMaterial({color:'#fff4b8',transparent:true,opacity:.11,depthWrite:false});
  let beam=null;
+ let sirenBlue=null, sirenRed=null;
 
  if(spec.type==='motorcycle'){
   // Authentic Bajaj Boxer / Yamaha RX-115 silhouette proportioned to 2.79m characters
@@ -357,17 +392,99 @@ export function createVehicleMesh(spec){
 
   beam=new THREE.Mesh(new THREE.ConeGeometry(.72,2.8,12,1,true),beamMat);
   beam.rotation.x=-Math.PI/2;beam.position.set(0,1.16,2.45);bodyGroup.add(beam);
- }else if(spec.type==='car'){
+ }else if(spec.type==='scooter'){
+  // Pasola / Urban scooter: step-through footboard, front leg shield, compact wheels
+  const blackMat=new THREE.MeshLambertMaterial({color:'#1b2028'});
+  addWheel(0,.30,.86,.30,.14);
+  addWheel(0,.30,-.82,.30,.16);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(.44,.12,1.15),blackMat);
+  deck.position.set(0,.36,.04);bodyGroup.add(deck);
+  const shield=new THREE.Mesh(new THREE.BoxGeometry(.48,.92,.24),mainMat);
+  shield.position.set(0,.82,.66);shield.rotation.x=-.22;bodyGroup.add(shield);
+  const rearBody=new THREE.Mesh(new THREE.BoxGeometry(.48,.48,.92),mainMat);
+  rearBody.position.set(0,.66,-.52);bodyGroup.add(rearBody);
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(.44,.16,.96),seatMat);
+  seat.position.set(0,.98,-.48);bodyGroup.add(seat);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.04,.045,.42,8),mainMat);
+  stem.position.set(0,1.26,.54);bodyGroup.add(stem);
+  const bars=new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.78,8),chromeMat);
+  bars.rotation.z=Math.PI/2;bars.position.set(0,1.38,.52);bodyGroup.add(bars);
+  const muffler=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.72,8),blackMat);
+  muffler.rotation.x=Math.PI/2;muffler.position.set(.26,.36,-.64);bodyGroup.add(muffler);
+  addLight(0,1.26,.72,.11,true);
+  addLight(0,.84,-1.0,.08,false);
+  beam=new THREE.Mesh(new THREE.ConeGeometry(.62,2.4,12,1,true),beamMat);
+  beam.rotation.x=-Math.PI/2;beam.position.set(0,1.18,1.98);bodyGroup.add(beam);
+ }else if(spec.type==='bicycle'){
+  // Urban bicycle: slender diamond frame, thin spoked wheels, pedals, saddle & handlebars
+  const blackMat=new THREE.MeshLambertMaterial({color:'#1d222a'});
+  addWheel(0,.44,.88,.44,.065);
+  addWheel(0,.44,-.86,.44,.065);
+  const topTube=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,1.02,8),mainMat);
+  topTube.rotation.x=Math.PI/2;topTube.position.set(0,.96,.08);bodyGroup.add(topTube);
+  const downTube=new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,1.05,8),mainMat);
+  downTube.rotation.x=.78;downTube.position.set(0,.68,.26);bodyGroup.add(downTube);
+  const seatTube=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.78,8),mainMat);
+  seatTube.rotation.x=-.24;seatTube.position.set(0,.78,-.28);bodyGroup.add(seatTube);
+  const chainStay=new THREE.Mesh(new THREE.CylinderGeometry(.016,.016,.76,6),mainMat);
+  chainStay.rotation.x=Math.PI/2;chainStay.position.set(0,.44,-.48);bodyGroup.add(chainStay);
+  const fork=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.96,8),mainMat);
+  fork.rotation.x=.32;fork.position.set(0,.86,.74);bodyGroup.add(fork);
+  const saddle=new THREE.Mesh(new THREE.BoxGeometry(.18,.08,.34),seatMat);
+  saddle.position.set(0,1.18,-.36);bodyGroup.add(saddle);
+  const bars=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.72,8),chromeMat);
+  bars.rotation.z=Math.PI/2;bars.position.set(0,1.34,.56);bodyGroup.add(bars);
+  const pedalAxle=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.36,8),blackMat);
+  pedalAxle.rotation.z=Math.PI/2;pedalAxle.position.set(0,.42,-.12);bodyGroup.add(pedalAxle);
+  addLight(0,1.22,.68,.06,true);
+  addLight(0,.92,-.82,.05,false);
+ }else if(spec.type==='car'||spec.type==='taxi'||spec.type==='policeCar'){
   for(const sx of [-.84,.84])for(const sz of [-1.05,1.05])addWheel(sx,.36,sz,.36,.24);
   const lower=new THREE.Mesh(new THREE.BoxGeometry(1.72,.58,3.45),mainMat);
   lower.position.set(0,.62,0);bodyGroup.add(lower);
-  const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.48,.58,1.72),mainMat);
+  const cabinMat=spec.type==='policeCar'?new THREE.MeshLambertMaterial({color:'#f4f6fa'}):mainMat;
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.48,.58,1.72),cabinMat);
   cabin.position.set(0,1.16,-.12);bodyGroup.add(cabin);
   const wind=new THREE.Mesh(new THREE.BoxGeometry(1.52,.44,1.56),glassMat);
   wind.position.set(0,1.16,-.12);bodyGroup.add(wind);
+  if(spec.type==='taxi'){
+   // Checkered side trim + glowing TAXI roof sign
+   const trim=new THREE.Mesh(new THREE.BoxGeometry(1.76,.1,3.3),new THREE.MeshLambertMaterial({color:'#1c2026'}));
+   trim.position.set(0,.64,0);bodyGroup.add(trim);
+   const sign=new THREE.Mesh(new THREE.BoxGeometry(.54,.2,.26),new THREE.MeshBasicMaterial({color:'#ffe45e'}));
+   sign.position.set(0,1.54,-.08);bodyGroup.add(sign);
+  }else if(spec.type==='policeCar'){
+   // White doors + flashing blue/red roof siren bar
+   const doors=new THREE.Mesh(new THREE.BoxGeometry(1.76,.52,1.55),new THREE.MeshLambertMaterial({color:'#f4f6fa'}));
+   doors.position.set(0,.62,-.06);bodyGroup.add(doors);
+   const barBase=new THREE.Mesh(new THREE.BoxGeometry(1.06,.08,.24),darkMat);
+   barBase.position.set(0,1.49,-.08);bodyGroup.add(barBase);
+   sirenBlue=new THREE.Mesh(new THREE.BoxGeometry(.42,.14,.22),new THREE.MeshBasicMaterial({color:'#2994ff'}));
+   sirenBlue.position.set(-.28,1.56,-.08);bodyGroup.add(sirenBlue);
+   sirenRed=new THREE.Mesh(new THREE.BoxGeometry(.42,.14,.22),new THREE.MeshBasicMaterial({color:'#ff3848'}));
+   sirenRed.position.set(.28,1.56,-.08);bodyGroup.add(sirenRed);
+  }
   for(const sx of [-.58,.58]){addLight(sx,.68,1.74,.11,true);addLight(sx,.68,-1.74,.1,false);}
   beam=new THREE.Mesh(new THREE.ConeGeometry(.95,3.2,14,1,true),beamMat);
   beam.rotation.x=-Math.PI/2;beam.position.set(0,.62,3.3);bodyGroup.add(beam);
+ }else if(spec.type==='suv'){
+  // Jeepeta / SUV: tall boxy silhouette, roof rack, rear spare tire
+  for(const sx of [-.92,.92])for(const sz of [-1.22,1.22])addWheel(sx,.42,sz,.42,.28);
+  const lower=new THREE.Mesh(new THREE.BoxGeometry(1.9,.68,3.9),mainMat);
+  lower.position.set(0,.74,0);bodyGroup.add(lower);
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.8,.76,2.45),mainMat);
+  cabin.position.set(0,1.44,-.38);bodyGroup.add(cabin);
+  const wind=new THREE.Mesh(new THREE.BoxGeometry(1.84,.54,2.24),glassMat);
+  wind.position.set(0,1.44,-.38);bodyGroup.add(wind);
+  for(const rx of [-.76,.76]){
+   const rail=new THREE.Mesh(new THREE.BoxGeometry(.07,.07,2.1),darkMat);
+   rail.position.set(rx,1.86,-.38);bodyGroup.add(rail);
+  }
+  const spare=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.22,14),darkMat);
+  spare.rotation.x=Math.PI/2;spare.position.set(0,.98,-2.04);bodyGroup.add(spare);
+  for(const sx of [-.66,.66]){addLight(sx,.8,1.97,.12,true);addLight(sx,.8,-1.97,.11,false);}
+  beam=new THREE.Mesh(new THREE.ConeGeometry(1.05,3.4,14,1,true),beamMat);
+  beam.rotation.x=-Math.PI/2;beam.position.set(0,.72,3.58);bodyGroup.add(beam);
  }else if(spec.type==='pickup'){
   for(const sx of [-.92,.92])for(const sz of [-1.25,1.25])addWheel(sx,.42,sz,.42,.28);
   const lower=new THREE.Mesh(new THREE.BoxGeometry(1.88,.66,4.0),mainMat);
@@ -410,6 +527,11 @@ export function createVehicleMesh(spec){
    const on=!!state.lights;
    for(const lm of lightMeshes){
     lm.mesh.material.color.set(lm.isHead?(on?'#fff6c2':'#5a6270'):(on?'#ff3b48':'#5a2228'));
+   }
+   if(sirenBlue&&sirenRed){
+    const phase=Math.floor(t*7)%2===0;
+    sirenBlue.material.color.set(on?(phase?'#38b6ff':'#133a66'):'#1b3352');
+    sirenRed.material.color.set(on?(!phase?'#ff3848':'#66141d'):'#521b22');
    }
    if(beam)beam.visible=on;
   }

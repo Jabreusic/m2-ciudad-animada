@@ -368,8 +368,53 @@ export class CityEngine {
      const b=new THREE.Mesh(new THREE.BoxGeometry(.2,.06,.16),mat);b.position.y=.03;g.add(b);
     }else if(obj.type==='bottle'||obj.type==='cup'||obj.type==='wine'){
      const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,.24,10),mat);cyl.position.y=.12;g.add(cyl);
-    }else if(obj.type==='phone'||obj.type==='money'||obj.type==='paper'||obj.type==='map'){
+    }else if(obj.type==='phone'||obj.type==='money'||obj.type==='paper'||obj.type==='map'||obj.type==='clipboard'){
      const flat=new THREE.Mesh(new THREE.BoxGeometry(.22,.025,.14),mat);flat.position.y=.015;g.add(flat);
+    }else if(obj.type==='laptop'){
+     const base=new THREE.Mesh(new THREE.BoxGeometry(.36,.03,.26),mat);base.position.y=.015;g.add(base);
+     const scr=new THREE.Mesh(new THREE.BoxGeometry(.36,.24,.025),new THREE.MeshLambertMaterial({color:'#2d3540'}));
+     scr.position.set(0,.13,-.12);scr.rotation.x=-.18;g.add(scr);
+     const glow=new THREE.Mesh(new THREE.BoxGeometry(.31,.19,.01),new THREE.MeshBasicMaterial({color:'#7ad7f0'}));
+     glow.position.set(0,.13,-.105);glow.rotation.x=-.18;g.add(glow);
+    }else if(obj.type==='cameraProp'){
+     const bd=new THREE.Mesh(new THREE.BoxGeometry(.24,.16,.14),mat);bd.position.y=.08;g.add(bd);
+     const lens=new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,.1,12),new THREE.MeshLambertMaterial({color:'#222830'}));
+     lens.rotation.x=Math.PI/2;lens.position.set(0,.08,.1);g.add(lens);
+    }else if(obj.type==='plate'){
+     const pl=new THREE.Mesh(new THREE.CylinderGeometry(.18,.15,.03,16),new THREE.MeshLambertMaterial({color:'#ffffff'}));
+     pl.position.y=.015;g.add(pl);
+    }else if(obj.type==='pan'){
+     const panB=new THREE.Mesh(new THREE.CylinderGeometry(.17,.15,.06,14),new THREE.MeshLambertMaterial({color:'#2c323b'}));
+     panB.position.y=.03;g.add(panB);
+     const hdl=new THREE.Mesh(new THREE.BoxGeometry(.22,.03,.04),new THREE.MeshLambertMaterial({color:'#593824'}));
+     hdl.position.set(.24,.05,0);g.add(hdl);
+    }else if(obj.type==='broom'){
+     const stick=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,1.15,8),new THREE.MeshLambertMaterial({color:'#b87c4b'}));
+     stick.position.y=.72;g.add(stick);
+     const head=new THREE.Mesh(new THREE.BoxGeometry(.26,.22,.08),new THREE.MeshLambertMaterial({color:'#e3b856'}));
+     head.position.y=.11;g.add(head);
+    }else if(obj.type==='wrench'){
+     const bar=new THREE.Mesh(new THREE.BoxGeometry(.34,.03,.06),new THREE.MeshLambertMaterial({color:'#aeb8c2'}));
+     bar.position.y=.02;g.add(bar);
+    }else if(obj.type==='dumbbell'){
+     const bar=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.34,8),new THREE.MeshLambertMaterial({color:'#b8c4cf'}));
+     bar.rotation.z=Math.PI/2;bar.position.y=.09;g.add(bar);
+     for(const sx of [-.14,.14]){
+      const wt=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.07,12),new THREE.MeshLambertMaterial({color:'#262c34'}));
+      wt.rotation.z=Math.PI/2;wt.position.set(sx,.09,0);g.add(wt);
+     }
+    }else if(obj.type==='trophy'){
+     const base=new THREE.Mesh(new THREE.BoxGeometry(.16,.08,.16),new THREE.MeshLambertMaterial({color:'#593824'}));
+     base.position.y=.04;g.add(base);
+     const cup=new THREE.Mesh(new THREE.CylinderGeometry(.12,.06,.24,12),new THREE.MeshLambertMaterial({color:'#f2c94c'}));
+     cup.position.y=.2;g.add(cup);
+    }else if(obj.type==='headphones'){
+     const arch=new THREE.Mesh(new THREE.TorusGeometry(.11,.02,8,16,Math.PI),mat);
+     arch.position.y=.1;g.add(arch);
+     for(const sx of [-.11,.11]){
+      const pad=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.045,10),new THREE.MeshLambertMaterial({color:'#242930'}));
+      pad.rotation.z=Math.PI/2;pad.position.set(sx,.08,0);g.add(pad);
+     }
     }else{
      const m=new THREE.Mesh(new THREE.BoxGeometry(.26,.22,.22),mat);m.position.y=.11;g.add(m);
     }
@@ -726,10 +771,10 @@ export class CityEngine {
    const elev=pose.y??0;
    const liftScale=1-Math.min(.36,(pose.jump+elev*.3)*.55);
    p.sprite.scale.set(SPRITE_W*scale,SPRITE_H*scale,1);
-   // When riding a motorcycle, nudge the rider sprite slightly toward the camera
-   // so the rider's near leg and boot on the footpeg are never occluded by the bike's midline!
+   // When riding a 2-wheeler (motorcycle/scooter/bicycle), nudge the rider sprite slightly toward
+   // the camera so the rider's near leg and boot on the footpeg are never occluded by the bike's midline!
    let sx=pose.x, sz=z;
-   if(pose.vehicleType==='motorcycle'){
+   if(pose.vehicleType==='motorcycle'||pose.vehicleType==='scooter'||pose.vehicleType==='bicycle'){
     const cdx=this.camera.position.x-pose.x, cdz=this.camera.position.z-z;
     const clen=Math.hypot(cdx,cdz)||1;
     const offset=pose.seat===1?.26:.32;

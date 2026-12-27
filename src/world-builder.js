@@ -25,6 +25,16 @@ export const worldArchetypes={
  workshop:{name:'Taller / Mecánica',inside:true,floor:'#5b6168',wall:'#7b828a',accent:'#d98636',sky:'#687a8c'},
  street:{name:'Calle urbana amplia',inside:false,floor:'#3c444f',wall:'#6c7682',accent:'#e8b842',sky:'#7194b6'},
  shop:{name:'Local comercial / Tienda',inside:true,floor:'#d8d2c5',wall:'#f4efe4',accent:'#2b8a7e',sky:'#8fb8d6'},
+ bathroom:{name:'Baño moderno',inside:true,floor:'#d6e6eb',wall:'#edf5f7',accent:'#4ca3b8',sky:'#b7d5e0'},
+ gym:{name:'Gimnasio / Pesas',inside:true,floor:'#3a3f47',wall:'#525a66',accent:'#e6533c',sky:'#485666'},
+ restaurant:{name:'Restaurante / Comedor',inside:true,floor:'#7a5138',wall:'#f0dec8',accent:'#9e2f38',sky:'#8c6f5c'},
+ bank:{name:'Banco / Bóveda',inside:true,floor:'#cfd4d9',wall:'#e9edf0',accent:'#24594c',sky:'#6d8799'},
+ courtroom:{name:'Tribunal / Corte',inside:true,floor:'#6e4930',wall:'#8c6244',accent:'#b88c3e',sky:'#5b4c42'},
+ subway:{name:'Vagón de metro / Tren',inside:true,floor:'#4d5661',wall:'#cfd6de',accent:'#e08c2b',sky:'#161b22'},
+ library:{name:'Biblioteca / Estudio',inside:true,floor:'#734f35',wall:'#d9c8b0',accent:'#2d6149',sky:'#5d6e78'},
+ cinema:{name:'Sala de cine',inside:true,floor:'#2b1e26',wall:'#3d232b',accent:'#b82535',sky:'#140c12'},
+ club:{name:'Discoteca / Bar nocturno',inside:true,floor:'#1c192b',wall:'#251f3b',accent:'#d936c8',sky:'#0d0a1a'},
+ garage:{name:'Garaje / Marquesina',inside:true,floor:'#6c7278',wall:'#959ca3',accent:'#d67a29',sky:'#6b7f91'},
  custom:{name:'Escenario personalizado',inside:false,floor:'#6e7880',wall:'#9aa6b0',accent:'#e6a84a',sky:'#7194b6'}
 };
 
@@ -247,6 +257,172 @@ export function createWorld(archetype,config={},customSpec=null){
    box('#784c34',sx,1.7,-3.7,2.8,3.2,.45);
    for(let j=0;j<4;j++)box('#c9945a',sx,.55+j*.72,-3.55,2.7,.08,.48);
   }
+ }else if(archetype==='bathroom'){
+  // Modern bathroom: bathtub, vanity + mirror, toilet, towel rack, tile strip
+  for(let tx=-7;tx<=7;tx+=2)box('#b9d6de',tx,2.2,-4.13,.04,4.2,.04,0,'back');
+  // Bathtub (left)
+  box('#ffffff',-3.4,.48,-2.7,3.1,.78,1.35);
+  box('#99d6e8',-3.4,.82,-2.7,2.75,.14,1.02);
+  cyl('#c4cfd6',-4.75,1.02,-2.7,.07,.36);
+  // Vanity counter + sink + mirror (center)
+  box('#78523a',.6,.56,-3.2,2.4,.92,.9);
+  box('#f2f6f8',.6,1.06,-3.2,2.52,.1,.98);
+  box('#9ec8d6',.6,2.45,-4.08,2.1,1.5,.08,0,'back');
+  box('#593d2b',.6,2.45,-4.11,2.28,1.68,.06,0,'back');
+  // Toilet (right)
+  box('#ffffff',3.8,.44,-3.1,.68,.62,.82);
+  box('#ffffff',3.8,1.0,-3.48,.68,.78,.34);
+  box('#4ca3b8',5.6,1.7,-4.05,.9,.1,.14,0,'back');
+  box('#f2f6f8',5.6,1.3,-4.02,.72,.7,.06,0,'back');
+ }else if(archetype==='gym'){
+  // Gym: weight bench, barbell rack, dumbbell rack, wall mirrors, swaying punching bag
+  for(const mx of [-3.6,0,3.6]){
+   box('#89a8ba',mx,2.4,-4.1,2.9,2.6,.08,0,'back');
+   box('#2e343d',mx,2.4,-4.12,3.05,2.76,.06,0,'back');
+  }
+  // Weight bench (center)
+  box('#232830',0,.56,-2.2,2.2,.24,.72);
+  box('#e6533c',0,.72,-2.2,2.05,.12,.64);
+  for(const sx of [-.85,.85])box('#444d59',sx,.28,-2.2,.14,.56,.58);
+  // Squat / barbell rack (left)
+  for(const rx of [-4.2,-2.6])box('#2c333d',rx,1.3,-2.8,.12,2.6,.12);
+  cyl('#b8c4cf',-3.4,1.95,-2.8,.045,2.3);
+  for(const px of [-4.5,-2.3])cyl('#21262e',px,1.95,-2.8,.34,.12);
+  // Dumbbell rack (right)
+  box('#2b313b',3.4,.62,-3.1,2.6,.95,.68);
+  for(let d=0;d<5;d++)cyl('#47515e',2.4+d*.5,1.18,-3.1,.12,.38);
+  // Animated swaying punching bag
+  const bagPivot=new T.Group();bagPivot.position.set(5.4,4.8,-1.8);
+  const chain=new T.Mesh(new T.CylinderGeometry(.025,.025,1.4,6),new T.MeshLambertMaterial({color:'#aeb8c2'}));
+  chain.position.y=-.7;bagPivot.add(chain);
+  const bag=new T.Mesh(new T.CylinderGeometry(.32,.32,1.65,12),new T.MeshLambertMaterial({color:'#c9362e'}));
+  bag.position.y=-2.15;bagPivot.add(bag);
+  root.add(bagPivot);
+  animated.push(t=>{bagPivot.rotation.z=.07*Math.sin(t*2.1);});
+ }else if(archetype==='restaurant'){
+  // Elegant restaurant: 3 dressed tables with chairs, bar counter, wall frames
+  for(const tx of [-4.2,0,4.2]){
+   cyl('#ffffff',tx,.86,-2.1,.78,.14);
+   cyl('#593824',tx,.44,-2.1,.14,.84);
+   box('#e8c35a',tx,1.02,-2.1,.14,.2,.14);
+   for(const cx of [-1.05,1.05]){
+    box('#7a323b',tx+cx,.48,-2.1,.48,.12,.48);
+    box('#7a323b',tx+cx,.82,-2.32,.48,.66,.08);
+    box('#472c1c',tx+cx,.24,-2.1,.42,.48,.42);
+   }
+  }
+  box('#522d22',0,.62,-3.65,6.4,1.12,.72);
+  box('#d9b68c',0,1.22,-3.65,6.6,.1,.82);
+  for(const fx of [-4.5,0,4.5])box('#a87943',fx,2.9,-4.1,2.0,1.35,.08,0,'back');
+ }else if(archetype==='bank'){
+  // Bank lobby: teller counter with glass dividers, steel vault door, waiting bench
+  box('#24594c',-1.4,.62,-2.6,6.8,1.12,.92);
+  box('#eef2f5',-1.4,1.22,-2.6,7.0,.1,1.02);
+  for(let tx=-4.2;tx<=1.4;tx+=1.85){
+   box('#b0d4e3',tx,1.9,-2.55,1.65,1.25,.05);
+   box('#8a96a3',tx-.86,1.9,-2.55,.08,1.32,.1);
+  }
+  // Vault door on right wall
+  box('#47525e',5.2,2.1,-3.95,3.2,3.4,.35,0,'back');
+  cyl('#98a6b3',5.2,2.1,-3.72,.82,.16,0,'back');
+  cyl('#d4af37',5.2,2.1,-3.62,.36,.1,0,'back');
+  // Waiting bench
+  box('#5e3d28',3.8,.48,-.8,2.2,.14,.68);
+  box('#5e3d28',3.8,.84,-1.1,2.2,.62,.1);
+ }else if(archetype==='courtroom'){
+  // Courtroom: elevated judge bench, witness stand, counsel tables, wood paneling
+  for(let px=-7;px<=7;px+=2.8)box('#634129',px,2.6,-4.12,2.4,3.8,.08,0,'back');
+  // Judge's elevated bench
+  box('#4a2e1b',0,.92,-3.1,4.2,1.68,1.25);
+  box('#784d30',0,1.8,-3.1,4.4,.12,1.35);
+  box('#c99e3c',0,1.92,-2.55,.45,.1,.22);
+  // Witness stand (right)
+  box('#593822',3.6,.68,-2.7,1.45,1.2,1.15);
+  // Defense & prosecution tables
+  for(const tx of [-3.2,3.2]){
+   box('#6e462b',tx,.76,-.6,2.4,.12,1.0);
+   for(const lx of [-1.0,1.0])box('#4a2e1b',tx+lx,.38,-.6,.12,.76,.82);
+  }
+ }else if(archetype==='subway'){
+  // Subway train car interior: side benches, vertical handrails, doors, animated passing tunnel lights
+  box('#8f9aa6',-6.2,2.2,-4.08,2.6,3.8,.12,0,'back');
+  box('#8f9aa6',6.2,2.2,-4.08,2.6,3.8,.12,0,'back');
+  for(const wx of [-2.4,2.4]){
+   box('#141c26',wx,2.75,-4.08,3.6,1.65,.12,0,'back');
+  }
+  // Passing tunnel lights outside windows
+  const passLight=new T.Mesh(new T.BoxGeometry(1.1,.28,.06),new T.MeshBasicMaterial({color:'#ffd46b'}));
+  passLight.position.set(0,2.85,-4.01);backWall.add(passLight);
+  animated.push(t=>{passLight.position.x=((t*18)%12)-6;});
+  // Long passenger benches + vertical grab poles
+  for(const bx of [-2.6,2.6]){
+   box('#2d5c8a',bx,.54,-3.35,3.8,.16,.82);
+   box('#244a70',bx,.98,-3.74,3.8,.84,.12);
+  }
+  for(const px of [-4.5,-.2,4.5])cyl('#d4dce3',px,2.95,-1.9,.045,5.6);
+  cyl('#d4dce3',0,4.25,-2.5,.04,12);
+ }else if(archetype==='library'){
+  // Library: tall floor-to-ceiling bookshelves, colorful books, reading table + banker lamps
+  const bookCols=['#b83b3b','#2f6b4f','#355c8a','#c99636','#7a436e'];
+  for(const bx of [-5.2,0,5.2]){
+   box('#593822',bx,2.4,-3.8,3.8,4.6,.55);
+   for(let s=0;s<5;s++){
+    box('#402716',bx,.5+s*.88,-3.58,3.6,.08,.56);
+    for(let k=0;k<7;k++)box(bookCols[(s+k)%5],bx-1.5+k*.5,.78+s*.88,-3.56,.34,.48,.32);
+   }
+  }
+  // Long reading table + green banker's lamps
+  box('#6e462b',0,.78,-1.2,5.6,.12,1.25);
+  for(const lx of [-2.4,2.4])box('#4a2e1b',lx,.39,-1.2,.14,.78,1.0);
+  for(const gx of [-1.8,1.8]){
+   cyl('#c9a236',gx,1.02,-1.2,.08,.36);
+   box('#288a56',gx,1.26,-1.2,.42,.18,.26);
+  }
+ }else if(archetype==='cinema'){
+  // Cinema hall: giant glowing screen with subtle movie flicker, stepped red velvet seats
+  box('#141218',0,3.1,-4.1,12.2,4.2,.12,0,'back');
+  const movieScreen=new T.Mesh(new T.PlaneGeometry(11.4,3.65),new T.MeshBasicMaterial({color:'#cce6ff'}));
+  movieScreen.position.set(0,3.1,-4.02);backWall.add(movieScreen);
+  animated.push(t=>{movieScreen.material.color.setHSL(.56+.05*Math.sin(t*1.3),.35,.72+.08*Math.sin(t*7.5));});
+  // Front & back rows of red seats
+  for(let row=0;row<2;row++){
+   const rz=-1.6+row*1.8, ry=.48+row*.24;
+   if(row>0)box('#241820',0,.14,rz,12,.28,1.4);
+   for(const sx of [-3.2,-1.6,0,1.6,3.2]){
+    box('#a82032',sx,ry,rz,1.15,.22,.78);
+    box('#8c1828',sx,ry+.48,rz+.34,1.15,.92,.16);
+   }
+  }
+ }else if(archetype==='club'){
+  // Nightclub / Bar: DJ booth, neon dancefloor, animated laser/equalizer bars, VIP sofa
+  const neonCols=['#ff2ec4','#2ee6ff','#9d4dff','#ffe03b'];
+  for(let gx=-4;gx<=4;gx+=2)for(let gz=-1;gz<=1;gz+=2){
+   box(neonCols[(Math.abs(gx)+Math.abs(gz))%4],gx,.16,gz,1.85,.04,1.85);
+  }
+  // DJ booth (center back)
+  box('#1b162b',0,.68,-3.1,3.6,1.22,.92);
+  box('#d936c8',0,1.32,-3.1,3.7,.08,.98);
+  cyl('#2b303a',-.75,1.4,-3.1,.34,.08);cyl('#2b303a',.75,1.4,-3.1,.34,.08);
+  // Equalizer neon bars on back wall (animated)
+  for(let b=0;b<7;b++){
+   const bar=new T.Mesh(new T.BoxGeometry(.42,1.6,.08),new T.MeshBasicMaterial({color:neonCols[b%4]}));
+   bar.position.set(-3.6+b*1.2,2.8,-4.05);backWall.add(bar);
+   animated.push(t=>{bar.scale.y=.35+.9*Math.abs(Math.sin(t*5.5+b*1.1));});
+  }
+  // VIP sofa (right) & bar (left)
+  box('#6e1e58',4.8,.52,-2.2,2.6,.68,1.0);
+  box('#541442',4.8,1.02,-2.65,2.6,.72,.22);
+  box('#2c2542',-5.0,.62,-2.2,2.4,1.1,.85);
+ }else if(archetype==='garage'){
+  // Residential garage / marquesina: sectional door, tool cabinet, spare tires, storage shelves
+  box('#c7cdd4',0,2.35,-4.08,8.4,4.4,.14,0,'back');
+  for(let sy=.7;sy<=4.1;sy+=.85)box('#8b939c',0,sy,-3.99,8.4,.07,.06,0,'back');
+  // Red tool cabinet + workbench (left)
+  box('#c4352d',-5.2,.68,-2.8,1.8,1.22,.82);
+  box('#30363d',-5.2,1.32,-2.8,1.9,.08,.88);
+  // Storage rack (right) + spare tires
+  box('#5c646e',5.2,1.65,-3.2,2.2,3.1,.7);
+  for(let tIdx=0;tIdx<3;tIdx++)cyl('#1e2228',4.6,.22+tIdx*.34,-1.8,.42,.3);
  }
 
  // --- CUSTOM JSON PROPS (works on ANY archetype or 'custom') ---

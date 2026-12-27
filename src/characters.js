@@ -2048,6 +2048,68 @@ export function model(c,spec,index,onMuzzle){
    path('M-24 -14 H24 L20 18 H-20Z',color,ink,3.5);
    path('M-16 -14 Q0 -4 16 -14',null,cream,4);
    c.restore();
+  }else if(opts.prop==='laptop'){
+   c.save();c.translate(hand[0]+6,hand[1]-6);c.rotate(-.08);
+   path('M-24 2 H24 L28 12 H-28Z','#9aa5b1',ink,3.5);
+   path('M-22 -24 H22 V2 H-22Z','#2d3540',ink,3.5);
+   path('M-18 -20 H18 V-2 H-18Z','#7ad7f0',null);
+   c.restore();
+  }else if(opts.prop==='cameraProp'){
+   c.save();c.translate(hand[0]+6,hand[1]-4);
+   path('M-20 -12 H-8 L-4 -18 H8 L12 -12 H20 V14 H-20Z','#2b313a',ink,3.5);
+   oval(0,1,9,9,'#5c6b7a',ink,3);oval(0,1,4.5,4.5,'#8ce0ff',ink,1.5);
+   oval(13,-7,3,3,'#ff5252',null);
+   c.restore();
+  }else if(opts.prop==='plate'){
+   c.save();c.translate(hand[0]+4,hand[1]-4);
+   oval(0,0,24,10,'#ffffff',ink,3.5);
+   oval(0,-1,16,6,'#f0e6d2',ink,1.8);
+   oval(-4,-4,7,5,'#d97a36',ink,2);oval(6,-3,6,4,'#52a84a',ink,2);
+   c.restore();
+  }else if(opts.prop==='pan'){
+   c.save();c.translate(hand[0]+4,hand[1]-2);c.rotate(-.25);
+   line([-28,0],[0,0],7,ink);line([-26,0],[-2,0],4,'#593824');
+   oval(14,0,18,13,'#323842',ink,3.5);oval(14,0,12,8,'#4f5763',ink,1.8);
+   c.restore();
+  }else if(opts.prop==='broom'){
+   c.save();c.translate(hand[0]+4,hand[1]);c.rotate(.22);
+   line([0,-44],[0,34],7,ink);line([0,-42],[0,32],4,'#b87c4b');
+   path('M-16 30 H16 L22 56 H-22Z','#e3b856',ink,3.5);
+   line([-10,38],[-12,54],2,ink);line([0,38],[0,55],2,ink);line([10,38],[12,54],2,ink);
+   c.restore();
+  }else if(opts.prop==='wrench'){
+   c.save();c.translate(hand[0]+6,hand[1]-4);c.rotate(-.55);
+   path('M-6 -22 H6 V24 H-6Z','#aeb8c2',ink,3.5);
+   oval(0,-24,11,10,'#aeb8c2',ink,3.5);
+   path('M-4 -32 H4 V-21 H-4Z','#2b313a',null);
+   c.restore();
+  }else if(opts.prop==='dumbbell'){
+   c.save();c.translate(hand[0]+4,hand[1]-2);c.rotate(.15);
+   line([-18,0],[18,0],7,ink);line([-16,0],[16,0],4,'#b8c4cf');
+   path('M-24 -12 H-14 V12 H-24Z','#2c323b',ink,3);
+   path('M14 -12 H24 V12 H14Z','#2c323b',ink,3);
+   c.restore();
+  }else if(opts.prop==='trophy'){
+   c.save();c.translate(hand[0]+4,hand[1]-10);
+   path('M-12 18 H12 V26 H-12Z','#593824',ink,3);
+   line([0,4],[0,18],7,ink);line([0,4],[0,18],4,gold);
+   path('M-16 -20 H16 Q14 6 0 6 Q-14 6 -16 -20Z',gold,ink,3.5);
+   path('M-16 -14 Q-24 -10 -15 -2',null,gold,3.5);
+   path('M16 -14 Q24 -10 15 -2',null,gold,3.5);
+   c.restore();
+  }else if(opts.prop==='clipboard'){
+   c.save();c.translate(hand[0]+6,hand[1]-6);c.rotate(.12);
+   path('M-18 -24 H18 V22 H-18Z','#9e6b40',ink,3.5);
+   path('M-14 -18 H14 V18 H-14Z','#fffdf5',ink,2);
+   path('M-8 -28 H8 V-18 H-8Z','#8a96a3',ink,2.5);
+   line([-9,-8],[9,-8],2,ink);line([-9,0],[9,0],2,ink);line([-9,8],[4,8],2,ink);
+   c.restore();
+  }else if(opts.prop==='headphones'){
+   c.save();c.translate(hand[0]+4,hand[1]-6);
+   path('M-18 4 Q-18 -22 0 -22 Q18 -22 18 4',null,ink,8);
+   path('M-18 4 Q-18 -22 0 -22 Q18 -22 18 4',null,'#e64c4c',4.5);
+   oval(-18,6,7,11,'#2d3440',ink,3);oval(18,6,7,11,'#2d3440',ink,3);
+   c.restore();
   }
   oval(...hand,14.5,15.5,handCol,ink,4.5);
   if(!opts.hideThumb)oval(hand[0]-side*9,hand[1]-4.5,5.8,7.5,handCol,ink,3);
@@ -2230,6 +2292,19 @@ export function model(c,spec,index,onMuzzle){
   }
   if(act==='sit'){
    return {sh,el:[shX+side*18,64],ha:[shX+side*24,106],opts:propOpts};
+  }
+  if(act==='lie'){
+   const br=Math.sin(t*1.6+index)*2;
+   if(primary&&activeProp&&activeProp!=='none'){
+    // Holding phone/book comfortably up while lying down
+    return {sh,el:[shX+side*24,48+br],ha:[shX+side*14+(isProfile?36:18),8+br],opts:propOpts};
+   }
+   if(side===-1){
+    // Near arm resting casually bent across chest/stomach
+    return {sh,el:[shX-18,62+br],ha:[shX+18,86+br],opts:{...propOpts,hideThumb:true}};
+   }
+   // Far arm relaxed near pillow / side
+   return {sh,el:[shX+22,42+br],ha:[shX+12,-4+br],opts:{hideThumb:true}};
   }
   if(act==='ride'){
    // Both hands reaching forward to motorcycle handlebars / steering wheel
@@ -2754,7 +2829,8 @@ export function model(c,spec,index,onMuzzle){
     bob=22*tip;lean=-.22*tip;
     bodyRot=(-.34+.06*Math.sin(t*12))*tip;
    }else if(act==='lie'){
-    bob=64;lean=0;bodyRot=-Math.PI/2+.02*Math.sin(t*1.6+index);
+    bob=40;lean=.05;headTilt+=.18;
+    bodyRot=-Math.PI/2+.075+.015*Math.sin(t*1.6+index);
    }else if(act==='argue'){
     bob=2*Math.sin(t*11);lean=.1+.04*Math.sin(t*11);headTilt+=.06*Math.sin(t*11);
    }else if(act==='hug'){
@@ -2870,9 +2946,9 @@ export function model(c,spec,index,onMuzzle){
   if(Math.abs(bodyRot)>.001){
    // Keep lying/falling characters centered inside the padded canvas with zero clipping
    const down=smoothstep((Math.abs(bodyRot)-.52)/1.03);
-   c.translate(160-bodyRot*75*(1-down),lerp(370,442,down));
+   c.translate(160-bodyRot*75*(1-down),lerp(370,446,down));
    c.scale(1-.08*down,1-.08*down);
-   c.rotate(bodyRot);c.translate(-160,-lerp(370,305,down));
+   c.rotate(bodyRot);c.translate(-160,-lerp(370,295,down));
   }
 
   // Subtle foot tap when arms crossed
@@ -2969,6 +3045,10 @@ export function model(c,spec,index,onMuzzle){
     const tip=smoothstep(elapsed/.32);
     if(side===1){stride=48*tip;lift=72*tip;footRot=-.45*tip;kneeBend=28*tip;}
     else{stride=-26*tip;lift=16*tip;footRot=.25*tip;kneeBend=20*tip;}
+   }else if(act==='lie'){
+    const br=Math.sin(t*1.6+index);
+    if(side===1){stride=14;lift=12;kneeBend=32;footRot=-.38;}
+    else{stride=-4;lift=4;kneeBend=14;footRot=-.32+br*.03;}
    }else if(act==='jump'&&jumpPhase>=0){
     if(jumpPhase<.15||jumpPhase>=.75&&jumpPhase<.92){kneeBend=20;}
     else if(jumpPhase>=.15&&jumpPhase<.75){footRot=.22;kneeBend=18;}
@@ -3084,7 +3164,7 @@ export function model(c,spec,index,onMuzzle){
 
   // In front/back view, draw non-crossed arms behind torso unless overlay gestures or props
   const idleArmFront=idle.armEnv>.01&&!['lookAround','nod','stretch'].includes(idle.armQuirk);
-  const frontOverlay=!isBack&&((prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||prop!=='none');
+  const frontOverlay=!isBack&&((prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||prop!=='none');
   if(!turned&&!frontOverlay){
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
    arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);

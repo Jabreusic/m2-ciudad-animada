@@ -12,7 +12,7 @@ export const anchorModes={
 // Modular furniture catalog with coherent real-world dimensions (meters) and anchor offsets.
 // Note: sprite feet sit at y = 0.15 + anchor.y, while seated hips sit ~0.68m above feet.
 export const modularFurniture={
- bed:{label:'Cama',w:2.2,h:.78,d:1.6,anchor:{mode:'lie',dx:0,y:.48,dz:.05,yaw:0}},
+ bed:{label:'Cama',w:2.2,h:.78,d:1.6,anchor:{mode:'lie',dx:0,y:.52,dz:.05,yaw:0}},
  sofa:{label:'Sofá',w:2.6,h:.95,d:1.05,anchor:{mode:'sit',dx:0,y:.04,dz:.36,yaw:0}},
  chair:{label:'Silla',w:.56,h:.95,d:.56,anchor:{mode:'sit',dx:0,y:.02,dz:.18,yaw:0}},
  stool:{label:'Taburete / Banco',w:.44,h:.65,d:.44,anchor:{mode:'sit',dx:0,y:.08,dz:.12,yaw:0}},
@@ -29,7 +29,7 @@ export function getSetAnchors(set,worldState){
  if(set?.world){
   const w=set.world;
   if(w==='hospital'){
-   list.push({id:'hospital_bed',label:'Cama de hospital',mode:'lie',x:.2,y:.64,z:-2.55,yaw:0});
+   list.push({id:'hospital_bed',label:'Cama de hospital',mode:'lie',x:.2,y:.60,z:-2.55,yaw:0});
    list.push({id:'hospital_bedside',label:'Junto a la cama',mode:'stand',x:-1.9,y:0,z:-1.9,yaw:.8});
   }else if(w==='school'){
    list.push({id:'school_desk_left',label:'Pupitre izq.',mode:'sit',x:-3.2,y:.02,z:-.65,yaw:Math.PI});
@@ -41,17 +41,54 @@ export function getSetAnchors(set,worldState){
   }else if(w==='police'){
    list.push({id:'police_desk',label:'Mostrador policial',mode:'lean',x:-2.4,y:0,z:-1.45,yaw:Math.PI});
   }else if(w==='bedroom'){
-   list.push({id:'bed',label:'Cama',mode:'lie',x:.6,y:.56,z:-2.45,yaw:0});
+   list.push({id:'bed',label:'Cama',mode:'lie',x:.6,y:.54,z:-2.45,yaw:0});
    list.push({id:'bed_edge',label:'Borde de la cama',mode:'sit',x:.6,y:.04,z:-1.52,yaw:0});
    list.push({id:'desk',label:'Escritorio',mode:'sit',x:-3.2,y:.02,z:-1.65,yaw:Math.PI});
   }else if(w==='workshop'){
    list.push({id:'workbench',label:'Banco de taller',mode:'lean',x:0,y:0,z:-1.65,yaw:Math.PI});
+  }else if(w==='bathroom'){
+   list.push({id:'bathroom_vanity',label:'Lavamanos / Espejo',mode:'lean',x:.6,y:0,z:-2.35,yaw:Math.PI});
+   list.push({id:'bathtub',label:'Bañera',mode:'lie',x:-3.4,y:.46,z:-2.6,yaw:0});
+  }else if(w==='gym'){
+   list.push({id:'gym_bench',label:'Banco de pesas',mode:'lie',x:0,y:.44,z:-2.15,yaw:0});
+   list.push({id:'gym_bag',label:'Saco de boxeo',mode:'stand',x:4.4,y:0,z:-1.8,yaw:Math.PI/2});
+  }else if(w==='restaurant'){
+   list.push({id:'restaurant_left',label:'Mesa izq.',mode:'sit',x:-5.2,y:.04,z:-2.1,yaw:Math.PI/2});
+   list.push({id:'restaurant_center',label:'Mesa centro',mode:'sit',x:-1.05,y:.04,z:-2.1,yaw:Math.PI/2});
+   list.push({id:'restaurant_right',label:'Mesa der.',mode:'sit',x:3.15,y:.04,z:-2.1,yaw:Math.PI/2});
+   list.push({id:'restaurant_bar',label:'Barra',mode:'lean',x:0,y:0,z:-2.95,yaw:Math.PI});
+  }else if(w==='bank'){
+   list.push({id:'bank_teller',label:'Ventanilla',mode:'lean',x:-1.4,y:0,z:-1.75,yaw:Math.PI});
+   list.push({id:'bank_bench',label:'Banca espera',mode:'sit',x:3.8,y:.04,z:-.55,yaw:0});
+  }else if(w==='courtroom'){
+   list.push({id:'judge_bench',label:'Estrado del juez',mode:'sit',x:0,y:.52,z:-3.2,yaw:0});
+   list.push({id:'witness_stand',label:'Estación de testigo',mode:'sit',x:3.6,y:.14,z:-2.5,yaw:0});
+   list.push({id:'court_table_left',label:'Mesa defensa',mode:'sit',x:-3.2,y:.02,z:.1,yaw:Math.PI});
+   list.push({id:'court_table_right',label:'Mesa fiscalía',mode:'sit',x:3.2,y:.02,z:.1,yaw:Math.PI});
+  }else if(w==='subway'){
+   list.push({id:'subway_seat_left',label:'Asiento metro izq.',mode:'sit',x:-2.6,y:.06,z:-2.9,yaw:0});
+   list.push({id:'subway_seat_right',label:'Asiento metro der.',mode:'sit',x:2.6,y:.06,z:-2.9,yaw:0});
+   list.push({id:'subway_pole',label:'Tubo central',mode:'lean',x:-.2,y:0,z:-1.65,yaw:0});
+  }else if(w==='library'){
+   list.push({id:'library_desk_left',label:'Mesa lectura izq.',mode:'sit',x:-1.6,y:.02,z:-.45,yaw:Math.PI});
+   list.push({id:'library_desk_right',label:'Mesa lectura der.',mode:'sit',x:1.6,y:.02,z:-.45,yaw:Math.PI});
+  }else if(w==='cinema'){
+   list.push({id:'cinema_seat_left',label:'Butaca izq.',mode:'sit',x:-1.6,y:.06,z:-1.6,yaw:Math.PI});
+   list.push({id:'cinema_seat_center',label:'Butaca centro',mode:'sit',x:0,y:.06,z:-1.6,yaw:Math.PI});
+   list.push({id:'cinema_seat_right',label:'Butaca der.',mode:'sit',x:1.6,y:.06,z:-1.6,yaw:Math.PI});
+  }else if(w==='club'){
+   list.push({id:'dj_booth',label:'Cabina DJ',mode:'lean',x:0,y:0,z:-3.45,yaw:0});
+   list.push({id:'club_bar',label:'Barra discoteca',mode:'lean',x:-5.0,y:0,z:-1.55,yaw:Math.PI});
+   list.push({id:'club_sofa',label:'Sofá VIP',mode:'sit',x:4.8,y:.06,z:-1.8,yaw:0});
+  }else if(w==='garage'){
+   list.push({id:'garage_bench',label:'Gabinete herramientas',mode:'lean',x:-5.2,y:0,z:-2.1,yaw:Math.PI});
+   list.push({id:'garage_stool',label:'Zona de trabajo',mode:'stand',x:0,y:0,z:-1.6,yaw:0});
   }
  }else if(set?.inside){
   const p=set.place??0, sp=set.space??'inside';
   if(sp==='bedroom'){
    // Matches interiors.js bedroom bed at (.6, .78, -2.7)
-   list.push({id:'bed',label:'Cama',mode:'lie',x:.6,y:.56,z:-2.45,yaw:0});
+   list.push({id:'bed',label:'Cama',mode:'lie',x:.6,y:.54,z:-2.45,yaw:0});
    list.push({id:'bed_edge',label:'Borde de la cama',mode:'sit',x:.6,y:.04,z:-1.52,yaw:0});
    list.push({id:'nightstand',label:'Mesita de noche',mode:'stand',x:-1.65,y:0,z:-2.25,yaw:.5});
   }else if(sp==='kitchen'){
@@ -62,7 +99,7 @@ export function getSetAnchors(set,worldState){
    list.push({id:'sofa_left',label:'Sofá izquierda',mode:'sit',x:-1.45,y:.06,z:-2.14,yaw:0});
    list.push({id:'sofa_center',label:'Sofá centro',mode:'sit',x:0,y:.06,z:-2.14,yaw:0});
    list.push({id:'sofa_right',label:'Sofá derecha',mode:'sit',x:1.45,y:.06,z:-2.14,yaw:0});
-   list.push({id:'sofa_lie',label:'Acostado en sofá',mode:'lie',x:0,y:.46,z:-2.55,yaw:0});
+   list.push({id:'sofa_lie',label:'Acostado en sofá',mode:'lie',x:0,y:.44,z:-2.55,yaw:0});
    list.push({id:'coffee_table',label:'Mesa de centro',mode:'lean',x:0,y:0,z:-1.0,yaw:Math.PI});
   }else if(p===0||p===2){
    list.push({id:'counter',label:'Mostrador',mode:'lean',x:0,y:0,z:-1.45,yaw:Math.PI});
