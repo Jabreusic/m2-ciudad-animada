@@ -207,9 +207,87 @@ export class CityEngine {
      }
     }else if(obj.type==='box'){
      const b=new THREE.Mesh(new THREE.BoxGeometry(.48,.42,.48),mat);b.position.y=.21;g.add(b);
-    }else if(obj.type==='bottle'||obj.type==='cup'){
+    }else if(obj.type==='gift'){
+     const b=new THREE.Mesh(new THREE.BoxGeometry(.44,.4,.44),mat);b.position.y=.2;g.add(b);
+     const ribMat=new THREE.MeshLambertMaterial({color:'#ffe45e'});
+     const r1=new THREE.Mesh(new THREE.BoxGeometry(.46,.42,.08),ribMat);r1.position.y=.2;g.add(r1);
+     const r2=new THREE.Mesh(new THREE.BoxGeometry(.08,.42,.46),ribMat);r2.position.y=.2;g.add(r2);
+    }else if(obj.type==='chest'){
+     const base=new THREE.Mesh(new THREE.BoxGeometry(.64,.36,.42),mat);base.position.y=.18;g.add(base);
+     const lidPivot=new THREE.Group();lidPivot.position.set(0,.36,-.21);
+     const lid=new THREE.Mesh(new THREE.BoxGeometry(.64,.16,.42),new THREE.MeshLambertMaterial({color:'#b57a3a'}));
+     lid.position.set(0,.08,.21);lidPivot.add(lid);
+     lidPivot.rotation.x=obj.state==='open'?-1.15:0;
+     g.add(lidPivot);
+    }else if(obj.type==='table'){
+     const top=new THREE.Mesh(new THREE.BoxGeometry(1.1,.08,.68),mat);top.position.y=.72;g.add(top);
+     for(const sx of [-.46,.46])for(const sz of [-.26,.26]){
+      const leg=new THREE.Mesh(new THREE.BoxGeometry(.07,.72,.07),mat);leg.position.set(sx,.36,sz);g.add(leg);
+     }
+    }else if(obj.type==='ball'){
+     const sp=new THREE.Mesh(new THREE.SphereGeometry(.2,16,12),mat);sp.position.y=.2;g.add(sp);
+    }else if(obj.type==='balloon'){
+     const st=new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,.85,6),new THREE.MeshLambertMaterial({color:'#e8e8e8'}));st.position.y=.42;g.add(st);
+     const bl=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),mat);bl.scale.set(1,1.2,1);bl.position.y=1.02;g.add(bl);
+    }else if(obj.type==='cake'){
+     const base=new THREE.Mesh(new THREE.CylinderGeometry(.24,.26,.22,16),mat);base.position.y=.11;g.add(base);
+     const top=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.06,16),new THREE.MeshLambertMaterial({color:'#ff9ec4'}));top.position.y=.23;g.add(top);
+     const candle=new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.12,8),new THREE.MeshLambertMaterial({color:'#66c7ff'}));candle.position.y=.31;g.add(candle);
+    }else if(obj.type==='star'){
+     const oct=new THREE.Mesh(new THREE.OctahedronGeometry(.22,0),new THREE.MeshLambertMaterial({color:obj.color||'#ffe45e',emissive:'#ffca42',emissiveIntensity:.35}));oct.position.y=.38;g.add(oct);
+    }else if(obj.type==='book'){
+     const bk=new THREE.Mesh(new THREE.BoxGeometry(.28,.06,.34),mat);bk.position.y=.03;g.add(bk);
+    }else if(obj.type==='teddy'){
+     const bd=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),mat);bd.position.y=.16;g.add(bd);
+     const hd=new THREE.Mesh(new THREE.SphereGeometry(.13,12,10),mat);hd.position.y=.38;g.add(hd);
+     for(const sx of [-.09,.09]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),mat);ear.position.set(sx,.49,0);g.add(ear);}
+    }else if(obj.type==='apple'){
+     const ap=new THREE.Mesh(new THREE.SphereGeometry(.11,12,10),mat);ap.position.y=.11;g.add(ap);
+    }else if(obj.type==='flower'){
+     const st=new THREE.CylinderGeometry(.018,.018,.34,6);
+     const stm=new THREE.Mesh(st,new THREE.MeshLambertMaterial({color:'#4caf50'}));stm.position.y=.17;g.add(stm);
+     const fl=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),mat);fl.position.y=.36;g.add(fl);
+    }else if(obj.type==='tombstone'){
+     const base=new THREE.Mesh(new THREE.BoxGeometry(.68,.12,.26),new THREE.MeshLambertMaterial({color:'#565d66'}));base.position.y=.06;g.add(base);
+     const slab=new THREE.Mesh(new THREE.BoxGeometry(.54,.82,.16),mat);slab.position.y=.52;g.add(slab);
+     const top=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.16,12),mat);top.rotation.x=Math.PI/2;top.position.y=.92;g.add(top);
+    }else if(obj.type==='pumpkin'){
+     const pk=new THREE.Mesh(new THREE.SphereGeometry(.26,14,10),new THREE.MeshLambertMaterial({color:obj.color||'#e87224',emissive:'#ff7b1c',emissiveIntensity:.28}));pk.scale.set(1.1,.85,1.1);pk.position.y=.22;g.add(pk);
+     const st=new THREE.Mesh(new THREE.CylinderGeometry(.03,.04,.1,6),new THREE.MeshLambertMaterial({color:'#3c6b32'}));st.position.y=.46;g.add(st);
+    }else if(obj.type==='cauldron'){
+     const pot=new THREE.Mesh(new THREE.SphereGeometry(.34,14,10),new THREE.MeshLambertMaterial({color:'#262830'}));pot.scale.set(1,.82,1);pot.position.y=.28;g.add(pot);
+     const brew=new THREE.Mesh(new THREE.CylinderGeometry(.26,.26,.04,14),new THREE.MeshLambertMaterial({color:'#42f578',emissive:'#26d95c',emissiveIntensity:.65}));brew.position.y=.5;g.add(brew);
+    }else if(obj.type==='lantern'||obj.type==='candle'){
+     const body=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.26,10),mat);body.position.y=.13;g.add(body);
+     const glow=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),new THREE.MeshLambertMaterial({color:'#ffe484',emissive:'#ffba42',emissiveIntensity:.9}));glow.position.y=.3;g.add(glow);
+    }else if(obj.type==='skull'){
+     const sk=new THREE.Mesh(new THREE.SphereGeometry(.14,12,10),new THREE.MeshLambertMaterial({color:'#ece7dc'}));sk.position.y=.14;g.add(sk);
+    }else if(obj.type==='grimoire'){
+     const bk=new THREE.Mesh(new THREE.BoxGeometry(.3,.08,.36),new THREE.MeshLambertMaterial({color:obj.color||'#382038'}));bk.position.y=.04;g.add(bk);
+    }else if(obj.type==='barrel'){
+     const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.84,16),new THREE.MeshLambertMaterial({color:obj.color||'#c93232'}));cyl.position.y=.42;g.add(cyl);
+     const band=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.12,16),new THREE.MeshLambertMaterial({color:'#ffd54f'}));band.position.y=.42;g.add(band);
+    }else if(obj.type==='crate'){
+     const cr=new THREE.Mesh(new THREE.BoxGeometry(.64,.52,.52),new THREE.MeshLambertMaterial({color:obj.color||'#4f5e44'}));cr.position.y=.26;g.add(cr);
+    }else if(obj.type==='barricade'){
+     const wall=new THREE.Mesh(new THREE.BoxGeometry(1.5,.72,.24),new THREE.MeshLambertMaterial({color:obj.color||'#545c66'}));wall.position.y=.36;g.add(wall);
+     const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.52,.1,.26),new THREE.MeshLambertMaterial({color:'#f4b942'}));stripe.position.y=.62;g.add(stripe);
+    }else if(obj.type==='briefcase'||obj.type==='medkit'){
+     const c=new THREE.Mesh(new THREE.BoxGeometry(.42,.3,.14),new THREE.MeshLambertMaterial({color:obj.type==='medkit'?'#f2f6fa':(obj.color||'#394452')}));c.position.y=.15;g.add(c);
+    }else if(obj.type==='shield'){
+     const sh=new THREE.Mesh(new THREE.BoxGeometry(.52,.98,.08),new THREE.MeshLambertMaterial({color:obj.color||'#2a3644'}));sh.position.y=.49;g.add(sh);
+    }else if(obj.type==='suitcase'){
+     const su=new THREE.Mesh(new THREE.BoxGeometry(.52,.38,.2),new THREE.MeshLambertMaterial({color:obj.color||'#8c5a3c'}));su.position.y=.19;g.add(su);
+    }else if(obj.type==='vase'){
+     const va=new THREE.Mesh(new THREE.CylinderGeometry(.1,.13,.34,12),new THREE.MeshLambertMaterial({color:obj.color||'#d8e4ec'}));va.position.y=.17;g.add(va);
+     const fl=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),new THREE.MeshLambertMaterial({color:'#d92644'}));fl.position.y=.4;g.add(fl);
+    }else if(obj.type==='bench'){
+     const seat=new THREE.Mesh(new THREE.BoxGeometry(1.5,.07,.44),new THREE.MeshLambertMaterial({color:obj.color||'#8a5a3a'}));seat.position.y=.45;g.add(seat);
+     const back=new THREE.Mesh(new THREE.BoxGeometry(1.5,.38,.06),new THREE.MeshLambertMaterial({color:obj.color||'#8a5a3a'}));back.position.set(0,.7,-.19);g.add(back);
+     for(const sx of [-.64,.64]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.07,.45,.4),new THREE.MeshLambertMaterial({color:'#2a3038'}));leg.position.set(sx,.225,0);g.add(leg);}
+    }else if(obj.type==='bottle'||obj.type==='cup'||obj.type==='wine'){
      const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,.24,10),mat);cyl.position.y=.12;g.add(cyl);
-    }else if(obj.type==='phone'||obj.type==='money'||obj.type==='paper'){
+    }else if(obj.type==='phone'||obj.type==='money'||obj.type==='paper'||obj.type==='map'){
      const flat=new THREE.Mesh(new THREE.BoxGeometry(.22,.025,.14),mat);flat.position.y=.015;g.add(flat);
     }else{
      const m=new THREE.Mesh(new THREE.BoxGeometry(.26,.22,.22),mat);m.position.y=.11;g.add(m);

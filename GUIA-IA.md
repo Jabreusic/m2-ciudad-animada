@@ -36,15 +36,15 @@ Usa de 1 a 8 objetos en `characters`. Cada posición hereda los valores de su mo
 
 **facialHair** · `none` (Sin barba), `stubble` (Barba de días), `mustache` (Bigote), `goatee` (Candado / Chiva), `beard` (Barba completa).
 
-**outfit** · `hoodie` (Sudadera), `jacket` (Chaqueta), `tee` (Camiseta), `shirt` (Camisa), `suit` (Traje / Saco), `dress` (Vestido), `tank` (Sin mangas), `sweater` (Suéter), `polo` (Polo), `crop` (Top corto), `coat` (Abrigo / Gabardina), `vest` (Chaleco), `jersey` (Deportiva), `uniform` (Uniforme / Policía), `doctor` (Bata médica).
+**outfit** · `hoodie`, `jacket`, `tee`, `shirt`, `suit`, `dress`, `tank`, `sweater`, `polo`, `crop`, `coat`, `vest`, `jersey`, `uniform`, `doctor`, `overalls` (overol infantil), `pajamas` (pijama), `superhero` (superhéroe), `school` (escolar), `cloak` (túnica oscura), `tattered` (ropa rasgada), `gothic` (gótico/vampiro), `tactical` (chaleco táctico/SWAT), `armor` (armadura sci-fi), `gi` (kimono artes marciales), `leather` (chaqueta de cuero), `gown` (vestido de gala/novia), `tuxedo` (esmoquin), `trench` (gabardina), `cardigan` (cárdigan).
 
 **bottom** · `pants` (Pantalón), `shorts` (Shorts), `skirt` (Falda), `longSkirt` (Falda larga), `joggers` (Deportivo / Joggers).
 
 **shoes** · `sneakers` (Tenis), `boots` (Botas), `formal` (Zapatos formales), `heels` (Tacones), `sandals` (Sandalias).
 
-**headwear** · `none` (Ninguno), `cap` (Gorra), `beanie` (Gorro tejido), `hat` (Sombrero / Fedora), `bandana` (Pañuelo), `headband` (Diadema), `hijab` (Hiyab), `crown` (Corona), `helmet` (Casco).
+**headwear** · `none`, `cap`, `propeller` (hélice), `beanie`, `hat`, `bandana`, `headband`, `bow` (lazo), `ears` (orejitas), `hijab`, `crown`, `helmet`, `hood` (capucha oscura), `mask` (máscara de terror), `horns` (cuernos), `tacticalHelmet` (casco táctico), `balaclava` (pasamontañas), `headset` (comunicador), `beret` (boina), `veil` (velo), `tiara` (tiara).
 
-**eyewear** · `none` (Sin lentes), `glasses` (Lentes clásicos), `sunglasses` (Gafas de sol), `round` (Lentes redondos).
+**eyewear** · `none`, `glasses`, `sunglasses`, `round`, `visor` (visor cyberpunk), `goggles` (gafas tácticas).
 
 **accessory** · `none` (Ninguno), `chain` (Cadena / Collar), `scarf` (Bufanda), `tie` (Corbata), `bowtie` (Corbatín), `backpack` (Mochila), `watch` (Reloj).
 
@@ -77,11 +77,11 @@ Los campos siguientes son listas opcionales. Si incluyes una lista, coloca una e
 
 **angles** · `auto` (Automático), `front` (De frente), `left` (Tres cuartos ←), `right` (Tres cuartos →), `profileLeft` (Perfil ←), `profileRight` (Perfil →), `backLeft` (Espalda ¾ ←), `backRight` (Espalda ¾ →), `back` (De espaldas).
 
-**expressions** · `auto` (Automática), `neutral` (Neutral), `happy` (Feliz), `angry` (Enojado), `sad` (Triste), `cry` (Llorando), `shock` (Sorpresa), `suspicious` (Sospecha), `shy` (Avergonzado), `wink` (Guiño).
+**expressions** · `auto`, `neutral`, `happy`, `angry`, `sad`, `cry`, `shock`, `fear`, `anxious`, `confused`, `tired`, `nervous`, `sarcastic`, `suspicious`, `shy`, `wink`, `terrified`, `possessed`, `creepy`, `determined`, `smirk`, `battleCry`, `heartbroken` (corazón roto), `inLove` (enamorado/a), `betrayed` (traicionado), `melancholy` (melancolía).
 
-**props** · `none` (Ninguno), `phone` (Celular), `cup` (Taza / Café), `bag` (Bolsa), `torch` (Linterna), `paper` (Carta / Papel), `umbrella` (Paraguas), `mic` (Micrófono).
+**props** · `none`, `phone`, `cup`, `bag`, `torch`, `paper`, `umbrella`, `mic`, `money`, `keys`, `box`, `bottle`, `gun`, `ball`, `teddy`, `balloon`, `kite`, `gift`, `wand`, `book`, `crayon`, `magnifying`, `map`, `guitar`, `icecream`, `lollipop`, `apple`, `cake`, `flower`, `lantern`, `candle`, `knife`, `axe`, `skull`, `cross`, `grimoire`, `radio`, `rifle`, `katana`, `shield`, `grenade`, `bat`, `briefcase`, `detonator`, `medkit`, `rose` (rosa), `ring` (anillo), `letter` (carta sellada), `photo` (foto), `tissue` (pañuelo), `wine` (copa de vino), `suitcase` (maleta), `bouquet` (ramo).
 
-**emotes** · `none` (Sin ícono), `question` (Pregunta (?)), `excl` (Exclamación (!)), `wtf` (Sorpresa (?!)), `sweat` (Gota de sudor), `anger` (Vena de enojo), `heart` (Corazones), `stars` (Estrellas).
+**emotes** · `none`, `question`, `excl`, `wtf`, `sweat`, `anger`, `heart`, `stars`, `sparkle`, `music`, `idea`, `sleep`, `rainbow`, `ghost`, `skull`, `scream`, `target`, `boom`, `fire`, `brokenHeart` (corazón roto), `teardrop` (lágrima), `gasp` (revelación dramática).
 
 Para colocar actores usa `blocking`, una lista de objetos. `{"visible":false}` oculta al actor en ese plano. `{"manual":true,"x":-2,"z":0,"endX":1,"endZ":0.5}` lo desplaza linealmente. X va de -5 a 5 y Z de -1.22 a 2.96. Usa angles auto para orientar la marcha. Con manual activo, iguala inicio y fin para dejar al actor quieto. Repite el destino como inicio del plano siguiente para conservar la posición. Comprueba que los recorridos no atraviesen muebles.
 
@@ -215,7 +215,8 @@ El motor mantiene compatibilidad total con guiones v1 y añade capacidades narra
   - Escenarios 100 % personalizados mediante `worlds: [{ id, name, archetype, inside, floorColor, wallColor, accentColor, skyColor, props: [{ shape, x, y, z, w, h, d, color, rotY }] }]`, referenciables por su `id` en `captions[].world`.
 - **Nuevos climas (`weather`)**: `storm` (tormenta eléctrica con relámpagos), `snow` (nieve), `wind` (viento).
 - **Efectos visuales parametrizables (`captions[].fx`)**: Lista de `{ type, x, y, scale, intensity, color, direction, rate, start, end }`.
-  - Tipos disponibles: `fire`, `smoke`, `sparks`, `muzzleFlash`, `tracers`, `shellCasings`, `debris`, `dust`, `impactLines`, `speedLines`, `explosion`, `energy`, `portal`, `shockwave`, `glitch`, `magic`.
+  - Tipos disponibles: `fire`, `smoke`, `sparks`, `muzzleFlash`, `tracers`, `shellCasings`, `debris`, `dust`, `impactLines`, `speedLines`, `explosion`, `energy`, `portal`, `shockwave`, `glitch`, `magic`, `confetti`, `bubbles`, `sparkles`, `hearts`, `stars`, `rainbow`, `notes`, `petals`, `darkFog`, `flicker`, `vignettePulse`, `lightning`, `staticNoise`, `bloodDrip`, `shadowHands`, `bats`, `slash`, `laser`, `embers`, `lensFlare`, `sniperScope`, `bulletTime`, `smokeBomb`, `rosePetals`, `bokeh`, `sunbeams`, `rainDrops`, `flashbackGlow`, `spotlight`.
+- **Filtros y transiciones por género**: infantiles (`pastel`, `dreamy`, `starWipe`, `circlePop`), terror (`vhs`, `horror`, `nightVision`, `bloodWipe`, `staticCut`), acción (`tealOrange`, `thermal`, `slashCut`, `shatter`) y drama (`melancholy`, `goldenHour`, `dissolve`, `curtain`).
 - **Blur real y efectos de velocidad**: `blur` (`0`–`1`) con `blurMode`: `none`, `soft`, `radial` (velocidad/impacto), `motion` (motion blur direccional), `depth` (enfoque selectivo en bordes).
 - **Transiciones cinematográficas (`transition` + `transitionDur`)**: `cut`, `fade`, `flash` (destello blanco), `whipLeft`, `whipRight` (barrido rápido con blur), `wipeLeft`, `wipeRight`, `iris`, `glitchCut`.
 - **Tomas aéreas de dron sobre cualquier escenario 3D (`camera`)**: `aerialOrbit`, `aerialSweep`, `aerialTop`.

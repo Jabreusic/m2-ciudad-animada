@@ -65,7 +65,17 @@ export const expressions={
  sarcastic:'Sarcasmo',
  suspicious:'Sospecha',
  shy:'Avergonzado',
- wink:'Guiño'
+ wink:'Guiño',
+ terrified:'Aterrorizado',
+ possessed:'Poseído (ojos brillantes)',
+ creepy:'Sonrisa siniestra',
+ determined:'Determinado / Combate',
+ smirk:'Sonrisa confiada',
+ battleCry:'Grito de batalla',
+ heartbroken:'Corazón roto',
+ inLove:'Enamorado/a',
+ betrayed:'Traicionado / Herido',
+ melancholy:'Melancolía / Nostalgia'
 };
 export const props={
  none:'Ninguno',
@@ -80,7 +90,47 @@ export const props={
  keys:'Llaves',
  box:'Caja',
  bottle:'Botella / Vaso',
- gun:'Pistola / Arma'
+ gun:'Pistola / Arma',
+ ball:'Pelota',
+ teddy:'Osito de peluche',
+ balloon:'Globo',
+ kite:'Cometa / Chichigua',
+ gift:'Regalo',
+ wand:'Varita mágica',
+ book:'Libro / Cuento',
+ crayon:'Crayón / Pincel',
+ magnifying:'Lupa de explorador',
+ map:'Mapa del tesoro',
+ guitar:'Guitarra / Ukelele',
+ icecream:'Helado / Barquilla',
+ lollipop:'Paleta / Chupeta',
+ apple:'Manzana',
+ cake:'Pastel / Cupcake',
+ flower:'Flor',
+ lantern:'Farol antiguo',
+ candle:'Vela encendida',
+ knife:'Cuchillo',
+ axe:'Hacha',
+ skull:'Calavera',
+ cross:'Crucifijo / Amuleto',
+ grimoire:'Grimorio maldito',
+ radio:'Walkie-talkie / Radio',
+ rifle:'Rifle táctico',
+ katana:'Katana / Espada',
+ shield:'Escudo táctico',
+ grenade:'Granada',
+ bat:'Bate / Bastón táctico',
+ briefcase:'Maletín metálico',
+ detonator:'Detonador',
+ medkit:'Botiquín táctico',
+ rose:'Rosa roja',
+ ring:'Anillo de compromiso',
+ letter:'Carta sellada / Amor',
+ photo:'Foto / Recuerdo',
+ tissue:'Pañuelo (lágrimas)',
+ wine:'Copa de vino / Brindis',
+ suitcase:'Maleta de despedida',
+ bouquet:'Ramo de flores'
 };
 export const emotes={
  none:'Sin ícono',
@@ -90,7 +140,21 @@ export const emotes={
  sweat:'Gota de sudor',
  anger:'Vena de enojo',
  heart:'Corazones',
- stars:'Estrellas'
+ stars:'Estrellas',
+ sparkle:'Brillos mágicos',
+ music:'Notas musicales (♪♫)',
+ idea:'Idea (bombillo)',
+ sleep:'Sueño (Zzz)',
+ rainbow:'Arcoíris',
+ ghost:'Fantasma',
+ skull:'Calavera / Peligro',
+ scream:'Ondas de grito',
+ target:'Mira / Objetivo',
+ boom:'Explosión cómic',
+ fire:'Fuego / Determinación',
+ brokenHeart:'Corazón roto',
+ teardrop:'Lágrima dramática',
+ gasp:'Revelación / Impacto dramático'
 };
 export const angles={
  auto:'Automático',
@@ -193,7 +257,22 @@ export const outfits={
  vest:'Chaleco',
  jersey:'Deportiva / Jersey',
  uniform:'Uniforme / Policía',
- doctor:'Bata médica'
+ doctor:'Bata médica',
+ overalls:'Overol / Peto infantil',
+ pajamas:'Pijama de estrellas',
+ superhero:'Superhéroe (con capa)',
+ school:'Uniforme escolar',
+ cloak:'Túnica / Capa oscura',
+ tattered:'Ropa rasgada (sobreviviente)',
+ gothic:'Traje gótico / Vampiro',
+ tactical:'Chaleco táctico / SWAT',
+ armor:'Armadura futurista / Sci-Fi',
+ gi:'Kimono / Artes marciales',
+ leather:'Chaqueta de cuero',
+ gown:'Vestido de gala / Novia',
+ tuxedo:'Esmoquin / Gala',
+ trench:'Gabardina romántica',
+ cardigan:'Cárdigan / Suéter abierto'
 };
 export const bottoms={
  pants:'Pantalón',
@@ -212,19 +291,33 @@ export const shoeTypes={
 export const headwears={
  none:'Ninguno',
  cap:'Gorra',
+ propeller:'Gorra con hélice',
  beanie:'Gorro tejido',
  hat:'Sombrero / Fedora',
  bandana:'Pañuelo / Bandana',
  headband:'Diadema / Cinta',
+ bow:'Lazo grande',
+ ears:'Orejas de osito / gato',
  hijab:'Hiyab / Pañoleta',
  crown:'Corona',
- helmet:'Casco'
+ helmet:'Casco',
+ hood:'Capucha oscura',
+ mask:'Máscara de terror',
+ horns:'Cuernos demoníacos',
+ tacticalHelmet:'Casco táctico',
+ balaclava:'Pasamontañas táctico',
+ headset:'Comunicador táctico',
+ beret:'Boina artística',
+ veil:'Velo (novia / duelo)',
+ tiara:'Tiara elegante'
 };
 export const eyewears={
  none:'Sin lentes',
  glasses:'Lentes clásicos',
  sunglasses:'Gafas de sol',
- round:'Lentes redondos'
+ round:'Lentes redondos',
+ visor:'Visor futurista / Cyberpunk',
+ goggles:'Gafas tácticas / Aviador'
 };
 export const accessories={
  none:'Ninguno',

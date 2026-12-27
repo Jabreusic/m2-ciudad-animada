@@ -57,7 +57,7 @@ export const crowdModes={
  protest:'Protesta / Agitación',
  scatter:'Dispersarse (vaciar calle)'
 };
-export const filters={none:'Normal',cinema:'Cine (letterbox)',warm:'Cálido / Nostalgia',cold:'Frío / Tensión',noir:'Blanco y negro',sepia:'Flashback (sepia)',speed:'Líneas de acción',security:'Cámara de seguridad (CCTV)'};
+export const filters={none:'Normal',pastel:'Pastel / Serie infantil',dreamy:'Ensueño / Cuento',melancholy:'Melancolía (Drama)',goldenHour:'Hora dorada (Romance)',tealOrange:'Blockbuster (Teal & Orange)',thermal:'Cámara térmica (Acción)',vhs:'VHS / Found Footage',horror:'Terror / Pesadilla',nightVision:'Visión nocturna',cinema:'Cine (letterbox)',warm:'Cálido / Nostalgia',cold:'Frío / Tensión',noir:'Blanco y negro',sepia:'Flashback (sepia)',speed:'Líneas de acción',security:'Cámara de seguridad (CCTV)'};
 export const textStyles={subtitle:'Subtítulo cine',bubble:'Globo de cómic',card:'Cartel / Intertítulo'};
 export const sfxList={
  none:'Sin sonido',
@@ -114,6 +114,14 @@ export const transitions={
  wipeLeft:'Cortinilla ←',
  wipeRight:'Cortinilla →',
  iris:'Cierre circular (iris)',
+ starWipe:'Cortinilla de estrella (infantil)',
+ circlePop:'Pop circular (cartoon)',
+ bloodWipe:'Cortinilla oscura / sangre (terror)',
+ staticCut:'Corte de estática VHS',
+ slashCut:'Corte de espada (acción)',
+ shatter:'Impacto flash (acción)',
+ dissolve:'Fundido suave (drama)',
+ curtain:'Telón teatral (drama)',
  glitchCut:'Corte glitch'
 };
 export const blurModes={
