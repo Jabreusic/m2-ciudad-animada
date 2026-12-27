@@ -9,7 +9,7 @@ import * as THREE from '../vendor/three.module.js';
 import {createCity} from './city.js';
 import {createBarrio3D,BARRIO_SCALE} from './barrio-3d.js';
 import {zones,nearestZone} from './zones.js';
-import {character} from './characters.js';
+import {character,SPRITE_W,SPRITE_H} from './characters.js';
 import {normalize} from './project.js';
 
 const smooth=x=>x*x*(3-2*x);
@@ -428,7 +428,7 @@ export class CityEngine {
    if(!v)return;
    const p=this.actors[k],{pose,scale,z,relYaw,pitch}=v;
    const liftScale=1-Math.min(.36,pose.jump*.55);
-   p.sprite.scale.set(1.74*scale,2.79*scale,1);
+   p.sprite.scale.set(SPRITE_W*scale,SPRITE_H*scale,1);
    p.sprite.position.set(pose.x,.15+pose.jump,z);
    p.shadow.position.set(pose.x,.14,z);p.shadow.scale.set(scale*liftScale,.55*scale*liftScale,1);
    const mouth=cue&&cue.speaker===k&&this.mouthSampler?this.mouthSampler(cue,pose.elapsed,c.characters[k]?.voice,t):null;

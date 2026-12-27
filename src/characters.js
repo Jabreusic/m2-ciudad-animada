@@ -1109,7 +1109,7 @@ export function model(c,spec,index){
   const footSpread=(isBack?32:lerp(32,5,yawFull*yawFull))*Math.max(.9,torsoScaleX);
   const hip=[160+hipShiftX+side*hipSpread,312+bob];
   const rawFoot=[
-   clamp(160+side*footSpread+stride,20,300),
+   clamp(160+side*footSpread+stride,-60,380),
    clamp(487-lift-tuck*34,210,496)
   ];
   const kneeForward=(isProfile||yaw>.25?1:side)*(kneeBend+tuck*24+lift*.45);
@@ -1858,10 +1858,10 @@ export function model(c,spec,index){
   c.save();
   if(mirror){c.translate(320,0);c.scale(-1,1);}
   if(Math.abs(bodyRot)>.001){
-   // Keep lying/falling characters centered inside the 320x512 canvas with zero head clipping
+   // Keep lying/falling characters centered inside the padded canvas with zero clipping
    const isLying=Math.abs(bodyRot)>1.1;
    if(isLying){
-    c.translate(172,415);c.scale(.76,.76);c.rotate(bodyRot);c.translate(-160,-305);
+    c.translate(160,442);c.scale(.92,.92);c.rotate(bodyRot);c.translate(-160,-305);
    }else{
     c.translate(160-bodyRot*75,370);c.rotate(bodyRot);c.translate(-160,-370);
    }
@@ -2112,13 +2112,26 @@ export function model(c,spec,index){
  };
 }
 
+// Generous transparent margin around the 320x512 rig so limbs, weapons,
+// knockback, hitReact, kicks, auras, smears, hats and emotes never clip.
+const RIG_W=320, RIG_H=512;
+const PAD_X=160, PAD_TOP=112, PAD_BOTTOM=64;
+const CANVAS_W=RIG_W+PAD_X*2;
+const CANVAS_H=RIG_H+PAD_TOP+PAD_BOTTOM;
+const BASE_SPRITE_W=1.74, BASE_SPRITE_H=2.79;
+export const SPRITE_W=BASE_SPRITE_W*(CANVAS_W/RIG_W);
+export const SPRITE_H=BASE_SPRITE_H*(CANVAS_H/RIG_H);
+export const SPRITE_CENTER_Y=PAD_BOTTOM/CANVAS_H;
+
 export function character(spec,index){
- const cv=document.createElement('canvas');cv.width=640;cv.height=1024;const c=cv.getContext('2d');c.scale(2,2);
+ const DPR=1.5;
+ const cv=document.createElement('canvas');cv.width=CANVAS_W*DPR;cv.height=CANVAS_H*DPR;
+ const c=cv.getContext('2d');
  let baseSpec=spec, outfitKey='';
  let draw=model(c,spec,index);
  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.minFilter=map.magFilter=THREE.LinearFilter;map.generateMipmaps=false;
  const material=new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,alphaTest:.025});
- const sprite=new THREE.Sprite(material);sprite.scale.set(1.74,2.79,1);sprite.center.set(.5,0);
+ const sprite=new THREE.Sprite(material);sprite.scale.set(SPRITE_W,SPRITE_H,1);sprite.center.set(.5,SPRITE_CENTER_Y);
  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.64,24),new THREE.MeshBasicMaterial({color:'#15232c',transparent:true,opacity:.27,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.scale.set(1,.55,1);shadow.position.y=.155;
  let custom=null;
  const update=(t,phase,power,flash,pose)=>{
@@ -2130,8 +2143,9 @@ export function character(spec,index){
     draw=model(c,o.changed?{...baseSpec,...o}:baseSpec,index);
    }
   }
-  c.clearRect(0,0,320,512);
-  if(custom)c.drawImage(custom,0,0,320,512);
+  c.setTransform(DPR,0,0,DPR,PAD_X*DPR,PAD_TOP*DPR);
+  c.clearRect(-PAD_X,-PAD_TOP,CANVAS_W,CANVAS_H);
+  if(custom)c.drawImage(custom,0,0,RIG_W,RIG_H);
   else draw(t,phase,flash,pose);
   const illuminated=flash||pose?.lit;
   material.color.set('#ffffff').multiplyScalar(custom?1:.55+.45*Math.max(power,illuminated?.86:0));
