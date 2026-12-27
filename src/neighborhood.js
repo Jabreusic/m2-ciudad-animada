@@ -43,6 +43,23 @@ export function neighborhood(seed){
  const mask=g.getImageData(0,0,W,H).data;
  g.fillStyle='#948375';g.fillRect(-X,-Y,W,H);
  roads(5,'#685f58');roads(4,'#decbb3');roads(.7,'#a49c97');roads(-1,'#b6afa9');
+ // Dashed lane centerlines on primary streets + crosswalks at main intersections
+ g.save();g.setLineDash([7,9]);g.strokeStyle='#f3e3c288';g.lineWidth=1.4;
+ for(const [w,d] of streets.slice(0,10))if(w>=10)g.stroke(new Path2D(d));
+ g.restore();
+ for(const [cx,cy] of [[365,200],[365,336],[365,411],[362,575],[664,209],[637,555],[771,226],[280,469],[54,468]]){
+  g.fillStyle='#efe6d2cc';
+  for(let k=-2;k<=2;k++)g.fillRect(cx-9,cy+k*3.2-1,18,1.7);
+ }
+ // Green park & basketball court at Parque y Cancha (518, 474)
+ g.fillStyle='#5c8d58';g.beginPath();g.roundRect(472,430,96,92,14);g.fill();
+ g.strokeStyle='#decbb3';g.lineWidth=3.5;g.strokeRect(476,434,88,84);
+ g.fillStyle='#2e7b7a';g.fillRect(492,452,54,42);
+ g.strokeStyle='#fff7e0';g.lineWidth=1.8;g.strokeRect(492,452,54,42);
+ g.beginPath();g.moveTo(519,452);g.lineTo(519,494);g.stroke();
+ g.beginPath();g.arc(519,473,8,0,Math.PI*2);g.stroke();
+ // Church courtyard plaza
+ g.fillStyle='#d8cab3';g.beginPath();g.roundRect(478,148,54,48,6);g.fill();
  for(let i=0;i<65000;i++){
   g.fillStyle=i%2?'#47312814':'#ffe5cd20';
   g.fillRect(rand()*W-X,rand()*H-Y,rand()*4,1);
@@ -68,8 +85,10 @@ export function neighborhood(seed){
     pick(['#2c6856','#356954','#467953','#305b4d','#5c8656']),a]);
   }
  }
- for(const [x,z,r] of [[504,470,32],[538,440,23],[509,505,20],[182,185,22],[213,310,19],[528,79,22],[700,68,25],[691,333,18],[118,232,12],[164,50,15],[28,205,16],[603,402,12],[375,100,9]]){
-  if(free(x,z)){reserve(x,z,r*1.12,r*1.12,0);tree(x,z,r)}
+ // Reserve the park court area so houses don't spawn over the court.
+ reserve(518,474,98,94,0);
+ for(const [x,z,r] of [[484,444,14],[552,444,14],[484,506,15],[552,506,15],[182,185,22],[213,310,19],[528,79,22],[700,68,25],[691,333,18],[118,232,12],[164,50,15],[28,205,16],[603,402,12],[375,100,9]]){
+  if(free(x,z)||x>470&&x<566&&z>428&&z<522){tree(x,z,r)}
  }
  const roofs=['#d0c7b9','#e8dfd1','#aaa8a4','#b0b3b4','#b6755e','#924d40','#d7cdc1','#967c74','#b1a499','#a3a6b1','#e6dace'];
  const walls=['#d49168','#8fa49d','#bf9969','#73929a','#e7c388','#dbb6a3'];
@@ -91,6 +110,12 @@ export function neighborhood(seed){
   if(rand()<.28)tanks.push([x-w*.18,h+2.4,z,1.65,3,1.65,'#343e47',0]);
  }
  for(const [x,z,label,color] of landmarks){
+  if(label.startsWith('Parque')||label.startsWith('Callejón'))continue;
+  if(label.startsWith('Parada')){
+   reserve(x,z,14,22,0);
+   box(x,4,z,8,7,18,color,0);box(x,8,z,10,1,20,'#eef4f8',0);
+   continue;
+  }
   const w=label.startsWith('Iglesia')?37:21;
   const cx=x===77?85:x===656?662:x;
   const cz=x===302?94:z;
@@ -129,13 +154,13 @@ export function neighborhood(seed){
   const car=new T.Mesh(new T.BoxGeometry(3.6,2.9,8),new T.MeshLambertMaterial({color:pick(['#b53c36','#245571','#ffe7bb'])}));
   scene.add(car);cars.push({car,x,z,rate});
  }
- function render(renderer,ctx,t,flight,progress,labels,place){
+ function render(renderer,ctx,t,flight,progress,labels,place,targetPoint=null){
   const {width:w,height:h}=ctx.canvas,ratio=w/h;
   const f=flight?progress:0;
   const span=Math.max(620,Math.min(1440,835/ratio))*(1-.66*f);
   camera.left=-span*ratio/2;camera.right=-camera.left;camera.top=span/2;camera.bottom=-span/2;
   camera.updateProjectionMatrix();
-  const [tx,tz]=landmarks[place];
+  const [tx,tz]=targetPoint??landmarks[place]??landmarks[0];
   const cx=403+(tx-403)*f,cz=296+(tz-296)*f;
   camera.position.set(cx-145*f,1000,cz+15+550*f);camera.lookAt(cx,0,cz);
   for(const {car,x,z,rate} of cars)car.position.set(x+(rate>0?-2.5:2.5),1.6,z+Math.sin(t*rate/55)*48);
@@ -156,12 +181,18 @@ export function neighborhood(seed){
   for(const [x,z,label,color] of landmarks){
    const [px,py]=screen(x,z);
    if(px<0||py<0||px>w||py>h)continue;
-   ctx.font='700 '+16*s+'px Montserrat,Arial';
-   const width=ctx.measureText(label).width+24*s;
+   const short=label.split(' · ')[0];
+   ctx.font='700 '+14*s+'px Montserrat,Arial';
+   const width=ctx.measureText(short).width+20*s;
    const left=Math.max(5,Math.min(w-width-5,px-width/2));
-   ctx.fillStyle='#112536ee';ctx.beginPath();ctx.roundRect(left,py-47*s,width,30*s,8*s);ctx.fill();
-   ctx.fillStyle='white';ctx.fillText(label,left+width/2,py-32*s);
-   ctx.fillStyle=color;ctx.strokeStyle='white';ctx.lineWidth=3*s;ctx.beginPath();ctx.arc(px,py,7*s,0,7);ctx.fill();ctx.stroke();
+   ctx.fillStyle='#112536ee';ctx.beginPath();ctx.roundRect(left,py-40*s,width,26*s,7*s);ctx.fill();
+   ctx.fillStyle='white';ctx.fillText(short,left+width/2,py-27*s);
+   ctx.fillStyle=color;ctx.strokeStyle='white';ctx.lineWidth=2.6*s;ctx.beginPath();ctx.arc(px,py,6.5*s,0,7);ctx.fill();ctx.stroke();
+  }
+  if(targetPoint){
+   const [px,py]=screen(targetPoint[0],targetPoint[1]);
+   ctx.fillStyle='#ffd166';ctx.strokeStyle='#15232c';ctx.lineWidth=3*s;
+   ctx.beginPath();ctx.arc(px,py,9*s,0,7);ctx.fill();ctx.stroke();
   }
   ctx.restore();
  }

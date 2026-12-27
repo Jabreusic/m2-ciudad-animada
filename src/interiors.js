@@ -3,12 +3,24 @@ import {enclose,floorColors} from './enclosure.js';
 
 const cream='#ffedc5',oak='#ac6139',walnut='#663b32',metal='#263545',brass='#ecac49';
 const themes=[
- ['#237b73','#f8d896','COLMADO LAIA'],['#335e83','#ffebca','FUENTE DE LIBERACIÓN'],
- ['#225b86','#d6d2bd','FERRETERÍA FERNÁNDEZ CUEVAS'],['#a74338','#f4c16e','ALTURA Y CLASE'],
- ['#a43829','#f6cb8e','KANAJO'],['#398881','#f1bb93',''],['#427d97','#f6e5ba','']
+ ['#237b73','#f8d896','COLMADO LAIA'],
+ ['#335e83','#ffebca','FUENTE DE LIBERACIÓN'],
+ ['#225b86','#d6d2bd','FERRETERÍA FERNÁNDEZ CUEVAS'],
+ ['#a74338','#f4c16e','ALTURA Y CLASE'],
+ ['#a43829','#f6cb8e','KANAJO'],
+ ['#398881','#f1bb93',''],
+ ['#427d97','#f6e5ba',''],
+ ['#3a7a52','#e7f0dc','PARQUE LAIA'],
+ ['#245484','#e9edf2','BARBERÍA EL CORTE'],
+ ['#a64572','#fae4ec','SALÓN BELLA'],
+ ['#8f5a34','#f5e1c3','CAFÉ LA ESQUINA'],
+ ['#375b78','#dde6ee','OFICINA'],
+ ['#523c5e','#cfc6d6','ESTUDIO'],
+ ['#4d6e82','#f4e6d4','']
 ];
 export function interior(place,space){
- const id=space==='kitchen'?6:place,[accent,wall,title]=themes[id];
+ const id=space==='kitchen'?6:space==='bedroom'?13:place>=6?place+1:place;
+ const [accent,wall,title]=themes[id]??themes[0];
  const root=new T.Group(),group=new T.Group(),boxes=[],rounds=[],plants=[],rotors=[];
  function box(color,x,y,z,w,h,d,angle=0){boxes.push([color,x,y,z,w,h,d,angle])}
  function round(color,x,y,z,r,h){rounds.push([color,x,y,z,r,h,r,0])}
@@ -103,7 +115,7 @@ export function interior(place,space){
    }
   });
  }
- const floor=floorColors(id);
+ const floor=floorColors(id%7);
  box('#997c64',0,.04,.7,27,.15,23);
  for(let i=-13;i<=13;i++)for(let j=-10;j<=11;j++){
   const woodFloor=id===1||id===5;
@@ -129,7 +141,7 @@ export function interior(place,space){
  box(accent,0,.92,-4.19,16.5,1.65,.09);
  for(const y of [1.74,4.69])box(cream,0,y,-4.12,16.5,.11,.16);
  const cutaway=enclose(root,id,accent,wall,group,roof);
- if(id<5)banner(0,4.04,6.5,title);
+ if(id<5||(id>=7&&id<=12))banner(0,4.04,6.5,title);
  if(id===0){
   rack(-1.52,4.67);rack(2.14,2.43);fridge(4.57);counter(-.45,-2.25,6.88);
   windowAt(-5.5,2.55);pot(-4.7,-2.1);
@@ -190,7 +202,7 @@ export function interior(place,space){
   for(let k=0;k<5;k++)plants.push([k%2?'#fcad38':'#dc5736',.19*Math.cos(1.4*k),1,.19*Math.sin(1.4*k)-1.68,.12,.12,.12,0]);
   for(const a of [-1,1])for(let k=0;k<4;k++)
    box(k%2?'#ebd598':'#ffe1b4',a*(3.42+.119*k),2.36,-3.72,.125,3.18,.13);
- }else{
+ }else if(id===6){
   fridge(-4.17);windowAt(0,2.86,2.79,1.77);
   box(metal,0,1.63,-3.34,1.63,.05,.71);
   round('#b6bebd',0,1.91,-3.72,.053,.63);box('#b6bebd',0,2.2,-3.53,.1,.12,.41);
@@ -207,6 +219,49 @@ export function interior(place,space){
   }
   box(metal,2.72,1.65,-3.34,1.84,.08,1.04);round('#bfc6cc',2.72,1.94,-3.34,.37,.5);
   round(metal,2.72,2.21,-3.34,.39,.09);round(metal,2.72,2.3,-3.34,.086,.11);
+ }else if(id===7){
+  // Glorieta del Parque
+  for(const x of [-4.5,0,4.5])windowAt(x,2.55,2.6,2.45);
+  for(const x of [-2.8,2.8]){table(x,-2.35,2.2,1.2,.92);stool(x-1.2,-2.35);stool(x+1.2,-2.35);}
+  pot(-5.6,-2.2);pot(5.6,-2.2);
+ }else if(id===8||id===9){
+  // Barbería / Salón Bella
+  for(const x of [-3.6,0,3.6]){
+   box(walnut,x,2.45,-4.06,1.95,2.1,.12);
+   box('#8ebbc7',x,2.45,-3.98,1.72,1.86,.06);
+   box(oak,x,1.2,-3.65,2,.14,.8);
+   stool(x,-2.3,.74);box(accent,x,1.08,-2.65,.62,.62,.14);
+  }
+  pot(-5.8,-2.4);pot(5.8,-2.4);
+ }else if(id===10){
+  // Café La Esquina
+  counter(-2.4,-2.35,4.8);
+  rack(-2.4,4.2);
+  windowAt(3.4,2.55,3.2,2.3);
+  table(3.4,-2.3,2.2,1.3,1.05);stool(2.1,-2.3);stool(4.7,-2.3);
+  pot(5.7,-2.2);
+ }else if(id===11){
+  // Oficina
+  windowAt(-3.6,2.6,2.8,2.3);
+  rack(3.8,3.2);
+  table(0,-2.35,3.4,1.3,1.05);
+  box(metal,0,1.52,-2.55,1.05,.68,.08);box('#7bc4d8',0,1.52,-2.5,.92,.55,.03);
+  stool(0,-1.4,.68);pot(-5.6,-2.3);
+ }else if(id===12){
+  // Estudio / Sótano
+  art(0,2.55,3.4,1.9);
+  box('#2b2434',-3.6,1.35,-3.2,1.2,2.4,1.1);box('#2b2434',3.6,1.35,-3.2,1.2,2.4,1.1);
+  round(brass,-3.6,1.75,-2.62,.35,.06);round(brass,3.6,1.75,-2.62,.35,.06);
+  box(accent,0,.55,-2.7,4.2,.75,1.35);box(walnut,0,1.15,-3.25,4.2,1.1,.35);
+  pot(-5.5,-2.2);pot(5.5,-2.2);
+ }else{
+  // Habitación / Cuarto (Casa · C. M4)
+  windowAt(-3.8,2.65,2.4,2.1);art(2.6,2.8,2.3,1.5);
+  box(walnut,.6,.45,-2.7,3.4,.52,2.2);box(cream,.6,.78,-2.7,3.25,.28,2.05);
+  box(accent,.6,.84,-2.2,3.25,.2,1.15);
+  box('#fff8e6',-.45,.96,-3.45,.92,.22,.56);box('#fff8e6',1.65,.96,-3.45,.92,.22,.56);
+  box(oak,-1.75,.55,-3.2,.85,.85,.75);round(brass,-1.75,1.25,-3.2,.24,.45);
+  pot(4.6,-2.5);
  }
  const fixtureStart=rounds.length;
  for(const x of [-3,3]){

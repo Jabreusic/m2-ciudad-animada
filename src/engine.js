@@ -60,12 +60,13 @@ export class CityEngine {
   this.flashGlow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:'#fff5bf',transparent:true,opacity:.68,depthWrite:false}));this.scene.add(this.flashGlow);
  }
  activate(set){
-  const key=[set.setting,set.place,set.space].join('/');
+  const pt=set.customPoint?set.mapPoint.join(','):'';
+  const key=[set.setting,set.place,set.space,pt].join('/');
   if(this.city?.group.name===key)return;
   if(this.city)this.city.group.visible=false;
   if(!this.sets.has(key)){
    const config={...this.config,setting:set.setting,place:set.place};
-   if(set.setting==='laia')config.seed+=set.place*797;
+   if(set.setting==='laia')config.seed+=set.place*797+(set.customPoint?set.mapPoint[0]*31+set.mapPoint[1]*131:0);
    const built=set.inside?interior(set.place,set.space):createCity(config);
    built.group.name=key;this.sets.set(key,built);this.scene.add(built.group);
   }
@@ -107,7 +108,7 @@ export class CityEngine {
   if(intro||shot==='map'||shot==='fly'){
    this.mapView??=neighborhood(c.seed);
    const progress=intro?u/2.45:scene.cue?(t-scene.cue.start)/(scene.cue.end-scene.cue.start):0;
-   this.mapView.render(this.renderer,this.ctx,t,intro||shot==='fly',smooth(progress),c.labels,set.place);
+   this.mapView.render(this.renderer,this.ctx,t,intro||shot==='fly',smooth(progress),c.labels,set.place,set.customPoint?set.mapPoint:null);
    this.overlay(t,1,true);this.fade();
    return;
   }
@@ -291,7 +292,7 @@ export class CityEngine {
   if(!aerial){g.font='700 '+Math.round(23*s)+'px Montserrat,Arial';g.fillStyle='#ffdc86';g.fillText(this.sceneState.index<0?'M2':'M2  /  ESCENA '+String(this.sceneState.index+1).padStart(2,'0'),margin,top);
   const {set,cue:current}=this.sceneState;
   const period=({day:'DÍA',warm:'ATARDECER',night:'NOCHE',off:'SIN RED'})[current?.light]??(power<.2?'SIN RED':'ATARDECER');
-  const label=set.name.toUpperCase()+'  •  '+(set.inside?(set.space==='kitchen'?'COCINA':'INTERIOR')+'  •  ':'')+period;g.font='400 '+Math.round(20*s)+'px Montserrat,Arial';g.fillStyle='#f3e9d9';g.fillText(label,margin,top+34*s);
+  const label=set.name.toUpperCase()+'  •  '+(set.inside?(set.space==='kitchen'?'COCINA':set.space==='bedroom'?'HABITACIÓN':'INTERIOR')+'  •  ':'')+period;g.font='400 '+Math.round(20*s)+'px Montserrat,Arial';g.fillStyle='#f3e9d9';g.fillText(label,margin,top+34*s);
   }
   const fade=clamp((2.4-t)/.7,0,1);
   if(t<2.4&&this.config.title){g.globalAlpha=fade;if(aerial){g.shadowColor='#111';g.shadowBlur=7*s;}g.fillStyle='#fff2d0';g.font='700 '+Math.round(43*s)+'px Montserrat,Arial';g.fillText(this.config.title.toUpperCase().slice(0,28),margin,top+77*s, w-2*margin);g.globalAlpha=1;g.shadowBlur=0;}

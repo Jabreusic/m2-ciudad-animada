@@ -50,7 +50,7 @@ export function normalize(raw={}){
   d.crowd=Math.round(clamp(finite(raw.crowd,d.crowd),0,60));
   d.seed=Math.round(finite(raw.seed,d.seed));
   d.setting=['laia','barrio','downtown','costero'].includes(raw.setting)?raw.setting:'barrio';
-  d.place=Math.round(clamp(finite(raw.place,0),0,5));
+  d.place=Math.round(clamp(finite(raw.place,0),0,11));
   d.labels=raw.labels!==false;
   d.dubTts=raw.dubTts===true;
   for(const k of Object.keys(d.palette))d.palette[k]=color(raw.palette?.[k],d.palette[k]);

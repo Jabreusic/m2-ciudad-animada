@@ -1,4 +1,4 @@
-﻿import * as THREE from '../vendor/three.module.js';
+import * as THREE from '../vendor/three.module.js';
 
 const ivory='#fff0cc', navy='#203749', red='#dc4838', blue='#174f88';
 const colors=['#ee9078','#60c6ba','#e8af58','#9dafdf','#80bc88','#e58b99'];
@@ -151,8 +151,57 @@ export function createBarrio({group,config,cube,add,cyl,matte,random}){
    add(cyl,iron,tx,roof+1.57,-4.3,.73,.13,.73);
   }
  }
- const width=config.setting==='laia'&&[1,2,3].includes(config.place)?7.7:6.1;
- block(-1.4,width,0,config.setting==='laia'&&config.place===5?'casa':'colmado');
+ const place=config.setting==='laia'?config.place:-1;
+ const width=place===1||place===2||place===3?7.7:place===6||place===10||place===11?8.2:6.1;
+ if(place===6){
+  // Parque y Cancha exterior: green lawn, stone walkway, benches, trees & basketball hoop
+  cube(matte('#4a8756'),-1.4,.16,-6.2,width+1.4,.14,6.4);
+  cube(matte('#c8c1ae'),-1.4,.18,-3.1,width+1.4,.16,.7);
+  cube(matte('#2e7978'),-1.4,.21,-6.4,5.6,.06,4.2);
+  cube(white,-1.4,.25,-4.35,5.6,.03,.08);
+  // Basketball hoop
+  add(cyl,iron,-1.4,1.9,-8.1,.18,3.6,.18);
+  cube(white,-1.4,3.35,-7.92,1.5,.95,.09);
+  cube(matte('#dc5838'),-1.4,3.12,-7.65,.55,.08,.48);
+  // Park benches & lush trees
+  for(const bx of [-3.4,.6]){
+   cube(matte('#8a5233'),bx,.54,-2.5,1.65,.12,.48);
+   cube(matte('#8a5233'),bx,.86,-2.72,1.65,.46,.09);
+   for(const s of [-.65,.65])cube(iron,bx+s,.32,-2.5,.1,.52,.44);
+  }
+  for(const tx of [-5.1,2.3]){
+   add(cyl,matte('#764f3c'),tx,1.35,-4.4,.36,2.5,.36);
+   add(cyl,leaves,tx,3.1,-4.4,2.1,1.8,2.1);
+  }
+ }else if(place===10){
+  // Parada de Guaguas exterior: bus stop shelter on the sidewalk in front of the facade
+  block(-1.4,width,0,'casa');
+  cube(matte('#36688d'),-1.4,2.85,-2.35,4.6,.16,1.35);
+  cube(matte('#7db1c4'),-1.4,1.45,-2.95,4.3,2.55,.08);
+  for(const sx of [-3.55,.75])cube(iron,sx,1.5,-2.35,.13,2.65,.13);
+  cube(matte('#d89c4f'),-1.4,.58,-2.52,3.4,.12,.48);
+  // Route 22 stop pole & sign
+  add(cyl,iron,1.55,1.65,-2.05,.12,3.1,.12);
+  cube(matte('#245a88'),1.55,2.9,-2.05,.82,.65,.1);
+  cube(white,1.55,2.9,-1.98,.64,.16,.04);
+ }else if(place===11){
+  // Callejón Norte: moody brick alley walls, warm string lights & crates
+  cube(matte('#5a4350'),-1.4,2.8,-6.2,width,5.6,6);
+  cube(matte('#3e2f3d'),-1.4,.6,-3.14,width,1.2,.12);
+  // Mural stripe & painted graffiti accent
+  cube(matte('#d96846'),-2.4,2.1,-3.12,2.6,1.4,.08);
+  cube(matte('#45b3a8'),.2,2.4,-3.12,2.2,1.1,.08);
+  // Overhead string lights
+  for(let k=0;k<7;k++){
+   const lx=-4.8+k*1.12, ly=3.9-.35*Math.sin((k/6)*Math.PI);
+   cube(matte('#ffe28a'),lx,ly,-2.45,.16,.2,.16);
+  }
+  cube(matte('#485865'),-4.2,.58,-2.4,1.15,1.05,.92);
+  cube(matte('#a46c45'),1.6,.42,-2.45,.82,.72,.75);
+ }else{
+  const heroType=place===5?'casa':place===7?'barbería':place===8?'salón':place===9?'café':'colmado';
+  block(-1.4,width,0,heroType);
+ }
  for(const dir of [-1,1]){
   let edge=-1.4+dir*width/2;
   const types=dir<0?['casa','salón','casa','café','casa']:['casa','barbería','casa','café','casa'];

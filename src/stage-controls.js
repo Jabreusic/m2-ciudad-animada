@@ -9,28 +9,56 @@ export function stageControls(){
  const host=$('staging');
  host.innerHTML=`
   <div class="grid"><label>Zona<select id="zone"></select></label><label>Espacio<select id="space"></select></label></div>
-  <details id="atlas"><summary>Elegir en el mapa</summary><div id="mapPick">
-   <svg viewBox="0 0 806 591" aria-hidden="true">${streets.map(([w,d])=>'<path d="'+d+'" fill="none" stroke="#628182" stroke-width="'+w+'"/>').join('')}</svg>
+  <details id="atlas"><summary>Elegir en el mapa (clic en cualquier punto)</summary>
+  <p class="note" style="margin:4px 0">Toca un lugar o haz clic en cualquier calle del mapa para grabar justo ahí.</p>
+  <div id="mapPick">
+   <svg viewBox="0 0 806 591" aria-hidden="true">
+    <rect x="472" y="430" width="96" height="92" rx="14" fill="#325d49"/>
+    <rect x="492" y="452" width="54" height="42" fill="#236667" stroke="#d9f0e7" stroke-width="2"/>
+    ${streets.map(([w,d])=>'<path d="'+d+'" fill="none" stroke="#628182" stroke-width="'+w+'"/>').join('')}
+   </svg>
+   <span id="customPin" hidden title="Punto libre de grabación">🎬</span>
   </div></details>
   <div class="grid"><label>Luz<select id="light"></select></label><label>Fundido<select id="fade"><option value="0">Corte directo</option><option value=".25">0,25 s</option><option value=".5">0,5 s</option><option value="1">1 s</option></select></label></div>`;
  options('zone',{'-1':'Del proyecto',...Object.fromEntries(zones.map((z,i)=>[i,z.short]))});
  $('zone').prepend($('zone').lastElementChild);
  options('light',lights);
+ let mapPoint=null;
+ function renderMapPin(){
+  const pin=$('customPin');if(!pin)return;
+  if(mapPoint){
+   pin.hidden=false;
+   pin.style.left=Math.max(3,Math.min(97,mapPoint[0]/8.06))+'%';
+   pin.style.top=Math.max(4,Math.min(96,mapPoint[1]/5.91))+'%';
+  }else pin.hidden=true;
+ }
  function spaces(value){
   const n=+$('zone').value,place=n<0?+$('place').value:n;
   const data={outside:'Exterior',inside:zones[place]?.room??'Interior'};
-  if(place===5)data.kitchen='Cocina';
+  if(place===5){data.kitchen='Cocina';data.bedroom='Habitación';}
   options('space',data);$('space').value=data[value]?value:'outside';
-  [...$('mapPick').children].slice(1).forEach((b,i)=>b.classList.toggle('active',i===place));
+  [...$('mapPick').querySelectorAll('button')].forEach((b,i)=>b.classList.toggle('active',!mapPoint&&i===place));
+  renderMapPin();
  }
  $('place').addEventListener('change',()=>spaces($('space').value));
- $('zone').oninput=()=>spaces($('space').value);
- zones.forEach(({point:[x,y],short,name},i)=>{
+ $('zone').oninput=()=>{mapPoint=null;spaces($('space').value)};
+ zones.forEach(({point:[x,y],short,name,color},i)=>{
   const b=document.createElement('button');b.type='button';b.title=name;b.textContent=short;
-  b.style.left=Math.max(14,Math.min(84,x/8.06))+'%';b.style.top=y/5.91+'%';
-  b.onclick=()=>{$('zone').value=i;$('zone').dispatchEvent(new Event('input',{bubbles:true}))};
+  b.style.left=Math.max(10,Math.min(88,x/8.06))+'%';b.style.top=Math.max(9,Math.min(91,y/5.91))+'%';
+  b.style.borderColor=color;
+  b.onclick=e=>{e.stopPropagation();mapPoint=null;$('zone').value=i;$('zone').dispatchEvent(new Event('input',{bubbles:true}))};
   $('mapPick').append(b);
  });
+ $('mapPick').onclick=e=>{
+  if(e.target.tagName==='BUTTON')return;
+  const r=$('mapPick').getBoundingClientRect();
+  const x=Math.round(((e.clientX-r.left)/r.width)*806);
+  const y=Math.round(((e.clientY-r.top)/r.height)*591);
+  mapPoint=[Math.max(10,Math.min(796,x)),Math.max(10,Math.min(581,y))];
+  $('zone').value='-1';
+  spaces($('space').value);
+  host.dispatchEvent(new Event('input',{bubbles:true}));
+ };
  $('camera').parentElement.insertAdjacentHTML('afterend',`
  <div class="grid" id="presetMoves"><label>Movimiento<select id="move"></select></label>
  <label>Zoom <span id="zoomRead"></span><input type="range" id="zoom" min=".7" max="1.6" step=".05"></label></div>
@@ -151,6 +179,7 @@ export function stageControls(){
    $('crowdOn').checked=q.crowdOn!==false;$('trafficOn').checked=q.trafficOn!==false;
    if(![...$('fade').options].some(o=>+o.value===q.fade))$('fade').add(new Option(q.fade+' s',q.fade));
    $('fade').value=[...$('fade').options].find(o=>+o.value===q.fade).value;
+   mapPoint=Array.isArray(q.mapPoint)?[...q.mapPoint]:null;
    spaces(q.space);zoom();
    tracks=Array.from({length:n},(_,i)=>{
     const a=q.blocking?.[i], slot=defaultSlot(i,n);
@@ -163,7 +192,7 @@ export function stageControls(){
    const [near,far]=depth();
    for(const a of tracks)for(const key of ['z','endZ'])a[key]=Math.max(near,Math.min(far,a[key]));
    paint();
-   Object.assign(q,{zone:+$('zone').value,space:$('space').value,light:$('light').value,move:$('move').value,
+   Object.assign(q,{zone:+$('zone').value,space:$('space').value,mapPoint:mapPoint?[...mapPoint]:null,light:$('light').value,move:$('move').value,
     zoom:+$('zoom').value,camYaw:+$('camYaw').value,camPitch:+$('camPitch').value,camRoll:+$('camRoll').value,
     weather:$('weather').value,filter:$('filter').value,textStyle:$('textStyle').value,sfx:$('sfx').value,
     sceneShake:+$('sceneShake').value,crowdOn:$('crowdOn').checked,trafficOn:$('trafficOn').checked,
