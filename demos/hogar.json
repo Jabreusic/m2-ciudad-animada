@@ -1,0 +1,647 @@
+{
+  "title": "",
+  "duration": 45,
+  "demo": false,
+  "showHud": false,
+  "setting": "laia",
+  "traffic": false,
+  "crowd": 0,
+  "labels": false,
+  "characters": [
+    {
+      "name": "Luna"
+    }
+  ],
+  "objects": [
+    {
+      "id": "fridge_01",
+      "type": "fridge",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": false,
+      "y": 0.15,
+      "state": "hidden"
+    },
+    {
+      "id": "stove_01",
+      "type": "stove",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 0.15,
+      "state": "hidden"
+    },
+    {
+      "id": "washer_01",
+      "type": "washer",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 0.15,
+      "state": "hidden"
+    },
+    {
+      "id": "microwave_01",
+      "type": "microwave",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "fan_01",
+      "type": "fan",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 0.15,
+      "state": "hidden"
+    },
+    {
+      "id": "tv_01",
+      "type": "tv",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "waterDispenser_01",
+      "type": "waterDispenser",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 0.15,
+      "state": "hidden"
+    },
+    {
+      "id": "blender_01",
+      "type": "blender",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "riceCooker_01",
+      "type": "riceCooker",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "coffeeMaker_01",
+      "type": "coffeeMaker",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": true,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "pot_01",
+      "type": "pot",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": false,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "dishRack_01",
+      "type": "dishRack",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": false,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "fruitBowl_01",
+      "type": "fruitBowl",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": false,
+      "y": 1.28,
+      "state": "hidden"
+    },
+    {
+      "id": "gasTank_01",
+      "type": "gasTank",
+      "x": 0,
+      "z": 0,
+      "zone": 5,
+      "space": "inside",
+      "powered": false,
+      "y": 0.15,
+      "state": "hidden"
+    },
+    {
+      "id": "meseta",
+      "type": "counter",
+      "x": 0,
+      "z": 0,
+      "color": "#548b89",
+      "space": "inside",
+      "zone": 5,
+      "state": "hidden"
+    }
+  ],
+  "events": [
+    {
+      "type": "show",
+      "at": 3,
+      "objectId": "fridge_01"
+    },
+    {
+      "type": "open",
+      "at": 3.54,
+      "objectId": "fridge_01"
+    },
+    {
+      "type": "close",
+      "at": 5.12,
+      "objectId": "fridge_01"
+    },
+    {
+      "type": "hide",
+      "at": 6,
+      "objectId": "fridge_01"
+    },
+    {
+      "type": "show",
+      "at": 6,
+      "objectId": "stove_01"
+    },
+    {
+      "type": "open",
+      "at": 6.54,
+      "objectId": "stove_01"
+    },
+    {
+      "type": "close",
+      "at": 8.120000000000001,
+      "objectId": "stove_01"
+    },
+    {
+      "type": "hide",
+      "at": 9,
+      "objectId": "stove_01"
+    },
+    {
+      "type": "show",
+      "at": 9,
+      "objectId": "washer_01"
+    },
+    {
+      "type": "open",
+      "at": 9.54,
+      "objectId": "washer_01"
+    },
+    {
+      "type": "close",
+      "at": 11.120000000000001,
+      "objectId": "washer_01"
+    },
+    {
+      "type": "hide",
+      "at": 12,
+      "objectId": "washer_01"
+    },
+    {
+      "type": "show",
+      "at": 12,
+      "objectId": "microwave_01"
+    },
+    {
+      "type": "show",
+      "at": 12,
+      "objectId": "meseta"
+    },
+    {
+      "type": "open",
+      "at": 12.54,
+      "objectId": "microwave_01"
+    },
+    {
+      "type": "close",
+      "at": 14.120000000000001,
+      "objectId": "microwave_01"
+    },
+    {
+      "type": "hide",
+      "at": 15,
+      "objectId": "microwave_01"
+    },
+    {
+      "type": "hide",
+      "at": 15,
+      "objectId": "meseta"
+    },
+    {
+      "type": "show",
+      "at": 15,
+      "objectId": "fan_01"
+    },
+    {
+      "type": "hide",
+      "at": 18,
+      "objectId": "fan_01"
+    },
+    {
+      "type": "show",
+      "at": 18,
+      "objectId": "tv_01"
+    },
+    {
+      "type": "show",
+      "at": 18,
+      "objectId": "meseta"
+    },
+    {
+      "type": "hide",
+      "at": 21,
+      "objectId": "tv_01"
+    },
+    {
+      "type": "hide",
+      "at": 21,
+      "objectId": "meseta"
+    },
+    {
+      "type": "show",
+      "at": 21,
+      "objectId": "waterDispenser_01"
+    },
+    {
+      "type": "hide",
+      "at": 24,
+      "objectId": "waterDispenser_01"
+    },
+    {
+      "type": "show",
+      "at": 24,
+      "objectId": "blender_01"
+    },
+    {
+      "type": "show",
+      "at": 24,
+      "objectId": "meseta"
+    },
+    {
+      "type": "hide",
+      "at": 27,
+      "objectId": "blender_01"
+    },
+    {
+      "type": "show",
+      "at": 27,
+      "objectId": "riceCooker_01"
+    },
+    {
+      "type": "open",
+      "at": 27.54,
+      "objectId": "riceCooker_01"
+    },
+    {
+      "type": "close",
+      "at": 29.12,
+      "objectId": "riceCooker_01"
+    },
+    {
+      "type": "hide",
+      "at": 30,
+      "objectId": "riceCooker_01"
+    },
+    {
+      "type": "show",
+      "at": 30,
+      "objectId": "coffeeMaker_01"
+    },
+    {
+      "type": "hide",
+      "at": 33,
+      "objectId": "coffeeMaker_01"
+    },
+    {
+      "type": "show",
+      "at": 33,
+      "objectId": "pot_01"
+    },
+    {
+      "type": "open",
+      "at": 33.54,
+      "objectId": "pot_01"
+    },
+    {
+      "type": "close",
+      "at": 35.12,
+      "objectId": "pot_01"
+    },
+    {
+      "type": "hide",
+      "at": 36,
+      "objectId": "pot_01"
+    },
+    {
+      "type": "show",
+      "at": 36,
+      "objectId": "dishRack_01"
+    },
+    {
+      "type": "hide",
+      "at": 39,
+      "objectId": "dishRack_01"
+    },
+    {
+      "type": "show",
+      "at": 39,
+      "objectId": "fruitBowl_01"
+    },
+    {
+      "type": "hide",
+      "at": 42,
+      "objectId": "fruitBowl_01"
+    },
+    {
+      "type": "hide",
+      "at": 42,
+      "objectId": "meseta"
+    },
+    {
+      "type": "show",
+      "at": 42,
+      "objectId": "gasTank_01"
+    },
+    {
+      "type": "hide",
+      "at": 45,
+      "objectId": "gasTank_01"
+    }
+  ],
+  "captions": [
+    {
+      "start": 0,
+      "end": 3,
+      "text": "Cocina de la casa",
+      "camera": "free",
+      "rig": {
+        "a": {
+          "radius": 8.7,
+          "pitch": 8,
+          "z": -2.9,
+          "y": 1.95,
+          "fov": 45
+        }
+      },
+      "zone": 5,
+      "space": "kitchen",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ]
+    },
+    {
+      "start": 3,
+      "end": 6,
+      "text": "Nevera de dos puertas",
+      "camera": "detail",
+      "focusObject": "fridge_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 6,
+      "end": 9,
+      "text": "Estufa con horno",
+      "camera": "detail",
+      "focusObject": "stove_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 9,
+      "end": 12,
+      "text": "Lavadora frontal",
+      "camera": "detail",
+      "focusObject": "washer_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 12,
+      "end": 15,
+      "text": "Microondas",
+      "camera": "detail",
+      "focusObject": "microwave_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 15,
+      "end": 18,
+      "text": "Abanico de pedestal",
+      "camera": "detail",
+      "focusObject": "fan_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 18,
+      "end": 21,
+      "text": "Televisor de mesa",
+      "camera": "detail",
+      "focusObject": "tv_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 21,
+      "end": 24,
+      "text": "Bebedero con botellón",
+      "camera": "detail",
+      "focusObject": "waterDispenser_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 24,
+      "end": 27,
+      "text": "Licuadora",
+      "camera": "detail",
+      "focusObject": "blender_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 27,
+      "end": 30,
+      "text": "Arrocera",
+      "camera": "detail",
+      "focusObject": "riceCooker_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 30,
+      "end": 33,
+      "text": "Cafetera eléctrica",
+      "camera": "detail",
+      "focusObject": "coffeeMaker_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 33,
+      "end": 36,
+      "text": "Caldero con tapa",
+      "camera": "detail",
+      "focusObject": "pot_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 36,
+      "end": 39,
+      "text": "Escurridor de platos",
+      "camera": "detail",
+      "focusObject": "dishRack_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 39,
+      "end": 42,
+      "text": "Frutero tropical",
+      "camera": "detail",
+      "focusObject": "fruitBowl_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    },
+    {
+      "start": 42,
+      "end": 45,
+      "text": "Tanque de gas",
+      "camera": "detail",
+      "focusObject": "gasTank_01",
+      "zone": 5,
+      "space": "inside",
+      "blocking": [
+        {
+          "visible": false
+        }
+      ],
+      "autoFrame": false
+    }
+  ]
+}

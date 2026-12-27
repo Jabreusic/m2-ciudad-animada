@@ -4,6 +4,7 @@
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
 // Auto-director selects an intentional shot based on action, dialogue, emotion, and cast count.
+import {home,isHome} from './home-catalog.js';
 export function chooseAutoShot(cue,scene,characters){
  const visible=scene.actors.filter(a=>a.visible);
  if(!visible.length)return 'wide';
@@ -74,28 +75,46 @@ export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,
   };
  }
  if(shot==='american'){
-  const a=subject??{x:center,z:-.3,jump:0};
+  const a=subject??{x:center,y:0,z:-.3,jump:0};
   const focusX=visibleActors.length>=2?center:a.x;
+  const ay=a.y??0;
   return {
-   look:[focusX,1.38+a.jump-poseDrop*.5,a.z],
-   pos:[focusX,1.52,a.z+Math.max(portrait?5.2:3.6,radius*.66)],
+   look:[focusX,1.38+ay+a.jump-poseDrop*.5,a.z],
+   pos:[focusX,1.52+ay*.5,a.z+Math.max(portrait?5.2:3.6,radius*.66)],
    fov:baseFov,
    roll:0
   };
  }
  if(shot==='ecu'){
-  const a=subject??{x:0,z:-.3,jump:0};
-  const y=.15+scale*(2.16-poseDrop)+a.jump;
+  const a=subject??{x:0,y:0,z:-.3,jump:0};
+  const y=.15+(a.y??0)+scale*(2.16-poseDrop)+a.jump;
   return {
    look:[a.x,y,a.z],
-   pos:[a.x+(spIdx%2?-.22:.22),y+.04,a.z+scale*(portrait?2.05:1.52)],
+   pos:[a.x+(spIdx%2?-.22:.22),y+.04,a.z+scale*(portrait?2.15:1.58)],
    fov:portrait?42:36,
    roll:0
   };
  }
  if(shot==='detail'){
-  // Focus on an active world object if available, otherwise the subject's prop/hand height.
-  const worldObjs=[...(scene.worldState?.objects?.values()??[])].filter(o=>o.owner<0&&o.state!=='hidden');
+  // Focus on an explicitly requested focusObject, an active world object, or the subject's held prop.
+  const objMap=scene.worldState?.objects;
+  const focused=cue?.focusObject&&objMap?.has(cue.focusObject)?objMap.get(cue.focusObject):null;
+  if(focused&&focused.state!=='hidden'){
+   if(focused.owner>=0&&scene.actors[focused.owner]?.visible){
+    const oa=scene.actors[focused.owner], osc=characters[focused.owner]?.size??1;
+    const y=.15+(oa.y??0)+osc*1.32+oa.jump;
+    return {look:[oa.x+.16,y,oa.z],pos:[oa.x+.28,y+.12,oa.z+osc*(portrait?2.15:1.55)],fov:36,roll:0};
+   }
+   if(isHome(focused.type)){
+    const [,,h,w]=home[focused.type],lid=['pot','riceCooker'].includes(focused.type);
+    const y=focused.y+(lid?.76:.46)*h*focused.scale;
+    const d=Math.max(lid?1.43:h,w/(portrait?.56:1.77))*focused.scale*2.13+.59+(focused.type==='stove'?.85:0);
+    const angle=focused.yaw*Math.PI/180+.22;
+    return {look:[focused.x,y,focused.z],pos:[focused.x+d*Math.sin(angle),y+.24*d,focused.z+d*Math.cos(angle)],fov:36,roll:0};
+   }
+   return {look:[focused.x,focused.y+.14,focused.z],pos:[focused.x+.42,focused.y+.62,focused.z+(portrait?2.05:1.5)],fov:36,roll:0};
+  }
+  const worldObjs=[...(objMap?.values()??[])].filter(o=>o.owner<0&&o.state!=='hidden');
   if(worldObjs.length&&(!subject||subject.prop==='none')){
    const o=worldObjs[0];
    return {
@@ -105,8 +124,8 @@ export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,
     roll:0
    };
   }
-  const a=subject??{x:0,z:-.3,jump:0};
-  const y=.15+scale*(1.36-poseDrop)+a.jump;
+  const a=subject??{x:0,y:0,z:-.3,jump:0};
+  const y=.15+(a.y??0)+scale*(1.36-poseDrop)+a.jump;
   return {
    look:[a.x+.18,y,a.z],
    pos:[a.x+.32,y+.12,a.z+scale*(portrait?2.25:1.68)],
@@ -115,8 +134,8 @@ export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,
   };
  }
  if(shot==='pov'){
-  const a=subject??{x:0,z:-.3,jump:0,worldYaw:0};
-  const eyeY=.15+scale*(2.12-poseDrop)+a.jump;
+  const a=subject??{x:0,y:0,z:-.3,jump:0,worldYaw:0};
+  const eyeY=.15+(a.y??0)+scale*(2.12-poseDrop)+a.jump;
   const yaw=a.worldYaw??0;
   const dx=Math.sin(yaw), dz=Math.cos(yaw);
   return {
@@ -134,16 +153,85 @@ export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,
    roll:-.04
   };
  }
+ if(shot==='followVehicle'){
+  const vMap=scene.vehicleState?.vehicles;
+  const v=(cue?.focusVehicle&&vMap?.get(cue.focusVehicle))||[...(vMap?.values()??[])].find(x=>x.visible!==false);
+  if(v){
+   const lead=Math.sin(v.yaw)*Math.min(1.4,v.speed*.22);
+   const dist=v.type==='bus'?(portrait?11.5:8.2):v.type==='motorcycle'?(portrait?6.8:4.8):(portrait?8.4:6.0);
+   return {
+    look:[v.x+lead*.5,1.25,v.z],
+    pos:[v.x-lead*.4,portrait?2.35:2.05,v.z+dist],
+    fov:portrait?52:46,
+    roll:clamp(-(v.tilt||0)*.25,-.05,.05)
+   };
+  }
+ }
  if(shot==='follow'){
-  const mover=visibleActors.find(a=>a.running||a.walking)||subject||{x:center,z:-.3,jump:0};
+  const mover=visibleActors.find(a=>a.running||a.walking||a.vehicleId)||subject||{x:center,y:0,z:-.3,jump:0};
+  const my=mover.y??0;
   return {
-   look:[mover.x,1.62+mover.jump-poseDrop*.4,mover.z],
-   pos:[mover.x+(mover.worldYaw>=0?-1.1:1.1),2.05,mover.z+(portrait?6.2:4.4)],
+   look:[mover.x,1.62+my+mover.jump-poseDrop*.4,mover.z],
+   pos:[mover.x+(mover.worldYaw>=0?-1.1:1.1),2.05+my*.4,mover.z+(portrait?6.2:4.4)],
    fov:baseFov,
    roll:0
   };
  }
  return null;
+}
+
+// Smart cinematic auto-framing: guarantees heads, hands, and feet are never
+// accidentally clipped (especially in 9:16 portrait), while respecting intentional close-ups.
+export function computeSafeAutoFrame({camera,actors,characters,vehicles,shot,frameMode='auto',portrait=false,THREE}){
+ if(!camera||!actors?.length)return 0;
+ if(shot==='pov'||shot==='detail'||shot==='security'||shot==='map'||shot==='fly'||shot==='aerialOrbit'||shot==='aerialSweep'||shot==='aerialTop'||shot==='free')return 0;
+ const isClose=frameMode==='face'||shot==='ecu'||shot==='speaker'||shot==='one'||shot==='two'||/^actor\d+$/.test(shot||'');
+ const isGroup=frameMode==='group'||frameMode==='fullBody'||!isClose;
+ const visible=actors.map((a,i)=>({a,i})).filter(({a})=>a.visible);
+ if(!visible.length)return 0;
+
+ const inverse=camera.quaternion.clone().invert();
+ const marginY=portrait?.84:.88, marginX=portrait?.82:.88;
+ const sy=Math.tan(camera.fov*Math.PI/360)*marginY;
+ const sx=sy*camera.aspect*(marginX/marginY);
+ let retreat=0;
+
+ for(const {a,i} of visible){
+  if(isClose&&visible.length>1){
+   // For close-ups, only protect the primary subject's head/shoulders
+   const target=shot==='one'?0:shot==='two'?1:/^actor\d+$/.test(shot||'')?+shot.slice(5):-1;
+   if(target>=0&&i!==target)continue;
+  }
+  const scale=characters[i]?.size??1;
+  const baseY=.15+(a.y??0)+a.jump;
+  const h=2.79*scale;
+  const topH=isGroup?h*1.06:h*1.04;
+  const botH=isGroup?0:h*.58;
+  const halfW=h*(isGroup?.31:.25);
+  const v=new THREE.Vector3(a.x,baseY,a.z).sub(camera.position).applyQuaternion(inverse);
+  // In camera local space, forward is -Z, so depth d = -v.z
+  const reqZ=Math.max(
+   (Math.abs(v.x)+halfW)/sx,
+   Math.max(Math.abs(v.y+botH),Math.abs(v.y+topH))/sy
+  );
+  const need=reqZ-(-v.z);
+  if(need>retreat)retreat=need;
+ }
+
+ // Also keep any ridden vehicle horizontally inside frame on group/followVehicle shots
+ if(isGroup&&vehicles?.size){
+  for(const v of vehicles.values()){
+   if(v.visible===false)continue;
+   const hasRider=v.seats?.some(s=>s>=0);
+   if(!hasRider&&shot!=='followVehicle')continue;
+   const halfW=v.type==='bus'?2.6:v.type==='motorcycle'?1.15:1.95;
+   const pt=new THREE.Vector3(v.x,1.0,v.z).sub(camera.position).applyQuaternion(inverse);
+   const reqZ=(Math.abs(pt.x)+halfW)/sx;
+   const need=reqZ-(-pt.z);
+   if(need>retreat)retreat=need;
+  }
+ }
+ return clamp(retreat,0,9.5);
 }
 
 // Keep camera safely inside interior room bounds (unless cutaway back shot intentionally pulls behind).

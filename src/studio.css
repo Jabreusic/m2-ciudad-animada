@@ -1,0 +1,107 @@
+﻿:root {
+  --bg:#0c0e15; --panel:#171a24; --border:#313645; --muted:#bac0d2;
+  --gold:#bfaaff; --accent:#ad93ff; --mint:#71e4c3;
+  scrollbar-color:#45495e transparent; scrollbar-width:thin;
+}
+body{background:var(--bg);color:#f3f4fc}
+header,.brand,.project-actions,.project-actions a,.transport,.sequence{display:flex;align-items:center;gap:8px}
+header{padding:12px 22px;background:#13151e}
+.brand{gap:12px}
+.brand b{font:bold italic 19px Montserrat;letter-spacing:-1px;background:linear-gradient(135deg,#e0ceff,#9d79ff);color:#201538;border-radius:11px;padding:8px 7px;box-shadow:0 2px 15px #a47aff26}
+header strong{font-size:19px}
+.icon{height:16px;width:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+button .icon{margin-right:7px}
+button,.project-actions a{background:#252936;border:1px solid #393e50;color:#e6e9f7;font-size:12px;padding:8px 11px;border-radius:8px;transition:background .14s,border-color .14s}
+.project-actions a{background:transparent;border-color:transparent;text-decoration:none;color:#c5cada}
+button:enabled:hover,.project-actions a:hover{border-color:#a68bea;background:#333146;color:white}
+button.primary,#play,#addScene{background:var(--accent);color:#19142b;border-color:transparent;font-weight:bold}
+button.primary:hover,#addScene:hover{background:#cab8ff;color:#1d1438}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+main{padding:16px;gap:16px;grid-template-columns:clamp(364px,30vw,440px) minmax(0,1fr)}
+.controls,.output{min-width:0;border-radius:14px;padding:16px;box-shadow:0 8px 22px #0002}
+.output{top:12px;max-height:calc(100dvh - 24px);overflow:auto;scrollbar-width:thin}
+h2{color:#f6f5ff;letter-spacing:-.025em;margin:0;font-size:16px}
+.controls h2{margin:15px 0 10px}
+.controls .head h2{margin:0}
+nav{background:#10121b;padding:4px;margin-bottom:18px;border-radius:10px}
+nav button{color:#adb3c7;padding:10px 2px}
+nav button.active,button.active{color:#dacdff;background:#393155;border-color:#8874c6}
+#newStory{color:var(--gold);background:transparent;border-color:#51456f}
+#scriptImport{margin:12px 0!important;background:#1e212f}
+summary{color:#cec0ff;line-height:1.5}
+#story>.tools{display:grid;grid-template-columns:auto auto 32px 32px auto;gap:5px}
+#story>.tools button{padding:8px 4px}
+#removeScene{color:#ffabb8}
+#loadViral{grid-column:1/-1}
+#cast article,.director,#dubBox,#rigPanel,#waveWrap,#exploreBar{background:#1c1f2b;border-color:var(--border)}
+#sceneNumber{color:#d5c6ff;font-size:13px}
+#director>.head{border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:8px;flex-wrap:wrap}
+#director>.head button{padding:7px}
+input:not([type=color]),select,textarea,.mini-angle{background:#11141e;color:#f4f3fc;min-width:0;accent-color:var(--mint)}
+input:not([type=color]):focus,select:focus,textarea:focus{border-color:var(--accent)}
+.output>.head{margin-bottom:10px;flex-wrap:wrap}
+.output>.head h2:before{display:inline-block;content:"";width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px #71e4c355;margin:0 10px 2px 2px}
+#format{width:164px;font-size:12px;padding:8px}
+#expand .icon{margin:0}
+#rigBar{margin:0 0 10px}
+#rigBar button{font-size:11px;padding:6px 9px}
+.stage{
+  grid-template-columns:minmax(0,1fr);min-height:0;height:clamp(235px,calc(100dvh - 430px),75dvh);
+  background:radial-gradient(#929ac51c 1px,transparent 1px) center/16px 16px,radial-gradient(ellipse,#242336,#0c0e16 82%);
+  border:1px solid #303341;overflow:hidden;grid-template-rows:minmax(0,1fr);
+}
+.stage canvas{max-height:100%;box-shadow:0 5px 25px #0009}
+.transport{padding:13px 0;border-bottom:1px solid var(--border)}
+#play{background:var(--mint);white-space:nowrap}
+#play:hover{background:#a0f4dc;color:#10261d}
+#scrub{background:none;border:none;margin:0 5px;cursor:pointer;min-width:50px;flex:1}
+#time{font:12px Consolas,monospace;white-space:nowrap;color:#dcdfed}
+.sequence{margin:12px 0 4px}
+.sequence h2{font-size:14px}
+.sequence span{margin-right:auto;color:var(--muted);font-size:11px}
+.sequence button{font-size:11px;padding:6px 9px}
+#timeline{gap:5px;scrollbar-width:thin}
+#timeline button{flex:1 0 120px;max-width:220px;min-width:0;background:#262b3c;border-color:#373f57;border-top:3px solid #7688c5;border-radius:6px;line-height:1.4}
+#timeline button:hover{background:#343950}
+#timeline button.active{background:#3c325e;border-color:var(--accent);color:white}
+#timeline small{color:#d2d5ec;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+#timeline .playing{box-shadow:inset 0 -3px var(--mint)}
+#status{color:#b9bed1;font-size:11px;min-height:0;overflow-wrap:anywhere}
+.expanded .controls,.expanded header{display:none}
+.expanded main{display:block;padding:0}
+.expanded .output{position:static;max-height:none;border:0;border-radius:0}
+.expanded .stage{height:calc(100dvh - 175px)}
+@media(min-width:801px) and (min-height:640px){
+  header{position:sticky;top:0;z-index:5}
+  .output{top:76px;max-height:calc(100dvh - 88px)}
+  html{scroll-padding-top:80px}
+}
+@media(max-width:930px){
+  header{padding:10px;flex-wrap:wrap}
+  main{padding:8px;gap:8px}
+  .controls,.output{padding:10px}
+  .project-actions a, .project-actions button{padding:8px}
+}
+@media(max-width:800px){
+  main{grid-template-columns:minmax(0,1fr)}
+  .output{grid-row:1;position:static;max-height:none}
+  .stage{height:43dvh}
+  .project-actions{flex-wrap:wrap}
+}
+@media(max-width:540px){
+  header{display:grid;grid-template-columns:auto auto auto}
+  .project-actions{display:contents}
+  .project-actions a{grid-column:3;grid-row:1;justify-self:end}
+  .brand{grid-column:1/3;gap:6px}
+  .brand strong{font-size:16px}
+  .project-actions button{font-size:11px;padding:8px 4px}
+  .project-actions button svg,#exploreToggle svg,.sequence span{display:none}
+  .output>.head>div{width:100%;gap:5px!important}
+  #format{flex:1;width:0}
+  .sequence h2{margin-right:auto}
+  .sequence button,#exploreToggle{padding:7px 5px}
+  #time{font-size:10px}
+  .transport{gap:4px}
+  #play,#stop{padding:8px 6px;font-size:11px}
+  .expanded .stage{height:calc(100dvh - 210px)}
+}

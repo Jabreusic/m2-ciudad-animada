@@ -150,6 +150,44 @@ function makeFacadeTextures(){
  return {map, emissiveMap};
 }
 
+// A single texture keeps the stocked shelves inexpensive in wide shots.
+function shopWindow(){
+ const canvas=document.createElement('canvas');
+ canvas.width=1024;canvas.height=336;
+ const g=canvas.getContext('2d');
+ const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+ rect(0,0,1024,336,'#11212b');
+ const colors=['#c95b45','#3ea995','#e6b455','#6da3bb','#c97844','#9aa956'];
+ for(const x of [24,628]){
+  const light=g.createLinearGradient(0,0,0,208);
+  light.addColorStop(0,'#965e3c');light.addColorStop(1,'#302930');
+  rect(x,0,372,208,light);
+  for(let row=0;row<3;row++){
+   const y=68+row*60;
+   for(let i=0;i<17;i++){
+    const left=x+5+i*21,h=29+((i*7+row*11)%12);
+    const color=colors[(Math.floor(i/3)+row*2)%colors.length];
+    if(row===1)rect(left+5,y-h-8,7,10,color);
+    rect(left,y-h,17,h,color);
+    rect(left+2,y-h+4,2,h-6,'#ffffff42');
+    rect(left,y-h+9,17,9,'#fff1bbaf');
+   }
+   rect(x,y,372,6,'#bc8250');rect(x,y+6,372,5,'#281e21');
+  }
+  rect(x,8,372,5,'#ffdf96');
+  rect(x,200,372,136,'#67432f');
+  for(let i=0;i<12;i++)rect(x+i*31,206,28,130,i%2?'#945937':'#a76941');
+  rect(x-6,194,384,13,'#eac590');
+  rect(x,207,372,8,'#38232088');
+ }
+ rect(423,28,178,308,'#21343a');
+ rect(436,44,152,292,'#101c26');
+ rect(446,48,132,4,'#fed595');
+ const tex=new THREE.CanvasTexture(canvas);
+ tex.colorSpace=THREE.SRGBColorSpace;
+ return new THREE.MeshLambertMaterial({map:tex,emissiveMap:tex,emissive:0x767676});
+}
+
 // Create a crisp tropical shop/landmark sign texture.
 function makeSignTexture(title, subtitle, bg, accent = '#ffce58', isChurch = false){
  const cv = document.createElement('canvas');
@@ -507,14 +545,32 @@ export function createBarrio3D(config){
    }
   }else{
    // Striped shop awning + dark counter opening
-   addPart(bg, boxGeo, matte('#192d3d'), 0, 1.4, hd / 2 + 0.06, hw * 0.76, 2.7, 0.14);
+   const storefront=idx===0||idx===3?shopWindow():matte('#192d3d');
+   addPart(bg, boxGeo, storefront, 0, 1.4, hd / 2 + 0.06, hw * 0.76, 2.7, 0.14);
    const stripes = 10;
    for(let j = 0; j < stripes; j++){
     const sx = (j + 0.5 - stripes / 2) * (hw / stripes);
     const am = j % 2 ? whiteM : matte(spec.accent);
     const awn = addPart(bg, boxGeo, am, sx, 3.05, hd / 2 + 0.72, hw / stripes, 0.11, 1.35);
     awn.rotation.x = 0.22;
+    addPart(bg,boxGeo,am,sx,2.82,hd/2+1.36,hw/stripes,.22,.065);
    }
+   // Window reveals, side pillars and a deep sill under the awning.
+   for(const side of [-1,1]){
+    const px=side*hw*.39;
+    addPart(bg,boxGeo,whiteM,px,1.45,hd/2+.15,.21,2.9,.32);
+    addPart(bg,boxGeo,baseM,px,.45,hd/2+.18,.32,.9,.42);
+    addPart(bg,boxGeo,baseM,side*hw*.145,1.4,hd/2+.16,.11,2.7,.17);
+    addPart(bg,boxGeo,whiteM,side*hw*.265,.96,hd/2+.22,hw*.234,.12,.42);
+    if(idx!==0&&idx!==3){
+     addPart(bg,boxGeo,matte('#3d6a7c'),side*hw*.265,1.87,hd/2+.14,hw*.217,1.62,.04);
+     const glowPane=new THREE.MeshLambertMaterial({color:'#a4d3d6',emissive:'#f0b868',emissiveIntensity:.35});
+     addPart(bg,boxGeo,glowPane,side*hw*.265,1.9,hd/2+.16,hw*.185,1.32,.03);
+     addPart(bg,boxGeo,matte('#fff2d2'),side*hw*.265,2.49,hd/2+.175,hw*.217,.14,.036);
+    }
+   }
+   addPart(bg,boxGeo,matte('#b1a395'),0,.075,hd/2+.83,hw+.28,.15,1.77);
+   addPart(bg,boxGeo,matte('#736962'),0,.074,hd/2+1.75,hw+.3,.15,.1);
   }
 
   // Painted signboard on front facade

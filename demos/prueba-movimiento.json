@@ -1,0 +1,139 @@
+{
+  "demo": false,
+  "title": "",
+  "duration": 10,
+  "labels": false,
+  "traffic": false,
+  "crowd": 0,
+  "setting": "laia",
+  "characters": [
+    {
+      "name": "Tito"
+    },
+    {
+      "name": "Luna"
+    }
+  ],
+  "objects": [
+    {
+      "type": "ball",
+      "id": "pelota",
+      "owner": 0,
+      "color": "#f89431"
+    }
+  ],
+  "events": [
+    {
+      "type": "give",
+      "at": 2,
+      "actor": 0,
+      "to": 1,
+      "objectId": "pelota"
+    },
+    {
+      "type": "drop",
+      "at": 4,
+      "actor": 1,
+      "objectId": "pelota"
+    },
+    {
+      "type": "actorLayer",
+      "actor": 1,
+      "start": 4.12,
+      "end": 4.8,
+      "expression": "shock",
+      "emote": "excl",
+      "lookAt": "pelota"
+    }
+  ],
+  "captions": [
+    {
+      "start": 0,
+      "end": 3,
+      "zone": 0,
+      "space": "inside",
+      "camera": "duo",
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "happy",
+        "happy"
+      ]
+    },
+    {
+      "start": 3,
+      "end": 6,
+      "zone": 0,
+      "space": "inside",
+      "camera": "wide",
+      "actions": [
+        "point",
+        "idle"
+      ]
+    },
+    {
+      "start": 6,
+      "end": 9,
+      "zone": 0,
+      "space": "inside",
+      "camera": "free",
+      "blocking": [
+        {
+          "manual": true,
+          "x": -2,
+          "endX": 2,
+          "z": 0,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 2,
+          "endX": -2,
+          "z": 0,
+          "endZ": 0
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "follow": -1,
+        "a": {
+          "yaw": 48,
+          "pitch": 32,
+          "radius": 7,
+          "fov": 40,
+          "y": 1.2,
+          "z": 0
+        }
+      }
+    },
+    {
+      "start": 9,
+      "end": 10,
+      "zone": 0,
+      "space": "inside",
+      "camera": "duo",
+      "actions": [
+        "jump",
+        "celebrate"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 2,
+          "endX": 2,
+          "z": 0,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -2,
+          "endX": -2,
+          "z": 0,
+          "endZ": 0
+        }
+      ]
+    }
+  ]
+}

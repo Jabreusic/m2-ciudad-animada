@@ -1,0 +1,275 @@
+{
+  "schemaVersion": "2.1",
+  "duration": 12,
+  "title": "",
+  "seed": 12,
+  "demo": false,
+  "labels": false,
+  "idleMode": "off",
+  "setting": "laia",
+  "place": 5,
+  "characters": [
+    {
+      "id": "luna",
+      "name": "Luna",
+      "cap": false,
+      "headwear": "none",
+      "gender": "female",
+      "earrings": true,
+      "style": "puffs",
+      "color": "#8569e9",
+      "outfit": "jacket",
+      "skin": "#a96147"
+    }
+  ],
+  "captions": [
+    {
+      "id": "plano_0",
+      "zone": 5,
+      "space": "inside",
+      "start": 0,
+      "end": 1.5,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "idle"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "neutral"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.54,
+      "faceSeconds": 0.48
+    },
+    {
+      "id": "plano_1",
+      "zone": 5,
+      "space": "inside",
+      "start": 1.5,
+      "end": 3,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "think"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "suspicious"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.54,
+      "faceSeconds": 0.48
+    },
+    {
+      "id": "plano_2",
+      "zone": 5,
+      "space": "inside",
+      "start": 3,
+      "end": 4.5,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "shock"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "shock"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.17,
+      "faceSeconds": 0.13
+    },
+    {
+      "id": "plano_3",
+      "zone": 5,
+      "space": "inside",
+      "start": 4.5,
+      "end": 6,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "crossed"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "angry"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.54,
+      "faceSeconds": 0.48
+    },
+    {
+      "id": "plano_4",
+      "zone": 5,
+      "space": "inside",
+      "start": 6,
+      "end": 7.5,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "sad"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "sad"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.54,
+      "faceSeconds": 0.48
+    },
+    {
+      "id": "plano_5",
+      "zone": 5,
+      "space": "inside",
+      "start": 7.5,
+      "end": 9,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "wave"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "happy"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.54,
+      "faceSeconds": 0.48
+    },
+    {
+      "id": "plano_6",
+      "zone": 5,
+      "space": "inside",
+      "start": 9,
+      "end": 10.5,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "laugh"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "auto"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.54,
+      "faceSeconds": 0.48
+    },
+    {
+      "id": "plano_7",
+      "zone": 5,
+      "space": "inside",
+      "start": 10.5,
+      "end": 12,
+      "camera": "free",
+      "rig": {
+        "follow": 0,
+        "a": {
+          "radius": 3.05,
+          "fov": 37,
+          "y": 1.91,
+          "z": 0,
+          "pitch": 0
+        }
+      },
+      "actions": [
+        "idle"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "neutral"
+      ],
+      "speaker": -1,
+      "text": "",
+      "poseSeconds": 0.54,
+      "faceSeconds": 0.48
+    }
+  ]
+}

@@ -10,7 +10,8 @@ function mix(a,b,f){
 
 // Local 320x512 rig with multi-angle head/torso (front, 3/4, profile, back)
 // and depth-sorted articulated limbs.
-export function model(c,spec,index){
+import {eyeMotion,mouthMotion} from './face-motion.js';
+export function model(c,spec,index,onMuzzle){
  const {
   skin,color,cap,hair,style='short',pants,outfit='hoodie',glasses,earrings,
   gender='neutral',build='average',age='adult',facialHair='none',
@@ -67,17 +68,61 @@ export function model(c,spec,index){
 
  function drawBlink(t){
   const cyc=(t*1.15+index*2.37)%4.2;
-  return (cyc>3.88&&cyc<4.0)||(cyc>4.07&&cyc<4.17);
+  const pulse=(center,width)=>smoothstep(1-Math.abs(cyc-center)/width);
+  return Math.max(pulse(3.92,.105),pulse(4.115,.08));
  }
  function resolveMood(expression,action,alarm){
   if(expression&&expression!=='auto')return expression;
-  if(alarm||action==='fall')return 'shock';
+  if(action==='panic')return 'terrified';
+  if(alarm||['fall','hitReact','knockback'].includes(action))return 'shock';
   if(action==='laugh')return 'laugh';
-  if(action==='celebrate')return 'happy';
+  if(['celebrate','dance','clap'].includes(action))return 'happy';
   if(action==='sad')return 'sad';
+  if(action==='facepalm')return 'tired';
+  if(action==='shrug')return 'confused';
   if(action==='punch')return 'angry';
-  if(action==='dodge')return 'suspicious';
+  if(['aim','shoot','block','kick','combo','parry','clash','uppercut','salute'].includes(action))return 'determined';
+  if(['takeCover','dodge','sneak','sneakLeft'].includes(action))return 'suspicious';
   return 'auto';
+ }
+ function faceTrack(pose,alarm){
+  const old=pose.previousFace;
+  const to={mood:resolveMood(pose.expression,pose.action,alarm),action:pose.action,speaking:pose.speaking};
+  const from=old?{mood:resolveMood(old.expression,old.action,old.action==='shock'),action:old.action,speaking:old.speaking}:to;
+  return {from,to,u:pose.faceBlend??1};
+ }
+ function eyelid(eye,blink){
+  eye.height*=1-blink;
+  eye.closed=Math.max(blink,eye.closed);
+ }
+ function clipIris(rx,ry){
+  c.save();c.beginPath();c.ellipse(0,0,rx,ry,0,0,Math.PI*2);c.clip();
+ }
+ function browCurve(eye,w){
+  path('M'+(-w)+' '+eye.inner+' Q0 '+eye.arc+' '+w+' '+eye.outer,null,isElder?hair:ink,isMale||isElder?6:4.5);
+ }
+ function restingMouth(face,profile,yaw,t){
+  const [w,y,bend,open,lift,teeth]=mouthMotion(face.from,face.to,face.u,Math.abs(Math.sin(t*13.2+index)*Math.cos(t*4.3)));
+  c.save();
+  c.translate(profile?48:0,y);
+  c.scale(profile?.53:1-yaw*.14,profile?.83:1);
+  const p=new Path2D();
+  p.moveTo(-w,lift);
+  p.bezierCurveTo(-w,bend-1.33*open,w,bend-1.33*open,w,-lift);
+  if(open>.15){
+   p.bezierCurveTo(w,bend+1.33*open,-w,bend+1.33*open,-w,lift);
+   p.closePath();
+  }
+  paint(p,open>.15?ink:null,ink,open>1?3:4.5);
+  if(open>1){
+   c.clip(p);
+   if(teeth>.01){
+    c.globalAlpha*=teeth;
+    oval(0,bend*.75-open*.74,w*.82,Math.min(3,open*.37),cream);
+   }
+   if(open>4)oval(0,bend*.75+open*.78,w*.48,open*.38,'#f67979');
+  }
+  c.restore();
  }
  function drawEmote(emote,t,headY){
   if(!emote||emote==='none')return;
@@ -229,7 +274,8 @@ export function model(c,spec,index){
     path('M-26 -8 H26',null,dark,7);
     path('M-10 -8 H10',null,cream,4);
    }else if(view==='back34'){
-    path('M34 -34 Q74 -40 90 -28 Q92 -21 76 -19 Q52 -16 30 -22Z',color,ink,5);
+    const vx=lerp(-24,8,yaw);
+    path(`M${34+vx*.5} -34 Q${70+vx} -40 ${84+vx} -28 Q${86+vx} -21 ${72+vx} -19 Q${50+vx*.5} -16 ${30+vx*.4} -22Z`,color,ink,5);
     path('M-68 -14 Q-70 -84 -6 -86 Q56 -84 58 -18 Q-6 4 -68 -14Z',color,ink,5);
     path('M-56 -16 Q-44 -76 -6 -84 Q34 -76 48 -20',null,dark,4);
     oval(-6,-85,10,5,color,ink);
@@ -499,7 +545,7 @@ export function model(c,spec,index){
  }
 
  // --- HEAD: BACK VIEW ---
- function headBack(hairSway){
+ function headBack(hairSway,pitchY=0){
   if(style==='puffs'&&!hasHijab){
    for(const side of [-1,1]){
     c.save();c.scale(side,1);c.translate(hairSway*side,0);
@@ -521,13 +567,13 @@ export function model(c,spec,index){
   }
   if(!hasHijab){
    for(const x of [-64,64]){
-    oval(x,15,13,16,skin,ink,5);
-    if(earrings)oval(x,33,8.5,12,null,gold,5);
+    oval(x,15+pitchY*.45,13,16,skin,ink,5);
+    if(earrings)oval(x,33+pitchY*.45,8.5,12,null,gold,5);
    }
   }
   // Neck & back of skull
   oval(0,-4,68,70,style==='bald'?skin:hair,ink,6);
-  path('M-46 47 Q0 62 46 47 L42 64 Q0 76 -42 64Z',skin,ink,5);
+  path(`M-46 ${47+pitchY*.35} Q0 ${62+pitchY*.35} 46 ${47+pitchY*.35} L42 ${64+pitchY*.35} Q0 ${76+pitchY*.35} -42 ${64+pitchY*.35}Z`,skin,ink,5);
   if(style==='bald'){
    path('M-28 -44 Q0 -58 28 -44',null,mix(skin,cream,.45),7);
   }else if(style==='buzz'){
@@ -586,20 +632,25 @@ export function model(c,spec,index){
   drawHeadwear('back');
  }
 
- // --- HEAD: 3/4 BACK VIEW (facing +x and away from camera) ---
- function headBack34(hairSway){
+ // --- HEAD: 3/4 BACK VIEW (continuously parameterized by backYaw in [0=near-back .. 1=near-profile]) ---
+ function headBack34(hairSway,backYaw=.55,pitchY=0){
+  const cheekX=lerp(-16,6,backYaw);
+  const skullX=lerp(-2,-10,backYaw);
+  const earX=lerp(-62,-42,backYaw);
   if(style==='puffs'&&!hasHijab){
    c.save();c.translate(hairSway*.7,0);
-   oval(42,-48,28,28,mix(hair,ink,.24),ink,5);
+   oval(lerp(56,34,backYaw),-48,lerp(32,26,backYaw),lerp(32,26,backYaw),mix(hair,ink,.24),ink,5);
    c.restore();
   }
   if(style==='bun'&&!hasHijab){
-   oval(-14,-82,29,26,hair,ink,5);
-   path('M-32 -62 Q-14 -54 4 -62',null,gold,7);
+   oval(lerp(-4,-20,backYaw),-82,29,26,hair,ink,5);
+   path(`M${lerp(-22,-38,backYaw)} -62 Q${lerp(-4,-20,backYaw)} -54 ${lerp(14,-2,backYaw)} -62`,null,gold,7);
   }
+  c.save();c.translate(cheekX,pitchY*.35);
   path('M18 -34 Q54 -36 58 2 Q58 24 63 30 Q54 36 52 46 Q46 66 16 68 L-10 56Z',skinFar,ink,5);
-  path('M-34 48 Q0 62 32 48 L28 66 Q0 76 -30 66Z',skin,ink,5);
-  oval(-8,-8,65,68,style==='bald'?skin:hair,ink,6);
+  c.restore();
+  path(`M-34 ${48+pitchY*.3} Q0 ${62+pitchY*.3} 32 ${48+pitchY*.3} L28 ${66+pitchY*.3} Q0 ${76+pitchY*.3} -30 ${66+pitchY*.3}Z`,skin,ink,5);
+  oval(skullX,-8,65,68,style==='bald'?skin:hair,ink,6);
   if(style==='bald'){
    path('M-34 -42 Q-8 -56 18 -46',null,mix(skin,cream,.45),7);
   }else if(style==='buzz'){
@@ -647,7 +698,7 @@ export function model(c,spec,index){
    path('M-60 22 Q-8 48 42 30 Q54 -34 -6 -72 Q-64 -42 -60 22Z',hair,ink,5);
    path('M-34 -42 Q-8 -56 20 -46',null,shine,6);
   }
-  drawHeadwear('back34');
+  drawHeadwear('back34',backYaw);
   if(style==='puffs'&&!hasHijab){
    c.save();c.translate(-hairSway,0);
    oval(-56,-42,35,35,hair,ink,6);
@@ -661,12 +712,12 @@ export function model(c,spec,index){
    c.restore();
   }
   if(!hasHijab){
-   // Near ear positioned cleanly at the outer side-jaw edge (never floating in the middle of back hair)
-   oval(-58,18,11,15,skin,ink,4.5);
-   oval(-56,19,5,7,shade);
-   if(earrings)oval(-58,35,8,11,null,gold,4.5);
+   // Near ear tracks continuously from back (-62) toward side profile (-42)
+   oval(earX,18+pitchY*.4,11,15,skin,ink,4.5);
+   oval(earX+2,19+pitchY*.4,5,7,shade);
+   if(earrings)oval(earX,35+pitchY*.4,8,11,null,gold,4.5);
   }
-  drawEyewear('back34');
+  if(backYaw>.22)drawEyewear('back34');
  }
 
  // --- HEAD: TRUE SIDE PROFILE (facing +x) ---
@@ -701,13 +752,13 @@ export function model(c,spec,index){
   // Back skull hair volume
   oval(-8,-12,62,64,style==='bald'?skin:hair,ink,6);
   // Profile face contour with forehead, nose, lips & chin
-  const face='M-24 -52 Q26 -62 52 -30 Q58 -10 56 8 L66 24 Q68 31 56 34 L55 46 Q52 68 18 70 Q-26 70 -44 38 Q-54 8 -24 -52Z';
-  path(face,shade,ink,5);
-  c.save();c.clip(new Path2D(face));
+  const faceOutline='M-24 -52 Q26 -62 52 -30 Q58 -10 56 8 L66 24 Q68 31 56 34 L55 46 Q52 68 18 70 Q-26 70 -44 38 Q-54 8 -24 -52Z';
+  path(faceOutline,shade,ink,5);
+  c.save();c.clip(new Path2D(faceOutline));
   oval(4,-4,58,64,skin);
   oval(30,30,11,6,mix(skin,'#ff6250',.38));
   c.restore();
-  path(face,null,ink,5);
+  path(faceOutline,null,ink,5);
   // Hair styles in profile
   if(!hasCap&&!hasHijab&&headwear!=='helmet'&&headwear!=='beanie'){
    if(style==='bald'){
@@ -769,74 +820,64 @@ export function model(c,spec,index){
   }
 
   // Profile eye
-  const mood=resolveMood(pose.expression,action,alarm);
+  const face=faceTrack(pose,alarm);
+  const mood=face.u<.5?face.from.mood:face.to.mood;
   const isTerrified=mood==='terrified', isPossessed=mood==='possessed', isCreepy=mood==='creepy';
-  const isDet=mood==='determined', isSmirk=mood==='smirk', isBattleCry=mood==='battleCry';
-  const isHeartbroken=mood==='heartbroken', isInLove=mood==='inLove', isBetrayed=mood==='betrayed', isMelancholy=mood==='melancholy';
-  const isShock=mood==='shock'||isTerrified||isBetrayed, isSad=mood==='sad'||mood==='cry'||isHeartbroken||isMelancholy, isAngry=mood==='angry'||isBattleCry||isDet;
-  const isLaugh=mood==='laugh', isSusp=mood==='suspicious'||isMelancholy, isShy=mood==='shy'||isInLove, isWink=mood==='wink';
-  const pitchY=clamp((pose.pitch??0)*7,-4,4);
-  if(isShy)oval(30,30,14,8,mix(skin,'#ff4d5a',.52));
-  c.save();c.translate(36,12+pitchY);
-  if((blink&&!isPossessed&&!isTerrified)||isLaugh||isWink){
+  const isLaugh=mood==='laugh',isWink=mood==='wink',isInLove=mood==='inLove';
+  const pitch=clamp(pose.pitch??0,-.75,.95);
+  const pitchY=clamp(pitch*11,-7.5,8.5);
+  const shakeX=(pose.shakeX||0)*.4;
+  if(pitch<-.16){
+   path('M6 60 Q28 73 48 60',null,shade,4);
+  }
+  const eye=eyeMotion(face.from,face.to,face.u,true,1);
+  if(eye.blush)oval(30+shakeX,30+pitchY*.5,14,8,mix(skin,'#ff4d5a',.52*eye.blush));
+  c.save();c.translate(36+shakeX,12+pitchY);
+  if(!isPossessed&&!isTerrified)eyelid(eye,blink);
+   if(eye.closed>.87){
    path(isLaugh||isWink?'M-9 2 Q1 -7 10 2':'M-8 1 Q1 5 9 1',null,ink,5);
   }else if(isPossessed){
    oval(0,0,10.5,14,'#e8ffff',ink,3.5);
    oval(0,0,5,7,'rgba(140,255,255,.7)');
   }else{
    const eyeS=isKid?1.22:1;
-   oval(0,0,9.5*eyeS,(isShock?16:isSusp?9.5:13.5)*eyeS,'#fffcf4',ink,3);
-   const py=think?-4:isSad?2:(pose.idleLookY||0);
+   oval(0,0,9.5*eyeS,eye.height*.96*eyeS,'#fffcf4',ink,3);
+   clipIris(9.5*eyeS,eye.height*.96*eyeS);
+   const py=eye.gaze*.9+(pose.idleLookY||0);
    const jit=isTerrified?Math.sin(t*38)*1.5:0;
-   oval(3.2+jit,py,(isTerrified||isCreepy?2.4:isShock?4.6:5.6)*eyeS,(isTerrified||isCreepy?3.4:isShock?8:isSusp?7:11)*eyeS,ink);
+   oval(3.2+jit,py,eye.pupil*.78*eyeS,Math.min(eye.iris,eye.height*.85)*eyeS,ink);
    if(!isTerrified&&!isCreepy)oval(1.5,py-4,2.6,2.6,'white');
    if(isKid&&!isTerrified&&!isCreepy)oval(5.2,py+3,1.6,1.6,'white');
-   if(isSusp)path('M-10 -6 H11 V-14 H-10Z',skin,null);
-   if(isSusp)line([-10,-5],[10,-5],3.5,ink);
+   c.restore();
+    if(eye.lid){c.save();c.globalAlpha*=eye.lid;path('M-10 -6 H11 V-14 H-10Z',skin,null);
+   line([-10,-5],[10,-5],3.5,ink);c.restore();}
    if(isFemale){line([-8,-8],[-14,-12],4,ink);line([-9,-3],[-14,-5],3,ink);}
   }
-  if(mood==='cry'||isHeartbroken){
+  if(eye.tear){c.save();c.globalAlpha*=eye.tear;
    const ty=(t*24)%16;
-   oval(2,14+ty,3.5,5.5,'#7de8ff',ink,1.5);
+   oval(2,14+ty,3.5,5.5,'#7de8ff',ink,1.5);c.restore();
   }
-  path(isAngry?'M-9 -23 L11 -14':isShock?'M-9 -25 Q1 -28 11 -21':isSad?'M-9 -17 Q1 -24 11 -25':isSusp?'M-9 -17 L11 -20':think?'M-9 -22 Q1 -28 11 -24':'M-9 -19 Q1 -23 10 -18',null,isElder?hair:ink,isMale||isElder?6:4.5);
+  browCurve(eye,10);
   c.restore();
 
   drawEyewear('profile');
 
-  // Profile mouth (supports real audio lip-sync via pose.mouth)
+  // Profile mouth (supports real audio lip-sync via pose.mouth and vertical camera pitch)
+  c.save();c.translate(shakeX*.6,pitchY*.6);
   const realMouth=Number.isFinite(pose.mouth)?pose.mouth:null;
-  if(speaking||action==='talk'||isLaugh||realMouth!==null){
-   const open=isLaugh?11:realMouth!==null?1.2+realMouth*11.5:2+9*Math.abs(Math.sin(t*12.5+index)*Math.cos(t*4.7));
-   const wide=isLaugh?14:realMouth!==null?7+realMouth*7:8+4*Math.abs(Math.sin(t*7.3));
-   if(realMouth!==null&&realMouth<.08&&!isLaugh){
+  const vis=pose.viseme||null;
+  if(realMouth!==null){
+   const baseOpen=1.2+realMouth*11.5;
+   const open=vis==='O'?Math.max(7,baseOpen*1.1):vis==='FV'?Math.min(4,baseOpen*.45):baseOpen;
+   const wide=vis==='O'?6.5:vis==='E'?14:7+realMouth*7;
+   if(realMouth<.08||vis==='closed'){
     path('M42 46 Q49 49 56 45',null,ink,4.5);
    }else{
     path(`M${54-wide} 46 Q52 ${46-open*.5} 56 ${46-open*.2} Q55 ${48+open} ${54-wide} 46Z`,ink,ink,3);
     if(open>5)oval(50,47+open*.25,4,open*.22,'#f67979');
    }
-  }else if(isTerrified||isBattleCry){
-   oval(49,49,9,14,ink);
-   path('M43 43 H55',null,cream,3.5);
-  }else if(isSmirk){
-   path('M40 47 Q50 49 57 42',null,ink,4.5);
-  }else if(isCreepy||isPossessed){
-   path('M32 45 Q46 56 58 38',null,ink,5);
-   path('M36 47 Q46 53 55 41',null,cream,2.5);
-  }else if(isAngry){
-   path('M41 51 Q48 45 56 49',null,ink,5);
-  }else if(isSad){
-   path('M42 52 Q49 44 55 49',null,ink,4.5);
-  }else if(isShock){
-   oval(50,48,7.5,11,ink);
-  }else if(isSusp||think||mood==='neutral'){
-   path('M43 47 Q50 46 55 47',null,ink,4.5);
-  }else if(isShy){
-   path('M42 47 Q47 50 51 46 Q54 49 56 47',null,ink,4);
-  }else{
-   path('M39 43 Q48 47 56 41 Q53 54 42 52Z',ink,ink,3);
-   path('M42 45 Q48 47 54 43 Q51 50 44 49Z',cream,null);
-  }
+  }else restingMouth(face,true,0,t);
+  c.restore();
   drawMaskOverlay('profile');
  }
 
@@ -900,16 +941,16 @@ export function model(c,spec,index){
   // Face contour slightly asymmetric for 3/4
   const jawNarrow=isFemale?4:0;
   const rxL=61-yaw*6-jawNarrow*.4, rxR=62+yaw*2-jawNarrow*.4;
-  const face=`M${-rxL} -20 Q${-rxL+2} -59 ${yaw*6} -60 Q${rxR} -59 ${rxR} -16 L${rxR-1} 20 C${rxR-2} 55 ${34+yaw*6-jawNarrow} 71 ${yaw*4} 71 C${-37+yaw*8+jawNarrow} 71 ${-rxL-1} 52 ${-rxL-1} 17 Z`;
-  path(face,shade);
-  c.save();c.clip(new Path2D(face));
+  const faceOutline=`M${-rxL} -20 Q${-rxL+2} -59 ${yaw*6} -60 Q${rxR} -59 ${rxR} -16 L${rxR-1} 20 C${rxR-2} 55 ${34+yaw*6-jawNarrow} 71 ${yaw*4} 71 C${-37+yaw*8+jawNarrow} 71 ${-rxL-1} 52 ${-rxL-1} 17 Z`;
+  path(faceOutline,shade);
+  c.save();c.clip(new Path2D(faceOutline));
   oval(-8+yaw*10,-2,65,66,skin);
   for(const side of [-1,1]){
    const bx=side*42+shift*(side>0?.55:.85);
    oval(bx,29,(isKid?14:12)*(side>0?1-yaw*.22:1),isKid?7.5:6,mix(skin,'#ff6250',isKid?.48:.38));
   }
   c.restore();
-  path(face,null);
+  path(faceOutline,null);
 
   // Front hair styles
   if(!hasCap&&!hasHijab&&headwear!=='helmet'&&headwear!=='beanie'){
@@ -953,18 +994,22 @@ export function model(c,spec,index){
   // Facial hair in front/3-4
   drawFacialHair('front',yaw,shift);
 
-  // Facial features with perspective foreshortening on the far eye
-  const mood=resolveMood(pose.expression,action,alarm);
+  // Facial features with perspective foreshortening on the far eye + vertical pitch + head shake
+  const face=faceTrack(pose,alarm);
+  const mood=face.u<.5?face.from.mood:face.to.mood;
   const isTerrified=mood==='terrified', isPossessed=mood==='possessed', isCreepy=mood==='creepy';
-  const isDet=mood==='determined', isSmirk=mood==='smirk', isBattleCry=mood==='battleCry';
-  const isHeartbroken=mood==='heartbroken', isInLove=mood==='inLove', isBetrayed=mood==='betrayed', isMelancholy=mood==='melancholy';
-  const isShock=mood==='shock'||mood==='fear'||isTerrified||isBetrayed, isSad=mood==='sad'||mood==='cry'||mood==='tired'||isHeartbroken||isMelancholy, isAngry=mood==='angry'||isBattleCry||isDet;
-  const isLaugh=mood==='laugh', isHappy=mood==='happy', isSusp=mood==='suspicious'||mood==='sarcastic'||mood==='tired'||isMelancholy;
-  const isShy=mood==='shy'||isInLove, isWink=mood==='wink', isConfused=mood==='confused', isNervous=mood==='anxious'||mood==='nervous'||mood==='fear'||isTerrified;
-  const pitchY=clamp((pose.pitch??0)*7,-4,4);
-  c.save();c.translate(shift,pitchY);
-  if(isShy){
-   for(const side of [-1,1])oval(side*36,28,15,8,mix(skin,'#ff4d5a',.52));
+  const isLaugh=mood==='laugh',isWink=mood==='wink',isInLove=mood==='inLove';
+  const pitch=clamp(pose.pitch??0,-.75,.95);
+  const pitchY=clamp(pitch*11,-7.5,8.5);
+  const shakeX=pose.shakeX||0;
+  if(pitch<-.16){
+   // Subtle chin-underside depth shadow on low / worm-eye angles
+   path(`M${-24+shift*.5} 62 Q${shift*.5} 74 ${24+shift*.5} 62`,null,shade,4);
+  }
+  c.save();c.translate(shift+shakeX,pitchY);
+  const baseEye=eyeMotion(face.from,face.to,face.u,false,1);
+  if(baseEye.blush){
+   for(const side of [-1,1])oval(side*36,28,15,8,mix(skin,'#ff4d5a',.52*baseEye.blush));
   }
   if(freckles){
    for(const [fx,fy] of [[-32,27],[-24,30],[-18,26],[18,26],[25,30],[32,27]])oval(fx,fy,2.1,2.1,shade);
@@ -973,14 +1018,22 @@ export function model(c,spec,index){
    path('M-18 -34 Q0 -38 18 -34',null,shade,2.5);
    path('M-34 36 Q-30 46 -26 52 M34 36 Q30 46 26 52',null,shade,2.5);
   }
-  const lookX=think?3.5:isSusp?4.5:isNervous?Math.sin(t*5)*3:yaw*4.2+(pose.idleLookX||0);
-  const lookY=think?-4.5:isSad?2.5:(pose.idleLookY||0);
+  function gaze({action,mood}){
+   if(action==='think')return 3.5;
+   if(['suspicious','sarcastic','tired','melancholy'].includes(mood))return 4.5;
+   if(['anxious','nervous','fear','terrified'].includes(mood))return Math.sin(t*5)*3;
+   return yaw*4.2+(pose.idleLookX||0);
+  }
+  const lookX=lerp(gaze(face.from),gaze(face.to),face.u);
+  const lookY=baseEye.gaze+(pose.idleLookY||0);
   for(const side of [-1,1]){
+   const eye=side===1?baseEye:eyeMotion(face.from,face.to,face.u,false,side);
    const far=side>0&&yaw>.15;
    const ex=side*(far?26-yaw*7:26-yaw*2);
    const scaleX=far?1-yaw*.26:1;
    c.save();c.translate(ex,13);c.scale(scaleX,1);
-   if((blink&&!isPossessed&&!isTerrified)||isLaugh||(isWink&&side===1)){
+   if(!isPossessed&&!isTerrified)eyelid(eye,blink);
+   if(eye.closed>.87){
     path(isLaugh||celebrate||isWink?'M-10 2 Q0 -7 10 2':'M-10 1 Q0 6 10 1',null,ink,5);
    }else if(isPossessed){
     oval(0,0,14,17,'rgba(24,20,38,.45)');
@@ -992,35 +1045,26 @@ export function model(c,spec,index){
     oval(-3,-3,2.2,2.2,'#ffffff');
    }else{
     const eyeS=isKid?1.22:1;
-    oval(0,0,12*eyeS,(isShock?17:isSusp?10:14)*eyeS,'#fffcf4',ink,3);
+    oval(0,0,12*eyeS,eye.height*eyeS,'#fffcf4',ink,3);
+    clipIris(12*eyeS,eye.height*eyeS);
     const jit=isTerrified?Math.sin(t*38+side)*1.6:0;
-    const pr=(isTerrified||isCreepy?2.6:isShock?4.8:isShy?6.5:7.6)*eyeS;
-    oval(lookX+jit,1+lookY,pr,(isTerrified||isCreepy?3.6:isShock?7.5:isSusp?7.5:12)*eyeS,ink);
+    const pr=eye.pupil*eyeS;
+    oval(lookX+jit,1+lookY,pr,Math.min(eye.iris,eye.height*.85)*eyeS,ink);
     if(!isTerrified&&!isCreepy)oval(lookX-2.2,lookY-4.2,3.1,3.1,'white');
     if(isKid&&!isTerrified&&!isCreepy)oval(lookX+3.4,lookY+3.2,1.8,1.8,'white');
-    if(isSusp){
+    c.restore();
+    if(eye.lid){c.save();c.globalAlpha*=eye.lid;
      path('M-13 -4 H13 V-14 H-13Z',skin,null);
-     line([-12,-4],[12,-4],3.5,ink);
+     line([-12,-4],[12,-4],3.5,ink);c.restore();
     }
     if(isFemale){line([side*10,-7],[side*16,-11],4,ink);line([side*11,-2],[side*16,-4],3,ink);}
    }
-   if(mood==='cry'||isHeartbroken){
+   if(eye.tear){c.save();c.globalAlpha*=eye.tear;
     const ty=(t*24+side*5)%18;
-    oval(0,15+ty,4,6,'#7de8ff',ink,1.6);
+    oval(0,15+ty,4,6,'#7de8ff',ink,1.6);c.restore();
    }
    c.scale(side,1);
-   const brow=isAngry||isCreepy?'M-11 -15 L11 -25':
-    isShock?'M-10 -26 Q1 -27 11 -20':
-    isConfused&&side>0?'M-10 -27 Q1 -28 11 -22':
-    isConfused?'M-10 -16 Q1 -19 11 -17':
-    isNervous?'M-10 -25 Q0 -23 11 -17':
-    isSad?'M-10 -25 Q0 -23 11 -16':
-    isSusp&&side>0?'M-10 -19 Q1 -27 11 -21':
-    isSusp?'M-10 -16 L11 -16':
-    think&&side>0?'M-10 -25 Q1 -29 11 -23':
-    crossed&&side>0?'M-10 -22 Q1 -26 11 -18':
-    'M-10 -20 Q1 -25 11 -20';
-   path(brow,null,isElder?hair:ink,isMale||isElder?6:4.5);
+   browCurve(eye,11);
    c.restore();
   }
   drawEyewear('front',yaw,0);
@@ -1030,12 +1074,19 @@ export function model(c,spec,index){
 
   // Expressive & multi-phoneme mouth (supports real audio lip-sync via pose.mouth)
   const realMouth=Number.isFinite(pose.mouth)?pose.mouth:null;
-  if(speaking||action==='talk'||isLaugh||celebrate||isHappy||realMouth!==null){
-   const open=isLaugh?12.5:celebrate||isHappy?10.5:realMouth!==null?1.2+realMouth*12:2.2+9.5*Math.abs(Math.sin(t*13.2+index)*Math.cos(t*4.3));
-   const width=isLaugh?20:celebrate||isHappy?19:realMouth!==null?10+realMouth*9:9.5+5.5*Math.abs(Math.sin(t*7.8+index))+(open*.32);
-   if((realMouth!==null?realMouth<.08:open<3.6)&&!isLaugh&&!celebrate&&!isHappy){
+  const vis=pose.viseme||null;
+  if(realMouth!==null){
+   const baseOpen=1.2+realMouth*12;
+   const baseWidth=10+realMouth*9;
+   const open=vis==='O'?Math.max(8,baseOpen*1.08):vis==='E'?Math.max(4,baseOpen*.62):vis==='FV'?Math.min(3.5,baseOpen*.4):baseOpen;
+   const width=vis==='O'?Math.max(7.5,baseWidth*.56):vis==='E'?baseWidth*1.18:baseWidth;
+   if(vis==='closed'||realMouth<.08){
     const w=15*(1-yaw*.14);
     path(`M${-w} 45 Q0 52 ${w} 44`,null,ink,4.5);
+   }else if(vis==='FV'){
+    const w=15*(1-yaw*.14);
+    path(`M${-w} 46 Q0 49 ${w} 46`,null,ink,4.5);
+    path(`M${-w*.7} 45 H${w*.7} V49 H${-w*.7}Z`,cream,null);
    }else{
     oval(0,47,width*(1-yaw*.14),open,ink,ink,2);
     if(open>5.5){
@@ -1043,36 +1094,7 @@ export function model(c,spec,index){
      oval(0,47+open*.56,width*.42,open*.28,'#f67979');
     }
    }
-  }else if(isTerrified||isBattleCry){
-   oval(0,49,13*(1-yaw*.14),16,ink,ink,2.5);
-   path('M-10 40 H10',null,cream,4);
-   if(isBattleCry)path('M-9 58 H9',null,cream,3.5);
-  }else if(isSmirk){
-   path('M-14 48 Q2 52 18 40',null,ink,5);
-  }else if(isDet){
-   path('M-13 48 H13',null,ink,5);
-  }else if(isCreepy||isPossessed){
-   const w=26*(1-yaw*.12);
-   path(`M${-w} 39 Q0 62 ${w} 39`,null,ink,5.5);
-   path(`M${-w*.82} 42 Q0 57 ${w*.82} 42`,null,cream,3);
-  }else if(isAngry){
-   path('M-15 53 Q0 42 15 53',null,ink,5.5);
-  }else if(isSad){
-   path('M-13 54 Q0 41 13 54',null,ink,5);
-  }else if(isShock){
-   oval(0,49,9.5*(1-yaw*.14),12.5,ink);
-  }else if(isShy){
-   path('M-10 47 Q-5 51 0 47 Q5 51 10 47',null,ink,4);
-  }else if(isSusp||think||mood==='neutral'){
-   path('M-11 48 Q0 47 12 48',null,ink,4.5);
-  }else if(crossed){
-   path('M-13 46 Q2 50 15 43',null,ink,4.5);
-  }else{
-   const w=20*(1-yaw*.12);
-   path(`M${-w} 41 Q0 46 ${w} 39 Q${w*.68} 58 0 58 Q${-w*.65} 58 ${-w} 41Z`,ink,ink,3);
-   path(`M${-w*.8} 43 Q0 48 ${w*.85} 41 Q${w*.55} 52 ${-w*.4} 49Z`,cream,null);
-   oval(1,55,7.5,2.5,'#f67979');
-  }
+  }else restingMouth(face,false,yaw,t);
   c.restore();
   drawMaskOverlay('front',yaw,shift);
  }
@@ -1127,7 +1149,7 @@ export function model(c,spec,index){
   }
  }
 
- function torso(yaw,isProfile,isBack,isBack34,t=0){
+ function torso(yaw,isProfile,isBack,isBack34,t=0,backYaw=.55){
   const isDress=outfit==='dress', isCoat=outfit==='coat', isCrop=outfit==='crop';
   const isSuit=outfit==='suit', isShirt=outfit==='shirt', isVest=outfit==='vest';
   const isSweater=outfit==='sweater', isPolo=outfit==='polo', isJersey=outfit==='jersey';
@@ -1217,7 +1239,7 @@ export function model(c,spec,index){
   }
 
   if(isBack34){
-   c.save();c.scale(.86,1);
+   c.save();c.scale(lerp(.96,.74,backYaw),1);
    if(isHero)path(`M-44 8 Q0 -6 40 8 L${58+capeSway} 172 Q${capeSway*.5} 188 ${-64+capeSway} 172Z`,dark,ink,5);
    if(hoodie)path('M-46 38 Q-74 -12 -26 -16 H26 Q66 -10 42 36Z',dark);
    if(isCrop){
@@ -1709,6 +1731,7 @@ export function model(c,spec,index){
    c.restore();
   }else if(opts.prop==='gun'){
    c.save();c.translate(hand[0]+8,hand[1]-6);
+   if(onMuzzle)onMuzzle(c.getTransform().transformPoint({x:36,y:-4}));
    path('M-10 12 L-4 -10 H36 V4 H10 L4 16Z','#2d3642',ink,3.5);
    line([4,-4],[32,-4],3,'#5c6b7c');
    if(opts.firing){
@@ -1730,7 +1753,7 @@ export function model(c,spec,index){
    c.restore();
   }else if(opts.prop==='ball'){
    c.save();c.translate(hand[0]+8,hand[1]-6);
-   oval(0,0,22,22,'#ff6b6b',ink,4);
+   oval(0,0,22,22,opts.color||'#ff6b6b',ink,4);
    path('M-16 -14 Q0 -4 16 -14 M-20 4 Q0 14 20 4',null,'#ffe45e',5);
    oval(-6,-7,5,4,'rgba(255,255,255,.65)');
    c.restore();
@@ -2002,9 +2025,37 @@ export function model(c,spec,index){
     oval(bx,by,9,9,bc,ink,2.5);
    }
    c.restore();
+  }else if(opts.prop==='wallet'){
+   c.save();c.translate(hand[0]+6,hand[1]-4);c.rotate(-.15);
+   path('M-18 -12 H18 V12 H-18Z','#5c3826',ink,3.5);
+   path('M-14 -15 H12 V-10 H-14Z','#62b56e',ink,2);
+   path('M6 -4 H19 V4 H6Z','#784c35',ink,2.5);
+   c.restore();
+  }else if(opts.prop==='watchProp'){
+   c.save();c.translate(hand[0]+6,hand[1]-2);
+   path('M-5 -20 H5 V20 H-5Z','#2d3440',ink,3);
+   oval(0,0,10,10,gold,ink,3);oval(0,0,6.5,6.5,'#fffdf5',ink,1.5);
+   line([0,0],[0,-4],2,ink);line([0,0],[3,2],2,ink);
+   c.restore();
+  }else if(opts.prop==='chainProp'){
+   c.save();c.translate(hand[0]+4,hand[1]+4);
+   path('M-10 -6 Q0 28 10 -6',null,ink,8);
+   path('M-10 -6 Q0 28 10 -6',null,gold,4.5);
+   oval(0,18,6,7,gold,ink,2.5);
+   c.restore();
+  }else if(opts.prop==='clothes'){
+   c.save();c.translate(hand[0]+4,hand[1]+4);
+   path('M-24 -14 H24 L20 18 H-20Z',color,ink,3.5);
+   path('M-16 -14 Q0 -4 16 -14',null,cream,4);
+   c.restore();
   }
   oval(...hand,14.5,15.5,handCol,ink,4.5);
   if(!opts.hideThumb)oval(hand[0]-side*9,hand[1]-4.5,5.8,7.5,handCol,ink,3);
+  if(opts.handoverContact){
+   c.save();c.translate(hand[0]+10,hand[1]-4);
+   path('M0 -14 Q3 -3 14 0 Q3 3 0 14 Q-3 3 -14 0 Q-3 -3 0 -14Z','#fff29a',ink,2);
+   c.restore();
+  }
  }
 
  // Compute expressive arm pose (shoulder, elbow, hand) in torso-local coords
@@ -2033,7 +2084,7 @@ export function model(c,spec,index){
   if(activeProp==='umbrella'&&primary){
    return {sh,el:[shX+dirX*30,50],ha:[shX+dirX*40,12],opts:propOpts};
   }
-  if(act==='phone'&&primary){
+  if(act==='phone'&&primary&&!ctx.handover){
    return {sh,el:[shX+side*24,64],ha:[isProfile?38:16+yaw*16,22],opts:{prop:'phone',t,hideThumb:true}};
   }
   if(act==='punch'){
@@ -2061,10 +2112,10 @@ export function model(c,spec,index){
    return {sh,el:[shX-side*18-ev*14,56+ev*6],ha:[shX-side*36-ev*20,38+ev*12],opts:{hideThumb:true}};
   }
   if(act==='aim'||act==='shoot'){
-   const cyc=(t*5.5)%1;
+   const cyc=ctx.shotAge!=null?ctx.shotAge*4:(t*5.5)%1;
    const recoil=act==='shoot'&&cyc<.28?Math.sin(Math.PI*(cyc/.28)):0;
    const firing=act==='shoot'&&cyc<.22?(1-cyc/.22):0;
-   const reach=isProfile?94:96;
+   const reach=(isProfile?94:96)*(ctx.peek==null?1:.4+.6*ctx.peek);
    const gunOpts=primary?{prop:activeProp==='none'?'gun':activeProp,t,firing,hideThumb:true}:{hideThumb:true};
    if(primary){
     return {sh,el:[shX+42-recoil*12,34-recoil*6],ha:[reach-recoil*14,24-recoil*12],opts:gunOpts};
@@ -2093,7 +2144,7 @@ export function model(c,spec,index){
    return {sh,el:[shX+side*28-rec*.6,46+rec*.3],ha:[cx-side*12-rec,6+rec*.4],opts:{...propOpts,hideThumb:true}};
   }
   if(act==='hitReact'){
-   const jolt=Math.sin(Math.min(1,elapsed/.28)*Math.PI);
+   const jolt=ctx.combatPhase>=0?ctx.hitPulse:Math.sin(Math.min(1,elapsed/.28)*Math.PI);
    return {sh,el:[shX+side*34-jolt*14,34-jolt*10],ha:[shX+side*58-jolt*18,-6-jolt*16],opts:propOpts};
   }
   if(act==='dash'){
@@ -2179,6 +2230,18 @@ export function model(c,spec,index){
   }
   if(act==='sit'){
    return {sh,el:[shX+side*18,64],ha:[shX+side*24,106],opts:propOpts};
+  }
+  if(act==='ride'){
+   // Both hands reaching forward to motorcycle handlebars / steering wheel
+   const rx=isProfile?86:shX+side*24;
+   return {sh,el:[shX+side*18+(isProfile?36:0),54],ha:[rx,44+Math.sin(t*14)*2],opts:{...propOpts,hideThumb:true}};
+  }
+  if(act==='lean'){
+   return {sh,el:[shX+side*22+(isProfile?22:0),62],ha:[shX+side*34+(isProfile?44:0),74],opts:propOpts};
+  }
+  if(act==='standUp'){
+   const up=smoothstep(elapsed/.45);
+   return {sh,el:[shX+side*lerp(22,18,up),lerp(60,68,up)],ha:[shX+side*lerp(28,22,up),lerp(96,112,up)],opts:propOpts};
   }
   if(act==='crouch'){
    return {sh,el:[shX+side*24,56],ha:[shX+side*16,86],opts:propOpts};
@@ -2291,6 +2354,55 @@ export function model(c,spec,index){
    const tap=Math.sin(t*13+side*2.4)*5;
    return {sh,el:[shX+side*24,62],ha:[shX+side*22+(isProfile?28:0),74+tap],opts:propOpts};
   }
+  if(act==='dance'){
+   const g=Math.sin(t*6.5+(side>0?0:Math.PI));
+   return {sh,el:[shX+side*34,46-g*18],ha:[shX+side*(28+g*18)+(isProfile?18:0),8-g*34],opts:propOpts};
+  }
+  if(act==='clap'){
+   const cl=Math.abs(Math.sin(t*8.5));
+   const cx=isProfile?48:yaw*22;
+   return {sh,el:[shX+side*(26+cl*10),62],ha:[cx+side*(6+cl*24),42-cl*4],opts:{...propOpts,hideThumb:true}};
+  }
+  if(act==='kneel'){
+   if(primary)return {sh,el:[shX+dirX*28,60],ha:[isProfile?54:shX+dirX*38,68],opts:propOpts};
+   return {sh,el:[shX+side*18,66],ha:[shX+side*12,98],opts:{}};
+  }
+  if(act==='facepalm'){
+   if(primary){
+    const fx=isProfile?44:(turned?18:6+yaw*18);
+    return {sh,el:[shX+dirX*36,16],ha:[fx,-68],opts:{hideThumb:true}};
+   }
+   return {sh,el:[shX+side*26,62],ha:[shX+side*6,94],opts:propOpts};
+  }
+  if(act==='shrug'){
+   const bobH=Math.sin(t*4+side)*2.5;
+   return {sh,el:[shX+side*20,62+bobH],ha:[shX+side*(isProfile?46:54)+(isProfile?22:0),38+bobH],opts:propOpts};
+  }
+  if(act==='sneak'||act==='sneakLeft'){
+   const sw=Math.sin(step*2*Math.PI+(side>0?0:Math.PI));
+   return {sh,el:[shX+side*24,52+sw*4],ha:[shX+(isProfile?54:side*38)+sw*8,56-sw*6],opts:propOpts};
+  }
+  if(act==='bow'){
+   const u=smoothstep(elapsed/.42);
+   return {sh,el:[shX+side*lerp(20,14,u),lerp(69,64,u)],ha:[isProfile?lerp(12,24,u):side*lerp(28,12,u),lerp(112,92,u)],opts:propOpts};
+  }
+  if(act==='stretch'){
+   const s=.5+.5*Math.sin(t*2.2);
+   return {sh,el:[shX+side*44,-8-s*12],ha:[shX+side*34,-88-s*20],opts:propOpts};
+  }
+  if(act==='salute'){
+   if(primary){
+    const u=smoothstep(elapsed/.22);
+    const elT=isProfile?[shX+46,-8]:turned?[shX-50,-16]:[shX+52,-16];
+    const haT=isProfile?[38,-82]:turned?[-22+yaw*16,-84]:[34+yaw*10,-84];
+    return {sh,el:[lerp(idleEl[0],elT[0],u),lerp(idleEl[1],elT[1],u)],ha:[lerp(idleHa[0],haT[0],u),lerp(idleHa[1],haT[1],u)],opts:{hideThumb:true}};
+   }
+   return {sh,el:[shX+side*10,68],ha:[shX+side*8,114],opts:propOpts};
+  }
+  if(act==='panic'){
+   const w=Math.sin(t*18+side*1.6);
+   return {sh,el:[shX+side*38,10+w*8],ha:[shX+side*(48+w*18),-56+Math.cos(t*18+side)*14],opts:propOpts};
+  }
   if(running&&walkWeight>.001){
    const ph=step*2*Math.PI;
    const sw=-side*Math.cos(ph);
@@ -2352,11 +2464,20 @@ export function model(c,spec,index){
    let qEl=null, qHa=null, qOpts=propOpts;
    if(iq.armQuirk==='weightTap'&&primary){
     qEl=[shX+side*30,62];qHa=[shX+side*6,94];qOpts={hideThumb:true};
-   }else if(iq.armQuirk==='sniffPit'&&primary){
-    qEl=[shX+side*42,16];qHa=[shX+side*22,-4];qOpts={hideThumb:true};
-   }else if(iq.armQuirk==='scratchHead'&&primary){
-    const w=Math.sin(u*Math.PI*8)*4;
-    qEl=[shX+side*36,20];qHa=[shX+side*12+w,-46+Math.abs(w)*.4];qOpts={hideThumb:true};
+   }else if(primary&&['scratchHead','scratchNeck','adjustCap','adjustGlasses','adjustCollar','rubChin'].includes(iq.armQuirk)){
+    const rub=Math.sin(u*Math.PI*9)*4;
+    const sideX=turned?-1:1;
+    const targets={
+     scratchHead:[sideX*57+rub,-89+rub],
+     scratchNeck:[sideX*39,-9+rub],
+     adjustCap:[sideX*51,-92+Math.sin(u*9)*4],
+     adjustGlasses:[isProfile?49:sideX*40,-61+Math.cos(u*10)*4],
+     adjustCollar:[sideX*(19+rub),16+Math.sin(u*9)*4],
+     rubChin:[turned?51:15+rub,-18+rub*.45]
+    };
+    qHa=targets[iq.armQuirk];
+    qEl=[shX+sideX*39+qHa[0]*.22,44+qHa[1]*.52];
+    qOpts={hideThumb:true};
    }else if(iq.armQuirk==='checkWatch'&&primary){
     qEl=[shX+side*26,62];qHa=[isProfile?32:8,46];qOpts={hideThumb:true};
    }else if(iq.armQuirk==='stretch'){
@@ -2378,8 +2499,11 @@ export function model(c,spec,index){
   const targetAct=ctx.upperAction||ctx.action;
   const cur=evalArm(side,ctx,targetAct);
   let res=cur;
-  if(ctx.actionBlend<1&&ctx.prevAction!==targetAct){
-   const prev=evalArm(side,ctx,ctx.prevAction);
+  if(ctx.previous&&ctx.actionBlend<1){
+   const source=ctx.previous;
+   const prev=evalArm(side,{...ctx,elapsed:source.elapsed,speaking:source.speaking,
+    jumpPhase:source.jumpPhase,alarm:source.action==='shock',prop:source.prop,
+    combatPhase:source.combatPhase,hitPulse:source.hitPulse},source.upperAction||source.action);
    const b=ctx.actionBlend;
    res={
     sh:cur.sh,
@@ -2388,6 +2512,19 @@ export function model(c,spec,index){
     opts:cur.opts
    };
   }
+  // Interpolate from the actual pose, including a held prop or a wave.
+  const h=ctx.handover;
+  if(h&&h.u>0&&side===(ctx.isProfile||ctx.yaw>.2?-1:1)){
+   const u=h.u, sx=res.sh[0];
+   const reach=ctx.isProfile?104:sx+88;
+   res.el=[lerp(res.el[0],sx+48,u),lerp(res.el[1],52,u)];
+   res.ha=[lerp(res.ha[0],reach,u),lerp(res.ha[1],h.role==='give'?36:39,u)];
+   res.opts={prop:h.prop||'none',torch:h.prop==='torch',t:ctx.t,handoverContact:h.contact&&h.role==='give'};
+  }
+  if(res.opts.prop&&res.opts.prop!==ctx.prop&&(ctx.handover||ctx.released?.has(res.opts.prop))){
+   res.opts={...res.opts,prop:ctx.prop,firing:0};
+  }
+  if(res.opts.prop===ctx.prop)res.opts.color=ctx.propColor;
   // Enforce smooth anatomical arm reach without discontinuous elbow sign-flips
   const cl=constrainLimb(res.sh,res.el,res.ha,58,58);
   return {sh:res.sh,el:cl.mid,ha:cl.end,opts:res.opts};
@@ -2406,15 +2543,18 @@ export function model(c,spec,index){
   const isBack=absYaw>2.72;
   const isBack34=!isBack&&absYaw>1.92;
   const isProfile=!isBack&&!isBack34&&absYaw>1.22;
-  const yaw=isBack?0:isBack34?.62:isProfile?1:clamp(absYaw/1.22,0,.8);
-  const yawFull=isBack?0:isBack34?.62:clamp(absYaw/(Math.PI/2),0,1);
+  const backYaw=isBack34?clamp((2.72-absYaw)/(2.72-1.92),0,1):0;
+  const yaw=isBack?0:isBack34?lerp(.25,.9,backYaw):isProfile?1:clamp(absYaw/1.22,0,.92);
+  const yawFull=isBack?0:isBack34?lerp(.28,.9,backYaw):clamp(absYaw/(Math.PI/2),0,1);
+  const pitch=clamp(pose.pitch??0,-.75,.95);
+  const pitchY=clamp(pitch*11,-7.5,8.5);
+  const pitchScaleY=1-clamp(pitch*.11,-.05,.13);
   const mirror=!isBack&&signedYaw<0;
   const stepDist=running?.66:.84;
   const step=distance/(stepDist*spec.size)+index*.48;
 
-  // Deterministic idle micro-life for characters in the scene who are not speaking/walking:
-  // weight shifting, looking around, foot tapping, armpit sniff, head scratch, checking wrist, stretching.
-  const isTrueIdle=(action==='idle'||action==='auto')&&!speaking&&!walking&&!running&&walkWeight<.05&&!alarm&&prop==='none'&&!upperAction&&t>.35;
+  const rest=pose.idle;
+  const isTrueIdle=!!rest&&!speaking&&!alarm&&!flash&&!walking&&!running&&!upperAction;
   const idle={
    shiftX:0,lean:0,bob:0,headTilt:0,squashY:1,
    lookX:0,lookY:0,
@@ -2423,7 +2563,7 @@ export function model(c,spec,index){
   };
   if(isTrueIdle){
    const wPhase=t*(.82+(index%3)*.13)+index*2.1;
-   const wHold=Math.tanh(Math.sin(wPhase)*1.75);
+   const wHold=Math.tanh(Math.sin(wPhase)*1.75)*rest.amount;
    idle.shiftX=wHold*7.5;
    idle.lean=-wHold*.024;
    idle.bob=Math.abs(wHold)*2;
@@ -2434,22 +2574,16 @@ export function model(c,spec,index){
    const gCycle=3.1+(index%4)*.45;
    const gt=(t+index*1.7)%gCycle, gu=gt/gCycle;
    const gIdx=Math.floor((t+index*1.7)/gCycle);
-   const gEnv=smoothstep(gu/.18)*(1-smoothstep((gu-.68)/.22));
+   const gEnv=(rest.attention?.12:1)*rest.amount*smoothstep(gu/.18)*(1-smoothstep((gu-.68)/.22));
    const gDir=((gIdx*7+index*3)%5)-2;
    idle.lookX=clamp(gDir*2.1,-4.2,4.2)*gEnv;
    idle.lookY=((gIdx+index)%4===0?-2.2:0)*gEnv;
    idle.headTilt=idle.lookX*.012;
 
-   const qPeriod=7.2+(index%3)*1.1;
-   const qTime=t+index*3.9;
-   const qIdx=Math.floor(qTime/qPeriod);
-   const qLocal=qTime-qIdx*qPeriod;
-   const qDur=2.6;
-   if(qLocal<qDur){
-    const u=qLocal/qDur;
-    const env=smoothstep(u/.2)*(1-smoothstep((u-.78)/.22));
-    const quirks=['lookAround','weightTap','sniffPit','scratchHead','checkWatch','stretch'];
-    const qName=quirks[(qIdx*5+index*2)%quirks.length];
+   const breath=Math.sin(t*(2.15+.1*(index%4))+index*2.7)*rest.amount;
+   idle.bob+=1.6*breath;idle.squashY-=.009*breath;
+   if(rest.weight>0){
+    const {gesture:qName,phase:u,weight:env}=rest;
     idle.armQuirk=qName;idle.armEnv=env;idle.armPhase=u;
     if(qName==='lookAround'){
      const sweep=Math.sin(u*Math.PI*2);
@@ -2460,29 +2594,31 @@ export function model(c,spec,index){
      idle.shiftX=9*env;idle.lean=-.035*env;
      idle.footSide=-1;idle.footTap=Math.max(0,Math.sin(u*Math.PI*6))*7*env;
      idle.kneeSide=-1;idle.kneeAmt=12*env;
-    }else if(qName==='sniffPit'){
-     const sniff=Math.sin(clamp((u-.28)/.44,0,1)*Math.PI*2);
-     const dip=smoothstep((u-.16)/.18)*(1-smoothstep((u-.76)/.18));
-     const toward=(isProfile||yaw>.2)?-1:1;
-     idle.headTilt+=toward*.22*dip+sniff*.05*dip;
-     idle.lean+=toward*.05*dip;
-     idle.bob+=4*dip+Math.abs(sniff)*2.5*dip;
-     idle.lookX=(u>.65?-4.2:2.8)*env;
-     idle.lookY=(u>.2&&u<.68?3.2:0)*env;
+    }else if(qName==='nod'){
+     const dip=Math.sin(u*Math.PI*3-.7)*env;
+     idle.headTilt+=.13*dip;idle.bob+=3*dip;idle.lean+=.034*env;
+    }else if(qName==='scratchNeck'||qName==='adjustCollar'){
+     idle.headTilt+=.11*env;idle.lookY=2*env;idle.lean+=.04*env;
+    }else if(qName==='adjustGlasses'||qName==='adjustCap'||qName==='rubChin'){
+     idle.headTilt+=.085*env;idle.lookY=(qName==='rubChin'?-2:2)*env;
     }else if(qName==='scratchHead'){
      idle.headTilt-=.08*env;idle.lookX=-2.5*env;idle.lookY=-2.5*env;
     }else if(qName==='checkWatch'){
      idle.headTilt+=.14*env;idle.lookY=3.2*env;idle.lean+=.03*env;
     }else if(qName==='stretch'){
-     const inh=Math.sin(u*Math.PI);
+     const inh=Math.sin(u*Math.PI)*env;
      idle.bob-=5*inh;idle.squashY=1+.04*inh;idle.lean-=.04*inh;idle.headTilt-=.06*inh;
     }
    }
   }
-  const headPose=isTrueIdle?{...pose,idleLookX:idle.lookX,idleLookY:idle.lookY}:pose;
+  const shakeX=pose.headAction==='shake'?Math.sin(t*14)*9:0;
+  const headPose={...(isTrueIdle?{...pose,idleLookX:idle.lookX,idleLookY:idle.lookY}:pose),shakeX};
 
   // Evaluate posture for an action so transitions can blend smoothly.
-  function evalBody(act){
+  const prior=pose.previousPose;
+  function evalBody(act,source){
+   const {elapsed,jumpPhase,combatPhase,hitPulse}=source;
+   const speaking=source===pose?!!(rawSpeaking||mouth>.12):source.speaking;
    let bob=Math.sin(t*2.2+index)*2.2;
    let lean=0, squashY=1, squashX=1, tuck=0, headTilt=.024*Math.sin(t*2+index), bodyRot=0, shiftX=0;
    if(running&&walkWeight>.001){
@@ -2492,10 +2628,11 @@ export function model(c,spec,index){
     headTilt+=.03*Math.sin(step*2*Math.PI-.5)*walkWeight;
    }else if(walking&&walkWeight>.001){
     const limp=act==='limp';
+    const sneak=act==='sneak'||act==='sneakLeft';
     const cyc=step*2*Math.PI;
-    bob=lerp(bob,limp?(-10*Math.max(0,Math.sin(cyc))+6):(-7*Math.sin(cyc)**2),walkWeight);
-    lean=(limp?.11+.05*Math.sin(cyc):.045)*walkWeight;
-    headTilt+=(limp?.06:.018)*Math.sin(cyc-.5)*walkWeight;
+    bob=lerp(bob,sneak?(28+5*Math.sin(cyc)):limp?(-10*Math.max(0,Math.sin(cyc))+6):(-7*Math.sin(cyc)**2),walkWeight);
+    lean=(sneak?.22:limp?.11+.05*Math.sin(cyc):.045)*walkWeight;
+    headTilt+=(sneak?-.08:limp?.06*Math.sin(cyc-.5):.018*Math.sin(cyc-.5))*walkWeight;
    }else if(act==='jump'&&jumpPhase>=0){
     const u=jumpPhase;
     if(u<.15){
@@ -2524,6 +2661,15 @@ export function model(c,spec,index){
    }else if(act==='sit'){
     bob=54+Math.sin(t*1.8+index)*1.5;
     lean=.03;
+   }else if(act==='ride'){
+    bob=48+Math.sin(t*14)*2;
+    lean=.18;
+   }else if(act==='lean'){
+    bob=12+Math.sin(t*2+index)*1.5;
+    lean=.14;
+   }else if(act==='standUp'){
+    const up=smoothstep(elapsed/.45);
+    bob=lerp(52,0,up);lean=lerp(.12,0,up);
    }else if(act==='crouch'){
     bob=46+Math.sin(t*2.4+index)*1.5;
     lean=.18;
@@ -2543,7 +2689,7 @@ export function model(c,spec,index){
    }else if(act==='aim'){
     bob=8;lean=.08;
    }else if(act==='shoot'){
-    const cyc=(t*5.5)%1;
+    const cyc=source.shotAge!=null?source.shotAge*4:(t*5.5)%1;
     const rec=cyc<.28?Math.sin(Math.PI*(cyc/.28)):0;
     bob=8+rec*4;lean=.08-rec*.14;shiftX=-rec*8;headTilt-=rec*.08;
    }else if(act==='takeCover'){
@@ -2558,8 +2704,8 @@ export function model(c,spec,index){
     bob=20+hitPulse*8;lean=-.12-hitPulse*.14;shiftX=-hitPulse*14;squashY=1-hitPulse*.07;squashX=1+hitPulse*.06;headTilt+=.08;
    }else if(act==='hitReact'){
     // Whiplash reaction: torso snaps back first, head lags slightly behind
-    const jolt=elasticPulse(Math.min(1,elapsed/.36));
-    const headLag=elasticPulse(Math.min(1,Math.max(0,elapsed-.04)/.36));
+    const jolt=combatPhase>=0?hitPulse:elasticPulse(Math.min(1,elapsed/.36));
+    const headLag=combatPhase>=0?hitPulse:elasticPulse(Math.min(1,Math.max(0,elapsed-.04)/.36));
     bob=12+jolt*12;lean=-.32*jolt-.06;shiftX=-22*jolt;headTilt-=.24*headLag;
     squashX=1-.06*jolt;squashY=1+.06*jolt;
    }else if(act==='dash'){
@@ -2617,37 +2763,86 @@ export function model(c,spec,index){
     bob=4+Math.sin(t*2.4)*1.5;lean=-.05;
    }else if(act==='work'){
     bob=6;lean=.1;headTilt+=.14;
+   }else if(act==='dance'){
+    bob=-9*Math.abs(Math.sin(t*6.5))+3;
+    shiftX=Math.sin(t*3.25)*14;
+    lean=Math.sin(t*3.25)*.09;
+    squashY=1+.04*Math.cos(t*13);
+    headTilt+=Math.sin(t*6.5-.4)*.1;
+   }else if(act==='clap'){
+    bob=-5*Math.abs(Math.sin(t*8.5));
+    headTilt+=.05*Math.sin(t*8.5);
+   }else if(act==='kneel'){
+    bob=72+Math.sin(t*2+index)*1.5;
+    lean=.08;headTilt+=.05;
+   }else if(act==='facepalm'){
+    bob=8;lean=.09;headTilt+=.16+.04*Math.sin(t*5);
+   }else if(act==='shrug'){
+    bob=-4+Math.sin(t*3.5)*2;squashY=.96;squashX=1.05;headTilt+=.15;
+   }else if(act==='bow'){
+    const u=smoothstep(elapsed/.42);
+    bob=22*u;lean=.44*u;headTilt+=.18*u;
+   }else if(act==='stretch'){
+    const s=.55+.45*Math.sin(t*2.2);
+    bob=-8*s;lean=-.1*s;squashY=1+.06*s;squashX=1-.04*s;headTilt-=.14*s;
+   }else if(act==='salute'){
+    bob=-3;lean=-.02;squashY=1.03;headTilt=0;
+   }else if(act==='panic'){
+    bob=-6*Math.abs(Math.sin(t*14))+Math.sin(t*32)*2.5;
+    shiftX=Math.sin(t*11)*14;lean=Math.sin(t*11)*.12;
+    headTilt+=Math.sin(t*18)*.14;
    }else if(act==='point'){
     lean=.055;
    }else if(act==='shock'&&elapsed<.25){
     const pop=Math.sin(Math.PI*(elapsed/.25));
     bob=-10*pop;squashY=1+.07*pop;squashX=1-.05*pop;
    }
-   // Emotional posture modulation
-   const em=pose.expression;
-   if(em==='fear'||em==='anxious'||em==='nervous'||em==='terrified'){
-    bob+=Math.sin(t*(em==='terrified'?36:26)+index)*(em==='terrified'?2.4:1.4);
-    lean-=em==='terrified'?.06:.03;
-   }else if(em==='tired'){
-    bob+=6;lean+=.07;headTilt+=.1;
-   }else if(em==='sarcastic'){
-    headTilt-=.09;
-   }else if(em==='angry'){
-    lean+=.05;
+   // Emotional posture modulation (scaled by configurable pose.intensity 0.2..2.0)
+   function emotion(src,weight){
+    const em=src.expression,inten=(src.intensity??1)*weight;
+    if(em==='fear'||em==='anxious'||em==='nervous'||em==='terrified'){
+     bob+=Math.sin(t*(em==='terrified'?36:26)+index)*(em==='terrified'?2.4:1.4)*inten;
+     lean-=(em==='terrified'?.06:.03)*inten;
+    }else if(em==='tired'){
+     bob+=6*inten;lean+=.07*inten;headTilt+=.1*inten;
+    }else if(em==='sarcastic'){
+     headTilt-=.09*inten;
+    }else if(em==='angry'){
+     lean+=.05*inten;
+    }
    }
+   if(pose.previousFace)emotion(pose.previousFace,1-pose.faceBlend);
+   emotion(pose,pose.faceBlend??1);
+   // Independent head & torso layer overrides
+   if(source.headAction==='nod')headTilt+=.14*Math.sin(t*8);
+   else if(source.headAction==='shake')headTilt+=.04*Math.sin(t*14);
+   else if(source.headAction==='lookUp')headTilt-=.14;
+   else if(source.headAction==='lookDown')headTilt+=.16;
+   else if(source.headAction==='tiltLeft')headTilt-=.18;
+   else if(source.headAction==='tiltRight')headTilt+=.18;
+   if(source.torsoAction==='leanForward')lean+=.16;
+   else if(source.torsoAction==='leanBack')lean-=.14;
+   else if(source.torsoAction==='slouch'){bob+=10;lean+=.12;}
+   else if(source.torsoAction==='tense'){squashY*=1.04;lean+=.06;}
    if(act==='idle'||act==='auto'){
     bob+=idle.bob;lean+=idle.lean;shiftX+=idle.shiftX;headTilt+=idle.headTilt;squashY*=idle.squashY;
    }
-   if(alarm)headTilt+=.07;
+   if(source.action==='shock'||(source===pose&&alarm))headTilt+=.07;
    else if(act==='phone')headTilt+=.16;
    else if(act==='think')headTilt-=.08;
    else if(speaking||act==='talk')headTilt+=.035*Math.sin(t*5.6+index);
+   if(source.peek!=null){
+    const duck=1-source.peek;
+    bob=lerp(bob,108+hitPulse*9+Math.sin(t*3)*2,duck);
+    lean=lerp(lean,.32-hitPulse*.15,duck);
+    shiftX-=duck*(13+hitPulse*12);headTilt+=duck*.12;
+   }
    return {bob,lean,squashX,squashY,tuck,headTilt,bodyRot,shiftX};
   }
 
-  let body=evalBody(action);
-  if(actionBlend<1&&prevAction!==action){
-   const pb=evalBody(prevAction);
+  let body=evalBody(action,pose);
+  if(prior&&actionBlend<1){
+   const pb=evalBody(prevAction,prior);
    body={
     bob:lerp(pb.bob,body.bob,actionBlend),
     lean:lerp(pb.lean,body.lean,actionBlend),
@@ -2659,8 +2854,12 @@ export function model(c,spec,index){
     shiftX:lerp(pb.shiftX,body.shiftX,actionBlend)
    };
   }
-  const {bob,lean,squashX,squashY,tuck,headTilt,bodyRot,shiftX}=body;
 
+
+  if(pose.handover?.role==='receive'&&pose.handover.prop){
+   body.headTilt+=.1*Math.sin(Math.PI*pose.handover.u);
+  }
+  const {bob,lean,squashX,squashY,tuck,headTilt,bodyRot,shiftX}=body;
   // Secondary-motion hair sway with inertia from body lean/shiftX and walk bounce
   const hairSway=((walking||running)&&walkWeight>.01
    ?Math.sin(step*2*Math.PI-.6)*(running?6.5:3.8)*walkWeight
@@ -2670,33 +2869,63 @@ export function model(c,spec,index){
   if(mirror){c.translate(320,0);c.scale(-1,1);}
   if(Math.abs(bodyRot)>.001){
    // Keep lying/falling characters centered inside the padded canvas with zero clipping
-   const isLying=Math.abs(bodyRot)>1.1;
-   if(isLying){
-    c.translate(160,442);c.scale(.92,.92);c.rotate(bodyRot);c.translate(-160,-305);
-   }else{
-    c.translate(160-bodyRot*75,370);c.rotate(bodyRot);c.translate(-160,-370);
-   }
+   const down=smoothstep((Math.abs(bodyRot)-.52)/1.03);
+   c.translate(160-bodyRot*75*(1-down),lerp(370,442,down));
+   c.scale(1-.08*down,1-.08*down);
+   c.rotate(bodyRot);c.translate(-160,-lerp(370,305,down));
   }
 
   // Subtle foot tap when arms crossed
   const tapLift=action==='crossed'?Math.max(0,Math.sin(t*7.5))*5:0;
   const strideScale=isBack?.22:lerp(.26,1,clamp(yawFull/.65,0,1));
 
-  function evalLeg(side,act){
+  function evalLeg(side,act,source=pose){
+   const {elapsed,combatPhase,hitPulse,jumpPhase}=source;
    let stride=0, lift=0, footRot=0, kneeBend=0;
    if((walking||running)&&walkWeight>.001){
+    const sneak=act==='sneak'||act==='sneakLeft';
     const ph=(step+(side>0?.5:0))%1;
     const sw=Math.max(0,ph*2-1);
-    const amp=(running?56:40)*strideScale;
+    const amp=(running?56:sneak?30:40)*strideScale;
     stride=(ph<.5?amp-amp*4*ph:-amp+amp*2*sw*sw*(3-2*sw))*walkWeight;
-    lift=Math.sin(Math.PI*sw)*(running?50:32)*walkWeight;
-    footRot=(ph<.5?lerp(.12,-.16,ph*2):lerp(-.24,.18,sw))*walkWeight;
-    kneeBend=(running?24+lift*.4:12+lift*.3)*walkWeight;
-   }else if(act==='sit'){
-    stride=isProfile||yaw>.2?34:side*8;
-    kneeBend=62;
+    lift=Math.sin(Math.PI*sw)*(running?50:sneak?44:32)*walkWeight;
+    footRot=(ph<.5?lerp(sneak?.16:.12,-.16,ph*2):lerp(sneak?-.3:-.24,.18,sw))*walkWeight;
+    kneeBend=(running?24+lift*.4:sneak?36+lift*.45:12+lift*.3)*walkWeight;
+   }else if(act==='sit'||act==='ride'){
+    const profileLike=isProfile||yaw>.2;
+    stride=profileLike?(act==='ride'?20:32):side*-6;
+    lift=act==='ride'?18:0;
+    footRot=act==='ride'?.08:0;
+    kneeBend=profileLike?(act==='ride'?74:62):(act==='ride'?34:24);
+   }else if(act==='standUp'){
+    const up=smoothstep(elapsed/.45);
+    stride=lerp(isProfile||yaw>.2?30:side*8,0,up);
+    kneeBend=lerp(56,0,up);
    }else if(act==='crouch'){
     stride=side*14;kneeBend=58;
+   }else if(act==='kneel'){
+    const profileLike=isProfile||yaw>.2;
+    if(side===1){stride=profileLike?32:16;kneeBend=66;}
+    else{stride=profileLike?-24:-14;lift=20;footRot=.55;kneeBend=86;}
+   }else if(act==='dance'){
+    const g=Math.sin(t*3.25+(side>0?0:Math.PI));
+    stride=side*18+g*10;lift=Math.max(0,g)*14;kneeBend=14+Math.max(0,-g)*18;
+   }else if(act==='clap'){
+    stride=side*12;kneeBend=8+4*Math.abs(Math.sin(t*8.5));
+   }else if(act==='facepalm'){
+    stride=side*10;kneeBend=10;
+   }else if(act==='shrug'){
+    stride=side*14;kneeBend=8;
+   }else if(act==='bow'){
+    const u=smoothstep(elapsed/.42);
+    stride=side*8;kneeBend=10*u;
+   }else if(act==='stretch'){
+    stride=side*12;lift=5*(.5+.5*Math.sin(t*2.2));footRot=.12;
+   }else if(act==='salute'){
+    stride=side*4;kneeBend=0;
+   }else if(act==='panic'){
+    const p=Math.sin(t*14+(side>0?0:Math.PI));
+    stride=side*20+p*12;lift=Math.max(0,p)*24;kneeBend=18+Math.max(0,p)*16;
    }else if(act==='punch'){
     const u=combatPhase>=0?combatPhase:Math.min(1,elapsed/.52);
     const lunge=snapStrike((u-.18)/.18)*(1-smoothstep((u-.55)/.4));
@@ -2711,7 +2940,7 @@ export function model(c,spec,index){
    }else if(act==='takeCover'){
     stride=side*16;kneeBend=60;
    }else if(act==='hitReact'){
-    const jolt=elasticPulse(Math.min(1,elapsed/.36));
+    const jolt=combatPhase>=0?hitPulse:elasticPulse(Math.min(1,elapsed/.36));
     stride=side*26-jolt*14;lift=side===1?16*jolt:0;kneeBend=18+jolt*16;footRot=-.2*jolt;
    }else if(act==='dash'){
     stride=side===1?52:-48;lift=side===1?12:28;kneeBend=30;
@@ -2749,6 +2978,10 @@ export function model(c,spec,index){
     if(side===idle.kneeSide){kneeBend=idle.kneeAmt;lift=idle.footTap*.45;}
     if(side===idle.footSide){footRot=-idle.footTap*.035;}
    }
+   if(source.peek!=null){
+    stride=lerp(side*42,side*24,source.peek);
+    kneeBend=lerp(82,24,source.peek);
+   }
    return {stride,lift,footRot,kneeBend};
   }
 
@@ -2758,7 +2991,7 @@ export function model(c,spec,index){
   const applyTorsoTransform=()=>{
    c.translate(waistX,waistY);
    c.rotate(lean);
-   c.scale(squashX,squashY*kidTorsoY);
+   c.scale(squashX,squashY*kidTorsoY*pitchScaleY);
    c.translate(0,-120);
   };
   const legOrder=isProfile||isBack34||yaw>.25?[1,-1]:[-1,1];
@@ -2766,7 +2999,7 @@ export function model(c,spec,index){
    const isFar=(isProfile||isBack34||yaw>.25)&&side===1;
    let lg=evalLeg(side,action);
    if(actionBlend<1&&prevAction!==action){
-    const pl=evalLeg(side,prevAction);
+    const pl=evalLeg(side,prevAction,prior||pose);
     lg={
      stride:lerp(pl.stride,lg.stride,actionBlend),
      lift:lerp(pl.lift,lg.lift,actionBlend),
@@ -2779,7 +3012,7 @@ export function model(c,spec,index){
 
   // Compute arms (upperAction runs independently from locomotion when specified!)
   const torchFlag=(flash&&luna&&action==='auto'||prop==='torch')&&!isBack&&!isBack34;
-  const armCtx={t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,jumpPhase,elapsed,idle};
+  const armCtx={peek:pose.peek,shotAge:pose.shotAge,previous:pose.previousPose,released:pose.released,propColor:pose.propColor,t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,handover:pose.handover??null,jumpPhase,elapsed,idle};
   const armLeft=computeArm(-1,armCtx);
   const armRight=computeArm(1,armCtx);
 
@@ -2815,7 +3048,7 @@ export function model(c,spec,index){
   // Draw far arm BEHIND torso when turned (3/4, profile, or back-3/4):
   // side===1 is the far shoulder behind the chest, side===-1 is the near shoulder in front.
   const turned=isProfile||isBack34||yaw>.2;
-  const keepFarFront=!isBack34&&action==='crossed';
+  const keepFarFront=!isBack34&&!isProfile&&(action==='crossed'||action==='clap'||action==='shrug'||action==='stretch'||action==='panic');
   if(turned&&!keepFarFront){
    c.save();applyTorsoTransform();
    arm(armRight.sh,armRight.el,armRight.ha,1,true,armRight.opts);
@@ -2850,25 +3083,27 @@ export function model(c,spec,index){
   }
 
   // In front/back view, draw non-crossed arms behind torso unless overlay gestures or props
-  const idleArmFront=idle.armEnv>.01&&(idle.armQuirk==='weightTap'||idle.armQuirk==='sniffPit'||idle.armQuirk==='scratchHead'||idle.armQuirk==='checkWatch');
-  const frontOverlay=!isBack&&(idleArmFront||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||prop!=='none');
+  const idleArmFront=idle.armEnv>.01&&!['lookAround','nod','stretch'].includes(idle.armQuirk);
+  const frontOverlay=!isBack&&((prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||prop!=='none');
   if(!turned&&!frontOverlay){
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
    arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);
   }
 
-  torso(yaw,isProfile,isBack,isBack34,t);
+  torso(yaw,isProfile,isBack,isBack34,t,backYaw);
 
   // Head
   c.save();
-  const headX=isProfile?4:isBack34?-2:yaw*8;
-  const headBob=bob*.32+(speaking||action==='talk'?2.2*Math.sin(t*11+index):0);
+  const headX=isProfile?4:isBack34?lerp(0,-4,backYaw):yaw*8;
+  const talking=+(speaking||action==='talk');
+  const talkWeight=prior?lerp(+(prior.speaking||prevAction==='talk'),talking,actionBlend):talking;
+  const headBob=bob*.32+talkWeight*2.2*Math.sin(t*11+index)+pitch*7;
   c.translate(headX,(isKid?-88:-79)+headBob);
   c.rotate(headTilt);
   if(headScale!==1)c.scale(headScale,headScale/kidTorsoY);
 
-  if(isBack)headBack(hairSway);
-  else if(isBack34)headBack34(hairSway);
+  if(isBack)headBack(hairSway,pitchY);
+  else if(isBack34)headBack34(hairSway,backYaw,pitchY);
   else if(isProfile)headProfile(t,alarm,headPose,hairSway);
   else headFront34(t,alarm,headPose,yaw,hairSway);
   c.restore();
@@ -2943,7 +3178,9 @@ export function character(spec,index){
  const cv=document.createElement('canvas');cv.width=CANVAS_W*DPR;cv.height=CANVAS_H*DPR;
  const c=cv.getContext('2d');
  let baseSpec=spec, outfitKey='';
- let draw=model(c,spec,index);
+ let muzzle=null;
+ const recordMuzzle=p=>{muzzle=[(p.x/cv.width-.5)*SPRITE_W,(1-p.y/cv.height-SPRITE_CENTER_Y)*SPRITE_H]};
+ let draw=model(c,spec,index,recordMuzzle);
  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.minFilter=map.magFilter=THREE.LinearFilter;map.generateMipmaps=false;
  const material=new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,alphaTest:.025});
  const sprite=new THREE.Sprite(material);sprite.scale.set(SPRITE_W,SPRITE_H,1);sprite.center.set(.5,SPRITE_CENTER_Y);
@@ -2955,9 +3192,10 @@ export function character(spec,index){
    const nextKey=o.changed?[o.outfit,o.bottom,o.shoes,o.headwear,o.eyewear,o.accessory,o.style,o.facialHair,o.color,o.pants,o.cap,o.glasses,o.earrings,o.freckles].join('|'):'';
    if(nextKey!==outfitKey){
     outfitKey=nextKey;
-    draw=model(c,o.changed?{...baseSpec,...o}:baseSpec,index);
+    draw=model(c,o.changed?{...baseSpec,...o}:baseSpec,index,recordMuzzle);
    }
   }
+  muzzle=null;
   c.setTransform(DPR,0,0,DPR,PAD_X*DPR,PAD_TOP*DPR);
   c.clearRect(-PAD_X,-PAD_TOP,CANVAS_W,CANVAS_H);
   if(custom)c.drawImage(custom,0,0,RIG_W,RIG_H);
@@ -2966,5 +3204,5 @@ export function character(spec,index){
   material.color.set('#ffffff').multiplyScalar(custom?1:.55+.45*Math.max(power,illuminated?.86:0));
   map.needsUpdate=true;
  };
- return {sprite,shadow,update,configure(next){baseSpec=next;outfitKey='';draw=model(c,next,index)},setImage(img){custom=img;map.needsUpdate=true;}};
+ return {sprite,shadow,update,get muzzle(){return muzzle},configure(next){baseSpec=next;outfitKey='';draw=model(c,next,index,recordMuzzle)},setImage(img){custom=img;map.needsUpdate=true;}};
 }

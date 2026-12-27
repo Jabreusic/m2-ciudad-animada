@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "2.1",
+  "title": "El encargo",
+  "duration": 12,
+  "demo": false,
+  "seed": 6,
+  "setting": "laia",
+  "place": 0,
+  "idleMode": "natural",
+  "characters": [
+    {"id": "tito", "name": "Tito", "headwear": "cap"},
+    {"id": "luna", "name": "Luna", "style": "puffs"}
+  ],
+  "objects": [
+    {"id": "pedido", "type": "bag", "owner": "tito"}
+  ],
+  "events": [
+    {"id": "entrega", "type": "give", "objectId": "pedido", "actor": "tito", "to": "luna", "at": 6}
+  ],
+  "captions": [
+    {
+      "id": "llegada", "start": 0, "end": 4,
+      "zone": 0, "space": "inside", "camera": "establishing", "move": "push",
+      "speaker": 0, "text": "Luna, te traje el encargo.",
+      "actions": ["talk", "idle"], "expressions": ["happy", "neutral"]
+    },
+    {
+      "id": "pase", "start": 4, "end": 8,
+      "zone": 0, "space": "inside", "camera": "duo",
+      "speaker": -1, "text": "", "actions": ["idle", "idle"]
+    },
+    {
+      "id": "cierre", "start": 8, "end": 12,
+      "zone": 0, "space": "inside", "camera": "free",
+      "rig": {
+        "follow": -1, "fit": true, "animate": true,
+        "a": {"yaw": -24, "pitch": 9, "radius": 7, "fov": 44, "x": 0, "y": 1.5, "z": 0, "roll": 0},
+        "b": {"yaw": -10, "pitch": 5, "radius": 6, "fov": 44, "x": 0, "y": 1.5, "z": 0, "roll": 0}
+      },
+      "speaker": 1, "text": "¿Y el pan? ¡Era lo único que pedí!",
+      "actions": ["idle", "talk"], "expressions": ["neutral", "confused"]
+    }
+  ]
+}

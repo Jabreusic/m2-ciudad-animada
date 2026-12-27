@@ -80,8 +80,14 @@ export function evaluateCombat(cue,t,baseX,baseZ=[],characters=[]){
     const contactDist=.92*avgScale;
     const targetDist=hasDef?(ex.behind?(dX-aX)+dir*contactDist:(dX-aX)-dir*contactDist):dir*2.4;
     setOv(ex.attacker,{dx:targetDist,dz:hasDef?(dZ-aZ):0});
-   }else if(ex.knockback>0&&hasDef&&(ex.move==='kick'||ex.move==='uppercut'||ex.move==='combo')){
-    setOv(ex.defender,{dx:dir*ex.knockback});
+   }else if(hasDef&&['combo','kick','uppercut','parry'].includes(ex.move)){
+    const gap=(ex.move==='kick'||ex.move==='uppercut'?.85:.88)*avgScale;
+    setOv(ex.attacker,{dx:dX-aX-dir*(gap+(ex.move==='parry'?1.15:0)),dz:dZ-aZ});
+    if(ex.defense!=='dodge'&&ex.move!=='parry')setOv(ex.defender,{dx:dir*ex.knockback});
+   }else if(hasDef&&ex.move==='clash'){
+    const dx=(dX-aX)*.5-dir*.62*avgScale, dz=(dZ-aZ)*.5;
+    setOv(ex.attacker,{dx,dz});
+    setOv(ex.defender,{dx:-dx,dz:-dz});
    }
    continue;
   }
@@ -116,7 +122,7 @@ export function evaluateCombat(cue,t,baseX,baseZ=[],characters=[]){
    const hit2=u>=.47&&u<=.54;
    const hit3=u>=.72&&u<=.79;
    const pulse=hit1?Math.sin(Math.PI*(u-.21)/.07):hit2?Math.sin(Math.PI*(u-.47)/.07):hit3?1:0;
-   if(hit3){hitstop=true;hitstopT=ex.start+dur*.72;}
+   if(hit3&&ex.defense!=='dodge'){hitstop=true;hitstopT=ex.start+dur*.72;}
 
    if(hasDef){
     const evaded=ex.defense==='dodge';
@@ -128,14 +134,14 @@ export function evaluateCombat(cue,t,baseX,baseZ=[],characters=[]){
      // Parabolic flight (0..0.75) + crisp ground bounce (0.75..1.0)
      arc=ku<.75?Math.sin(Math.PI*(ku/.75))*.48:Math.sin(Math.PI*((ku-.75)/.25))*.12;
     }
-    const defAct=evaded?'dodge':(u>.72?(ex.knockback>.5?'knockback':'hitReact'):(ex.defense==='parry'&&u>.52?'parry':'block'));
+    const defAct=evaded?'dodge':(u>.72?(ex.knockback>.5?'knockback':'hitReact'):(ex.defense==='parry'&&u>.52?'parry':ex.defense==='hit'?'hitReact':'block'));
     setOv(ex.defender,{dx:dir*(kb+blockPush),dy:arc,action:defAct,lookDir:-dir,phase:u,hitPulse:pulse});
    }
 
    const contactX=aX+close+dir*(contactDist*.58);
    const contactY=(hit3?1.52:1.38)*avgScale;
    const contactZ=aZ+dzAlign;
-   if(ex.defense!=='dodge'&&(hit1||hit2||hit3)){
+   if(hasDef&&ex.defense!=='dodge'&&(hit1||hit2||hit3)){
     combatFx.push({type:'impactLines',worldPos:[contactX,contactY,contactZ],scale:hit3?1.08:.78,intensity:hit3?1.3:.95,color:ex.color,start:ex.start,end:ex.end});
     combatFx.push({type:'sparks',worldPos:[contactX,contactY,contactZ],scale:hit3?1.0:.75,intensity:hit3?1.2:.9,color:ex.color,start:ex.start,end:ex.end});
    }

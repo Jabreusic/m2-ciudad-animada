@@ -1,7 +1,10 @@
 import {staging,location,defaultSlot} from './zones.js';
 import {evaluateWorldState,normalizeInteraction,resolveActorIndex} from './world-state.js';
 import {normalizeCueLayers,evaluateActorLayers} from './timeline.js';
+import {actionModes,directAction} from './action.js';
 import {normalizeCombat,evaluateCombat} from './combat.js';
+import {evaluateVehicles,getSeatWorldPose} from './vehicles.js';
+import {getSetAnchors,resolveAnchorTarget} from './anchors.js';
 export const actions={
  auto:'Automático',
  idle:'En reposo',
@@ -21,6 +24,9 @@ export const actions={
  jump:'Saltar',
  sit:'Sentado',
  crouch:'Agachado',
+ lean:'Apoyado',
+ standUp:'Levantarse',
+ ride:'Conducir / En vehículo',
  fall:'Caída / Tropiezo',
  lie:'Acostado',
  limp:'Cojear →',
@@ -47,7 +53,18 @@ export const actions={
  parry:'Desvío / Parry',
  knockback:'Salir volando (knockback)',
  powerUp:'Carga de aura anime',
- phone:'Mirar celular'
+ phone:'Mirar celular',
+ dance:'Bailar',
+ clap:'Aplaudir',
+ kneel:'Arrodillarse',
+ facepalm:'Facepalm / Vergüenza',
+ shrug:'Encogerse de hombros',
+ sneak:'Sigilo →',
+ sneakLeft:'Sigilo ←',
+ bow:'Reverencia / Saludo',
+ stretch:'Estirarse',
+ salute:'Saludo militar',
+ panic:'Pánico'
 };
 export const expressions={
  auto:'Automática',
@@ -130,7 +147,11 @@ export const props={
  tissue:'Pañuelo (lágrimas)',
  wine:'Copa de vino / Brindis',
  suitcase:'Maleta de despedida',
- bouquet:'Ramo de flores'
+ bouquet:'Ramo de flores',
+ wallet:'Cartera / Billetera',
+ watchProp:'Reloj de pulsera',
+ chainProp:'Cadena / Prenda',
+ clothes:'Ropa / Prenda doblada'
 };
 export const emotes={
  none:'Sin ícono',
@@ -165,7 +186,10 @@ export const angles={
  profileRight:'Perfil →',
  backLeft:'Espalda ¾ ←',
  backRight:'Espalda ¾ →',
- back:'De espaldas'
+ back:'De espaldas',
+ camera:'Mirar a cámara',
+ away:'De espaldas a cámara',
+ partner:'Mirar al otro actor'
 };
 import {rig} from './camera-rig.js';
 export const cameras={
@@ -197,6 +221,7 @@ export const cameras={
  pov:'Cámara subjetiva (POV)',
  security:'Cámara de seguridad (CCTV)',
  follow:'Cámara de seguimiento',
+ followVehicle:'Seguimiento de vehículo',
  detail:'Plano detalle',
  ecu:'Primerísimo primer plano',
  speaker:'Primer plano · Quien habla',
@@ -369,7 +394,8 @@ export function scene(raw,count=2,characters=[]){
  return {
   id:typeof raw.id==='string'&&raw.id?raw.id:nextSceneId(),
   voiceGain:vg,
-  ...staging(raw,n),rig:rig(raw.rig,n),
+  ...(idleModes.includes(raw.idleMode)?{idleMode:raw.idleMode}:{}),
+  ...blendSettings(raw),...staging(raw,n),rig:rig(raw.rig,n),
   speaker:sp,
   camera:pickCamera(raw.camera,n),
   actions:Array.from({length:n},(_,i)=>pick(actions,raw.actions?.[i],'auto')),
@@ -377,8 +403,14 @@ export function scene(raw,count=2,characters=[]){
   expressions:Array.from({length:n},(_,i)=>pick(expressions,raw.expressions?.[i],'auto')),
   props:Array.from({length:n},(_,i)=>pick(props,raw.props?.[i],'none')),
   emotes:Array.from({length:n},(_,i)=>pick(emotes,raw.emotes?.[i],'none')),
+  anchors:Array.isArray(raw.anchors)?Array.from({length:n},(_,i)=>raw.anchors[i]??null):null,
+  frameMode:['auto','face','fullBody','group','object'].includes(raw.frameMode)?raw.frameMode:'auto',
+  autoFrame:raw.autoFrame!==false,
+  focusObject:typeof raw.focusObject==='string'?raw.focusObject.trim():'',
+  focusVehicle:typeof raw.focusVehicle==='string'?raw.focusVehicle.trim():'',
   layers:normalizeCueLayers(raw.layers,n),
   interactions,
+  actionMode:pick(actionModes,raw.actionMode,'off'),
   combat:normalizeCombat(raw.combat,characters,defaultAt,defaultEnd)
  };
 }
@@ -401,8 +433,8 @@ function lerpAngle(a,b,u){
 }
 
 function moveSign(action,inDemoWalk){
- if(action==='left'||action==='runLeft')return -1;
- if(action==='right'||action==='runRight'||action==='limp'||(action==='auto'&&inDemoWalk))return 1;
+ if(action==='left'||action==='runLeft'||action==='sneakLeft')return -1;
+ if(action==='right'||action==='runRight'||action==='limp'||action==='sneak'||(action==='auto'&&inDemoWalk))return 1;
  return 0;
 }
 function isRunningAction(action){
@@ -414,20 +446,24 @@ function sameLocation(a,b){
 // World-space yaw in radians: 0 = facing +Z (street/front), +PI/2 = facing +X (right),
 // -PI/2 = facing -X (left), PI = facing -Z (buildings/back).
 function resolveWorldYaw(angle,action,walking,running,sign,towards){
- if(angle==='front')return 0;
+ if(angle==='front'||angle==='camera')return 0;
  if(angle==='left')return -.78;
  if(angle==='right')return .78;
  if(angle==='profileLeft')return -Math.PI/2;
  if(angle==='profileRight')return Math.PI/2;
  if(angle==='backLeft')return -2.35;
  if(angle==='backRight')return 2.35;
- if(angle==='back')return Math.PI;
+ if(angle==='back'||angle==='away')return Math.PI;
+ if(angle==='partner')return towards*.85;
  if(walking)return sign*(running?1.52:1.34);
- if(action==='shock'||action==='celebrate')return towards*.42;
+ if(action==='shock'||action==='celebrate'||action==='panic')return towards*.42;
  return towards*.82;
 }
 
-export function direction(c,t){
+import {blendPerformance,blendSettings} from './performance.js';
+import {idleDirection,idleModes} from './idle.js';
+import {stageContacts,settleDrops} from './motion.js';
+export function direction(c,t,sampleDrops=true,blend=true){
  const count=Math.max(1,c.characters.length);
  const index=c.captions.findIndex(q=>t>=q.start&&t<q.end);
  const cue=c.captions[index];
@@ -442,25 +478,27 @@ export function direction(c,t){
  // Integrate all actor paths together, including completed scenes when seeking.
  const x=count===2?(c.demo?[-3.5,-.7]:[-1.25,1.55]):slots.map(s=>clamp(c.demo?s.x-1.8:s.x,...limits));
  const distance=new Array(count).fill(0);
- function stepMove(pos,start,end,commands,now=t){
+ function stepMove(pos,start,end,commands,now=t,blocking){
   const span=Math.min(now,end)-start;
   if(span<=0)return pos.slice();
   const next=Array.from({length:count},(_,i)=>{
    const action=commands?.[i]??'auto';
    const dx=action==='auto'&&endWalk?2.25*clamp(Math.min(endWalk,now,end)-start,0,endWalk)/endWalk:
     action==='left'?-span*.94:action==='right'?span*.94:action==='limp'?span*.52:
+    action==='sneak'?span*.48:action==='sneakLeft'?-span*.48:
     action==='runLeft'?-span*1.78:action==='runRight'?span*1.78:0;
    return clamp(pos[i]+dx,...limits);
   });
-  if(count===2){
+  const order=Array.from({length:count},(_,i)=>i)
+   .filter(i=>blocking?.[i]?.visible!==false&&!blocking?.[i]?.manual).sort((a,b)=>pos[a]-pos[b]);
+  if(order.length===2&&count===2){
    if(next[1]-next[0]<spacing){
     const closing=Math.max(0,next[0]-pos[0])+Math.max(0,pos[1]-next[1]);
     const ratio=clamp((pos[1]-pos[0]-spacing)/(closing||1),0,1);
     const left=next[0]<=pos[0]?next[0]:next[1]>=pos[1]?next[1]-spacing:pos[0]+(next[0]-pos[0])*ratio;
     next[0]=clamp(left,limits[0],limits[1]-spacing);next[1]=next[0]+spacing;
    }
-  }else if(count>2){
-   const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>pos[a]-pos[b]);
+  }else if(order.length>1){
    // Forward pass (respect left boundary and minimum spacing)
    for(let k=0;k<order.length;k++){
     const id=order[k];
@@ -476,9 +514,25 @@ export function direction(c,t){
   }
   return next;
  }
- function move(start,end,commands){
-  const next=stepMove(x,start,end,commands);
+ const locomotionEvents=c.events?.filter(e=>e.type==='actorLayer'&&e.locomotion)??[];
+ function commandsAt(q,at){
+  if(!q?.layers&&!locomotionEvents.length)return q?.actions;
+  return evaluateActorLayers(c,q,at).map((l,i)=>l.locomotion||q?.actions[i]||'auto');
+ }
+ function segment(start,end,commands,blocking){
+  const next=stepMove(x,start,end,commands,t,blocking);
   for(let i=0;i<count;i++){distance[i]+=Math.abs(next[i]-x[i]);x[i]=next[i]}
+ }
+ function move(start,end,q){
+  if(end<=start||t<=start)return;
+  const cuts=[start,end];
+  for(const ev of locomotionEvents){
+   for(const at of [ev.start,ev.end])if(at>start&&at<end)cuts.push(at);
+  }
+  cuts.sort((a,b)=>a-b);
+  for(let k=1;k<cuts.length&&cuts[k-1]<t;k++){
+   segment(cuts[k-1],cuts[k],commandsAt(q,cuts[k-1]),q?.blocking);
+  }
  }
  let last=0;
  let prevLoc=location(c,null);
@@ -491,12 +545,12 @@ export function direction(c,t){
    slots.forEach((s,i)=>{x[i]=s.x});distance.fill(0);
   }
   prevLoc=here;
-  move(Math.max(last,q.start),q.end,q.actions);
+  move(Math.max(last,q.start),q.end,q);
   last=Math.max(last,q.end);
  }
  move(last,t);
  // Probe a tiny forward step to detect actors currently blocked by bounds or neighbors.
- const probePos=stepMove(x,t,t+.02,cue?.actions,t+.02);
+ const probePos=stepMove(x,t,t+.02,commandsAt(cue,t),t+.02,cue?.blocking);
  const inDemoWalk=t<endWalk;
  const signs=Array.from({length:count},(_,i)=>moveSign(cue?.actions[i]??'auto',inDemoWalk));
  const finalX=[...x], finalZ=slots.map(s=>s.z), visibleFlags=new Array(count).fill(true);
@@ -524,7 +578,22 @@ export function direction(c,t){
  const sameSetPrev=!!(cue&&prevCue&&(cue.start-prevCue.end)<.35&&sameLocation(location(c,prevCue),set));
  const sameSetNext=!!(cue&&nextCue&&(nextCue.start-cue.end)<.35&&sameLocation(location(c,nextCue),set));
  const worldState=evaluateWorldState(c,t);
+ if(sampleDrops)settleDrops(worldState,t,at=>direction(c,at,false,false));
+ const vehicleState=evaluateVehicles(c,t);
+ const setAnchors=getSetAnchors(set,worldState);
  const layerState=evaluateActorLayers(c,cue,t);
+ // Evaluate persistent anchor events up to time t
+ const eventAnchors=new Array(count).fill(null);
+ if(Array.isArray(c.events)){
+  for(const ev of c.events){
+   if((ev.at??ev.start??0)>t)break;
+   if(ev.type==='anchor'&&ev.actor>=0&&ev.actor<count){
+    eventAnchors[ev.actor]={target:ev.anchorId||ev.objectId,mode:ev.mode};
+   }else if(ev.type==='releaseAnchor'&&ev.actor>=0&&ev.actor<count){
+    eventAnchors[ev.actor]=null;
+   }
+  }
+ }
  // Close-contact auto spacing for grapple/hug when not manually positioned
  if(count===2&&cue&&!manualFlags[0]&&!manualFlags[1]){
   const a0=cue.actions?.[0], a1=cue.actions?.[1];
@@ -542,7 +611,10 @@ export function direction(c,t){
    }
   }
  }
- const combatState=evaluateCombat(cue,t,finalX,finalZ,c.characters);
+ const automatic=cue?.actionMode&&cue.actionMode!=='off'?directAction(cue,t,finalX,finalZ,c.characters,set,
+  visibleFlags.map((v,i)=>v&&!vehicleState.actorVehicle.has(i)&&!worldState.handovers.has(i)&&
+   !resolveAnchorTarget(setAnchors,cue.anchors?.[i]??eventAnchors[i])),worldState.objects):null;
+ const combatState=automatic??evaluateCombat(cue,t,finalX,finalZ,c.characters);
  for(const [idx,ov] of combatState.overrides){
   if(idx>=0&&idx<count){
    finalX[idx]=clamp(finalX[idx]+ov.dx,...limits);
@@ -550,28 +622,63 @@ export function direction(c,t){
   }
  }
 
+ const bindings=c.characters.map((p,i)=>{
+  const vehBind=vehicleState.actorVehicle.get(i);
+  const vehObj=vehBind?vehicleState.vehicles.get(vehBind.vehicleId):null;
+  const seatPose=vehObj?getSeatWorldPose(vehObj,vehBind.seat):null;
+  const anchorRef=cue?.anchors?.[i]??eventAnchors[i];
+  const anchorPose=!seatPose?resolveAnchorTarget(setAnchors,anchorRef):null;
+  const exited=vehicleState.exitedPos.get(i);
+
+  let actorY=0;
+  if(seatPose){
+   finalX[i]=seatPose.x;finalZ[i]=seatPose.z;actorY=seatPose.y;
+  }else if(anchorPose){
+   finalX[i]=anchorPose.x;finalZ[i]=anchorPose.z;actorY=anchorPose.y;
+   if(anchorPose.objectId&&worldState.objects.has(anchorPose.objectId)){
+    worldState.objects.get(anchorPose.objectId).state='occupied';
+   }
+  }else if(exited&&!manualFlags[i]&&!combatState.overrides.get(i)?.directed){
+   finalX[i]=clamp(exited.x,...limits);finalZ[i]=exited.z;
+  }
+
+  return {vehBind,vehObj,seatPose,anchorPose,actorY};
+ });
+ const approach=stageContacts(c.characters,cue,worldState,bindings,combatState,visibleFlags,finalX,finalZ);
  const actors=c.characters.map((p,i)=>{
-  const layer=layerState[i];
-  const cov=combatState.overrides.get(i);
+  const layer=layerState[i],cov=combatState.overrides.get(i);
+  const {vehBind,vehObj,seatPose,anchorPose,actorY}=bindings[i];
   const baseAction=cue?.actions[i]??'auto';
-  const action=cov?.action||layer?.locomotion||baseAction;
+  const anchorAction=seatPose?'ride':anchorPose?(anchorPose.mode==='lie'?'lie':anchorPose.mode==='sit'?'sit':anchorPose.mode==='lean'?'lean':null):null;
+  const action=cov?.action||layer?.locomotion||(baseAction!=='auto'?baseAction:anchorAction)||'auto';
   const upperAction=cov?.action?null:(layer?.upperAction||null);
+  const headAction=layer?.headAction||null;
+  const torsoAction=layer?.torsoAction||null;
+  const intensity=layer?.intensity??1;
   const angle=cue?.angles[i]??'auto';
-  const sign=layer?.locomotion?moveSign(layer.locomotion,inDemoWalk):signs[i];
+  const sign=(seatPose||anchorPose)?0:(layer?.locomotion?moveSign(layer.locomotion,inDemoWalk):signs[i]);
   let walking=false;
-  if(manualFlags[i]){
+  if(seatPose||anchorPose){
+   walking=false;
+  }else if(manualFlags[i]){
    walking=manualWalk[i];
-  }else if(layer?.locomotion&&moveSign(layer.locomotion,false)!==0){
-   walking=true;
   }else{
    walking=sign!==0&&Math.abs(probePos[i]-x[i])>.002;
   }
-  const running=walking&&isRunningAction(action);
+  if(approach[i].weight>0){
+   walking=true;
+   distance[i]+=approach[i].distance;
+  }
+  if(cov?.directed){
+   walking=!!cov.walking;
+   if(walking)distance[i]+=Math.max(0,t-(cue?.start??0))*2.4;
+  }
+  const running=cov?.directed?!!cov.running:walking&&isRunningAction(action);
   // Look toward explicit lookAt target (actor, object, coordinates, camera), active speaker, or nearest neighbor.
-  let towards=0, lookCamera=false, explicitLookYaw=null;
+  let towards=0, lookCamera=angle==='camera', lookAway=angle==='away', explicitLookYaw=null, partnerYaw=null;
   if(layer?.lookAt!==null&&layer?.lookAt!==undefined){
    if(layer.lookAt==='camera'){
-    lookCamera=true;
+    lookCamera=true;lookAway=false;
    }else if(Array.isArray(layer.lookAt)&&layer.lookAt.length>=2){
     const lx=Number(layer.lookAt[0])-finalX[i], lz=Number(layer.lookAt[1])-finalZ[i];
     if(Math.hypot(lx,lz)>.01)explicitLookYaw=Math.atan2(lx,lz);
@@ -591,21 +698,32 @@ export function direction(c,t){
   }
   if(!towards){
    if(cue?.speaker>=0&&cue.speaker!==i&&visibleFlags[cue.speaker]){
-    towards=Math.sign(finalX[cue.speaker]-finalX[i]);
+    const lx=finalX[cue.speaker]-finalX[i], lz=finalZ[cue.speaker]-finalZ[i];
+    towards=Math.sign(lx);
+    if(Math.hypot(lx,lz)>.01)partnerYaw=Math.atan2(lx,lz);
    }else{
-    let bestDist=Infinity,bestDir=0;
+    let bestDist=Infinity,bestDir=0,bestIdx=-1;
     for(let j=0;j<count;j++){
      if(j===i||!visibleFlags[j])continue;
-     const d=Math.abs(finalX[j]-finalX[i]);
-     if(d<bestDist){bestDist=d;bestDir=Math.sign(finalX[j]-finalX[i]);}
+     const d=Math.hypot(finalX[j]-finalX[i],finalZ[j]-finalZ[i]);
+     if(d<bestDist){bestDist=d;bestDir=Math.sign(finalX[j]-finalX[i]);bestIdx=j;}
     }
+    if(bestIdx>=0&&bestDist>.01)partnerYaw=Math.atan2(finalX[bestIdx]-finalX[i],finalZ[bestIdx]-finalZ[i]);
     towards=bestDir||(i%2?-1:1);
    }
   }
+  const handover=worldState.handovers?.get(i)??null;
+  if(handover&&handover.partner>=0&&visibleFlags[handover.partner]){
+   const lx=finalX[handover.partner]-finalX[i], lz=finalZ[handover.partner]-finalZ[i];
+   if(Math.hypot(lx,lz)>.01)explicitLookYaw=lerpAngle(explicitLookYaw??resolveWorldYaw(angle,action,walking,running,sign,towards),Math.atan2(lx,lz),handover.approach);
+  }
   let worldYaw=resolveWorldYaw(angle,action,walking,running,sign,towards);
-  if(manualYaw[i]!==null&&angle==='auto')worldYaw=manualYaw[i];
+  if(angle==='partner'&&partnerYaw!==null)worldYaw=partnerYaw;
+  if(seatPose&&angle==='auto')worldYaw=seatPose.yaw;
+  else if(anchorPose&&angle==='auto')worldYaw=anchorPose.yaw;
+  if(manualYaw[i]!==null&&angle==='auto'&&!seatPose&&!anchorPose)worldYaw=manualYaw[i];
   if(explicitLookYaw!==null&&angle==='auto')worldYaw=explicitLookYaw;
-  if(cov?.lookDir&&angle==='auto')worldYaw=cov.lookDir*1.42;
+  if(cov?.lookDir&&(angle==='auto'||cov.directed)){worldYaw=cov.lookDir*1.42;lookCamera=false;lookAway=false;}
 
   const elapsed=cue?t-cue.start:0;
   const remaining=cue?cue.end-t:0;
@@ -621,10 +739,11 @@ export function direction(c,t){
   const nextWalking=sameSetNext&&(nextSign!==0||!!(nextManual?.manual&&Math.hypot(nextManual.endX-nextManual.x,nextManual.endZ-nextManual.z)>.01));
 
   // Smooth deterministic angular turn at scene boundaries (same set) or end of demo walk.
-  if(sameSetPrev&&elapsed<.28){
+  const turnTime=cue?Math.min(.28,cue.poseSeconds,(cue.end-cue.start)*.8):0;
+  if(!cov?.directed&&sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001&&elapsed<turnTime&&prevCue.blocking[i]?.visible!==false){
    let prevYaw=resolveWorldYaw(prevAngle,prevAction,prevWalking,isRunningAction(prevAction),prevSign,towards);
    if(prevMovedManual&&prevAngle==='auto')prevYaw=Math.atan2(prevManual.endX-prevManual.x,prevManual.endZ-prevManual.z);
-   worldYaw=lerpAngle(prevYaw,worldYaw,smooth(elapsed/.28));
+   worldYaw=lerpAngle(prevYaw,worldYaw,smooth(elapsed/turnTime));
   }else if(angle==='auto'&&action==='auto'&&endWalk>0&&t>=endWalk&&t<endWalk+.32){
    worldYaw=lerpAngle(1.34,worldYaw,smooth((t-endWalk)/.32));
   }
@@ -647,17 +766,17 @@ export function direction(c,t){
    }
   }
 
-  // Smooth action/pose blend across adjacent scenes in the same location.
-  const actionBlend=sameSetPrev&&elapsed<.28?smooth(elapsed/.28):1;
+  if(approach[i].weight>0&&!manualWalk[i]&&!sign)walkWeight=approach[i].weight;
+  const actionBlend=1;
 
   let jump=0,jumpPhase=-1;
   if(action==='jump'){
    const cycle=Math.min(1.08,Math.max(.55,cue?cue.end-cue.start:.95));
-   const u=(elapsed%cycle)/cycle;
+   const u=Math.min(1,elapsed/cycle);
    jumpPhase=u;
    if(u>=.15&&u<=.75){
     const air=(u-.15)/.6;
-    jump=.48*Math.pow(Math.sin(Math.PI*air),1.15);
+    jump=Math.min(.48,9.81*(.6*cycle)**2/8)*4*air*(1-air);
    }
   }
   if(cov?.dy)jump=Math.max(jump,cov.dy);
@@ -667,15 +786,21 @@ export function direction(c,t){
   const expression=layer?.expression||cue?.expressions?.[i]||'auto';
   const heldObj=worldState.heldByActor[i];
   const explicitProp=layer?.prop||(cue?.props?.[i]&&cue.props[i]!=='none'?cue.props[i]:null);
-  const prop=explicitProp||(heldObj&&Object.hasOwn(props,heldObj.type)?heldObj.type:'none');
+  const listed=explicitProp&&!worldState.released[i].has(explicitProp)?explicitProp:null;
+  const prop=cov?.directed?cov.prop:handover?(handover.prop||'none'):(listed||(heldObj&&Object.hasOwn(props,heldObj.type)?heldObj.type:'none'));
   const emote=layer?.emote||cue?.emotes?.[i]||'none';
   const outfit=worldState.outfits[i];
   return {
-   visible:visibleFlags[i],z:finalZ[i],x:finalX[i],walking,running,walkWeight,
-   worldYaw,lookCamera,turn,back,action,upperAction,prevAction,actionBlend,expression,prop,emote,
-   outfit,auraColor:cov?.auraColor??null,smearColor:cov?.smearColor??null,combatPhase:cov?.phase??-1,hitPulse:cov?.hitPulse??0,
+   peek:cov?.peek,shotAge:cov?.shotAge,visible:visibleFlags[i],z:finalZ[i],x:finalX[i],y:actorY,walking,running,walkWeight,
+   worldYaw,lookCamera,lookAway,directedLook:layer?.lookAt!=null,turn,back,action,upperAction,headAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
+   outfit,handover,propColor:handover?.color??(heldObj?.type===prop?heldObj.color:null),
+   released:worldState.released[i],auraColor:cov?.auraColor??null,smearColor:cov?.smearColor??null,combatPhase:cov?.phase??-1,hitPulse:cov?.hitPulse??0,
+   vehicleId:vehBind?.vehicleId??null,vehicleType:vehObj?.type??null,seat:vehBind?.seat??-1,anchorId:anchorPose?.id??null,
    elapsed,jump,jumpPhase,speaking:cue?.speaker===i&&!!cue.text,distance:distance[i]
   };
  });
- return {actors,cue,index,set,worldState,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
+ idleDirection(c,cue,index,t,actors);
+ if(blend)blendPerformance(c,{cue,actors},t,sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001,
+  at=>direction(c,at,false,false).actors);
+ return {actors,cue,index,set,worldState,vehicleState,setAnchors,automatic,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
 }

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "2.1",
+  "title": "Duelo en Laia",
+  "duration": 20,
+  "demo": false,
+  "setting": "laia",
+  "crowd": 0,
+  "traffic": false,
+  "labels": false,
+  "showHud": false,
+  "characters": [
+    {"id":"nora","name":"Nora","gender":"female","style":"ponytail","outfit":"jacket","color":"#e75138","skin":"#be714a","pants":"#343756","shoes":"sneakers","headwear":"none","cap":false},
+    {"id":"leo","name":"Leo","gender":"male","style":"curls","outfit":"hoodie","color":"#239ea9","skin":"#995633","pants":"#242940","shoes":"boots","headwear":"none","earrings":false}
+  ],
+  "captions": [
+    {"id":"round1","start":0,"end":5.5,"world":"fightClub","actionMode":"duel","camera":"duo","light":"day","sfxGain":0.75},
+    {"id":"round2","start":5.5,"end":11,"world":"warehouse","actionMode":"tactical","camera":"duo","camYaw":-8,"light":"dramatic","sfxGain":0.65},
+    {"id":"round3","start":11,"end":14.5,"world":"fightClub","actionMode":"ambush","camera":"duo","camYaw":10,"light":"dramatic","sfxGain":0.6},
+    {"id":"round4","start":14.5,"end":20,"world":"rooftop","actionMode":"crossfire","camera":"duo","light":"dawn","sfxGain":0.6}
+  ]
+}

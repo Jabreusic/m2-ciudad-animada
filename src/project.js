@@ -1,7 +1,9 @@
 import {scene,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories} from './story.js';
+import {idleModes} from './idle.js';
 import {normalizeObject} from './world-state.js';
 import {normalizeEvents} from './timeline.js';
 import {worldArchetypes} from './world-builder.js';
+import {normalizeVehicle} from './vehicles.js';
 
 export const MAX_ACTORS=8;
 export const actorPresets=[
@@ -72,7 +74,10 @@ export const defaults = {
   characters: actorPresets.slice(0,2).map(a=>structuredClone(a)),
   worlds: [],
   objects: [],
+  vehicles: [],
   events: [],
+  audioMarkers: [],
+  lipSyncOffset: 0,
   cameraSpeed: 1, shake: 0.35,
   powerCut: 6.1, lightReturn: 11.2,
   captions: [
@@ -90,10 +95,12 @@ const color = (x,f)=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x)?x:f;
 const slug = (s,f)=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9_-]+/g,'_').replace(/^_|_$/g,'')||f;
 export function normalize(raw={}){
   const d=structuredClone(defaults);
+  if(raw.metadata&&typeof raw.metadata==='object'&&!Array.isArray(raw.metadata))d.metadata=structuredClone(raw.metadata);
   d.schemaVersion=raw.schemaVersion?String(raw.schemaVersion):'1.0';
   const duration=clamp(finite(raw.duration,d.duration),5,300);
   d.duration=duration; d.title=String(raw.title??d.title).slice(0,75);
   d.demo=raw.demo!==false;
+  d.idleMode=idleModes.includes(raw.idleMode)?raw.idleMode:'natural';
   d.traffic=typeof raw.traffic==='boolean'?raw.traffic:d.traffic;
   d.crowd=Math.round(clamp(finite(raw.crowd,d.crowd),0,60));
   d.seed=Math.round(finite(raw.seed,d.seed));
@@ -122,6 +129,7 @@ export function normalize(raw={}){
     for(const key of ['color','skin','hair','pants'])p[key]=color(a[key],p[key]);
     for(const key of ['cap','glasses','earrings','freckles'])if(typeof a[key]==='boolean')p[key]=a[key];
     if(Object.hasOwn(genders,a.gender))p.gender=a.gender;
+    if(p.gender==='male'&&a.earrings===undefined)p.earrings=false;
     if(Object.hasOwn(builds,a.build))p.build=a.build;
     if(Object.hasOwn(ages,a.age))p.age=a.age;
     if(Object.hasOwn(haircuts,a.style))p.style=a.style;
@@ -163,7 +171,17 @@ export function normalize(raw={}){
   });
   const count=d.characters.length;
   d.objects=Array.isArray(raw.objects)?raw.objects.map((o,i)=>normalizeObject(o,i,d.characters)):[];
+  d.vehicles=Array.isArray(raw.vehicles)?raw.vehicles.map((v,i)=>normalizeVehicle(v,i,d.characters)):[];
   d.events=normalizeEvents(raw.events,d.characters,duration);
+  d.audioMarkers=Array.isArray(raw.audioMarkers)?raw.audioMarkers.filter(m=>m&&Number.isFinite(+m.time)).map((m,i)=>({
+    id:typeof m.id==='string'&&m.id.trim()?m.id.trim().slice(0,32):'mk_'+(i+1),
+    time:clamp(+m.time,0,duration),
+    label:String(m.label??'').slice(0,48),
+    action:typeof m.action==='string'?m.action:'',
+    camera:typeof m.camera==='string'?m.camera:'',
+    speaker:Number.isInteger(+m.speaker)?+m.speaker:-1
+  })).sort((a,b)=>a.time-b.time):[];
+  d.lipSyncOffset=clamp(finite(raw.lipSyncOffset,0),-.5,.5);
   d.cameraSpeed=clamp(finite(raw.cameraSpeed,1),0.4,2);
   d.shake=clamp(finite(raw.shake,.35),0,1);
   d.powerCut=clamp(finite(raw.powerCut,6.1),0,duration);

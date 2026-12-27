@@ -59,7 +59,10 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   {label:'¾ →',relYaw:.78},
   {label:'Perfil →',relYaw:Math.PI/2},
   {label:'Espalda ¾ →',relYaw:2.35},
-  {label:'Espalda',relYaw:Math.PI}
+  {label:'Espalda',relYaw:Math.PI},
+  {label:'Espalda ¾ ←',relYaw:-2.35},
+  {label:'Perfil ←',relYaw:-Math.PI/2},
+  {label:'¾ ←',relYaw:-.78}
  ];
  let previewIndex=[];
  function tab(key){
@@ -107,8 +110,8 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    <label>Estatura · <span id="height${i}"></span><input type="range" min=".72" max="1.22" step=".01" id="size${i}"></label>
    <details class="voice-box"><summary>Voz / Doblaje</summary>
    <label>Perfil voz IA local<select id="voiceProfile${i}"></select></label><button type="button" id="testNatural${i}">Probar voz IA</button><label>Voz TTS del navegador<select id="voiceUri${i}"></select></label>
-   <div class="grid"><label>Tono <span id="voicePitchRead${i}"></span><input type="range" min=".6" max="1.6" step=".02" id="voicePitch${i}" value="1"></label>
-   <label>Velocidad <span id="voiceRateRead${i}"></span><input type="range" min=".7" max="1.4" step=".02" id="voiceRate${i}" value="1"></label></div>
+   <div class="grid"><label>Tono <span id="voicePitchRead${i}"></span><input type="range" min=".6" max="1.6" step=".01" id="voicePitch${i}" value="1"></label>
+   <label>Velocidad <span id="voiceRateRead${i}"></span><input type="range" min=".7" max="1.4" step=".01" id="voiceRate${i}" value="1"></label></div>
    <div class="grid"><label>Efecto de voz<select id="voiceFx${i}"></select></label>
    <label style="display:flex;align-items:flex-end"><button type="button" id="testVoice${i}" style="width:100%">▶ Probar voz</button></label></div>
    </details>
@@ -187,7 +190,9 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   });
  }
 
+ let actorMeta=[];
  function fillCastInputs(people){
+  actorMeta=people.map(({id,role,personality})=>({id,role,personality}));
   people.forEach((a,i)=>{
    const normalized={
     ...a,
@@ -210,7 +215,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
  }
  function readCastInputs(){
   return Array.from({length:actorCount},(_,i)=>{
-   const a={};
+   const a={...actorMeta[i]};
    for(const k of keys){
     const el=$(k+i);
     a[k]=el.type==='checkbox'?el.checked:el.value;
@@ -396,6 +401,9 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   if(q){
    $('sceneNumber').textContent='Escena '+(selected+1)+' de '+items.length;
    for(const key of ['start','end','camera','speaker'])$(key).value=q[key];
+   for(const key of ['poseSeconds','faceSeconds']){
+    $(key).value=q[key];$(key+'Read').textContent=+q[key]?q[key]+' s':'Corte';
+   }
    stage.show(q);$('dialogue').value=q.text;
    for(let i=0;i<actorCount;i++){
     $('action'+i).value=q.actions[i]??'auto';
@@ -417,6 +425,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   if(b>q.end&&b>+$('duration').value)$('duration').value=b;
   stage.read(q);desk.save(q);
   Object.assign(q,{start:a,end:b,text:$('dialogue').value,speaker:+$('speaker').value,camera:$('camera').value,
+   poseSeconds:+$('poseSeconds').value,faceSeconds:+$('faceSeconds').value,
    voiceGain:+$('voiceGain').value,
    actions:Array.from({length:actorCount},(_,i)=>$('action'+i).value),
    angles:Array.from({length:actorCount},(_,i)=>$('angle'+i).value),
@@ -426,6 +435,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
  }
  $('director').oninput=e=>{
   if(e.target.type==='number')return;
+  if(['poseSeconds','faceSeconds'].includes(e.target.id))$(e.target.id+'Read').textContent=+e.target.value?e.target.value+' s':'Corte';
   edit(e);
  };
  function edit(e){
@@ -465,7 +475,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   const q=copy?structuredClone(items[selected]):null;
   const end=Math.min(300,+(start+(q?q.end-q.start:3)).toFixed(3));
   const previous=items[selected];
-  const base=scene(previous?{zone:previous.zone,space:previous.space,mapPoint:previous.mapPoint,mapYaw:previous.mapYaw,light:previous.light,weather:previous.weather,filter:previous.filter,textStyle:previous.textStyle,blocking:previous.blocking.map(a=>({...a,x:a.endX,z:a.endZ}))}:{},actorCount);
+  const base=scene(previous?{zone:previous.zone,world:previous.world,space:previous.space,mapPoint:previous.mapPoint,mapYaw:previous.mapYaw,light:previous.light,weather:previous.weather,filter:previous.filter,textStyle:previous.textStyle,blocking:previous.blocking.map(a=>({...a,x:a.endX,z:a.endZ}))}:{},actorCount);
   const created={...(q??{...base,text:''}),id:nextSceneId(),start,end};
   if(q&&dubbing)dubbing.copyClip(q.id,created.id);
   items.push(created);

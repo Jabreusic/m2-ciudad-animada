@@ -1,16 +1,119 @@
-// Lightweight procedural SFX synthesizer (works on both live AudioContext and OfflineAudioContext).
+// Unified M2 Sound Engine: CC0 sample bank + procedural fallback + automatic Foley + dynamics limiter.
 import {preloadSoundBank,scheduleBankSfx,scheduleBankAmbience,stopBankSounds} from './sample-bank.js';
-let ctx=null,playToken=0;
+
+let ctx=null, masterBus=null, playToken=0;
 const fallbackNodes=new Set();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
 function remember(ac,node){if(ac===ctx){fallbackNodes.add(node);node.onended=()=>fallbackNodes.delete(node);}}
 export function stopSceneSounds(){playToken++;if(ctx)stopBankSounds(ctx);for(const n of [...fallbackNodes]){try{n.stop()}catch{}fallbackNodes.delete(n)}}
-export async function prepareSoundMix(ac,project){return preloadSoundBank(ac,project.captions.map(c=>c.sfx),project.captions.map(c=>c.ambience))}
-export async function prepareLiveSoundMix(project){const ac=audio();return ac?prepareSoundMix(ac,project):{loaded:0,failures:[]}}
+
 function audio(){
- if(!ctx&&typeof AudioContext!=='undefined')ctx=new AudioContext();
+ if(!ctx&&typeof AudioContext!=='undefined'){
+  ctx=new AudioContext();
+  if(typeof ctx.createDynamicsCompressor==='function'){
+   const comp=ctx.createDynamicsCompressor();
+   comp.threshold.value=-8;comp.knee.value=12;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.14;
+   comp.connect(ctx.destination);
+   masterBus=comp;
+  }else masterBus=ctx.destination;
+ }
  if(ctx?.state==='suspended')ctx.resume().catch(()=>{});
  return ctx;
 }
+function liveDest(){const ac=audio();return masterBus??ac?.destination;}
+
+export function effectiveAmbience(cue){
+ if(!cue)return {name:'none',gain:0};
+ if(cue.ambience&&cue.ambience!=='none')return {name:cue.ambience,gain:cue.ambienceGain??1};
+ if(cue.weather==='rain'&&(cue.ambienceGain??1)>0)return {name:'rain',gain:(cue.ambienceGain??1)*.58};
+ return {name:'none',gain:0};
+}
+
+// Deterministically collect all contextual Foley cues (directed action, manual combat,
+// object interactions, and scene FX) so live preview and MP4 export stay 100% identical.
+export function collectSceneAudio(project,cue,automatic=null){
+ const out=[];
+ if(!cue)return out;
+ const push=(at,name,gain=.72,pan=0)=>{
+  if(name&&name!=='none'&&Number.isFinite(at)&&at>=cue.start-.05&&at<cue.end){
+   out.push({at,name,gain,pan:clamp(pan,-.85,.85)});
+  }
+ };
+
+ // 1. Directed action choreography (duel, crossfire, ambush, tactical)
+ for(const s of automatic?.sounds??[]){
+  push(s.at,s.name,s.gain??.68,s.pan??0);
+ }
+
+ // 2. Manual combat exchanges (when not already driven by actionMode)
+ if(!automatic&&Array.isArray(cue.combat)){
+  for(const ex of cue.combat){
+   const dur=Math.max(.15,ex.end-ex.start);
+   const at=u=>ex.start+dur*u;
+   if(ex.move==='dash')push(at(.16),'flashStep',.7,0);
+   else if(ex.move==='powerUp')push(at(.1),'powerAura',.65,0);
+   else if(ex.move==='clash'){push(at(.1),'whoosh',.5,0);push(at(.22),'animeClash',.85,0);push(at(.22),'metalClash',.55,0);}
+   else if(ex.move==='parry'){push(at(.14),'whoosh',.5,0);push(at(.34),'metalClash',.8,0);}
+   else if(ex.move==='combo'){
+    push(at(.14),'whoosh',.55,0);
+    if(ex.defense!=='dodge'){
+     push(at(.24),'hit',.72,0);push(at(.5),'hit',.76,0);push(at(.74),'heavyHit',.88,0);
+    }
+   }else if(ex.move==='kick'||ex.move==='uppercut'){
+    push(at(.16),'whoosh',.6,0);
+    if(ex.defense!=='dodge'){
+     push(at(.38),'heavyHit',.88,0);
+     if((ex.knockback??0)>.8)push(at(.85),'bodyFall',.6,0);
+    }
+   }
+  }
+ }
+
+ // 3. Scene interactions & timed events inside this cue
+ const evList=[...(cue.interactions??[]),...(project?.events??[]).filter(e=>e.at>=cue.start&&e.at<cue.end)];
+ for(const ev of evList){
+  const t=Number.isFinite(+ev.at)?+ev.at:cue.start;
+  if(ev.type==='open')push(t,'doorOpen',.62,0);
+  else if(ev.type==='close')push(t,'door',.62,0);
+  else if(ev.type==='break')push(t,'glass',.75,0);
+  else if(ev.type==='drop')push(t,'woodHit',.58,0);
+  else if(ev.type==='turnOn'||ev.type==='turnOff')push(t,'metalLatch',.45,0);
+  else if(ev.type==='give'||ev.type==='pickup')push(t,'fabric',.42,0);
+ }
+
+ // 4. Visual FX accents
+ for(const f of cue.fx??[]){
+  const t=Number.isFinite(+f.start)?+f.start:cue.start;
+  if(f.type==='explosion')push(t,'explosion',.82,0);
+  else if(f.type==='lightning')push(t,'thunder',.78,0);
+  else if(f.type==='laser')push(t,'laser',.65,0);
+  else if(f.type==='slash')push(t,'slash',.7,0);
+  else if(f.type==='confetti')push(t,'pop',.55,0);
+ }
+
+ out.sort((a,b)=>a.at-b.at);
+ return out;
+}
+
+export async function prepareSoundMix(ac,project){
+ const sfxSet=new Set();
+ const ambSet=new Set();
+ for(const c of project.captions){
+  if(c.sfx&&c.sfx!=='none')sfxSet.add(c.sfx);
+  const amb=effectiveAmbience(c);
+  if(amb.name&&amb.name!=='none')ambSet.add(amb.name);
+  if(c.actionMode==='duel'){
+   for(const k of ['whoosh','hit','heavyHit','metalClash','animeClash','flashStep','bodyFall'])sfxSet.add(k);
+  }else if(['ambush','crossfire','tactical'].includes(c.actionMode)){
+   for(const k of ['gunshot','woodHit','concreteHit','ricochet','reload','footstep'])sfxSet.add(k);
+  }
+  for(const item of collectSceneAudio(project,c,null))sfxSet.add(item.name);
+ }
+ return preloadSoundBank(ac,[...sfxSet],[...ambSet]);
+}
+export async function prepareLiveSoundMix(project){const ac=audio();return ac?prepareSoundMix(ac,project):{loaded:0,failures:[]}}
+
 function noise(ac,dest,dur,gainVal,filterFreq,t0){
  const len=Math.max(1,Math.floor(ac.sampleRate*dur));
  const buf=ac.createBuffer(1,len,ac.sampleRate);
@@ -27,11 +130,25 @@ function noise(ac,dest,dur,gainVal,filterFreq,t0){
  src.connect(flt).connect(g).connect(dest);
  remember(ac,src);src.start(t0);
 }
-export function scheduleSfx(ac,dest,name,t0,{duration=Infinity,gain=1,seed=t0,offset=0}={}){
+
+export function scheduleSfx(ac,dest,name,t0,{duration=Infinity,gain=1,seed=t0,offset=0,pan=0,rate=1}={}){
  if(!name||name==='none'||!ac||duration<=0||gain<=0)return;
- if(scheduleBankSfx(ac,dest,name,t0,{duration,gain,seed,offset}))return;
+ if(scheduleBankSfx(ac,dest,name,t0,{duration,gain,seed,offset,pan,rate}))return;
  if(offset>.18)return;
- const bus=ac.createGain();bus.gain.setValueAtTime(gain,t0);if(Number.isFinite(duration)){bus.gain.setValueAtTime(gain,t0+Math.max(0,duration-.01));bus.gain.linearRampToValueAtTime(0,t0+duration)}bus.connect(dest);dest=bus;
+ const bus=ac.createGain();
+ bus.gain.setValueAtTime(gain,t0);
+ if(Number.isFinite(duration)){
+  bus.gain.setValueAtTime(gain,t0+Math.max(0,duration-.01));
+  bus.gain.linearRampToValueAtTime(0,t0+duration);
+ }
+ if(Math.abs(pan)>.02&&typeof ac.createStereoPanner==='function'){
+  const panner=ac.createStereoPanner();
+  panner.pan.setValueAtTime(clamp(pan,-1,1),t0);
+  bus.connect(panner).connect(dest);
+ }else{
+  bus.connect(dest);
+ }
+ dest=bus;
  const osc=(type,f0,f1,dur,vol=.22,delay=0)=>{
   const o=ac.createOscillator(), g=ac.createGain();
   o.type=type;o.frequency.setValueAtTime(f0,t0+delay);
@@ -44,16 +161,21 @@ export function scheduleSfx(ac,dest,name,t0,{duration=Infinity,gain=1,seed=t0,of
  if(name==='pop'){osc('sine',320,760,.11,.25);}
  else if(name==='boing'){osc('sine',170,540,.14,.25,0);osc('sine',540,210,.26,.22,.12);}
  else if(name==='whoosh'){noise(ac,dest,.28,.22,1600,t0);osc('sine',420,120,.24,.12);}
- else if(name==='hit'){noise(ac,dest,.18,.35,900,t0);osc('triangle',150,42,.18,.32);}
- else if(name==='gunshot'){noise(ac,dest,.24,.52,4200,t0);noise(ac,dest,.42,.22,680,t0+.02);osc('sawtooth',220,38,.12,.34);}
- else if(name==='burst'){for(let k=0;k<3;k++){const tk=t0+k*.11;noise(ac,dest,.18,.46,4200,tk);noise(ac,dest,.28,.18,680,tk+.02);osc('sawtooth',210,42,.1,.28,k*.11);}}
- else if(name==='ricochet'){osc('sine',1900,480,.28,.2);osc('triangle',2400,720,.22,.11,.03);}
+ else if(name==='hit'||name==='heavyHit'){noise(ac,dest,.2,.38,860,t0);osc('triangle',name==='heavyHit'?115:150,36,.2,.36);}
+ else if(name==='gunshot'){
+  // Punchy crack + low-end thump + tail decay
+  noise(ac,dest,.14,.56,5200,t0);
+  noise(ac,dest,.42,.26,640,t0+.015);
+  osc('sawtooth',240,36,.11,.36);
+ }
+ else if(name==='burst'){for(let k=0;k<3;k++){const tk=t0+k*.11;noise(ac,dest,.14,.48,4800,tk);noise(ac,dest,.26,.2,640,tk+.015);osc('sawtooth',220,40,.1,.3,k*.11);}}
+ else if(name==='ricochet'){osc('sine',2100,460,.26,.2);osc('triangle',2500,720,.2,.12,.025);}
  else if(name==='struggle'){noise(ac,dest,.16,.28,720,t0);noise(ac,dest,.18,.3,580,t0+.22);osc('triangle',125,48,.14,.26,0);osc('triangle',110,44,.16,.28,.24);}
  else if(name==='animeClash'){noise(ac,dest,.28,.45,2800,t0);osc('sawtooth',140,36,.32,.36,0);osc('sine',1280,620,.38,.18,0);}
  else if(name==='flashStep'){noise(ac,dest,.16,.32,3600,t0);osc('sine',880,220,.14,.2,0);}
  else if(name==='powerAura'){osc('sawtooth',82,164,.75,.18,0);osc('sine',164,328,.75,.14,0);noise(ac,dest,.7,.15,900,t0);}
  else if(name==='glass'){for(let k=0;k<5;k++)noise(ac,dest,.12,.22,3800+k*700,t0+k*.03);osc('triangle',2400,900,.14,.12);}
- else if(name==='door'){osc('sawtooth',140,95,.22,.11);noise(ac,dest,.11,.22,600,t0+.18);}
+ else if(name==='door'||name==='doorOpen'){osc('sawtooth',140,95,.22,.11);noise(ac,dest,.11,.22,600,t0+.18);}
  else if(name==='footstep'){for(let k=0;k<4;k++)noise(ac,dest,.07,.16,520,t0+k*.28);}
  else if(name==='heartbeat'){osc('sine',68,42,.14,.28,0);osc('sine',64,38,.16,.22,.22);osc('sine',68,42,.14,.26,.78);osc('sine',64,38,.16,.2,.98);}
  else if(name==='siren'){osc('sine',620,940,.45,.14,0);osc('sine',940,620,.45,.14,.45);}
@@ -100,14 +222,35 @@ export function scheduleAmbience(ac,dest,name,start,end,{gain=1,offset=0}={}){
  src.connect(flt).connect(g).connect(dest);
  remember(ac,src);src.start(start);src.stop(end);
 }
+
 export async function playSfx(name,gain=1){
  stopSceneSounds();const token=playToken;if(!name||name==='none')return;
  const ac=audio();if(!ac)return;await preloadSoundBank(ac,[name],[]);if(token!==playToken)return;
- scheduleSfx(ac,ac.destination,name,ac.currentTime,{gain});
+ scheduleSfx(ac,liveDest(),name,ac.currentTime,{gain});
 }
-export async function previewAmbience(name,gain=1){stopSceneSounds();const token=playToken;if(!name||name==='none')return;const ac=audio();if(!ac)return;await preloadSoundBank(ac,[],[name]);if(token!==playToken)return;scheduleAmbience(ac,ac.destination,name,ac.currentTime,ac.currentTime+4,{gain})}
-export function playSceneSounds(cue,offset=0,maxDuration=Infinity){
- stopSceneSounds();if(!cue)return;const ac=audio();if(!ac)return;const remaining=Math.min(maxDuration,Math.max(0,cue.end-cue.start-offset));if(!remaining)return;const t=ac.currentTime;
- scheduleSfx(ac,ac.destination,cue.sfx,t,{duration:remaining,seed:cue.start,gain:cue.sfxGain??1,offset});
- scheduleAmbience(ac,ac.destination,cue.ambience,t,t+remaining,{gain:cue.ambienceGain??1,offset});
+export async function previewAmbience(name,gain=1){
+ stopSceneSounds();const token=playToken;if(!name||name==='none')return;
+ const ac=audio();if(!ac)return;await preloadSoundBank(ac,[],[name]);if(token!==playToken)return;
+ scheduleAmbience(ac,liveDest(),name,ac.currentTime,ac.currentTime+4,{gain});
+}
+export function scheduleAction(ac,dest,cue,sounds,start,offset=0,duration=cue.end-cue.start){
+ const baseGain=cue.sfxGain??1;
+ if(baseGain<=0)return;
+ for(const {name,at,gain=.64,pan=0} of sounds??[]){
+  const delay=at-cue.start-offset;
+  if(delay<-.12||delay>=duration)continue;
+  const wait=Math.max(0,delay);
+  scheduleSfx(ac,dest,name,start+wait,{offset:wait-delay,duration:duration-wait,seed:at,gain:baseGain*gain,pan});
+ }
+}
+export function playSceneSounds(cue,offset=0,maxDuration=Infinity,sounds,project=null){
+ stopSceneSounds();if(!cue)return;const ac=audio();if(!ac)return;
+ const remaining=Math.min(maxDuration,Math.max(0,cue.end-cue.start-offset));
+ if(!remaining)return;
+ const t=ac.currentTime, dest=liveDest();
+ const foley=collectSceneAudio(project,cue,sounds?{sounds}:null);
+ scheduleAction(ac,dest,cue,foley,t,offset,remaining);
+ scheduleSfx(ac,dest,cue.sfx,t,{duration:remaining,seed:cue.start,gain:cue.sfxGain??1,offset});
+ const amb=effectiveAmbience(cue);
+ scheduleAmbience(ac,dest,amb.name,t,t+remaining,{gain:amb.gain,offset});
 }

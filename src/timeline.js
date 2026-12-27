@@ -6,7 +6,8 @@ import {crowdModes} from './zones.js';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
 export const eventTypes={
- actorLayer:'Capa de actuación independiente (caminar + gesticular + mirar + emoción)',
+ turnOn:interactionTypes.turnOn,turnOff:interactionTypes.turnOff,
+ actorLayer:'Capa de actuación independiente (caminar + brazos + cabeza + torso + mirar + emoción)',
  crowd:'Control de multitud (chismear, correr, pánico, curiosear, celebrar, etc.)',
  give:'Entregar objeto',
  pickup:'Recoger objeto',
@@ -17,7 +18,15 @@ export const eventTypes={
  close:'Cerrar puerta / contenedor',
  hide:'Ocultar objeto',
  show:'Mostrar objeto',
- changeOutfit:'Cambiar vestimenta persistente'
+ occupy:'Marcar mueble ocupado',
+ vacate:'Marcar mueble libre',
+ changeOutfit:'Cambiar vestimenta persistente',
+ vehicleMove:'Mover vehículo por trayectoria',
+ boardVehicle:'Subir personaje a vehículo',
+ exitVehicle:'Bajar personaje de vehículo',
+ vehicleLights:'Encender/apagar luces de vehículo',
+ anchor:'Anclar personaje a mueble (sentarse/acostarse/apoyarse)',
+ releaseAnchor:'Soltar anclaje de mueble (levantarse)'
 };
 
 // Resolve `after` dependencies between events deterministically (single pass + topological cap).
@@ -29,6 +38,7 @@ export function normalizeEvents(rawEvents,characters,duration){
   id:typeof e.id==='string'&&e.id.trim()?e.id.trim():'ev_'+(i+1)
  }));
 
+ const inputOrder=new Map(pending.map((item,i)=>[item.id,i]));
  const out=[];
  for(let pass=0;pass<4&&pending.length;pass++){
   for(let i=pending.length-1;i>=0;i--){
@@ -55,7 +65,10 @@ export function normalizeEvents(rawEvents,characters,duration){
       actor,
       locomotion:typeof e.locomotion==='string'?e.locomotion:null,
       upperAction:typeof e.upperAction==='string'?e.upperAction:null,
+      headAction:typeof e.headAction==='string'?e.headAction:null,
+      torsoAction:typeof e.torsoAction==='string'?e.torsoAction:null,
       expression:typeof e.expression==='string'?e.expression:null,
+      intensity:e.intensity!=null&&Number.isFinite(+e.intensity)?clamp(+e.intensity,.2,2):null,
       prop:typeof e.prop==='string'?e.prop:null,
       emote:typeof e.emote==='string'?e.emote:null,
       lookAt:e.lookAt??null
@@ -68,8 +81,8 @@ export function normalizeEvents(rawEvents,characters,duration){
      type:'crowd',
      start,end:Math.max(start+.05,end),
      mode,
-     speed:Number.isFinite(+e.speed)?clamp(+e.speed,.2,3):null,
-     density:Number.isFinite(+e.density)?clamp(+e.density,0,1):null,
+     speed:e.speed!=null&&Number.isFinite(+e.speed)?clamp(+e.speed,.2,3):null,
+     density:e.density!=null&&Number.isFinite(+e.density)?clamp(+e.density,0,1):null,
      focus:e.focus==='actors'||e.focus===undefined||e.focus===null?null:(Number.isFinite(+e.focus)?clamp(+e.focus,-10,10):null)
     };
    }
@@ -80,7 +93,7 @@ export function normalizeEvents(rawEvents,characters,duration){
    pending.splice(i,1);
   }
  }
- out.sort((a,b)=>(a.start??a.at??0)-(b.start??b.at??0));
+ out.sort((a,b)=>(a.start??a.at??0)-(b.start??b.at??0)||inputOrder.get(a.id)-inputOrder.get(b.id));
  return out;
 }
 
@@ -93,7 +106,10 @@ export function normalizeCueLayers(rawLayers,count){
   return {
    locomotion:typeof l.locomotion==='string'?l.locomotion:null,
    upperAction:typeof l.upperAction==='string'?l.upperAction:null,
+   headAction:typeof l.headAction==='string'?l.headAction:null,
+   torsoAction:typeof l.torsoAction==='string'?l.torsoAction:null,
    expression:typeof l.expression==='string'?l.expression:null,
+   intensity:l.intensity!=null&&Number.isFinite(+l.intensity)?clamp(+l.intensity,.2,2):null,
    prop:typeof l.prop==='string'?l.prop:null,
    emote:typeof l.emote==='string'?l.emote:null,
    lookAt:l.lookAt??null
@@ -106,7 +122,7 @@ export function evaluateActorLayers(project,cue,t){
  const count=project.characters.length;
  const out=Array.from({length:count},(_,i)=>{
   const cl=cue?.layers?.[i];
-  return cl?{...cl}:{locomotion:null,upperAction:null,expression:null,prop:null,emote:null,lookAt:null};
+  return cl?{...cl}:{locomotion:null,upperAction:null,headAction:null,torsoAction:null,expression:null,intensity:null,prop:null,emote:null,lookAt:null};
  });
  if(Array.isArray(project.events)){
   for(const ev of project.events){
@@ -116,7 +132,10 @@ export function evaluateActorLayers(project,cue,t){
    if(!dst)continue;
    if(ev.locomotion)dst.locomotion=ev.locomotion;
    if(ev.upperAction)dst.upperAction=ev.upperAction;
+   if(ev.headAction)dst.headAction=ev.headAction;
+   if(ev.torsoAction)dst.torsoAction=ev.torsoAction;
    if(ev.expression)dst.expression=ev.expression;
+   if(ev.intensity!==null)dst.intensity=ev.intensity;
    if(ev.prop)dst.prop=ev.prop;
    if(ev.emote)dst.emote=ev.emote;
    if(ev.lookAt!==null&&ev.lookAt!==undefined)dst.lookAt=ev.lookAt;

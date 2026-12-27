@@ -178,15 +178,26 @@ export function neighborhood(seed){
    ctx.font='700 '+15*s+'px Montserrat,Arial';ctx.lineWidth=4*s;ctx.strokeStyle='#f5eadb';ctx.fillStyle='#353538';
    ctx.strokeText(name,0,0);ctx.fillText(name,0,0);ctx.restore();
   }
-  for(const [x,z,label,color] of landmarks){
+  // Paint the destination last so it remains legible in dense blocks.
+  const destination=targetPoint?null:landmarks[place];
+  const pins=destination?[...landmarks.filter(p=>p!==destination),destination]:landmarks;
+  for(const pin of pins){
+   const [x,z,label,color]=pin,selected=pin===destination;
    const [px,py]=screen(x,z);
    if(px<0||py<0||px>w||py>h)continue;
    const short=label.split(' · ')[0];
-   ctx.font='700 '+14*s+'px Montserrat,Arial';
+   ctx.font='700 '+(selected?18:14)*s+'px Montserrat,Arial';
    const width=ctx.measureText(short).width+20*s;
    const left=Math.max(5,Math.min(w-width-5,px-width/2));
-   ctx.fillStyle='#112536ee';ctx.beginPath();ctx.roundRect(left,py-40*s,width,26*s,7*s);ctx.fill();
-   ctx.fillStyle='white';ctx.fillText(short,left+width/2,py-27*s);
+   ctx.fillStyle=selected?'#ffda83':'#112536ee';
+   const height=(selected?34:26)*s;
+   ctx.shadowColor='#09132599';ctx.shadowBlur=6*s;ctx.shadowOffsetY=3*s;
+   ctx.beginPath();ctx.roundRect(left,py-14*s-height,width,height,8*s);ctx.fill();
+   ctx.shadowBlur=ctx.shadowOffsetY=0;
+   ctx.fillStyle=selected?'#201930':'white';ctx.fillText(short,left+width/2,py-14*s-height/2);
+   if(selected){
+    ctx.fillStyle='#ffda8380';ctx.beginPath();ctx.arc(px,py,14*s,0,Math.PI*2);ctx.fill();
+   }
    ctx.fillStyle=color;ctx.strokeStyle='white';ctx.lineWidth=2.6*s;ctx.beginPath();ctx.arc(px,py,6.5*s,0,7);ctx.fill();ctx.stroke();
   }
   if(targetPoint){

@@ -1,8 +1,10 @@
 import {zones,lights,moves,weathers,filters,crowdModes,textStyles,sfxList,ambiences,transitions,blurModes,defaultSlot} from './zones.js';
+import {actionModes} from './action.js';
 import {worldArchetypes} from './world-builder.js';
 import {streets} from './neighborhood.js';
 import {EXTRA_SPOTS} from './barrio-3d.js';
-import {playSfx,previewAmbience} from './sfx.js';
+import {playSfx,previewAmbience,stopSceneSounds} from './sfx.js';
+import {soundCategories,sfxCategoryOf} from './sample-bank.js';
 const $=id=>document.getElementById(id);
 function options(id,data){
  $(id).replaceChildren(...Object.entries(data).map(([key,label])=>new Option(label,key)));
@@ -12,6 +14,8 @@ export function stageControls(){
  host.innerHTML=`
   <div class="grid"><label>Zona<select id="zone"></select></label><label>Espacio<select id="space"></select></label></div>
   <label>Escenario universal (opcional)<select id="worldPick"></select></label>
+  <label>Acción dirigida<select id="actionMode"></select></label>
+  <p class="note" id="actionHint" hidden>Usa los dos primeros actores visibles y libres. Sustituye sus recorridos, gestos y objetos en esta escena. Ajusta el volumen en SFX.</p>
   <details id="atlas" open><summary>🗺️ Mapa del barrio para grabar (clic en cualquier calle o hito)</summary>
   <p class="note" style="margin:4px 0">Toca un lugar, un hito o cualquier calle/callejón del plano para grabar ahí.</p>
   <div id="mapPick">
@@ -33,7 +37,7 @@ export function stageControls(){
    <span id="customPin" hidden title="Punto libre de grabación">🎬</span>
   </div>
   <div class="grid" style="margin-top:6px;align-items:end">
-   <label style="margin:0">Orientación en calle <span id="mapYawRead">Auto</span><input type="range" id="mapYawRange" min="-180" max="180" step="5" value="0"></label>
+   <label style="margin:0">Orientación en calle <span id="mapYawRead">Auto</span><input type="range" id="mapYawRange" min="-180" max="180" step="1" value="0"></label>
    <div style="display:flex;gap:5px"><button type="button" id="mapYawAuto" style="padding:7px 8px" title="Alinear automáticamente con la calle">Auto</button><button type="button" id="exploreFromMap" style="flex:1;padding:7px 8px">🧭 Ver en 3D</button></div>
   </div></details>
   <div class="grid"><label>Luz<select id="light"></select></label><label>Transición<select id="transition"></select></label></div>
@@ -42,6 +46,8 @@ export function stageControls(){
  $('zone').prepend($('zone').lastElementChild);
  options('worldPick',{'':'Usar Zona / Ciudad',...Object.fromEntries(Object.entries(worldArchetypes).map(([k,v])=>[k,v.name]))});
  options('light',lights);
+ options('actionMode',actionModes);
+ $('actionMode').oninput=()=>{$('actionHint').hidden=$('actionMode').value==='off'};
  options('transition',transitions);
  options('blurMode',blurModes);
  let mapPoint=null, mapYaw=null;
@@ -111,20 +117,21 @@ export function stageControls(){
  <div class="grid" id="presetMoves"><label>Movimiento<select id="move"></select></label>
  <label>Zoom <span id="zoomRead"></span><input type="range" id="zoom" min=".7" max="1.6" step=".05"></label></div>
  <details id="camFine"><summary>Ángulo fino de cámara (giro, altura, inclinación)</summary>
- <div class="grid"><label>Giro <span id="camYawRead"></span><input type="range" id="camYaw" min="-180" max="180" step="5" value="0"></label>
- <label>Altura <span id="camPitchRead"></span><input type="range" id="camPitch" min="-35" max="45" step="5" value="0"></label></div>
+ <div class="grid"><label>Giro <span id="camYawRead"></span><input type="range" id="camYaw" min="-180" max="180" step="1" value="0"></label>
+ <label>Altura <span id="camPitchRead"></span><input type="range" id="camPitch" min="-35" max="45" step="1" value="0"></label></div>
  <div class="grid"><label>Inclinación <span id="camRollRead"></span><input type="range" id="camRoll" min="-20" max="20" step="1" value="0"></label>
  <label style="display:flex;align-items:flex-end"><button type="button" id="resetCam" style="width:100%">Restablecer</button></label></div>
  </details>
  <details id="genreVfx"><summary>Clima, estilo, texto y sonido (VFX / SFX)</summary>
  <div class="grid"><label>Clima<select id="weather"></select></label><label>Estilo visual<select id="filter"></select></label></div>
  <div class="grid"><label>Estilo de texto<select id="textStyle"></select></label>
- <label>Sonido (SFX)<div style="display:flex;gap:5px"><select id="sfx"></select><button type="button" id="testSfx" title="Probar sonido" style="padding:6px 9px">🔊</button></div></label></div>
- <label>Buscar efecto <input type="search" id="sfxSearch" placeholder="Puerta, pasos, motor, rain, glass…"></label>
+ <label>Categoría SFX<select id="sfxCat"></select></label></div>
+ <div class="grid"><label>Buscar efecto<input type="search" id="sfxSearch" placeholder="Puerta, pasos, golpe, sirena…"></label>
+ <label>Sonido (SFX)<div style="display:flex;gap:4px"><select id="sfx"></select><button type="button" id="testSfx" title="Probar sonido" style="padding:6px 8px">🔊</button><button type="button" id="stopSfx" title="Detener audio" style="padding:6px 8px">⏹</button></div></label></div>
  <p class="note"><a href="./assets/sfx-library/index.html" target="_blank" rel="noopener">Escuchar las 424 muestras del catálogo CC0</a></p>
- <div class="grid"><label>Ambiente sonoro<div style="display:flex;gap:5px"><select id="ambience"></select><button type="button" id="testAmbience" title="Probar ambiente">▶</button></div></label>
+ <div class="grid"><label>Ambiente sonoro<div style="display:flex;gap:4px"><select id="ambience"></select><button type="button" id="testAmbience" title="Probar ambiente" style="padding:6px 8px">▶</button></div></label>
  <label>Velocidad <span id="timeScaleRead"></span><input type="range" id="timeScale" min=".2" max="2.5" step=".05" value="1"></label></div>
- <div class="grid"><label>Volumen SFX<input id="sfxGain" type="range" min="0" max="1.5" step=".05" value="1"></label><label>Volumen ambiente<input id="ambienceGain" type="range" min="0" max="1.5" step=".05" value="1"></label></div>
+ <div class="grid"><label>Volumen SFX <span id="sfxGainRead">100%</span><input id="sfxGain" type="range" min="0" max="1.5" step=".05" value="1"></label><label>Volumen ambiente <span id="ambGainRead">100%</span><input id="ambienceGain" type="range" min="0" max="1.5" step=".05" value="1"></label></div>
  <div class="grid"><label>Sacudida <span id="sceneShakeRead"></span><input type="range" id="sceneShake" min="0" max="1" step=".05" value="0"></label>
  <label>Blur <span id="blurRead"></span><input type="range" id="blur" min="0" max="1" step=".05" value="0"></label></div>
  <div class="checks"><label><input type="checkbox" id="crowdOn" checked> Peatones en escena</label><label><input type="checkbox" id="trafficOn" checked> Tránsito en escena</label></div>
@@ -143,11 +150,29 @@ export function stageControls(){
  options('filter',filters);
  options('crowdMode',crowdModes);
  options('textStyle',textStyles);
- function filterSounds(selected=$('sfx').value){const q=$('sfxSearch').value.trim().toLowerCase();const filtered=Object.fromEntries(Object.entries(sfxList).filter(([k,v])=>k===selected||k==='none'||!q||k.toLowerCase().includes(q)||v.toLowerCase().includes(q)));options('sfx',filtered);$('sfx').value=selected&&Object.hasOwn(filtered,selected)?selected:'none'}
+ options('sfxCat',soundCategories);
+ $('sfxCat').value='curated';
+ function filterSounds(selected=$('sfx').value){
+  const q=$('sfxSearch').value.trim().toLowerCase();
+  const cat=$('sfxCat').value;
+  const filtered=Object.fromEntries(Object.entries(sfxList).filter(([k,v])=>{
+   if(k===selected||k==='none')return true;
+   if(q)return k.toLowerCase().includes(q)||v.toLowerCase().includes(q);
+   if(cat==='all')return true;
+   if(cat==='curated')return !k.startsWith('sample:');
+   return sfxCategoryOf(k)===cat;
+  }));
+  options('sfx',filtered);
+  $('sfx').value=selected&&Object.hasOwn(filtered,selected)?selected:'none';
+ }
  filterSounds('none');
- $('sfxSearch').addEventListener('input',e=>{e.stopPropagation();filterSounds()});$('sfxSearch').addEventListener('change',e=>e.stopPropagation());
+ $('sfxSearch').addEventListener('input',e=>{e.stopPropagation();filterSounds()});
+ $('sfxSearch').addEventListener('change',e=>e.stopPropagation());
+ $('sfxCat').addEventListener('input',e=>{e.stopPropagation();filterSounds()});
+ $('sfxCat').addEventListener('change',e=>e.stopPropagation());
  options('ambience',ambiences);
  $('testSfx').onclick=()=>playSfx($('sfx').value,+$('sfxGain').value);
+ $('stopSfx').onclick=()=>stopSceneSounds();
  $('testAmbience').onclick=()=>previewAmbience($('ambience').value,+$('ambienceGain').value);
  const board=$('board'), svg=$('boardSvg'), trackList=$('actorTracks');
  let tracks=[], held=null, actorCount=0;
@@ -225,11 +250,13 @@ export function stageControls(){
   $('camRollRead').textContent=(+$('camRoll').value)+'°';
   $('sceneShakeRead').textContent=Math.round(+$('sceneShake').value*100)+'%';
   $('blurRead').textContent=Math.round(+$('blur').value*100)+'%';
+  $('sfxGainRead').textContent=Math.round(+$('sfxGain').value*100)+'%';
+  $('ambGainRead').textContent=Math.round(+$('ambienceGain').value*100)+'%';
   $('timeScaleRead').textContent=(+$('timeScale').value).toFixed(2)+'×';
   $('crowdDensityRead').textContent=Math.round(+$('crowdDensity').value*100)+'%';
   $('crowdSpeedRead').textContent=(+$('crowdSpeed').value).toFixed(1)+'×';
  }
- for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake','blur','timeScale','crowdDensity','crowdSpeed'])$(id).oninput=zoom;
+ for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake','blur','timeScale','crowdDensity','crowdSpeed','sfxGain','ambienceGain'])$(id).oninput=zoom;
  $('resetCam').onclick=()=>{
   $('zoom').value=1;$('camYaw').value=0;$('camPitch').value=0;$('camRoll').value=0;
   zoom();$('zoom').dispatchEvent(new Event('input',{bubbles:true}));
@@ -244,7 +271,11 @@ export function stageControls(){
    rebuildBoard(n);
    for(const key of ['zone','light','transition','blurMode','move','zoom','camYaw','camPitch','camRoll','weather','filter','textStyle','sfx','ambience','timeScale','sceneShake','blur'])$(key).value=q[key]??(key==='timeScale'?1:key==='transition'?'cut':key==='blurMode'?'none':0);
    filterSounds(q.sfx??'none');$('sfxGain').value=q.sfxGain??1;$('ambienceGain').value=q.ambienceGain??1;
+   $('sfxGainRead').textContent=Math.round((q.sfxGain??1)*100)+'%';
+   $('ambGainRead').textContent=Math.round((q.ambienceGain??1)*100)+'%';
    $('worldPick').value=q.world??'';
+   $('actionMode').value=q.actionMode??'off';
+   $('actionMode').oninput();
    $('crowdOn').checked=q.crowdOn!==false;$('trafficOn').checked=q.trafficOn!==false;
    $('crowdMode').value=q.crowdMode??'normal';
    $('crowdDensity').value=q.crowdDensity??1;
@@ -273,6 +304,7 @@ export function stageControls(){
    host.dispatchEvent(new Event('input',{bubbles:true}));
   },
   read(q){
+   q.actionMode=$('actionMode').value;
    const [near,far]=depth();
    for(const a of tracks)for(const key of ['z','endZ'])a[key]=Math.max(near,Math.min(far,a[key]));
    paint();

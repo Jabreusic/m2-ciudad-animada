@@ -1,6 +1,7 @@
 // Dubbing & Voice Engine: per-scene mic recording, clip upload, TTS profiles,
 // voice FX (phone/echo/robot), real-time RMS lip-sync, and offline stereo mixdown.
-import {scheduleSfx,scheduleAmbience,prepareSoundMix} from './sfx.js';
+import {direction} from './story.js';
+import {scheduleAction,scheduleSfx,scheduleAmbience,prepareSoundMix,collectSceneAudio,effectiveAmbience} from './sfx.js';
 
 export const voiceEffects={
  none:'Normal',
@@ -16,16 +17,61 @@ function computeEnvelope(buffer){
  const hop=Math.max(1,Math.floor(sr/ENV_FPS));
  const frames=Math.max(1,Math.ceil(ch.length/hop));
  const env=new Float32Array(frames);
+ const zcr=new Float32Array(frames);
  let peak=0;
  for(let f=0;f<frames;f++){
-  let sum=0, start=f*hop, end=Math.min(ch.length,start+hop);
-  for(let i=start;i<end;i++)sum+=ch[i]*ch[i];
-  const rms=Math.sqrt(sum/Math.max(1,end-start));
+  let sum=0, crossings=0, start=f*hop, end=Math.min(ch.length,start+hop);
+  for(let i=start;i<end;i++){
+   sum+=ch[i]*ch[i];
+   if(i>start&&((ch[i]>=0)!==(ch[i-1]>=0)))crossings++;
+  }
+  const len=Math.max(1,end-start);
+  const rms=Math.sqrt(sum/len);
   env[f]=rms;if(rms>peak)peak=rms;
+  zcr[f]=crossings/len;
  }
  const norm=Math.max(.04,peak);
  for(let f=0;f<frames;f++)env[f]=Math.min(1,Math.pow(env[f]/norm,.72));
+ env.zcr=zcr;
  return env;
+}
+
+function classifyViseme(open,z){
+ if(open<.08)return 'closed';
+ if(z>.18)return 'FV';
+ if(open>.58&&z<.075)return 'O';
+ if(open>.42)return 'A';
+ return 'E';
+}
+
+// Estimate BPM and beat timestamps from onset energy peaks in the audio envelope.
+export function detectBeats(envelope,duration){
+ if(!envelope||!envelope.length||duration<2)return {bpm:0,beats:[]};
+ const onsets=[];
+ for(let i=2;i<envelope.length-1;i++){
+  const diff=envelope[i]-envelope[i-1];
+  if(diff>.14&&envelope[i]>.28&&envelope[i]>=envelope[i+1]){
+   const t=+(i/ENV_FPS).toFixed(2);
+   if(!onsets.length||t-onsets.at(-1)>=.28)onsets.push(t);
+  }
+ }
+ if(onsets.length<3)return {bpm:0,beats:onsets};
+ const intervals=[];
+ for(let i=1;i<onsets.length;i++){
+  const dt=onsets[i]-onsets[i-1];
+  if(dt>=.28&&dt<=1.2)intervals.push(dt);
+ }
+ if(!intervals.length)return {bpm:0,beats:onsets};
+ intervals.sort((a,b)=>a-b);
+ const med=intervals[Math.floor(intervals.length/2)];
+ let bpm=Math.round(60/med);
+ while(bpm<65)bpm*=2;
+ while(bpm>175)bpm=Math.round(bpm/2);
+ const step=60/bpm;
+ const beats=[];
+ const phase=onsets[0]%step;
+ for(let t=phase;t<duration;t+=step)beats.push(+t.toFixed(2));
+ return {bpm,beats};
 }
 
 function connectWithFx(ac,source,dest,fx,gainVal,t0,rate=1,trackNodes=null,voiceStyle='normal'){
@@ -115,7 +161,8 @@ export function createDubbing(){
   const buffer=await ac.decodeAudioData(await file.arrayBuffer());
   const envelope=computeEnvelope(buffer);
   const peaks=computePeaks(buffer,220);
-  master={buffer,envelope,peaks,duration:buffer.duration,name:file.name,isViral};
+  const rhythm=detectBeats(envelope,buffer.duration);
+  master={buffer,envelope,peaks,duration:buffer.duration,name:file.name,isViral,bpm:rhythm.bpm,beats:rhythm.beats};
   return master;
  }
  function clearMaster(){master=null;}
@@ -279,44 +326,52 @@ export function createDubbing(){
   speechSynthesis.speak(u);
  }
 
- // Trigger dubbed voice (recorded/uploaded clip, or TTS fallback if enabled) when entering a scene
+ // Trigger dubbed voice (recorded/uploaded clip, or TTS fallback ONLY when no viral master is active)
  function triggerScene(project,cue,elapsed=0,useTts=true){
   if(!cue)return;
   const actorVoice=cue.speaker>=0?project.characters[cue.speaker]?.voice:{};
   if(clips.has(cue.id)){
    playClip(cue.id,actorVoice,cue.voiceGain??1,elapsed,cue.voiceStyle||'normal');
-  }else if(useTts&&cue.text&&elapsed<.35){
+  }else if(useTts&&!master?.isViral&&cue.text&&elapsed<.35){
    speakTts(cue.text,actorVoice);
   }
  }
 
- // Returns 0..1 mouth openness from scene clip OR master viral audio envelope
+ // Returns {open, viseme} from scene clip OR master viral audio envelope
  function sampleMouth(cue,elapsed,voice={},absTime=null){
   if(!cue)return null;
   if(clips.has(cue.id)){
    const clip=clips.get(cue.id);
    const rate=clipRate(clip,voice);
    const idx=Math.floor(elapsed*rate*ENV_FPS);
-   if(idx<0||idx>=clip.envelope.length)return 0;
-   return clip.envelope[idx];
+   if(idx<0||idx>=clip.envelope.length)return {open:0,viseme:'closed'};
+   const open=clip.envelope[idx], z=clip.envelope.zcr?.[idx]??.08;
+   return {open,viseme:classifyViseme(open,z)};
   }
   if(master&&master.isViral&&Number.isFinite(absTime)){
    const idx=Math.floor(absTime*ENV_FPS);
-   if(idx<0||idx>=master.envelope.length)return 0;
-   const v=master.envelope[idx];
-   return v<.09?0:v;
+   if(idx<0||idx>=master.envelope.length)return {open:0,viseme:'closed'};
+   const v=master.envelope[idx], open=v<.09?0:v, z=master.envelope.zcr?.[idx]??.08;
+   return {open,viseme:classifyViseme(open,z)};
   }
   return null;
  }
 
- // Render full stereo mix (all scene voice clips + voice FX + SFX + ambience + master/background audio)
+ // Render full stereo mix (all scene voice clips + voice FX + Foley + SFX + ambience + master/background audio)
  async function renderMix(project,duration,bgAudioFile=null){
-  const hasSfx=project.captions.some(q=>q.sfx&&q.sfx!=='none');
-  const hasAmb=project.captions.some(q=>q.ambience&&q.ambience!=='none');
+  const hasSfx=project.captions.some(q=>(q.sfx&&q.sfx!=='none')||(q.actionMode&&q.actionMode!=='off')||collectSceneAudio(project,q,null).length>0);
+  const hasAmb=project.captions.some(q=>effectiveAmbience(q).name!=='none');
   const hasVoice=project.captions.some(q=>clips.has(q.id));
   if(!bgAudioFile&&!master&&!hasVoice&&!hasSfx&&!hasAmb)return null;
   const rate=48000, n=Math.max(1,Math.round(duration*rate));
   const off=new OfflineAudioContext(2,n,rate);
+  let dest=off.destination;
+  if(typeof off.createDynamicsCompressor==='function'){
+   const comp=off.createDynamicsCompressor();
+   comp.threshold.value=-6;comp.knee.value=10;comp.ratio.value=6;comp.attack.value=.003;comp.release.value=.14;
+   comp.connect(off.destination);
+   dest=comp;
+  }
   await prepareSoundMix(off,project);
 
   // 1. Master viral audio or background music (ducks only when per-scene voice clips exist)
@@ -337,7 +392,7 @@ export function createDubbing(){
      bgGain.gain.linearRampToValueAtTime(baseVol,Math.min(duration,t1+.12));
     }
    }
-   bgSrc.connect(bgGain).connect(off.destination);
+   bgSrc.connect(bgGain).connect(dest);
    bgSrc.start(0);
   }
 
@@ -349,16 +404,20 @@ export function createDubbing(){
     const src=off.createBufferSource();src.buffer=clip.buffer;
     const pRate=clipRate(clip,voice);
     src.playbackRate.setValueAtTime(pRate,q.start);
-    connectWithFx(off,src,off.destination,voice?.fx||'none',q.voiceGain??1,q.start,pRate,null,q.voiceStyle||'normal');
+    connectWithFx(off,src,dest,voice?.fx||'none',q.voiceGain??1,q.start,pRate,null,q.voiceStyle||'normal');
     const maxDur=Math.max(.05,(q.end-q.start)*pRate);
     src.start(q.start,0,Math.min(clip.buffer.duration,maxDur));
    }
-   // 3. Per-scene procedural SFX & ambience
+   // 3. Per-scene contextual Foley, SFX & ambience
+   const auto=q.actionMode&&q.actionMode!=='off'?direction(project,q.start).automatic:null;
+   const foley=collectSceneAudio(project,q,auto);
+   if(foley.length)scheduleAction(off,dest,q,foley,q.start);
    if(q.sfx&&q.sfx!=='none'){
-    scheduleSfx(off,off.destination,q.sfx,q.start,{duration:Math.max(0,q.end-q.start),seed:q.start,gain:q.sfxGain??1});
+    scheduleSfx(off,dest,q.sfx,q.start,{duration:Math.max(0,q.end-q.start),seed:q.start,gain:q.sfxGain??1});
    }
-   if(q.ambience&&q.ambience!=='none'){
-    scheduleAmbience(off,off.destination,q.ambience,q.start,q.end,{gain:q.ambienceGain??1});
+   const amb=effectiveAmbience(q);
+   if(amb.name!=='none'){
+    scheduleAmbience(off,dest,amb.name,q.start,q.end,{gain:amb.gain});
    }
   }
 

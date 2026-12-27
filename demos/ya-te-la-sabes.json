@@ -1,0 +1,387 @@
+{
+  "schemaVersion": "2.1",
+  "title": "Ya te la sabes",
+  "duration": 52.5,
+  "demo": false,
+  "setting": "laia",
+  "place": 0,
+  "labels": false,
+  "crowd": 10,
+  "traffic": false,
+  "seed": 20261227,
+  "dubTts": false,
+  "characters": [
+    {
+      "id": "juan",
+      "name": "Juan",
+      "gender": "male",
+      "build": "average",
+      "age": "adult",
+      "style": "short",
+      "facialHair": "stubble",
+      "outfit": "hoodie",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "chain",
+      "color": "#4f86c6",
+      "skin": "#c88760",
+      "hair": "#2b202e",
+      "pants": "#323d52",
+      "size": 1
+    },
+    {
+      "id": "flaco",
+      "name": "El Flaco",
+      "gender": "male",
+      "build": "slim",
+      "age": "adult",
+      "style": "buzz",
+      "facialHair": "goatee",
+      "outfit": "leather",
+      "bottom": "joggers",
+      "shoes": "boots",
+      "headwear": "cap",
+      "eyewear": "sunglasses",
+      "accessory": "watch",
+      "color": "#282834",
+      "skin": "#a8694c",
+      "hair": "#201a24",
+      "pants": "#252936",
+      "size": 1.04
+    },
+    {
+      "id": "nene",
+      "name": "El Nene",
+      "gender": "male",
+      "build": "athletic",
+      "age": "adult",
+      "style": "curls",
+      "facialHair": "none",
+      "outfit": "tactical",
+      "bottom": "joggers",
+      "shoes": "sneakers",
+      "headwear": "bandana",
+      "eyewear": "none",
+      "accessory": "none",
+      "color": "#3c2f3d",
+      "skin": "#945a41",
+      "hair": "#221b26",
+      "pants": "#292e3d",
+      "size": 1.02
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "moto1",
+      "type": "motorcycle",
+      "label": "Moto Roja",
+      "color": "#d93b3b",
+      "x": -8.5,
+      "z": 0.45,
+      "yaw": 1.57,
+      "lights": true,
+      "visible": true,
+      "zone": 0,
+      "space": "outside",
+      "driver": "flaco",
+      "passengers": ["nene"]
+    }
+  ],
+  "objects": [
+    { "id": "telefono", "type": "phone", "label": "Celular", "color": "#263344", "owner": "juan", "x": 0, "y": 0.15, "z": 0, "zone": -1, "space": "any" },
+    { "id": "cartera", "type": "wallet", "label": "Cartera", "color": "#5c3826", "owner": "juan", "x": 0, "y": 0.15, "z": 0, "zone": -1, "space": "any" },
+    { "id": "reloj", "type": "watchProp", "label": "Reloj", "color": "#ffca53", "owner": "juan", "x": 0, "y": 0.15, "z": 0, "zone": -1, "space": "any" },
+    { "id": "cadena", "type": "chainProp", "label": "Cadena", "color": "#ffca53", "owner": "juan", "x": 0, "y": 0.15, "z": 0, "zone": -1, "space": "any" },
+    { "id": "llaves", "type": "keys", "label": "Llaves", "color": "#cfd8e0", "owner": "juan", "x": 0, "y": 0.15, "z": 0, "zone": -1, "space": "any" },
+    { "id": "sudadera", "type": "clothes", "label": "Chaqueta", "color": "#4f86c6", "owner": "juan", "x": 0, "y": 0.15, "z": 0, "zone": -1, "space": "any" }
+  ],
+  "audioMarkers": [
+    { "id": "mk_1", "time": 0, "label": "Despertar", "action": "lie", "camera": "medium", "speaker": 0 },
+    { "id": "mk_2", "time": 11.5, "label": "Sale a la calle", "action": "right", "camera": "establishing", "speaker": 0 },
+    { "id": "mk_3", "time": 14.5, "label": "Llega la moto", "action": "ride", "camera": "followVehicle", "speaker": 1 },
+    { "id": "mk_4", "time": 20.5, "label": "Ya te la sabes", "action": "point", "camera": "duo", "speaker": 2 },
+    { "id": "mk_5", "time": 26.5, "label": "Entrega objetos", "action": "talk", "camera": "detail", "speaker": 0 },
+    { "id": "mk_6", "time": 43.5, "label": "Huye la moto", "action": "ride", "camera": "followVehicle", "speaker": 1 },
+    { "id": "mk_7", "time": 49.0, "label": "Remate final", "action": "sad", "camera": "medium", "speaker": 0 }
+  ],
+  "events": [
+    { "id": "ev_moto_arrive", "type": "vehicleMove", "vehicleId": "moto1", "start": 14.5, "end": 18.0, "x": -8.5, "z": 0.45, "endX": -0.4, "endZ": 0.45, "lights": true },
+    { "id": "ev_nene_exit", "type": "exitVehicle", "vehicleId": "moto1", "actor": "nene", "at": 18.2, "x": 0.1, "z": -0.1 },
+    { "id": "ev_give_phone", "type": "give", "objectId": "telefono", "actor": "juan", "to": "nene", "at": 27.8 },
+    { "id": "ev_give_wallet", "type": "give", "objectId": "cartera", "actor": "juan", "to": "nene", "at": 30.8 },
+    { "id": "ev_give_watch", "type": "give", "objectId": "reloj", "actor": "juan", "to": "nene", "at": 33.8 },
+    { "id": "ev_give_chain", "type": "give", "objectId": "cadena", "actor": "juan", "to": "nene", "at": 36.8 },
+    { "id": "ev_give_keys", "type": "give", "objectId": "llaves", "actor": "juan", "to": "nene", "at": 39.6 },
+    { "id": "ev_nene_board", "type": "boardVehicle", "vehicleId": "moto1", "actor": "nene", "seat": 1, "at": 42.5 },
+    { "id": "ev_moto_escape", "type": "vehicleMove", "vehicleId": "moto1", "start": 43.5, "end": 48.0, "x": -0.4, "z": 0.45, "endX": 11.5, "endZ": 0.45, "lights": true }
+  ],
+  "captions": [
+    {
+      "id": "p01", "start": 0.0, "end": 3.0,
+      "zone": 5, "space": "bedroom", "light": "dawn",
+      "camera": "medium", "move": "push", "autoFrame": true, "frameMode": "fullBody",
+      "speaker": 0, "text": "Otro día tranquilo en el barrio…",
+      "anchors": ["bed", null, null],
+      "actions": ["lie", "idle", "idle"],
+      "expressions": ["tired", "neutral", "neutral"],
+      "blocking": [{ "visible": true }, { "visible": false }, { "visible": false }],
+      "sfx": "birds", "ambience": "indoor"
+    },
+    {
+      "id": "p02", "start": 3.0, "end": 6.0,
+      "zone": 5, "space": "bedroom", "light": "dawn",
+      "camera": "one", "move": "still", "autoFrame": true,
+      "speaker": 0, "text": "Hora de revisar el teléfono y salir.",
+      "anchors": ["bed_edge", null, null],
+      "actions": ["phone", "idle", "idle"],
+      "props": ["phone", "none", "none"],
+      "expressions": ["neutral", "neutral", "neutral"],
+      "blocking": [{ "visible": true }, { "visible": false }, { "visible": false }]
+    },
+    {
+      "id": "p03", "start": 6.0, "end": 9.0,
+      "zone": 5, "space": "inside", "light": "day",
+      "camera": "medium", "move": "pull", "autoFrame": true,
+      "speaker": 0, "text": "Cartera, reloj, cadena y llaves… todo listo.",
+      "anchors": ["sofa_left", null, null],
+      "actions": ["sit", "idle", "idle"],
+      "props": ["wallet", "none", "none"],
+      "expressions": ["happy", "neutral", "neutral"],
+      "blocking": [{ "visible": true }, { "visible": false }, { "visible": false }]
+    },
+    {
+      "id": "p04", "start": 9.0, "end": 11.5,
+      "zone": 5, "space": "inside", "light": "day",
+      "camera": "american", "move": "tracking", "autoFrame": true,
+      "speaker": 0, "text": "Voy caminando al colmado, no tardo nada.",
+      "actions": ["standUp", "idle", "idle"],
+      "props": ["keys", "none", "none"],
+      "expressions": ["happy", "neutral", "neutral"],
+      "blocking": [{ "visible": true, "manual": true, "x": -1.2, "z": -1.2, "endX": 1.6, "endZ": -0.6 }, { "visible": false }, { "visible": false }],
+      "sfx": "doorOpen"
+    },
+    {
+      "id": "p05", "start": 11.5, "end": 14.5,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "establishing", "move": "push", "autoFrame": true,
+      "speaker": 0, "text": "Qué buena tarde hace hoy…",
+      "actions": ["right", "idle", "idle"],
+      "props": ["phone", "none", "none"],
+      "expressions": ["happy", "neutral", "neutral"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": -2.2, "z": -0.35, "endX": 1.4, "endZ": -0.35 },
+        { "visible": false },
+        { "visible": false }
+      ],
+      "ambience": "city"
+    },
+    {
+      "id": "p06", "start": 14.5, "end": 18.0,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "followVehicle", "focusVehicle": "moto1", "autoFrame": true,
+      "speaker": 1, "text": "¡Mira a ese allá, para la moto!",
+      "actions": ["idle", "ride", "ride"],
+      "expressions": ["neutral", "smirk", "determined"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.4, "z": -0.35, "endX": 1.4, "endZ": -0.35 },
+        { "visible": true },
+        { "visible": true }
+      ],
+      "sfx": "motorbike", "ambience": "city"
+    },
+    {
+      "id": "p07", "start": 18.0, "end": 20.5,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "wide", "move": "handheld", "autoFrame": true, "frameMode": "group",
+      "speaker": 2, "text": "¡Quieto ahí mismo, mi loco!",
+      "actions": ["shock", "ride", "point"],
+      "expressions": ["shock", "smirk", "angry"],
+      "emotes": ["excl", "none", "anger"],
+      "layers": [
+        { "expression": "fear", "intensity": 1.4, "lookAt": "nene" },
+        { "lookAt": "juan" },
+        { "upperAction": "point", "lookAt": "juan" }
+      ],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.6, "z": -0.35, "endX": 1.6, "endZ": -0.35 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.1, "z": -0.1, "endX": 0.65, "endZ": -0.25 }
+      ],
+      "sfx": "dramatic"
+    },
+    {
+      "id": "p08", "start": 20.5, "end": 23.5,
+      "zone": 0, "space": "outside", "light": "dramatic",
+      "camera": "duo", "move": "push", "autoFrame": true,
+      "speaker": 2, "text": "¡Ya te la sabes! Suelta todo sin hacer ruido.",
+      "actions": ["dodge", "ride", "argue"],
+      "expressions": ["terrified", "smirk", "angry"],
+      "emotes": ["sweat", "none", "excl"],
+      "layers": [
+        { "expression": "terrified", "intensity": 1.6, "torsoAction": "leanBack", "lookAt": "nene" },
+        { "lookAt": "juan" },
+        { "upperAction": "argue", "lookAt": "juan" }
+      ],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.6, "z": -0.35, "endX": 1.6, "endZ": -0.35 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.65, "z": -0.25, "endX": 0.65, "endZ": -0.25 }
+      ]
+    },
+    {
+      "id": "p09", "start": 23.5, "end": 26.5,
+      "zone": 0, "space": "outside", "light": "dramatic",
+      "camera": "ecu", "move": "handheld", "autoFrame": true, "frameMode": "face",
+      "speaker": 0, "text": "Tranquilo, tranquilo… no me hagas nada.",
+      "actions": ["dodge", "ride", "point"],
+      "expressions": ["terrified", "smirk", "determined"],
+      "layers": [
+        { "expression": "terrified", "intensity": 1.8, "headAction": "shake", "lookAt": "nene" },
+        null,
+        null
+      ],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.6, "z": -0.35, "endX": 1.6, "endZ": -0.35 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.65, "z": -0.25, "endX": 0.65, "endZ": -0.25 }
+      ],
+      "sfx": "heartbeat"
+    },
+    {
+      "id": "p10", "start": 26.5, "end": 29.5,
+      "zone": 0, "space": "outside", "light": "dramatic",
+      "camera": "detail", "focusObject": "telefono", "autoFrame": true, "frameMode": "object",
+      "speaker": 0, "text": "Toma el teléfono, desbloqueado y todo.",
+      "actions": ["talk", "ride", "idle"],
+      "props": ["phone", "none", "none"],
+      "expressions": ["fear", "smirk", "determined"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.45, "z": -0.32, "endX": 1.45, "endZ": -0.32 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.72, "z": -0.28, "endX": 0.72, "endZ": -0.28 }
+      ]
+    },
+    {
+      "id": "p11", "start": 29.5, "end": 32.5,
+      "zone": 0, "space": "outside", "light": "dramatic",
+      "camera": "otsRight", "move": "still", "autoFrame": true,
+      "speaker": 2, "text": "La cartera también, ¡rápido!",
+      "actions": ["talk", "ride", "point"],
+      "props": ["wallet", "none", "none"],
+      "expressions": ["fear", "smirk", "angry"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.45, "z": -0.32, "endX": 1.45, "endZ": -0.32 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.72, "z": -0.28, "endX": 0.72, "endZ": -0.28 }
+      ]
+    },
+    {
+      "id": "p12", "start": 32.5, "end": 35.5,
+      "zone": 0, "space": "outside", "light": "dramatic",
+      "camera": "detail", "focusObject": "reloj", "autoFrame": true, "frameMode": "object",
+      "speaker": 2, "text": "Ese reloj brilla mucho… ¡dámelo!",
+      "actions": ["talk", "ride", "idle"],
+      "props": ["watchProp", "none", "none"],
+      "expressions": ["nervous", "smirk", "determined"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.45, "z": -0.32, "endX": 1.45, "endZ": -0.32 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.72, "z": -0.28, "endX": 0.72, "endZ": -0.28 }
+      ]
+    },
+    {
+      "id": "p13", "start": 35.5, "end": 38.5,
+      "zone": 0, "space": "outside", "light": "dramatic",
+      "camera": "american", "move": "handheld", "autoFrame": true,
+      "speaker": 0, "text": "¡Hasta la cadena me van a quitar!",
+      "actions": ["sad", "ride", "laugh"],
+      "props": ["chainProp", "none", "none"],
+      "expressions": ["cry", "smirk", "happy"],
+      "emotes": ["sweat", "none", "none"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.45, "z": -0.32, "endX": 1.45, "endZ": -0.32 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.72, "z": -0.28, "endX": 0.72, "endZ": -0.28 }
+      ]
+    },
+    {
+      "id": "p14", "start": 38.5, "end": 41.0,
+      "zone": 0, "space": "outside", "light": "dramatic",
+      "camera": "duo", "move": "still", "autoFrame": true,
+      "speaker": 1, "text": "¡Vámonos ya, Nene, que viene gente!",
+      "actions": ["sad", "ride", "talk"],
+      "props": ["none", "none", "keys"],
+      "expressions": ["tired", "determined", "smirk"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.55, "z": -0.35, "endX": 1.55, "endZ": -0.35 },
+        { "visible": true },
+        { "visible": true, "manual": true, "x": 0.7, "z": -0.25, "endX": 0.25, "endZ": -0.05 }
+      ]
+    },
+    {
+      "id": "p15", "start": 41.0, "end": 43.5,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "wide", "move": "pull", "autoFrame": true,
+      "speaker": 2, "text": "¡Arranca, que ya coronamos!",
+      "actions": ["sad", "ride", "ride"],
+      "expressions": ["sad", "smirk", "happy"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.55, "z": -0.35, "endX": 1.55, "endZ": -0.35 },
+        { "visible": true },
+        { "visible": true }
+      ]
+    },
+    {
+      "id": "p16", "start": 43.5, "end": 47.0,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "followVehicle", "focusVehicle": "moto1", "autoFrame": true,
+      "speaker": -1, "text": "",
+      "actions": ["shock", "ride", "ride"],
+      "expressions": ["shock", "smirk", "happy"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.55, "z": -0.35, "endX": 1.55, "endZ": -0.35 },
+        { "visible": true },
+        { "visible": true }
+      ],
+      "fx": [{ "type": "dust", "x": 0.4, "y": 0.78, "intensity": 1.1 }],
+      "sfx": "motorbike"
+    },
+    {
+      "id": "p17", "start": 47.0, "end": 49.5,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "medium", "move": "push", "autoFrame": true,
+      "speaker": 0, "text": "Me dejaron sin nada…",
+      "actions": ["sad", "ride", "ride"],
+      "expressions": ["tired", "neutral", "neutral"],
+      "layers": [
+        { "expression": "tired", "intensity": 1.5, "torsoAction": "slouch", "headAction": "lookDown" },
+        null,
+        null
+      ],
+      "emotes": ["sweat", "none", "none"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.55, "z": -0.35, "endX": 1.55, "endZ": -0.35 },
+        { "visible": false },
+        { "visible": false }
+      ]
+    },
+    {
+      "id": "p18", "start": 49.5, "end": 52.5,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "one", "move": "pull", "autoFrame": true,
+      "speaker": 0, "text": "Al menos todavía me queda la ropa… ¡ya te la sabes!",
+      "actions": ["talk", "idle", "idle"],
+      "props": ["clothes", "none", "none"],
+      "expressions": ["sarcastic", "neutral", "neutral"],
+      "emotes": ["wtf", "none", "none"],
+      "blocking": [
+        { "visible": true, "manual": true, "x": 1.55, "z": -0.35, "endX": 1.55, "endZ": -0.35 },
+        { "visible": false },
+        { "visible": false }
+      ],
+      "sfx": "pop"
+    }
+  ]
+}

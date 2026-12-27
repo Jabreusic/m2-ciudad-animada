@@ -1,0 +1,127 @@
+// M2 Physical Stage Anchors & Modular Furniture Registry.
+// Provides exact non-clipping anchor points (sit, lie, lean, stand) for beds,
+// sofas, chairs, stools, benches, tables, counters, and vehicles across all sets.
+
+export const anchorModes={
+ sit:'Sentarse (ajuste de altura y rodillas)',
+ lie:'Acostarse (sobre cama o sofá)',
+ lean:'Apoyarse (en mesa, mostrador o pared)',
+ stand:'De pie junto al mueble'
+};
+
+// Modular furniture catalog with coherent real-world dimensions (meters) and anchor offsets.
+// Note: sprite feet sit at y = 0.15 + anchor.y, while seated hips sit ~0.68m above feet.
+export const modularFurniture={
+ bed:{label:'Cama',w:2.2,h:.78,d:1.6,anchor:{mode:'lie',dx:0,y:.48,dz:.05,yaw:0}},
+ sofa:{label:'Sofá',w:2.6,h:.95,d:1.05,anchor:{mode:'sit',dx:0,y:.04,dz:.36,yaw:0}},
+ chair:{label:'Silla',w:.56,h:.95,d:.56,anchor:{mode:'sit',dx:0,y:.02,dz:.18,yaw:0}},
+ stool:{label:'Taburete / Banco',w:.44,h:.65,d:.44,anchor:{mode:'sit',dx:0,y:.08,dz:.12,yaw:0}},
+ bench:{label:'Banca de parque',w:1.5,h:.85,d:.52,anchor:{mode:'sit',dx:0,y:.02,dz:.18,yaw:0}},
+ table:{label:'Mesa',w:1.4,h:.78,d:.85,anchor:{mode:'lean',dx:0,y:0,dz:.68,yaw:Math.PI}},
+ desk:{label:'Escritorio',w:1.8,h:.78,d:.9,anchor:{mode:'sit',dx:0,y:.02,dz:.65,yaw:Math.PI}},
+ counter:{label:'Mostrador',w:2.4,h:1.12,d:.8,anchor:{mode:'lean',dx:0,y:0,dz:.65,yaw:Math.PI}},
+ workbench:{label:'Banco de taller',w:2.2,h:.92,d:.85,anchor:{mode:'lean',dx:0,y:0,dz:.68,yaw:Math.PI}}
+};
+
+// Built-in physical anchors matching exact coordinates in interiors.js & world-builder.js.
+export function getSetAnchors(set,worldState){
+ const list=[];
+ if(set?.world){
+  const w=set.world;
+  if(w==='hospital'){
+   list.push({id:'hospital_bed',label:'Cama de hospital',mode:'lie',x:.2,y:.64,z:-2.55,yaw:0});
+   list.push({id:'hospital_bedside',label:'Junto a la cama',mode:'stand',x:-1.9,y:0,z:-1.9,yaw:.8});
+  }else if(w==='school'){
+   list.push({id:'school_desk_left',label:'Pupitre izq.',mode:'sit',x:-3.2,y:.02,z:-.65,yaw:Math.PI});
+   list.push({id:'school_desk_center',label:'Pupitre centro',mode:'sit',x:0,y:.02,z:-.65,yaw:Math.PI});
+   list.push({id:'school_desk_right',label:'Pupitre der.',mode:'sit',x:3.2,y:.02,z:-.65,yaw:Math.PI});
+  }else if(w==='office'){
+   list.push({id:'office_desk_left',label:'Escritorio izq.',mode:'sit',x:-3,y:.02,z:-1.65,yaw:Math.PI});
+   list.push({id:'office_desk_right',label:'Escritorio der.',mode:'sit',x:2.8,y:.02,z:-1.65,yaw:Math.PI});
+  }else if(w==='police'){
+   list.push({id:'police_desk',label:'Mostrador policial',mode:'lean',x:-2.4,y:0,z:-1.45,yaw:Math.PI});
+  }else if(w==='bedroom'){
+   list.push({id:'bed',label:'Cama',mode:'lie',x:.6,y:.56,z:-2.45,yaw:0});
+   list.push({id:'bed_edge',label:'Borde de la cama',mode:'sit',x:.6,y:.04,z:-1.52,yaw:0});
+   list.push({id:'desk',label:'Escritorio',mode:'sit',x:-3.2,y:.02,z:-1.65,yaw:Math.PI});
+  }else if(w==='workshop'){
+   list.push({id:'workbench',label:'Banco de taller',mode:'lean',x:0,y:0,z:-1.65,yaw:Math.PI});
+  }
+ }else if(set?.inside){
+  const p=set.place??0, sp=set.space??'inside';
+  if(sp==='bedroom'){
+   // Matches interiors.js bedroom bed at (.6, .78, -2.7)
+   list.push({id:'bed',label:'Cama',mode:'lie',x:.6,y:.56,z:-2.45,yaw:0});
+   list.push({id:'bed_edge',label:'Borde de la cama',mode:'sit',x:.6,y:.04,z:-1.52,yaw:0});
+   list.push({id:'nightstand',label:'Mesita de noche',mode:'stand',x:-1.65,y:0,z:-2.25,yaw:.5});
+  }else if(sp==='kitchen'){
+   list.push({id:'counter',label:'Mostrador cocina',mode:'lean',x:0,y:0,z:-2.35,yaw:Math.PI});
+   list.push({id:'stove',label:'Estufa',mode:'stand',x:2.7,y:0,z:-2.35,yaw:Math.PI});
+  }else if(p===5){
+   // Casa · Sala sofa at (0, .94, -2.83) — feet in front of cushion, hips on seat
+   list.push({id:'sofa_left',label:'Sofá izquierda',mode:'sit',x:-1.45,y:.06,z:-2.14,yaw:0});
+   list.push({id:'sofa_center',label:'Sofá centro',mode:'sit',x:0,y:.06,z:-2.14,yaw:0});
+   list.push({id:'sofa_right',label:'Sofá derecha',mode:'sit',x:1.45,y:.06,z:-2.14,yaw:0});
+   list.push({id:'sofa_lie',label:'Acostado en sofá',mode:'lie',x:0,y:.46,z:-2.55,yaw:0});
+   list.push({id:'coffee_table',label:'Mesa de centro',mode:'lean',x:0,y:0,z:-1.0,yaw:Math.PI});
+  }else if(p===0||p===2){
+   list.push({id:'counter',label:'Mostrador',mode:'lean',x:0,y:0,z:-1.45,yaw:Math.PI});
+   list.push({id:'counter_behind',label:'Detrás del mostrador',mode:'stand',x:0,y:0,z:-2.95,yaw:0});
+  }else if(p===3){
+   list.push({id:'domino_left',label:'Mesa dominó izq.',mode:'sit',x:-1.49,y:.04,z:-2.32,yaw:Math.PI/2});
+   list.push({id:'domino_right',label:'Mesa dominó der.',mode:'sit',x:1.49,y:.04,z:-2.32,yaw:-Math.PI/2});
+  }else if(p===4){
+   list.push({id:'table_left',label:'Mesa Kanajo izq.',mode:'sit',x:-2.23,y:.04,z:-2.52,yaw:-Math.PI/2});
+   list.push({id:'table_right',label:'Mesa Kanajo der.',mode:'sit',x:2.23,y:.04,z:-2.52,yaw:Math.PI/2});
+  }else if(p===7||p===8){
+   list.push({id:'chair_left',label:'Silla izq.',mode:'sit',x:-3.6,y:.08,z:-2.15,yaw:0});
+   list.push({id:'chair_center',label:'Silla centro',mode:'sit',x:0,y:.08,z:-2.15,yaw:0});
+   list.push({id:'chair_right',label:'Silla der.',mode:'sit',x:3.6,y:.08,z:-2.15,yaw:0});
+  }else if(p===9){
+   list.push({id:'cafe_counter',label:'Barra café',mode:'lean',x:-2.4,y:0,z:-1.55,yaw:Math.PI});
+   list.push({id:'cafe_seat_left',label:'Silla café izq.',mode:'sit',x:2.1,y:.04,z:-2.22,yaw:Math.PI/2});
+   list.push({id:'cafe_seat_right',label:'Silla café der.',mode:'sit',x:4.7,y:.04,z:-2.22,yaw:-Math.PI/2});
+  }else if(p===10){
+   list.push({id:'office_chair',label:'Silla de oficina',mode:'sit',x:0,y:.04,z:-1.38,yaw:Math.PI});
+  }else if(p===11){
+   list.push({id:'studio_sofa',label:'Sofá estudio',mode:'sit',x:0,y:.06,z:-2.28,yaw:0});
+  }
+ }
+
+ // Also generate dynamic anchors for every placed modular furniture object in worldState
+ if(worldState?.objects){
+  for(const obj of worldState.objects.values()){
+   if(obj.owner>=0||obj.state==='hidden'||obj.state==='broken')continue;
+   const def=modularFurniture[obj.type];
+   if(!def)continue;
+   list.push({
+    id:obj.id,
+    label:obj.label||def.label,
+    mode:def.anchor.mode,
+    x:obj.x+def.anchor.dx,
+    y:obj.y+def.anchor.y,
+    z:obj.z+def.anchor.dz,
+    yaw:def.anchor.yaw,
+    objectId:obj.id
+   });
+  }
+ }
+ return list;
+}
+
+export function resolveAnchorTarget(anchors,ref){
+ if(!ref||!anchors?.length)return null;
+ const id=typeof ref==='string'?ref:ref.target||ref.anchor||ref.id;
+ if(!id)return null;
+ const found=anchors.find(a=>a.id===id);
+ if(!found)return null;
+ const mode=(typeof ref==='object'&&ref.mode&&Object.hasOwn(anchorModes,ref.mode))?ref.mode:found.mode;
+ return {
+  ...found,
+  mode,
+  x:found.x+(Number.isFinite(+ref?.dx)?+ref.dx:0),
+  y:found.y+(Number.isFinite(+ref?.dy)?+ref.dy:0),
+  z:found.z+(Number.isFinite(+ref?.dz)?+ref.dz:0),
+  yaw:Number.isFinite(+ref?.yaw)?+ref.yaw:found.yaw
+ };
+}

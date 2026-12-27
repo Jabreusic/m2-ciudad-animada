@@ -1,9 +1,13 @@
 // M2 World Builder: Universal procedural 3D set constructor driven purely by JSON.
 // Supports 13 genre archetypes + fully custom JSON sets with instanced geometry.
+import {buildArena} from './arenas.js';
 import * as T from '../vendor/three.module.js';
 import {createOcclusionManager} from './camera-occlusion.js';
 
 export const worldArchetypes={
+ fightClub:{name:'Club Laia · Gimnasio',inside:true,floor:'#634438',wall:'#4a3234',accent:'#ef9836',sky:'#403541'},
+ rooftop:{name:'Azotea · Cancha urbana',inside:false,floor:'#29394b',wall:'#3a5768',accent:'#ff9d46',sky:'#d68865'},
+ warehouse:{name:'Almacén · Combate táctico',inside:true,floor:'#3b424a',wall:'#444d56',accent:'#efb43c',sky:'#26303c'},
  hospital:{name:'Hospital',inside:true,floor:'#d9e5ea',wall:'#eef5f7',accent:'#2b9eb3',sky:'#c5dce6'},
  school:{name:'Escuela / Aula',inside:true,floor:'#c8aa82',wall:'#f3e8d2',accent:'#2f6b4f',sky:'#8fb8d6'},
  police:{name:'Estación policial',inside:true,floor:'#7e8994',wall:'#d3dbe2',accent:'#24436b',sky:'#5b738c'},
@@ -17,6 +21,10 @@ export const worldArchetypes={
  tunnel:{name:'Túnel / Estación',inside:true,floor:'#3a3f46',wall:'#4b525c',accent:'#e6a83a',sky:'#161b22'},
  castle:{name:'Castillo / Aldea medieval',inside:false,floor:'#6e6a64',wall:'#7c7770',accent:'#9e322e',sky:'#5b6a82'},
  fantasy:{name:'Mundo fantástico',inside:false,floor:'#2b2248',wall:'#443173',accent:'#c464ff',sky:'#1d1238'},
+ bedroom:{name:'Dormitorio personalizable',inside:true,floor:'#b89874',wall:'#f0e4d4',accent:'#4d728a',sky:'#8fb8d6'},
+ workshop:{name:'Taller / Mecánica',inside:true,floor:'#5b6168',wall:'#7b828a',accent:'#d98636',sky:'#687a8c'},
+ street:{name:'Calle urbana amplia',inside:false,floor:'#3c444f',wall:'#6c7682',accent:'#e8b842',sky:'#7194b6'},
+ shop:{name:'Local comercial / Tienda',inside:true,floor:'#d8d2c5',wall:'#f4efe4',accent:'#2b8a7e',sky:'#8fb8d6'},
  custom:{name:'Escenario personalizado',inside:false,floor:'#6e7880',wall:'#9aa6b0',accent:'#e6a84a',sky:'#7194b6'}
 };
 
@@ -37,6 +45,7 @@ export function createWorld(archetype,config={},customSpec=null){
  };
  const rand=rng((config.seed||2026)^archetype.length*997);
  const root=new T.Group();
+ const skyline={north:new T.Group(),south:new T.Group()};
  const backWall=new T.Group(), leftWall=new T.Group(), rightWall=new T.Group(), roof=new T.Group();
  root.add(backWall,leftWall,rightWall,roof);
  const occlusion=createOcclusionManager(root);
@@ -61,7 +70,10 @@ export function createWorld(archetype,config={},customSpec=null){
  }
 
  // --- ARCHETYPE DETAILS ---
- if(archetype==='hospital'){
+ if(archetype==='fightClub'||archetype==='rooftop'||archetype==='warehouse'){
+  if(archetype==='rooftop')root.add(skyline.north,skyline.south);
+  buildArena({root,backWall,archetype,box,cyl,sph,rand,spec,skyline});
+ }else if(archetype==='hospital'){
   // Medical bed, cross emblem, cabinets, IV stand & pulsing ECG monitor
   box('#ffffff',0,.65,-2.6,3.2,.45,1.5);
   box('#8bc6d4',.4,.9,-2.6,2.1,.16,1.45);
@@ -200,6 +212,41 @@ export function createWorld(archetype,config={},customSpec=null){
    crystal.position.set(fx,baseY,fz+1.1);root.add(crystal);
    animated.push(t=>{crystal.position.y=baseY+.35*Math.sin(t*2.4+i);crystal.rotation.y=t*1.2+i;});
   }
+ }else if(archetype==='bedroom'){
+  // Modular bedroom: bed, pillows, nightstand, lamp, desk, window
+  box('#784c34',.6,.42,-2.6,3.4,.48,2.1);
+  box('#f5eedc',.6,.74,-2.6,3.24,.26,1.98);
+  box(spec.accent,.6,.8,-2.15,3.24,.18,1.1);
+  box('#ffffff',-.4,.92,-3.35,.9,.2,.54);box('#ffffff',1.6,.92,-3.35,.9,.2,.54);
+  box('#996442',-1.75,.52,-3.1,.85,.82,.72);
+  cyl('#e8b84a',-1.75,1.18,-3.1,.2,.4);
+  box('#996442',-3.4,.74,-2.4,1.8,.1,.95);
+  box('#7cbfe0',-3.6,2.7,-4.1,2.6,2.1,.1,0,'back');
+ }else if(archetype==='workshop'){
+  // Modular workshop: workbench, tool pegboard, oil drums, shelves
+  box('#8c5a34',0,.92,-2.5,3.8,.12,1.0);
+  for(const sx of [-1.7,1.7])box('#3a424d',sx,.46,-2.5,.12,.92,.88);
+  box('#525b66',0,2.35,-4.08,3.8,1.8,.1,0,'back');
+  for(let k=0;k<7;k++)box(k%2?'#d94e3b':'#e8b842',-1.5+k*.5,2.45,-4.0,.14,.62,.06,0,'back');
+  cyl('#c94238',-4.2,.52,-2.6,.34,.96);cyl('#35688a',4.2,.52,-2.6,.34,.96);
+ }else if(archetype==='street'){
+  // Wide urban street with sidewalks, crosswalks, storefronts & streetlamps
+  box('#7f878f',0,.18,-4.2,90,.12,4.4);
+  for(let x=-36;x<=36;x+=4.5)box('#f2c94c',x,.15,1.1,2.0,.03,.15);
+  for(let x=-28;x<=28;x+=14){
+   cyl('#495461',x,3.1,-3.8,.11,6.2);
+   box('#ffe8a8',x,6.0,-3.2,.68,.15,.34);
+  }
+  const cols=['#c96c52','#4f8580','#d8a254','#6a7a9e'];
+  for(let b=-3;b<=3;b++)box(cols[Math.abs(b)%4],b*8.2,3.4,-9.6,7.4,6.8,4.6);
+ }else if(archetype==='shop'){
+  // Commercial shop: display shelves + counter + glowing sign
+  box(spec.accent,0,.62,-2.2,4.6,1.1,.88);
+  box('#f5ebd6',0,1.2,-2.2,4.8,.1,1.0);
+  for(const sx of [-3.6,3.6]){
+   box('#784c34',sx,1.7,-3.7,2.8,3.2,.45);
+   for(let j=0;j<4;j++)box('#c9945a',sx,.55+j*.72,-3.55,2.7,.08,.48);
+  }
  }
 
  // --- CUSTOM JSON PROPS (works on ANY archetype or 'custom') ---
@@ -213,12 +260,12 @@ export function createWorld(archetype,config={},customSpec=null){
  }
 
  function flush(list,geo){
-  const groups={floor:[],root:[],back:[],left:[],right:[],roof:[]};
+  const groups={floor:[],root:[],back:[],left:[],right:[],roof:[],north:[],south:[],northLit:[],southLit:[]};
   for(const item of list)(groups[item[8]||'root']||groups.root).push(item);
-  const targets={floor:root,root,back:backWall,left:leftWall,right:rightWall,roof};
+  const targets={floor:root,root,back:backWall,left:leftWall,right:rightWall,roof,...skyline,northLit:skyline.north,southLit:skyline.south};
   for(const [k,arr] of Object.entries(groups)){
    if(!arr.length)continue;
-   const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial(),arr.length);
+   const mesh=new T.InstancedMesh(geo,k.endsWith('Lit')?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),arr.length);
    const o=new T.Object3D();
    arr.forEach(([col,x,y,z,w,h,d,ry],i)=>{
     o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();
@@ -241,6 +288,10 @@ export function createWorld(archetype,config={},customSpec=null){
   group:root,
   skyColor:spec.sky,
   update(t,power,camera){
+   if(archetype==='rooftop'&&camera){
+    skyline.north.visible=camera.position.z>-4;
+    skyline.south.visible=camera.position.z<4;
+   }
    if(spec.inside&&camera){
     backWall.visible=camera.position.z>-1.9;
     leftWall.visible=camera.position.x>-7.4;

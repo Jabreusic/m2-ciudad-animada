@@ -1,0 +1,10 @@
+{
+ "schemaVersion":"2.1","title":"","duration":24,"demo":false,"seed":6,
+ "setting":"laia","place":5,"idleMode":"lively","showHud":false,
+ "characters":[{"name":"Tito","headwear":"cap"},{"name":"Luna"},{"name":"Raul","eyewear":"glasses"}],
+ "captions":[
+  {"id":"espera","start":0,"end":16,"zone":5,"space":"inside","camera":"duo","angles":["right","front","left"],"actions":["idle","idle","idle"],"text":""},
+  {"id":"dialogo","start":16,"end":21,"zone":5,"space":"inside","camera":"diagLeft","actions":["talk","auto","auto"],"speaker":0,"text":"¿Y si nos sentamos mientras llega la guagua?"},
+  {"id":"respuesta","start":21,"end":24,"zone":5,"space":"inside","camera":"duo","actions":["auto","talk","auto"],"speaker":1,"text":"¡Ahora sí viene!"}
+ ]
+}
