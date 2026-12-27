@@ -10,8 +10,10 @@ import {BARRIO_SCALE,EXTRA_SPOTS} from './barrio-3d.js';
 import {wrapAngle} from './story.js';
 import {prepareLiveSoundMix,playSceneSounds,stopSceneSounds} from './sfx.js';
 import {createDubbing} from './dubbing.js';
+import {localVoiceOrigin,voiceStatus,voiceLine,voiceSignature,resolveVoiceProfile,generateVoice,registerVoice,releaseVoiceModel,fitVoiceTimeline} from './voice-engine.js';
 const $=id=>document.getElementById(id);
 const dubbing=createDubbing();
+let voiceConnected=false,voiceBusy=false,voiceAbort=null,voicePreview=null,voicePreviewUrl=null;
 let project=normalize(defaults),engine,playing=false,preparing=false,playGeneration=0,playEnd=0,startTime=0,current=0,lastSceneIdx=-1,exporting=false,raf=0,audio=null,audioUrl=null,audioContext=null,audioSource=null,mediaDest=null,images=[null,null];
 const status=t=>$('status').textContent=t;
 const captureSize=()=>{
@@ -23,7 +25,7 @@ const captureSize=()=>{
 };
 const previewSize=()=>captureSize().map(x=>Math.round(x/2));
 const fields=['title','duration','seed','crowd','setting','place','cameraSpeed','shake','powerCut','lightReturn'];
-const ui=editor({refresh,seek:t=>{pause();draw(t)},preview:q=>{pause();draw(q.start);play(q.end)},exportScene:q=>exportRange(q.start,q.end),notify:status,dubbing,
+const ui=editor({refresh,seek:t=>{pause();draw(t)},preview:q=>{pause();draw(q.start);play(q.end)},exportScene:q=>exportRange(q.start,q.end),notify:status,dubbing,testNaturalVoice,
  onCastChange(kind,idx){
   if(kind==='add')images.push(null);
   else if(kind==='remove')images.splice(idx,1);
@@ -56,7 +58,7 @@ function read(){
 function refresh(t=current){
  if(exporting)return false;
  try{
-  pause();project=read();engine.setProject(project);
+  pause();project=read();dubbing.pruneGenerated(project,voiceSignature);engine.setProject(project);
   images.forEach((img,i)=>engine.setImage(i,img));
   $('scrub').max=project.duration;ui.portraits(project.characters);
   draw(t);status('Vista actualizada.');return true;
@@ -94,6 +96,83 @@ function pause(){playing=false;preparing=false;playGeneration++;stopSceneSounds(
 async function play(end=project.duration){if(current>=project.duration)current=0;const gen=++playGeneration;preparing=true;stopSceneSounds();$('play').textContent='Cargando sonidos…';let report;try{report=await prepareLiveSoundMix(project)}catch(e){report={failures:[{error:e.message}]}}if(gen!==playGeneration)return;preparing=false;if(report?.failures?.length)status('Algunos sonidos no cargaron; se conservarán los efectos disponibles.');playing=true;playEnd=end;lastSceneIdx=-1;startTime=performance.now()-current*1000;$('play').textContent='Ⅱ Pausar';if(audio){audio.currentTime=Math.min(current,Number.isFinite(audio.duration)?audio.duration:current);audio.play().catch(()=>{})}
  const tick=()=>{if(!playing)return;const t=(performance.now()-startTime)/1000;draw(Math.min(t,end===project.duration?end:end-.001));if(t<end)raf=requestAnimationFrame(tick);else pause()};tick();}
 function setup(raw){pause();project=normalize(raw);images=project.characters.map((_,i)=>images[i]??null);engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});show();draw(0)}
+async function checkNaturalVoices(){
+ try{
+  const info=await voiceStatus();voiceConnected=true;
+  $('voiceEngineStatus').textContent='Conectado a Chatterbox V3 · '+(info.ready?(info.device||'modelo listo'):'modelo se carga en el primer diálogo')+' · '+info.profiles.length+' perfiles';
+  $('voiceGenerate').disabled=voiceBusy;$('voiceAuto').disabled=false;$('registerVoice').disabled=voiceBusy;
+  ui.refreshVoiceMenus?.();return true;
+ }catch(e){
+  voiceConnected=false;$('voiceEngineStatus').textContent='No conectado. Abre Abrir-Editor-Con-Voces.cmd en tu PC (puerto 8767). El TTS del navegador es solo vista previa.';
+  $('voiceGenerate').disabled=true;$('voiceAuto').disabled=true;$('registerVoice').disabled=true;return false;
+ }
+}
+async function testNaturalVoice(index){
+ if(voiceBusy)return;
+ if(!voiceConnected&&!await checkNaturalVoices())return;
+ try{
+  const p=read(), actor=p.characters[index];if(!actor)return;
+  const line=voiceLine(p,{speaker:index,text:'Hola, soy '+actor.name+'. Esta es mi voz de prueba.',voiceStyle:'normal'});
+  $('voiceEngineStatus').textContent='Generando muestra de '+actor.name+'...';
+  const {file}=await generateVoice(line,undefined);
+  voicePreview?.pause();if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);
+  voicePreviewUrl=URL.createObjectURL(file);voicePreview=new Audio(voicePreviewUrl);await releaseVoiceModel().catch(()=>{});await voicePreview.play();
+  $('voiceEngineStatus').textContent='Muestra de '+actor.name+' generada.';
+ }catch(e){$('voiceEngineStatus').textContent=e.message;status(e.message);}
+}
+async function generateNaturalVoices(){
+ if(voiceBusy||exporting)return false;
+ if(!voiceConnected&&!await checkNaturalVoices())return false;
+ if(voiceBusy||exporting)return false;
+ if(dubbing.getMaster()?.isViral){status('Quita el audio viral maestro antes de generar diálogos IA para evitar voces duplicadas.');return false;}
+ let p;
+ try{p=read();p.characters.forEach((a,i)=>{if(!a.voice.profile||a.voice.profile==='auto')a.voice.profile=resolveVoiceProfile(p,{speaker:i});});dubbing.pruneGenerated(p,voiceSignature);}catch(e){status(e.message);return false;}
+ const candidates=p.captions.filter(q=>voiceLine(p,q)&&!dubbing.getClip(q.id));
+ const count=p.captions.filter(q=>voiceLine(p,q)).length;
+ if(!count){status('No hay diálogos de voz (los carteles no se narran).');return false;}
+ if(!candidates.length){status('Las escenas ya tienen audio. Cambia el perfil o texto para regenerar la voz IA.');return true;}
+ pause();voiceBusy=true;voiceAbort=new AbortController();
+ const controls=[...document.querySelectorAll('input,select,textarea,button')].filter(e=>e.id!=='voiceCancel').map(e=>[e,e.disabled]);
+ controls.forEach(([e])=>e.disabled=true);$('voiceCancel').disabled=false;
+ try{
+  const records=[];
+  for(let i=0;i<candidates.length;i++){
+   if(voiceAbort.signal.aborted)throw new DOMException('Cancelado','AbortError');
+   const q=candidates[i];$('voiceEngineStatus').textContent='Generando diálogo '+(i+1)+' de '+candidates.length+'...';status('Voz IA '+(i+1)+' / '+candidates.length);
+   const line=voiceLine(p,q), result=await generateVoice(line,voiceAbort.signal);
+   records.push({id:q.id,file:result.file,signature:voiceSignature(p,q)});
+  }
+  if(voiceAbort.signal.aborted)throw new DOMException('Cancelado','AbortError');
+  await releaseVoiceModel().catch(()=>{});
+  const ready=await dubbing.prepareGeneratedClips(records);
+  const durations=new Map();
+  for(const q of p.captions){const clip=ready.get(q.id)||dubbing.getClip(q.id);if(clip?.generated)durations.set(q.id,clip.duration);}
+  const fitted=fitVoiceTimeline(p,durations);fitted.dubTts=false;
+  setup(fitted);dubbing.commitGeneratedClips(ready);show();draw(0);
+  $('voiceEngineStatus').textContent='Listo: '+ready.size+' diálogos IA · '+project.duration.toFixed(2)+' s.';
+  status('Voces IA listas, lip-sync y export MP4/WAV activos.');
+  return true;
+ }catch(e){void releaseVoiceModel().catch(()=>{});const msg=e.name==='AbortError'?'Generación cancelada; no se modificó el guion.':e.message;status(msg);$('voiceEngineStatus').textContent=msg;return false;}
+ finally{voiceBusy=false;voiceAbort=null;controls.forEach(([e,was])=>{if(e.isConnected)e.disabled=was});$('voiceCancel').disabled=true;ui.refreshVoiceMenus?.();}
+}
+async function autoNaturalVoices(){
+ if(!localVoiceOrigin()||!$('voiceAuto').checked||voiceBusy)return;
+ if(!voiceConnected&&!await checkNaturalVoices())return;
+ await generateNaturalVoices();
+}
+$('voiceCheck').onclick=checkNaturalVoices;
+$('voiceGenerate').onclick=generateNaturalVoices;
+$('voiceCancel').onclick=()=>voiceAbort?.abort();
+$('registerVoice').onclick=async()=>{
+ if(voiceBusy)return;
+ if(!voiceConnected&&!await checkNaturalVoices())return;
+ try{
+  const v=await registerVoice($('voiceRef').files[0],$('voiceLabel').value,$('voiceConsent').checked);
+  $('voiceRef').value='';$('voiceConsent').checked=false;$('voiceLabel').value='';
+  await checkNaturalVoices();status('Perfil "'+v.label+'" guardado localmente. Selecciónalo en un personaje.');
+ }catch(e){status(e.message);$('voiceEngineStatus').textContent=e.message;}
+};
+
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('apply').onclick=()=>refresh();
 $('format').onchange=()=>{if(exporting)return;pause();engine.resize(...previewSize());draw(current)};
@@ -104,11 +183,11 @@ function importProjectText(raw){
  try{
   const parsed=parseProjectText(raw);
   const check=validateProject(parsed);
-  setup(parsed);
+  dubbing.clearGeneratedClips();setup(parsed);
   const warnNote=check.warnings.length?` (${check.warnings.length} aviso${check.warnings.length>1?'s':''}: ${check.warnings[0]})`:'';
   status('Proyecto abierto.'+warnNote);
   $('pasteStatus').textContent='Proyecto cargado correctamente.'+warnNote;
-  return true;
+  void autoNaturalVoices();return true;
  }catch(e){const msg='JSON inválido: '+e.message;status(msg);$('pasteStatus').textContent=msg;return false;}
 }
 $('open').onclick=()=>{const file=$('file');file.value='';file.click()};
@@ -132,7 +211,7 @@ window.addEventListener('keydown',e=>{
 $('audioFile').onchange=async()=>{if(exporting)return;pause();if(audioUrl)URL.revokeObjectURL(audioUrl);const f=$('audioFile').files[0];if(!f){if(audio){audio.removeAttribute('src');audio.load()}if(audioContext){audioContext.close().catch(()=>{});audioContext=null;audioSource=null;mediaDest=null}audio=null;dubbing.clearMaster();drawWaveform();$('audioName').textContent='Sin audio';return}audioUrl=URL.createObjectURL(f);if(!audio){audio=new Audio();}audio.src=audioUrl;audio.preload='auto';$('audioName').textContent='Audio local: '+f.name;try{const m=await dubbing.loadMaster(f,$('viralMode').checked);const dur=Math.min(300,Math.max(5,+m.duration.toFixed(2)));$('duration').value=dur;if(!refresh(0))draw(0);drawWaveform();status('Audio viral cargado ('+m.duration.toFixed(2)+' s). Usa "⚡ Auto-cortar frases" o "✂ Cortar aquí" (tecla C).');}catch(e){status('Audio vinculado; no se pudo analizar la onda: '+e.message);}};
 $('frame').onclick=()=>{if(!refresh())return;engine.resize(...captureSize());draw(current);$('preview').toBlob(b=>{download(b,'m2-fotograma.png');engine.resize(...previewSize());draw(current)},'image/png')};
 async function exportRange(start=0,end=null){
- if(exporting)return;pause();try{project=normalize(read());engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});}catch(e){status(e.message);return}
+ if(exporting)return;pause();try{project=normalize(read());dubbing.pruneGenerated(project,voiceSignature);engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});}catch(e){status(e.message);return}
  exporting=true;const controls=[...document.querySelectorAll('input,select,textarea,button')];controls.forEach(e=>e.disabled=true);
  try{
   const dur=end!==null?Math.max(.2,end-start):project.duration;
@@ -292,8 +371,10 @@ previewCv.addEventListener('wheel',e=>{
  exploreCam.y=Math.max(1.5,Math.min(95,exploreCam.y+Math.sign(e.deltaY)*2.2));
 },{passive:false});
 
-try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
 if(location.hash.startsWith('#m2=')){
- try{const shared=await decodeProjectHash(location.hash);if(shared){setup(shared);status('Proyecto abierto desde el enlace.');}}
+ try{const shared=await decodeProjectHash(location.hash);if(shared){dubbing.clearGeneratedClips();setup(shared);status('Proyecto abierto desde el enlace.');void autoNaturalVoices();}}
  catch(e){status('No se pudo abrir el enlace: '+e.message);$('pasteProject').open=true;$('pasteStatus').textContent=e.message;}
 }
+
+void checkNaturalVoices();

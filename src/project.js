@@ -154,6 +154,7 @@ export function normalize(raw={}){
     const v=a.voice??{};
     p.voice={
       uri:typeof v.uri==='string'?v.uri.slice(0,120):p.voice.uri,
+      profile:typeof v.profile==='string'&&/^[a-z0-9][a-z0-9_-]{0,47}$/.test(v.profile)?v.profile:'auto',
       pitch:clamp(finite(v.pitch,p.voice.pitch),.6,1.6),
       rate:clamp(finite(v.rate,p.voice.rate),.7,1.4),
       fx:['none','phone','echo','robot'].includes(v.fx)?v.fx:'none'

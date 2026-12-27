@@ -1,0 +1,450 @@
+{
+  "schemaVersion": "2.0",
+  "title": "El plomero y el pijama",
+  "duration": 16.6169,
+  "demo": false,
+  "setting": "barrio",
+  "place": 5,
+  "labels": false,
+  "showHud": false,
+  "crowd": 0,
+  "traffic": false,
+  "dubTts": false,
+  "characters": [
+    {
+      "id": "mateo",
+      "name": "Mateo",
+      "gender": "male",
+      "style": "buzz",
+      "outfit": "polo",
+      "color": "#40577b",
+      "skin": "#9f6a48",
+      "hair": "#242224",
+      "facialHair": "goatee",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "voice": {
+        "profile": "studio-grave",
+        "rate": 1,
+        "pitch": 1
+      }
+    },
+    {
+      "id": "rosa",
+      "name": "Rosa",
+      "gender": "female",
+      "style": "puffs",
+      "outfit": "tee",
+      "color": "#ad6a8a",
+      "skin": "#b88461",
+      "hair": "#352c29",
+      "bottom": "pants",
+      "shoes": "sandals",
+      "voice": {
+        "profile": "studio-aguda",
+        "rate": 1,
+        "pitch": 1
+      }
+    },
+    {
+      "id": "berto",
+      "name": "Berto",
+      "gender": "male",
+      "style": "short",
+      "outfit": "pajamas",
+      "color": "#cc8d55",
+      "skin": "#935e45",
+      "hair": "#252527",
+      "bottom": "pants",
+      "shoes": "sandals",
+      "voice": {
+        "profile": "studio-neutral",
+        "rate": 1,
+        "pitch": 1
+      }
+    }
+  ],
+  "captions": [
+    {
+      "id": "line_01",
+      "start": 0,
+      "end": 2.6423,
+      "zone": 5,
+      "space": "inside",
+      "speaker": 0,
+      "text": "¡Rosa! ¿Y ese hombre con mi chancleta puesta?",
+      "camera": "one",
+      "move": "push",
+      "light": "warm",
+      "filter": "cinema",
+      "actions": [
+        "point",
+        "shock",
+        "shock"
+      ],
+      "expressions": [
+        "shock",
+        "fear",
+        "shock"
+      ],
+      "angles": [
+        "right",
+        "left",
+        "left"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1.6,
+          "z": 0.2,
+          "endX": -1.6,
+          "endZ": 0.2
+        },
+        {
+          "manual": true,
+          "x": 0.1,
+          "z": 0.15,
+          "endX": 0.1,
+          "endZ": 0.15
+        },
+        {
+          "manual": true,
+          "x": 1.55,
+          "z": 0.3,
+          "endX": 1.55,
+          "endZ": 0.3
+        }
+      ],
+      "transition": "cut",
+      "textStyle": "subtitle",
+      "voiceStyle": "shout"
+    },
+    {
+      "id": "line_02",
+      "start": 2.6423,
+      "end": 5.4546,
+      "zone": 5,
+      "space": "inside",
+      "speaker": 1,
+      "text": "Mateo... tranquilo. No es lo que tú crees.",
+      "camera": "two",
+      "move": "still",
+      "light": "warm",
+      "filter": "cinema",
+      "actions": [
+        "crossed",
+        "talk",
+        "idle"
+      ],
+      "expressions": [
+        "angry",
+        "nervous",
+        "anxious"
+      ],
+      "angles": [
+        "right",
+        "left",
+        "left"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1.6,
+          "z": 0.2,
+          "endX": -1.6,
+          "endZ": 0.2
+        },
+        {
+          "manual": true,
+          "x": 0.1,
+          "z": 0.15,
+          "endX": 0.1,
+          "endZ": 0.15
+        },
+        {
+          "manual": true,
+          "x": 1.55,
+          "z": 0.3,
+          "endX": 1.55,
+          "endZ": 0.3
+        }
+      ],
+      "transition": "cut",
+      "textStyle": "subtitle",
+      "voiceStyle": "normal"
+    },
+    {
+      "id": "line_03",
+      "start": 5.4546,
+      "end": 7.1029,
+      "zone": 5,
+      "space": "inside",
+      "speaker": 2,
+      "text": "Yo soy plomero, jefe.",
+      "camera": "actor2",
+      "move": "still",
+      "light": "warm",
+      "filter": "cinema",
+      "actions": [
+        "crossed",
+        "idle",
+        "talk"
+      ],
+      "expressions": [
+        "suspicious",
+        "nervous",
+        "nervous"
+      ],
+      "angles": [
+        "right",
+        "left",
+        "left"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1.6,
+          "z": 0.2,
+          "endX": -1.6,
+          "endZ": 0.2
+        },
+        {
+          "manual": true,
+          "x": 0.1,
+          "z": 0.15,
+          "endX": 0.1,
+          "endZ": 0.15
+        },
+        {
+          "manual": true,
+          "x": 1.55,
+          "z": 0.3,
+          "endX": 1.55,
+          "endZ": 0.3
+        }
+      ],
+      "transition": "cut",
+      "textStyle": "subtitle",
+      "voiceStyle": "normal"
+    },
+    {
+      "id": "line_04",
+      "start": 7.1029,
+      "end": 9.247,
+      "zone": 5,
+      "space": "inside",
+      "speaker": 0,
+      "text": "¿Plomero? ¡Pero si tú tienes mi pijama!",
+      "camera": "one",
+      "move": "still",
+      "light": "warm",
+      "filter": "cinema",
+      "actions": [
+        "argue",
+        "shock",
+        "shock"
+      ],
+      "expressions": [
+        "angry",
+        "shock",
+        "fear"
+      ],
+      "angles": [
+        "right",
+        "left",
+        "left"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1.6,
+          "z": 0.2,
+          "endX": -1.6,
+          "endZ": 0.2
+        },
+        {
+          "manual": true,
+          "x": 0.1,
+          "z": 0.15,
+          "endX": 0.1,
+          "endZ": 0.15
+        },
+        {
+          "manual": true,
+          "x": 1.55,
+          "z": 0.3,
+          "endX": 1.55,
+          "endZ": 0.3
+        }
+      ],
+      "transition": "cut",
+      "textStyle": "subtitle",
+      "voiceStyle": "shout"
+    },
+    {
+      "id": "line_05",
+      "start": 9.247,
+      "end": 11.2234,
+      "zone": 5,
+      "space": "inside",
+      "speaker": 1,
+      "text": "Bueno... yo te lo puedo explicar.",
+      "camera": "two",
+      "move": "still",
+      "light": "warm",
+      "filter": "cinema",
+      "actions": [
+        "crossed",
+        "talk",
+        "think"
+      ],
+      "expressions": [
+        "angry",
+        "nervous",
+        "anxious"
+      ],
+      "angles": [
+        "right",
+        "left",
+        "left"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1.6,
+          "z": 0.2,
+          "endX": -1.6,
+          "endZ": 0.2
+        },
+        {
+          "manual": true,
+          "x": 0.1,
+          "z": 0.15,
+          "endX": 0.1,
+          "endZ": 0.15
+        },
+        {
+          "manual": true,
+          "x": 1.55,
+          "z": 0.3,
+          "endX": 1.55,
+          "endZ": 0.3
+        }
+      ],
+      "transition": "cut",
+      "textStyle": "subtitle",
+      "voiceStyle": "normal"
+    },
+    {
+      "id": "line_06",
+      "start": 11.2234,
+      "end": 14.4592,
+      "zone": 5,
+      "space": "inside",
+      "speaker": 2,
+      "text": "Señor, yo tampoco sabía que usted vivía aquí.",
+      "camera": "actor2",
+      "move": "still",
+      "light": "warm",
+      "filter": "cinema",
+      "actions": [
+        "shock",
+        "sad",
+        "talk"
+      ],
+      "expressions": [
+        "shock",
+        "heartbroken",
+        "nervous"
+      ],
+      "angles": [
+        "right",
+        "left",
+        "left"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1.6,
+          "z": 0.2,
+          "endX": -1.6,
+          "endZ": 0.2
+        },
+        {
+          "manual": true,
+          "x": 0.1,
+          "z": 0.15,
+          "endX": 0.1,
+          "endZ": 0.15
+        },
+        {
+          "manual": true,
+          "x": 1.55,
+          "z": 0.3,
+          "endX": 1.55,
+          "endZ": 0.3
+        }
+      ],
+      "transition": "cut",
+      "textStyle": "subtitle",
+      "voiceStyle": "normal"
+    },
+    {
+      "id": "line_07",
+      "start": 14.4592,
+      "end": 16.6169,
+      "zone": 5,
+      "space": "inside",
+      "speaker": 0,
+      "text": "¡Y yo pagando la luz pa' los dos!",
+      "camera": "one",
+      "move": "push",
+      "light": "warm",
+      "filter": "cinema",
+      "actions": [
+        "argue",
+        "sad",
+        "shock"
+      ],
+      "expressions": [
+        "angry",
+        "sad",
+        "shock"
+      ],
+      "angles": [
+        "right",
+        "left",
+        "left"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1.6,
+          "z": 0.2,
+          "endX": -1.6,
+          "endZ": 0.2
+        },
+        {
+          "manual": true,
+          "x": 0.1,
+          "z": 0.15,
+          "endX": 0.1,
+          "endZ": 0.15
+        },
+        {
+          "manual": true,
+          "x": 1.55,
+          "z": 0.3,
+          "endX": 1.55,
+          "endZ": 0.3
+        }
+      ],
+      "transition": "cut",
+      "textStyle": "subtitle",
+      "voiceStyle": "shout"
+    }
+  ],
+  "metadata": {
+    "notes": "Demo de generacion local de voces por escena; abrir con Abrir-Editor-Con-Voces.cmd y activar Generar al importar JSON."
+  }
+}

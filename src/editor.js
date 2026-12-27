@@ -5,6 +5,7 @@ import {actions,angles,expressions,props,emotes,cameraOptions,cameraTarget,camer
 import {MAX_ACTORS,makeActor,characterTemplates} from './project.js';
 import {model} from './characters.js';
 import {voiceEffects} from './dubbing.js';
+import {getVoiceProfiles} from './voice-engine.js';
 const $=id=>document.getElementById(id);
 const keys=['name','gender','age','build','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','size','color','skin','hair','pants','earrings','freckles'];
 const pickRandom=obj=>{const ks=Object.keys(obj);return ks[Math.floor(Math.random()*ks.length)];};
@@ -43,7 +44,7 @@ function menu(id,options){
  const el=$(id);el.replaceChildren();
  for(const [k,v] of Object.entries(options))el.add(new Option(v,k));
 }
-export function editor({refresh,seek,preview,exportScene,notify,image,onCastChange,dubbing}){
+export function editor({refresh,seek,preview,exportScene,notify,image,onCastChange,dubbing,testNaturalVoice}){
  let items=[],selected=0,undoStack=[],redoStack=[],lastPeople=[],actorCount=0;
  const LIB_KEY='m2_char_library_v1';
  function readLib(){try{const raw=localStorage.getItem(LIB_KEY);const arr=JSON.parse(raw||'[]');return Array.isArray(arr)?arr:[]}catch{return []}}
@@ -105,7 +106,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    <div class="checks"><label><input type="checkbox" id="earrings${i}"> Aros</label><label><input type="checkbox" id="freckles${i}"> Pecas</label></div>
    <label>Estatura · <span id="height${i}"></span><input type="range" min=".72" max="1.22" step=".01" id="size${i}"></label>
    <details class="voice-box"><summary>Voz / Doblaje</summary>
-   <label>Voz TTS<select id="voiceUri${i}"></select></label>
+   <label>Perfil voz IA local<select id="voiceProfile${i}"></select></label><button type="button" id="testNatural${i}">Probar voz IA</button><label>Voz TTS del navegador<select id="voiceUri${i}"></select></label>
    <div class="grid"><label>Tono <span id="voicePitchRead${i}"></span><input type="range" min=".6" max="1.6" step=".02" id="voicePitch${i}" value="1"></label>
    <label>Velocidad <span id="voiceRateRead${i}"></span><input type="range" min=".7" max="1.4" step=".02" id="voiceRate${i}" value="1"></label></div>
    <div class="grid"><label>Efecto de voz<select id="voiceFx${i}"></select></label>
@@ -131,8 +132,9 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
     cur[i]={...cur[i],...randomActorStyle(cur[i].name)};
     fillCastInputs(cur);names();portraits(cur);refresh();
    };
-   populateVoiceMenu(i);
+   populateVoiceMenu(i);populateNaturalMenu(i);
    $('turnView'+i).onclick=()=>{previewIndex[i]=(previewIndex[i]+1)%previewViews.length;if(lastPeople.length)portraits(lastPeople);};
+   $('testNatural'+i).onclick=()=>testNaturalVoice?.(i);
    $('testVoice'+i).onclick=()=>{
     const v={uri:$('voiceUri'+i).value,pitch:+$('voicePitch'+i).value,rate:+$('voiceRate'+i).value,fx:$('voiceFx'+i).value};
     dubbing?.speakTts('Hola, soy '+($('name'+i).value.trim()||'Personaje '+(i+1))+'.',v);
@@ -164,6 +166,13 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   }
  }
 
+ function populateNaturalMenu(i,selectedProfile=null){
+  const el=$('voiceProfile'+i);if(!el)return;
+  const keep=selectedProfile??el.value??'auto';
+  el.replaceChildren(new Option('Automático por personaje','auto'),...getVoiceProfiles().map(v=>new Option(v.label,v.id)));
+  if(keep&&!Array.from(el.options).some(o=>o.value===keep))el.add(new Option(keep+' (no instalado)',keep));
+  el.value=keep||'auto';
+ }
  function populateVoiceMenu(i,selectedUri=''){
   const el=$('voiceUri'+i);if(!el)return;
   const keep=selectedUri||el.value||'';
@@ -193,7 +202,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
     el[el.type==='checkbox'?'checked':'value']=normalized[k];
    }
    const v=a.voice??{uri:'',pitch:1,rate:1,fx:'none'};
-   populateVoiceMenu(i,v.uri);
+   populateVoiceMenu(i,v.uri);populateNaturalMenu(i,v.profile||'auto');
    $('voicePitch'+i).value=v.pitch;$('voicePitchRead'+i).textContent=Math.round(v.pitch*100)+'%';
    $('voiceRate'+i).value=v.rate;$('voiceRateRead'+i).textContent=Math.round(v.rate*100)+'%';
    $('voiceFx'+i).value=v.fx;
@@ -212,7 +221,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    const pitch=+$('voicePitch'+i).value, rate=+$('voiceRate'+i).value;
    $('voicePitchRead'+i).textContent=Math.round(pitch*100)+'%';
    $('voiceRateRead'+i).textContent=Math.round(rate*100)+'%';
-   a.voice={uri:$('voiceUri'+i).value,pitch,rate,fx:$('voiceFx'+i).value};
+   a.voice={uri:$('voiceUri'+i).value,profile:$('voiceProfile'+i).value||'auto',pitch,rate,fx:$('voiceFx'+i).value};
    return a;
   });
  }
@@ -363,7 +372,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   const q=items[selected], clip=q?dubbing?.getClip(q.id):null;
   if(!clip)return;
   const sp=+$('speaker').value;
-  const pitch=sp>=0?(+$('voicePitch'+sp).value||1):1;
+  const pitch=clip.generated?1:sp>=0?(+$('voicePitch'+sp).value||1):1;
   const dur=+(clip.duration/pitch+.18).toFixed(2);
   const delta=dur-(q.end-q.start);
   if(q.start+dur>300){notify('Excede 300 s.');return;}
@@ -558,7 +567,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   });
   notify('Audio dividido automáticamente en '+segs.length+' escenas listas para actuar.');
  }
- return {portraits,splitAt,autoCutFromAudio,
+ return {portraits,splitAt,autoCutFromAudio,refreshVoiceMenus(){for(let i=0;i<actorCount;i++)populateNaturalMenu(i);},
   getSelectedScene(){return items[selected]??null;},
   setExploreSpot(mx,mz,yawDeg){
    if(!items[selected])return false;

@@ -95,6 +95,19 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 <h2>Colores del entorno</h2><div id="palette" class="colors"></div>
 <h2>Cámara y luz</h2><label><input id="demo" type="checkbox"> Entrada, apagón y linterna de la muestra</label><div class="grid"><label>Velocidad cámara<input id="cameraSpeed" type="number" min=".4" max="2" step=".1"></label><label>Shake (0–1)<input id="shake" type="number" min="0" max="1" step=".05"></label><label>Apagón en s<input id="powerCut" type="number" min="0" step=".1"></label><label>Linterna en s<input id="lightReturn" type="number" min="0" step=".1"></label></div>
 <h2>Voz y sonido</h2>
+<div id="voiceEnginePanel" style="border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:10px">
+ <strong style="color:var(--gold)">M2 Voice Engine · IA local</strong>
+ <p id="voiceEngineStatus" class="note" role="status" aria-live="polite">Comprobando disponibilidad...</p>
+ <div class="row"><button type="button" id="voiceCheck">Comprobar</button><button type="button" id="voiceGenerate" class="primary">Generar diálogos</button><button type="button" id="voiceCancel" disabled>Cancelar</button></div>
+ <label><input type="checkbox" id="voiceAuto" checked> Generar al importar JSON (solo editor local)</label>
+ <p class="note">Los perfiles de Estudio son variantes sintéticas, no voces entrenadas independientes. Abre Abrir-Editor-Con-Voces.cmd; sin conexión a terceros.</p>
+ <details><summary>Registrar voz autorizada (WAV local)</summary>
+  <label>Nombre de perfil<input id="voiceLabel" type="text" maxlength="48" placeholder="Narrador, por ejemplo"></label>
+  <label>Referencia WAV PCM16, 3–30 s<input id="voiceRef" type="file" accept=".wav,audio/wav"></label>
+  <label><input id="voiceConsent" type="checkbox"> Tengo autorización expresa de la persona para usar esta voz</label>
+  <button id="registerVoice" type="button">Guardar perfil local</button>
+ </details>
+</div>
 <label><input type="checkbox" id="dubTts"> Voz automática TTS al reproducir (escenas sin clip)</label>
 <label>Música o audio global (opcional, baja automáticamente al hablar)<input id="audioFile" type="file" accept="audio/*"></label><p id="audioName" class="note">Demo silenciosa de fábrica.</p>
 <button type="button" id="exportWav" style="width:100%;margin-bottom:8px">Descargar mezcla de doblaje (WAV)</button>

@@ -239,3 +239,8 @@ El motor mantiene compatibilidad total con guiones v1 y añade capacidades narra
 - Presets SFX con variaciones: `pop`, `boing`, `whoosh`, `hit`, `glass`, `door`, `doorOpen`, `knock`, `creak`, `footstep`, `footstepWood`, `footstepGrass`, `siren`, `thunder`, `horn`, `bell`, `applause`, `laugh`, `dog`, `alarm`, `typing`, `coin`, `paper`, `fabric`, `woodHit`, `metalHit`, `metalLatch`, `explosion`, `laser`, `digital`, `notification`, `motorbike`, `truck`, `train`, `birds`. Los anteriores siguen disponibles.
 - Ambientes grabados: `rain`, `wind`, `night`, `park`, `motorbike`, `truck`, `train`. City, indoor, tension conservan sintetizador.
 - `sfxGain` y `ambienceGain`: 0–1.5, por defecto 1. Se reproducen y exportan con la escena. Ejemplo: `{"sfx":"doorOpen","ambience":"rain","sfxGain":0.8,"ambienceGain":0.5}`.
+
+
+## Motor de voz IA local (M2 Voice Engine)
+
+En Windows abre `Abrir-Editor-Con-Voces.cmd`. El generador local lee los diálogos de cada escena, añade audio real y ajusta su duración; los carteles quedan silenciosos. En `characters[].voice.profile` usa `auto`, `studio-neutral`, `studio-grave`, `studio-aguda`, `studio-calma`, `studio-clara` o un ID local `ref-…` de una voz expresamente autorizada. Cada perfil se mantiene entre escenas. `voice.rate` controla velocidad IA, `captions[].voiceStyle` guía la energía y tratamiento del diálogo. La duración no se comprime; si hace falta, se amplía la escena y se desplazan las posteriores sin superar 300 segundos. Los WAV generados entran en la mezcla offline y el MP4, a diferencia de la TTS del navegador. GitHub Pages no ejecuta el backend Python; usa la instalación local o importa WAV previamente generados. [Guía del motor de voz](VOICE-ENGINE.md).

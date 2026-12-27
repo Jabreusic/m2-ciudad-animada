@@ -52,6 +52,7 @@ export function buildCapabilitiesManifest(){
   sfx:Object.keys(sfxList),
   ambiences:Object.keys(ambiences),
   soundBank:{license:"CC0-1.0",samples:424,manifest:"assets/sfx-library/manifest.json",sampleIdFormat:"sample:<manifest asset id>",sfxGain:[0,1.5],ambienceGain:[0,1.5]},
+  voiceGeneration:{engine:'Chatterbox Multilingual V3',local:true,profileField:'characters[].voice.profile',profileValues:['auto','studio-neutral','studio-grave','studio-aguda','studio-calma','studio-clara','ref-*'],note:'Automatic dialogue requires the local voice editor; ref-* requires a registered authorized reference.'},
   voiceStyles:Object.keys(voiceStyles),
   voiceEffects:Object.keys(voiceEffects),
   objectTypes:Object.keys(objectTypes),
@@ -81,7 +82,8 @@ export function validateProject(raw){
   const id=typeof c?.id==='string'&&c.id.trim()?c.id.trim():'actor_'+i;
   if(seenCharIds.has(id))warnings.push(`Personaje con id duplicado: "${id}".`);
   seenCharIds.add(id);
-  if(c?.gender&&!Object.hasOwn(genders,c.gender))warnings.push(`Género desconocido en personaje #${i}: "${c.gender}".`);
+  if(c?.voice?.profile!==undefined&&(typeof c.voice.profile!=='string'||!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(c.voice.profile)))warnings.push('Perfil de voz invalido en personaje #'+i);
+    if(c?.gender&&!Object.hasOwn(genders,c.gender))warnings.push(`Género desconocido en personaje #${i}: "${c.gender}".`);
   if(c?.build&&!Object.hasOwn(builds,c.build))warnings.push(`Complexión desconocida en personaje #${i}: "${c.build}".`);
   if(c?.age&&!Object.hasOwn(ages,c.age))warnings.push(`Edad desconocida en personaje #${i}: "${c.age}".`);
   if(c?.style&&!Object.hasOwn(haircuts,c.style))warnings.push(`Peinado desconocido en personaje #${i}: "${c.style}".`);

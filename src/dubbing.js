@@ -174,6 +174,24 @@ export function createDubbing(){
   return storeBuffer(sceneId,buf,file.name);
  }
 
+ // Decode all generated dialogue first; commit only when every clip is valid.
+ async function prepareGeneratedClips(records){
+  const ac=getCtx();if(!ac)throw Error('Web Audio no disponible.');
+  const pending=new Map();
+  for(const rec of records){
+   const buffer=await ac.decodeAudioData(await rec.file.arrayBuffer());
+   if(!Number.isFinite(buffer.duration)||buffer.duration<=0)throw Error('Clip de voz invalido.');
+   pending.set(rec.id,{buffer,envelope:computeEnvelope(buffer),duration:buffer.duration,name:rec.file.name,generated:true,signature:rec.signature});
+  }
+  return pending;
+ }
+ function commitGeneratedClips(pending){for(const [id,entry] of pending)clips.set(id,entry);}
+ function clearGeneratedClips(){for(const [id,entry] of clips)if(entry.generated)clips.delete(id);}
+ function pruneGenerated(project,signature){
+  const map=new Map(project.captions.map(q=>[q.id,q]));
+  for(const [id,entry] of clips)if(entry.generated&&(!map.has(id)||entry.signature!==signature(project,map.get(id))))clips.delete(id);
+ }
+ const clipRate=(clip,voice)=>clip?.generated?1:Math.max(.5,Math.min(2,voice?.pitch??1));
  function copyClip(fromId,toId){
   const c=clips.get(fromId);
   if(c)clips.set(toId,{...c});
@@ -223,7 +241,7 @@ export function createDubbing(){
   const clip=clips.get(sceneId);
   if(!clip)return false;
   const ac=getCtx();if(!ac)return false;
-  const rate=Math.max(.5,Math.min(2,voice.pitch??1));
+  const rate=clipRate(clip,voice);
   const src=ac.createBufferSource();
   src.buffer=clip.buffer;
   src.playbackRate.setValueAtTime(rate,ac.currentTime);
@@ -277,7 +295,7 @@ export function createDubbing(){
   if(!cue)return null;
   if(clips.has(cue.id)){
    const clip=clips.get(cue.id);
-   const rate=Math.max(.5,Math.min(2,voice.pitch??1));
+   const rate=clipRate(clip,voice);
    const idx=Math.floor(elapsed*rate*ENV_FPS);
    if(idx<0||idx>=clip.envelope.length)return 0;
    return clip.envelope[idx];
@@ -311,7 +329,7 @@ export function createDubbing(){
     for(const q of project.captions){
      const clip=clips.get(q.id);if(!clip)continue;
      const v=q.speaker>=0?project.characters[q.speaker]?.voice:{};
-     const dur=Math.min(q.end-q.start,clip.duration/(v?.pitch||1));
+     const dur=Math.min(q.end-q.start,clip.duration/clipRate(clip,v));
      const t0=Math.max(0,q.start), t1=Math.min(duration,t0+dur);
      bgGain.gain.setValueAtTime(baseVol,Math.max(0,t0-.08));
      bgGain.gain.linearRampToValueAtTime(.28,t0+.04);
@@ -329,7 +347,7 @@ export function createDubbing(){
    if(clip){
     const voice=q.speaker>=0?project.characters[q.speaker]?.voice:{};
     const src=off.createBufferSource();src.buffer=clip.buffer;
-    const pRate=Math.max(.5,Math.min(2,voice?.pitch??1));
+    const pRate=clipRate(clip,voice);
     src.playbackRate.setValueAtTime(pRate,q.start);
     connectWithFx(off,src,off.destination,voice?.fx||'none',q.voiceGain??1,q.start,pRate,null,q.voiceStyle||'normal');
     const maxDur=Math.max(.05,(q.end-q.start)*pRate);
@@ -352,7 +370,7 @@ export function createDubbing(){
  }
 
  return {
-  loadClip,copyClip,removeClip,clearClips,getClip,hasAnyClips,
+  loadClip,copyClip,removeClip,clearClips,getClip,hasAnyClips,prepareGeneratedClips,commitGeneratedClips,clearGeneratedClips,pruneGenerated,clipRate,
   loadMaster,clearMaster,getMaster,setMasterViral,detectSegments,
   startRecord,stopRecord,isRecording,
   playClip,stopPlayback,listTtsVoices,speakTts,triggerScene,

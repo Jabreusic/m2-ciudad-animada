@@ -1099,6 +1099,21 @@
       1.5
     ]
   },
+  "voiceGeneration": {
+    "engine": "Chatterbox Multilingual V3",
+    "local": true,
+    "profileField": "characters[].voice.profile",
+    "profileValues": [
+      "auto",
+      "studio-neutral",
+      "studio-grave",
+      "studio-aguda",
+      "studio-calma",
+      "studio-clara",
+      "ref-*"
+    ],
+    "note": "Automatic dialogue requires the local voice editor; ref-* requires a registered authorized reference."
+  },
   "voiceStyles": [
     "normal",
     "whisper",
