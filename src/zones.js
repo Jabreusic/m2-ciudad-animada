@@ -1,3 +1,5 @@
+import {worldArchetypes} from './world-builder.js';
+import {sampleSfxLabels,sampleAmbienceLabels} from './sample-bank.js';
 export const zones=[
  {name:'Colmado Laia',short:'Laia',room:'Mostrador',point:[468,336],color:'#dc6535'},
  {name:'Iglesia Fuente de Liberación Central',short:'Iglesia',room:'Templo',point:[504,172],color:'#496c85'},
@@ -13,11 +15,26 @@ export const zones=[
  {name:'Callejón Norte · C. 1ª',short:'Callejón',room:'Estudio',point:[374,134],color:'#6d557a'}
 ];
 export const spaces={outside:'Exterior',inside:'Interior',kitchen:'Cocina',bedroom:'Habitación'};
-export const lights={auto:'Del proyecto',day:'Día',warm:'Atardecer',night:'Noche',off:'Apagón'};
+export const lights={
+ auto:'Del proyecto',
+ day:'Día',
+ dawn:'Amanecer',
+ warm:'Atardecer',
+ overcast:'Nublado',
+ night:'Noche',
+ off:'Apagón',
+ dramatic:'Dramática (alto contraste)',
+ horror:'Terror psicológico',
+ neon:'Neón nocturno',
+ emergency:'Emergencia (alerta)',
+ backlight:'Contraluz / Silueta'
+};
 export const moves={
  still:'Fija',
  push:'Acercamiento',
  pull:'Alejamiento',
+ dollyZoom:'Dolly zoom (vértigo)',
+ tracking:'Travelling (seguimiento)',
  pan:'Desplazamiento',
  panLeft:'Paneo ←',
  panRight:'Paneo →',
@@ -27,10 +44,45 @@ export const moves={
  orbitRev:'Órbita ←',
  handheld:'Cámara en mano'
 };
-export const weathers={clear:'Despejado',rain:'Lluvia',fog:'Neblina / Drama'};
-export const filters={none:'Normal',cinema:'Cine (letterbox)',warm:'Cálido / Nostalgia',cold:'Frío / Tensión',noir:'Blanco y negro',sepia:'Flashback (sepia)',speed:'Líneas de acción'};
+export const weathers={clear:'Despejado',rain:'Lluvia',storm:'Tormenta eléctrica',snow:'Nieve',wind:'Viento',fog:'Neblina / Drama'};
+export const filters={none:'Normal',cinema:'Cine (letterbox)',warm:'Cálido / Nostalgia',cold:'Frío / Tensión',noir:'Blanco y negro',sepia:'Flashback (sepia)',speed:'Líneas de acción',security:'Cámara de seguridad (CCTV)'};
 export const textStyles={subtitle:'Subtítulo cine',bubble:'Globo de cómic',card:'Cartel / Intertítulo'};
-export const sfxList={none:'Sin sonido',pop:'Pop cómico',boing:'Boing / Rebote',whoosh:'Whoosh / Acción',hit:'Golpe / Impacto',thunder:'Trueno',horn:'Bocina de carro',bell:'Timbre / Campana',dramatic:'Suspenso dramático',applause:'Celebración'};
+export const sfxList={
+ none:'Sin sonido',
+ pop:'Pop cómico',
+ boing:'Boing / Rebote',
+ whoosh:'Whoosh / Acción',
+ hit:'Golpe / Impacto',
+ glass:'Cristal roto',
+ door:'Puerta',
+ footstep:'Pasos',
+ heartbeat:'Latido de suspenso',
+ siren:'Sirena policial',
+ thunder:'Trueno',
+ horn:'Bocina de carro',
+ bell:'Timbre / Campana',
+ dramatic:'Suspenso dramático',
+ applause:'Celebración',
+ ...sampleSfxLabels
+};
+export const ambiences={
+ none:'Sin ambiente',
+ city:'Ciudad / Calle',
+ rain:'Lluvia ambiental',
+ night:'Noche / Grillos',
+ wind:'Viento',
+ indoor:'Interior tranquilo',
+ tension:'Tensión / Dron bajo',
+ ...sampleAmbienceLabels
+};
+export const voiceStyles={
+ normal:'Normal',
+ whisper:'Susurro',
+ shout:'Grito',
+ inner:'Monólogo interno',
+ offscreen:'Voz fuera de cámara',
+ phone:'Llamada telefónica'
+};
 const num=(x,d,min,max)=>Number.isFinite(+x)?Math.min(max,Math.max(min,+x)):d;
 
 export function defaultSlot(i,count=2){
@@ -50,14 +102,22 @@ export function staging(raw,count=2){
   ?[Math.round(Math.max(10,Math.min(796,+raw.mapPoint[0]))),Math.round(Math.max(10,Math.min(581,+raw.mapPoint[1])))]
   :null;
  return {zone,space,mapPoint:mp,
+  world:typeof raw.world==='string'&&raw.world.trim()?raw.world.trim().slice(0,40):'',
   light:Object.hasOwn(lights,raw.light)?raw.light:'auto',
+  lightTo:Object.hasOwn(lights,raw.lightTo)?raw.lightTo:'auto',
   move:Object.hasOwn(moves,raw.move)?raw.move:'still',
   fade:num(raw.fade,0,0,1),zoom:num(raw.zoom,1,.7,1.6),
+  timeScale:num(raw.timeScale,1,.2,2.5),
+  dof:num(raw.dof,0,0,1),
   camYaw:num(raw.camYaw,0,-180,180),camPitch:num(raw.camPitch,0,-35,45),camRoll:num(raw.camRoll,0,-20,20),
   weather:Object.hasOwn(weathers,raw.weather)?raw.weather:'clear',
   filter:Object.hasOwn(filters,raw.filter)?raw.filter:'none',
+  fx:Array.isArray(raw.fx)?raw.fx.filter(f=>f&&typeof f==='object'&&typeof f.type==='string'):[],
   textStyle:Object.hasOwn(textStyles,raw.textStyle)?raw.textStyle:'subtitle',
   sfx:Object.hasOwn(sfxList,raw.sfx)?raw.sfx:'none',
+  ambience:Object.hasOwn(ambiences,raw.ambience)?raw.ambience:'none',
+  sfxGain:num(raw.sfxGain,1,0,1.5),ambienceGain:num(raw.ambienceGain,1,0,1.5),
+  voiceStyle:Object.hasOwn(voiceStyles,raw.voiceStyle)?raw.voiceStyle:'normal',
   sceneShake:num(raw.sceneShake,0,0,1),
   crowdOn:raw.crowdOn!==false,
   trafficOn:raw.trafficOn!==false,
@@ -74,6 +134,15 @@ export function nearestZone(x,y){
  return best;
 }
 export function location(c,q){
+ const worldRef=q?.world||(q?.zone<0||q?.zone===undefined?c.setting:'');
+ const customWorld=Array.isArray(c.worlds)?c.worlds.find(w=>w.id===worldRef):null;
+ const archetype=customWorld?(Object.hasOwn(worldArchetypes,customWorld.archetype)?customWorld.archetype:'custom'):(Object.hasOwn(worldArchetypes,worldRef)?worldRef:null);
+ if(archetype){
+  const base=worldArchetypes[archetype];
+  const inside=typeof customWorld?.inside==='boolean'?customWorld.inside:base.inside;
+  const name=customWorld?.name||base.name;
+  return {place:0,space:inside?'inside':'outside',setting:worldRef,world:archetype,customWorld,inside,mapPoint:[468,336],customPoint:false,name};
+ }
  const hasPoint=Array.isArray(q?.mapPoint)&&q.mapPoint.length===2;
  const local=q?.zone>=0;
  const place=local?q.zone:hasPoint?nearestZone(q.mapPoint[0],q.mapPoint[1]):c.place;
@@ -83,5 +152,5 @@ export function location(c,q){
  const mapPoint=hasPoint?q.mapPoint:zones[place]?.point??[468,336];
  const zoneLabel=zones[place]?.short??'Barrio';
  const name=setting==='laia'?(hasPoint&&!local?zoneLabel+' · Punto':zoneLabel):({barrio:'Ruta 12',downtown:'Centro',costero:'Costa'})[setting];
- return {place,space,setting,inside:space!=='outside',mapPoint,customPoint:hasPoint&&!local,name};
+ return {place,space,setting,world:null,customWorld:null,inside:space!=='outside',mapPoint,customPoint:hasPoint&&!local,name};
 }

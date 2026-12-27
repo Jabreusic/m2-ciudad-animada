@@ -163,3 +163,46 @@ El primer plano muestra la llegada. El segundo entra al colmado y mueve la cáma
   ]
 }
 ```
+
+## Expansión Universal · Estándar JSON v2 (Fase 1 · Retrocompatible)
+
+El motor mantiene compatibilidad total con guiones v1 y añade capacidades narrativas avanzadas declarativas (ver manifiesto vivo en `capabilities.json` y demo en `demos/fase1-libertad-narrativa.json`):
+
+- **Identificadores permanentes de personajes (`characters[].id`)**: Cada personaje puede incluir `id` (p. ej. `"tito"`, `"luna"`), `role` y `personality`. En `speaker`, `objects[].owner`, `events` y `lookAt` puedes usar tanto el índice (`0`, `1`) como el `id`.
+- **Objetos interactivos y continuidad (`objects` + `events` / `captions[].interactions`)**:
+  - Tipos de objeto: `phone`, `cup`, `bag`, `torch`, `paper`, `umbrella`, `mic`, `money`, `keys`, `box`, `bottle`, `chair`, `door`, `custom`.
+  - Interacciones persistentes: `give` (cambia de propietario), `pickup` (recoge del escenario), `drop` (deja en `(x, y, z)`), `moveObject` (desplaza suavemente de `x,y,z` a `endX,endY,endZ`), `break` (rompe el objeto y deja restos visibles en escenas posteriores), `open`/`close`, `hide`/`show` y `changeOutfit` (cambia `outfit`, `color`, `pants`, `cap`, `glasses`, `earrings` de forma persistente).
+- **Eventos encadenados y capas simultáneas (`events` y `captions[].layers`)**:
+  - Los eventos admiten `after: "<eventId>"` y `delay` en segundos para encadenar acciones automáticamente.
+  - Con `type: "actorLayer"` o `captions[].layers` un personaje puede **caminar** (`locomotion`), **gesticular con brazos** (`upperAction`), **expresar una emoción** (`expression`), **mirar a un objetivo** (`lookAt`: `actorId`, `objectId`, `"camera"` o `[x, z]`) y **cargar un objeto** simultáneamente.
+- **Nuevas emociones y objetos de mano**:
+  - Emociones añadidas: `fear`, `anxious`, `confused`, `tired`, `nervous`, `sarcastic`.
+  - Objetos de mano añadidos: `money`, `keys`, `box`, `bottle`.
+
+## Calidad Cinematográfica (Fase 2)
+
+- **Director automático y nuevos planos (`camera`)**: `director` (elige encuadre según acción/emoción/diálogo), `extremeWide`, `american` (plano americano), `ecu` (primerísimo primer plano), `detail` (plano detalle), `pov` (cámara subjetiva), `security` (cámara CCTV con HUD), `follow` (seguimiento).
+- **Nuevos movimientos (`move`) y cámara lenta**: `dollyZoom` (efecto vértigo), `tracking` (travelling lateral), `timeScale` (`0.2`–`2.5`, p. ej. `0.4` para cámara lenta) y `dof` (`0`–`1` para profundidad de campo).
+- **Nuevas acciones físicas (`actions`)**: `lie` (acostado), `limp` (cojear), `hug` (abrazar), `argue` (discutir), `eat` (comer), `drink` (beber), `carry` (cargar), `work` (trabajar).
+- **Iluminación atmosférica y transición en escena (`light` y `lightTo`)**: `dawn`, `overcast`, `dramatic`, `horror`, `neon`, `emergency`, `backlight`. Puedes usar `lightTo` para cambiar gradualmente la luz durante una misma escena.
+- **Audio cinematográfico (`ambience`, `voiceStyle` y nuevos `sfx`)**:
+  - `ambience`: `none`, `city`, `rain`, `night`, `wind`, `indoor`, `tension`.
+  - `voiceStyle`: `normal`, `whisper`, `shout`, `inner`, `offscreen`, `phone`.
+  - Nuevos `sfx`: `glass`, `door`, `footstep`, `heartbeat`, `siren`.
+
+## Expansión de Universos y VFX (Fase 3)
+
+- **Escenarios universales (`world` por escena o `setting` global)**:
+  - 14 arquetipos listos sin código: `hospital`, `school`, `police`, `office`, `abandoned`, `lab`, `highway`, `beach`, `forest`, `mountain`, `tunnel`, `castle`, `fantasy`, `custom`.
+  - Escenarios 100 % personalizados mediante `worlds: [{ id, name, archetype, inside, floorColor, wallColor, accentColor, skyColor, props: [{ shape, x, y, z, w, h, d, color, rotY }] }]`, referenciables por su `id` en `captions[].world`.
+- **Nuevos climas (`weather`)**: `storm` (tormenta eléctrica con relámpagos), `snow` (nieve), `wind` (viento).
+- **Efectos visuales parametrizables (`captions[].fx`)**: Lista de `{ type, x, y, scale, intensity, color, start, end }`.
+  - Tipos disponibles: `fire`, `smoke`, `sparks`, `explosion`, `energy`, `portal`, `shockwave`, `glitch`, `magic`.
+
+
+### Sonido CC0 integrado (M2)
+
+- 424 muestras locales: selección exacta con `sfx:"sample:impact-sounds/footstep_concrete_000"` o `sfx:"sample:field/dog"`. Consulta `assets/sfx-library/manifest.json` para todos los IDs (añadir prefijo sample:).
+- Presets SFX con variaciones: `pop`, `boing`, `whoosh`, `hit`, `glass`, `door`, `doorOpen`, `knock`, `creak`, `footstep`, `footstepWood`, `footstepGrass`, `siren`, `thunder`, `horn`, `bell`, `applause`, `laugh`, `dog`, `alarm`, `typing`, `coin`, `paper`, `fabric`, `woodHit`, `metalHit`, `metalLatch`, `explosion`, `laser`, `digital`, `notification`, `motorbike`, `truck`, `train`, `birds`. Los anteriores siguen disponibles.
+- Ambientes grabados: `rain`, `wind`, `night`, `park`, `motorbike`, `truck`, `train`. City, indoor, tension conservan sintetizador.
+- `sfxGain` y `ambienceGain`: 0–1.5, por defecto 1. Se reproducen y exportan con la escena. Ejemplo: `{"sfx":"doorOpen","ambience":"rain","sfxGain":0.8,"ambienceGain":0.5}`.

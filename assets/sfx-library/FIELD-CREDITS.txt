@@ -1,0 +1,57 @@
+Individual CC0 clips, not the ESC-50 collection. Source credit and individual license retained below.
+- [3-128160-A.ogg]: clip derived from Diesel Truck Idling Front.wav (http://www.freesound.org/people/ibirdfilm/sounds/128160/) by ibirdfilm [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/3-128160-A-44.wav
+
+- [1-79711-A.ogg]: clip derived from typing_soft.wav (http://www.freesound.org/people/beckmen/sounds/79711/) by beckmen [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-79711-A-32.wav
+
+- [1-101296-A.ogg]: clip derived from thunderstorm.wav (http://www.freesound.org/people/raoul_slayer/sounds/101296/) by raoul_slayer [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-101296-A-19.wav
+
+- [1-100032-A.ogg]: clip derived from rose_bark.wav (http://www.freesound.org/people/nfrae/sounds/100032/) by nfrae [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-100032-A-0.wav
+
+- [1-51805-A.ogg]: clip derived from door hinge squeak creak o,c.aiff (http://www.freesound.org/people/kyles/sounds/51805/) by kyles [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-51805-A-33.wav
+
+- [1-88409-A.ogg]: clip derived from chichibu.wav (http://www.freesound.org/people/Heigh-hoo/sounds/88409/) by Heigh-hoo [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-88409-A-45.wav
+
+- [2-70936-A.ogg]: clip derived from police.wav (http://www.freesound.org/people/guitarguy1985/sounds/70936/) by guitarguy1985 [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/2-70936-A-42.wav
+
+- [3-181132-A.ogg]: clip derived from bird chirps.wav (http://www.freesound.org/people/keweldog/sounds/181132/) by keweldog [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/3-181132-A-14.wav
+
+- [2-112213-A.ogg]: clip derived from Window breaking.MP3 (http://www.freesound.org/people/m1a2t3z4/sounds/112213/) by m1a2t3z4 [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/2-112213-A-39.wav
+
+- [1-33658-A.ogg]: clip derived from laughter.wav (http://www.freesound.org/people/sagetyrtle/sounds/33658/) by sagetyrtle [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-33658-A-26.wav
+
+- [1-17124-A.ogg]: clip derived from car sharp horn.wav (http://www.freesound.org/people/cognito%20perceptu/sounds/17124/) by cognito perceptu [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-17124-A-43.wav
+
+- [1-48298-A.ogg]: clip derived from Bells inside Church.mp3 (http://www.freesound.org/people/melarancida/sounds/48298/) by melarancida [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-48298-A-46.wav
+
+- [3-119455-A.ogg]: clip derived from Motorbike Idling.wav (http://www.freesound.org/people/lmbubec/sounds/119455/) by lmbubec [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/3-119455-A-44.wav
+
+- [1-103999-A.ogg]: clip derived from Wood_Knocks_2.aif (http://www.freesound.org/people/RutgerMuller/sounds/103999/) by RutgerMuller [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-103999-A-30.wav
+
+- [1-59102-A.ogg]: clip derived from emmentaler crickets.wav (http://www.freesound.org/people/Zozzy/sounds/59102/) by Zozzy [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-59102-A-13.wav
+
+- [1-29532-A.ogg]: clip derived from wind3.wav (http://www.freesound.org/people/eliasheuninck/sounds/29532/) by eliasheuninck [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-29532-A-16.wav
+
+- [1-13613-A.ogg]: clip derived from alarm clock.aif (http://www.freesound.org/people/hookhead/sounds/13613/) by hookhead [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-13613-A-37.wav
+
+- [1-21189-A.ogg]: clip derived from Louisiana Rain 1.wav (http://www.freesound.org/people/uberhuberman/sounds/21189/) by uberhuberman [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-21189-A-10.wav
+
+- [1-115920-A.ogg]: clip derived from Clapping, Medium Audience, slow to fast.wav (http://www.freesound.org/people/issalcake/sounds/115920/) by issalcake [CC0]
+https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-115920-A-22.wav

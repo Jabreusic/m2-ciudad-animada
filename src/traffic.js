@@ -143,11 +143,12 @@ export function createTraffic(group,matte){
   block(p,col,-.059,1.779,0,.381,.034,.362);
  }
  concho(true);concho(false);moto(false,21.5,1.37);moto(true,25.55,2.69);
+ const span=68;
  return t=>{
   for(const v of moving){
    const travel=t*v.speed;
-   v.root.position.x=v.start-travel;
-   v.root.visible=v.root.position.x>-32;
+   v.root.position.x=T.MathUtils.euclideanModulo(v.start-travel+span/2,span)-span/2;
+   v.root.visible=true;
 
    v.body.position.y=.012*Math.sin(travel*2);
    for(const {hub,r} of v.wheels)hub.rotation.z=-travel/r;

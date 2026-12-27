@@ -133,13 +133,20 @@ export function createCrowd(group,count,random){
  const walker=new THREE.Object3D(),shadow=new THREE.Object3D();
  return (t,camera,power=1)=>{
   material.emissiveIntensity=.145+.16*power;
-  if(camera)walker.quaternion.copy(camera.quaternion);
+  let camRightX=1;
+  if(camera){
+   camera.updateMatrixWorld();
+   walker.quaternion.copy(camera.quaternion);
+   camRightX=camera.matrixWorld.elements[0];
+  }
+  const flipSign=camRightX<0?-1:1;
   people.forEach((p,i)=>{
    const travel=t*p.speed;
    const x=THREE.MathUtils.euclideanModulo(p.start+travel,length)-length/2;
    const z=p.z-.27*Math.max(0,1-Math.min(Math.abs(x+8),Math.abs(x-7))/1.25);
    const phase=(p.phase+Math.abs(travel)*height/(92*p.size))%1;
-   tile.setXYZ(i,Math.floor(phase*frames),variants-1-p.row,p.speed<0?1:0);
+   const frame=Math.min(frames-1,Math.floor(phase*frames));
+   tile.setXYZ(i,frame,variants-1-p.row,(p.speed*flipSign)<0?1:0);
    walker.position.set(x,.12,z);walker.scale.set(p.size*width/height,p.size,1);
    walker.updateMatrix();mesh.setMatrixAt(i,walker.matrix);
    shadow.position.set(x,.128,z);shadow.scale.set(p.size*.238,1,p.size*.093);

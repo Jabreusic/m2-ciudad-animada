@@ -66,16 +66,16 @@ async function encodeAudio(audioInput,duration){
  enc.configure(cfg);
  try{for(let start=0;start<total;start+=1024){if(error)throw error;const count=Math.min(1024,total-start),data=new Float32Array(2048);data.set(left.subarray(start,start+count),0);data.set(right.subarray(start,start+count),1024);const frame=new AudioData({format:'f32-planar',sampleRate:rate,numberOfFrames:1024,numberOfChannels:2,timestamp:Math.round(start*1e6/rate),data});enc.encode(frame);frame.close();if(enc.encodeQueueSize>16)await enc.flush()}await enc.flush();if(error)throw error;if(!samples.length)throw Error('Audio vacío');return {samples,config,rate}}finally{enc.close()}
 }
-export async function exportDeterministic(engine,duration,progress=()=>{},fps=24,audioFile=null){
+export async function exportDeterministic(engine,duration,progress=()=>{},fps=24,audioFile=null,startTime=0){
  const canvas=engine.canvas,w=canvas.width,h=canvas.height;
  if(!globalThis.VideoEncoder)throw Error('WebCodecs no disponible; utiliza Chrome/Edge actualizado.');
  const config={codec:'avc1.42002a',width:w,height:h,framerate:fps,bitrate:6500000,latencyMode:'realtime',avc:{format:'avc'}};
  const supported=await VideoEncoder.isConfigSupported(config);if(!supported.supported)throw Error('Encoder H.264 no disponible.');
  let avcc=null,error=null;const samples=[];
  const encoder=new VideoEncoder({output:(chunk,metadata)=>{const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);samples.push({data,key:chunk.type==='key',timestamp:chunk.timestamp});if(metadata?.decoderConfig?.description)avcc=new Uint8Array(metadata.decoderConfig.description)},error:e=>{error=e}});
- encoder.configure(config);const count=Math.round(duration*fps);
+ encoder.configure(config);const count=Math.max(1,Math.round(duration*fps));
  try{for(let i=0;i<count;i++){
-  if(error)throw error;engine.renderAt(i/fps);
+  if(error)throw error;engine.renderAt(startTime+i/fps);
   const timestamp=Math.round(i*1000000/fps),frame=new VideoFrame(canvas,{timestamp,duration:Math.round((i+1)*1000000/fps)-timestamp});
   encoder.encode(frame,{keyFrame:i%(fps*2)===0});frame.close();
   while(encoder.encodeQueueSize>5){await new Promise(r=>setTimeout(r,5));if(error)throw error}
@@ -84,4 +84,25 @@ export async function exportDeterministic(engine,duration,progress=()=>{},fps=24
  if(samples.some((x,i)=>i&&x.timestamp<samples[i-1].timestamp))throw Error('El encoder reordenó fotogramas.');
  const audio=audioFile?await encodeAudio(audioFile,count/fps):null;progress(1,count,count);return mux(samples,avcc,w,h,fps,audio);
  }finally{encoder.close()}
+}
+
+function srtTime(sec){
+ const ms=Math.max(0,Math.round(sec*1000));
+ const hh=String(Math.floor(ms/3600000)).padStart(2,'0');
+ const mm=String(Math.floor((ms%3600000)/60000)).padStart(2,'0');
+ const ss=String(Math.floor((ms%60000)/1000)).padStart(2,'0');
+ const rem=String(ms%1000).padStart(3,'0');
+ return `${hh}:${mm}:${ss},${rem}`;
+}
+
+export function exportSrt(project){
+ const lines=[];
+ let idx=1;
+ for(const q of project.captions??[]){
+  const txt=String(q.text??'').trim();
+  if(!txt)continue;
+  const sp=q.speaker>=0&&project.characters?.[q.speaker]?.name?project.characters[q.speaker].name+': ':'';
+  lines.push(`${idx++}\n${srtTime(q.start)} --> ${srtTime(q.end)}\n${sp}${txt}\n`);
+ }
+ return lines.join('\n');
 }

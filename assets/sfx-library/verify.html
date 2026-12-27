@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf-8><title>Test banco sonidos M2</title><pre id=result>RUNNING</pre><script type=module>
+import {preloadSoundBank,scheduleBankSfx,scheduleBankAmbience,fetchSoundManifest,soundAssetUrl,sfxSamples,ambienceSamples} from '../../src/sample-bank.js';
+const result=document.getElementById('result');try{
+ const manifest=await fetchSoundManifest(), files=new Set(manifest.assets.map(a=>a.file));
+ if(manifest.assets.length!==424)throw Error('count '+manifest.assets.length);
+ const refs=Object.values({...sfxSamples,...ambienceSamples}).flatMap(c=>c.files);
+ if(refs.some(f=>!files.has(f)))throw Error('Missing references: '+refs.filter(f=>!files.has(f)));
+ const ctx=new OfflineAudioContext(2,48000*8,48000);
+ const preloaded=await preloadSoundBank(ctx,[...Object.keys(sfxSamples),...manifest.assets.map(a=>'sample:'+a.id)],Object.keys(ambienceSamples));
+ if(preloaded.failures.length)throw Error(JSON.stringify(preloaded.failures));
+ for(const [id,t] of [['door',0.25],['footstep',1.5],['horn',3],['glass',4]])if(!scheduleBankSfx(ctx,ctx.destination,id,t,{duration:1.6}))throw Error(id);
+ if(!scheduleBankAmbience(ctx,ctx.destination,'rain',0,8))throw Error('rain');
+ const rendered=await ctx.startRendering(),data=rendered.getChannelData(0);let max=0,rms=0;for(const n of data){max=Math.max(max,Math.abs(n));rms+=n*n;}if(!Number.isFinite(max)||max<.005||max>=1)throw Error('peak '+max);
+ result.textContent=JSON.stringify({status:'PASS',files:manifest.assets.length,decoded:preloaded.loaded,seconds:rendered.duration,peakDb:20*Math.log10(max),rmsDb:10*Math.log10(rms/data.length),aliases:Object.keys(sfxSamples).length,ambiences:Object.keys(ambienceSamples).length});
+}catch(e){result.textContent='FAIL '+e.stack}
+</script>

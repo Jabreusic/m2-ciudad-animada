@@ -11,8 +11,15 @@ function menu(id,options){
  const el=$(id);el.replaceChildren();
  for(const [k,v] of Object.entries(options))el.add(new Option(v,k));
 }
-export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing}){
- let items=[],selected=0,backup=null,lastPeople=[],actorCount=0;
+export function editor({refresh,seek,preview,exportScene,notify,image,onCastChange,dubbing}){
+ let items=[],selected=0,undoStack=[],redoStack=[],lastPeople=[],actorCount=0;
+ const LIB_KEY='m2_char_library_v1';
+ function readLib(){try{const raw=localStorage.getItem(LIB_KEY);const arr=JSON.parse(raw||'[]');return Array.isArray(arr)?arr:[]}catch{return []}}
+ function writeLib(list){try{localStorage.setItem(LIB_KEY,JSON.stringify(list.slice(0,40)));}catch{}}
+ function syncHistoryUi(){
+  $('undoStory').hidden=!undoStack.length;
+  $('redoStory').hidden=!redoStack.length;
+ }
  const stage=stageControls(),desk=cameraDesk();
  const previewViews=[
   {label:'Frente',relYaw:0},
@@ -51,7 +58,7 @@ export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing})
    <div class="grid"><label>Expresión<select id="expr${i}"></select></label><label>Objeto<select id="prop${i}"></select></label></div>
    <label>Ícono / Emote<select id="emote${i}"></select></label></div>`);
    menu('action'+i,actions);menu('angle'+i,angles);menu('expr'+i,expressions);menu('prop'+i,props);menu('emote'+i,emotes);
-   $('castList').insertAdjacentHTML('beforeend',`<article><div class="head" style="margin-bottom:6px"><small class="actor-badge actor${i%6}">#${i+1}</small><button type="button" class="remove-actor" id="removeActor${i}" ${count<=1?'hidden':''}>Quitar</button></div>
+   $('castList').insertAdjacentHTML('beforeend',`<article><div class="head" style="margin-bottom:6px"><small class="actor-badge actor${i%6}">#${i+1}</small><div style="display:flex;gap:4px"><button type="button" class="mini-lib" id="saveLib${i}" title="Guardar en biblioteca" style="padding:4px 7px;font-size:11px">💾</button><select id="loadLib${i}" aria-label="Cargar de biblioteca" style="width:auto;margin:0;padding:3px 6px;font-size:11px"><option value="">📚 Biblioteca</option></select><button type="button" class="remove-actor" id="removeActor${i}" ${count<=1?'hidden':''}>Quitar</button></div></div>
    <div class="grid">
    <div class="avatar-box"><canvas id="avatar${i}" width="320" height="512"></canvas><button type="button" class="mini-angle" id="turnView${i}" title="Rotar vista del personaje">Frente</button></div>
    <div><label>Nombre · ${i+1}<input id="name${i}" maxlength="24"></label>
@@ -78,6 +85,27 @@ export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing})
    $('sprite'+i).onchange=()=>image(i,$('sprite'+i).files[0]);
    $('restore'+i).onclick=()=>{$('sprite'+i).value='';image(i,null)};
    $('removeActor'+i).onclick=()=>removeActor(i);
+   $('saveLib'+i).onclick=()=>{
+    const actor=readCastInputs()[i];if(!actor)return;
+    const lib=readLib().filter(x=>x.name!==actor.name);
+    lib.unshift(actor);writeLib(lib);refreshLibMenus();
+    notify('Personaje "'+actor.name+'" guardado en biblioteca.');
+   };
+   $('loadLib'+i).onchange=()=>{
+    const pick=readLib()[+$('loadLib'+i).value];
+    $('loadLib'+i).value='';if(!pick)return;
+    const cur=readCastInputs();cur[i]={...cur[i],...pick};
+    fillCastInputs(cur);names();portraits(cur);refresh();
+    notify('Personaje "'+pick.name+'" cargado de la biblioteca.');
+   };
+  }
+  refreshLibMenus();
+ }
+ function refreshLibMenus(){
+  const lib=readLib();
+  for(let i=0;i<actorCount;i++){
+   const el=$('loadLib'+i);if(!el)continue;
+   el.replaceChildren(new Option('📚 Biblioteca',''),...lib.map((c,idx)=>new Option(c.name,idx)));
   }
  }
 
@@ -332,14 +360,23 @@ export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing})
  }
  $('start').onchange=$('end').onchange=edit;
  $('viewScene').onclick=()=>{if(refresh())preview(items[selected])};
+ $('exportScene').onclick=()=>{if(refresh()&&items[selected])exportScene?.(items[selected])};
  $('cast').oninput=e=>{if(e.target.type!=='file'){names();refresh()}};
  $('world').onchange=e=>{if(e.target.type!=='file')refresh()};
+ function snapshot(){
+  return {items:structuredClone(items),selected,duration:$('duration').value,title:$('title').value,demo:$('demo').checked};
+ }
+ function restoreSnap(snap){
+  ({items,selected}=snap);$('duration').value=snap.duration;$('title').value=snap.title;$('demo').checked=snap.demo;
+  syncHistoryUi();display();refresh(items[selected]?.start??0);
+ }
  function mutate(fn){
   try{
    validate();
-   const old={items:structuredClone(items),selected,duration:$('duration').value,title:$('title').value,demo:$('demo').checked};
+   const old=snapshot();
    if(fn()===false)return;
-   backup=old;$('undoStory').hidden=false;display();refresh(items[selected]?.start??0);
+   undoStack.push(old);if(undoStack.length>30)undoStack.shift();
+   redoStack.length=0;syncHistoryUi();display();refresh(items[selected]?.start??0);
   }catch(e){notify(e.message)}
  }
  function add(copy){
@@ -387,7 +424,8 @@ export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing})
   for(const q of items.slice(selected)){
    q.start=+(q.start-gap).toFixed(4);q.end=+(q.end-gap).toFixed(4);
   }
-  $('duration').value=Math.max(5,+(+$('duration').value-gap).toFixed(4));
+  const lastEnd=items.at(-1)?.end??5;
+  $('duration').value=Math.max(5,lastEnd,+(+$('duration').value-gap).toFixed(4));
   selected=Math.max(0,selected-1);
  });
  for(const [id,delta] of [['earlier',-1],['later',1]])$(id).onclick=()=>mutate(()=>{
@@ -400,10 +438,20 @@ export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing})
   items=[];selected=0;$('title').value='';$('duration').value=5;$('demo').checked=false;add(false);items[0].end=5;
  });
  $('undoStory').onclick=()=>{
-  if(!backup)return;
-  ({items,selected}=backup);$('duration').value=backup.duration;$('title').value=backup.title;$('demo').checked=backup.demo;
-  backup=null;$('undoStory').hidden=true;display();refresh(items[selected]?.start??0);
+  if(!undoStack.length)return;
+  redoStack.push(snapshot());
+  restoreSnap(undoStack.pop());
  };
+ $('redoStory').onclick=()=>{
+  if(!redoStack.length)return;
+  undoStack.push(snapshot());
+  restoreSnap(redoStack.pop());
+ };
+ window.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+  if(e.key.toLowerCase()==='z'&&!e.shiftKey&&undoStack.length){e.preventDefault();$('undoStory').click();}
+  else if((e.key.toLowerCase()==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))&&redoStack.length){e.preventDefault();$('redoStory').click();}
+ });
  function splitAt(time){
   const t=+time.toFixed(2);
   const idx=items.findIndex(q=>t>q.start+.2&&t<q.end-.2);
@@ -440,7 +488,7 @@ export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing})
   notify('Audio dividido automáticamente en '+segs.length+' escenas listas para actuar.');
  }
  return {portraits,splitAt,autoCutFromAudio,show(p){
-  items=structuredClone(p.captions);selected=0;backup=null;$('undoStory').hidden=true;
+  items=structuredClone(p.captions);selected=0;undoStack.length=0;redoStack.length=0;syncHistoryUi();
   buildActors(p.characters.length);
   fillCastInputs(p.characters);
   names();portraits(p.characters);display();

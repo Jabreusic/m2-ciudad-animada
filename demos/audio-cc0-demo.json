@@ -1,0 +1,486 @@
+{
+  "schemaVersion": "2.0",
+  "title": "Prueba del banco sonoro M2",
+  "duration": 15,
+  "demo": false,
+  "crowd": 0,
+  "traffic": false,
+  "seed": 20261226,
+  "setting": "laia",
+  "labels": true,
+  "place": 0,
+  "palette": {
+    "wall": "#df895c",
+    "roof": "#db986f",
+    "accent": "#28c6b5",
+    "sky": "#7194b6",
+    "road": "#374961"
+  },
+  "characters": [
+    {
+      "id": "tito",
+      "name": "Tito",
+      "color": "#f4ac41",
+      "skin": "#cf8e66",
+      "cap": true,
+      "hair": "#352639",
+      "style": "short",
+      "outfit": "hoodie",
+      "pants": "#374363",
+      "glasses": false,
+      "earrings": false,
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "pitch": 0.96,
+        "rate": 1,
+        "fx": "none"
+      }
+    }
+  ],
+  "worlds": [],
+  "objects": [],
+  "events": [],
+  "cameraSpeed": 1,
+  "shake": 0.35,
+  "powerCut": 6.1,
+  "lightReturn": 11.2,
+  "captions": [
+    {
+      "id": "audio-01",
+      "voiceGain": 1,
+      "zone": 5,
+      "space": "inside",
+      "mapPoint": null,
+      "world": "",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "doorOpen",
+      "ambience": "rain",
+      "sfxGain": 1,
+      "ambienceGain": 0.85,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": 0,
+          "endX": 0,
+          "z": -0.3,
+          "endZ": -0.3
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "medium",
+      "actions": [
+        "idle"
+      ],
+      "angles": [
+        "auto"
+      ],
+      "expressions": [
+        "auto"
+      ],
+      "props": [
+        "none"
+      ],
+      "emotes": [
+        "none"
+      ],
+      "layers": null,
+      "interactions": [],
+      "start": 0,
+      "end": 3,
+      "text": "Puerta de madera y lluvia"
+    },
+    {
+      "id": "audio-02",
+      "voiceGain": 1,
+      "zone": 5,
+      "space": "outside",
+      "mapPoint": null,
+      "world": "",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "footstep",
+      "ambience": "rain",
+      "sfxGain": 1,
+      "ambienceGain": 0.5,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": 0,
+          "endX": 0,
+          "z": -0.3,
+          "endZ": -0.3
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "wide",
+      "actions": [
+        "right"
+      ],
+      "angles": [
+        "auto"
+      ],
+      "expressions": [
+        "auto"
+      ],
+      "props": [
+        "none"
+      ],
+      "emotes": [
+        "none"
+      ],
+      "layers": null,
+      "interactions": [],
+      "start": 3,
+      "end": 6,
+      "text": "Pasos sobre cemento"
+    },
+    {
+      "id": "audio-03",
+      "voiceGain": 1,
+      "zone": 6,
+      "space": "outside",
+      "mapPoint": null,
+      "world": "",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "sample:field/dog",
+      "ambience": "park",
+      "sfxGain": 0.95,
+      "ambienceGain": 0.65,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": 0,
+          "endX": 0,
+          "z": -0.3,
+          "endZ": -0.3
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "medium",
+      "actions": [
+        "shock"
+      ],
+      "angles": [
+        "auto"
+      ],
+      "expressions": [
+        "auto"
+      ],
+      "props": [
+        "none"
+      ],
+      "emotes": [
+        "none"
+      ],
+      "layers": null,
+      "interactions": [],
+      "start": 6,
+      "end": 9,
+      "text": "Ladrido grabado"
+    },
+    {
+      "id": "audio-04",
+      "voiceGain": 1,
+      "zone": 10,
+      "space": "outside",
+      "mapPoint": null,
+      "world": "",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "horn",
+      "ambience": "truck",
+      "sfxGain": 0.9,
+      "ambienceGain": 0.6,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": 0,
+          "endX": 0,
+          "z": -0.3,
+          "endZ": -0.3
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "wide",
+      "actions": [
+        "idle"
+      ],
+      "angles": [
+        "auto"
+      ],
+      "expressions": [
+        "auto"
+      ],
+      "props": [
+        "none"
+      ],
+      "emotes": [
+        "none"
+      ],
+      "layers": null,
+      "interactions": [],
+      "start": 9,
+      "end": 12,
+      "text": "Bocina de carro"
+    },
+    {
+      "id": "audio-05",
+      "voiceGain": 1,
+      "zone": 5,
+      "space": "outside",
+      "mapPoint": null,
+      "world": "",
+      "light": "night",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "thunder",
+      "ambience": "night",
+      "sfxGain": 0.9,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": 0,
+          "endX": 0,
+          "z": -0.3,
+          "endZ": -0.3
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "medium",
+      "actions": [
+        "shock"
+      ],
+      "angles": [
+        "auto"
+      ],
+      "expressions": [
+        "auto"
+      ],
+      "props": [
+        "none"
+      ],
+      "emotes": [
+        "none"
+      ],
+      "layers": null,
+      "interactions": [],
+      "start": 12,
+      "end": 15,
+      "text": "Trueno y ambiente nocturno"
+    }
+  ],
+  "dubTts": false
+}

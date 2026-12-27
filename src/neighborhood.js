@@ -1,5 +1,5 @@
 import {zones} from './zones.js';
-﻿import * as T from '../vendor/three.module.js';
+import * as T from '../vendor/three.module.js';
 
 // Coordinates traced by eye on the supplied 806 x 591 view. North is up.
 export const streets=[

@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "2.0",
+  "title": "Salto entre universos",
+  "duration": 24,
+  "demo": false,
+  "setting": "lab",
+  "labels": false,
+  "crowd": 0,
+  "traffic": false,
+  "characters": [
+    {
+      "id": "tito",
+      "name": "Tito",
+      "style": "short",
+      "outfit": "jacket",
+      "color": "#28c6b5",
+      "cap": false,
+      "size": 1
+    },
+    {
+      "id": "luna",
+      "name": "Luna",
+      "style": "puffs",
+      "outfit": "hoodie",
+      "color": "#e36b88",
+      "cap": false,
+      "size": 1
+    }
+  ],
+  "worlds": [
+    {
+      "id": "nave_m2",
+      "name": "Puente de Mando M2",
+      "archetype": "custom",
+      "inside": true,
+      "floorColor": "#1b2432",
+      "wallColor": "#243447",
+      "accentColor": "#f3bf72",
+      "skyColor": "#09101d",
+      "props": [
+        {"shape": "box", "x": 0, "y": 0.6, "z": -2.8, "w": 4.2, "h": 1.1, "d": 0.9, "color": "#2f4a63"},
+        {"shape": "sphere", "x": 0, "y": 1.8, "z": -2.8, "w": 0.9, "h": 0.9, "d": 0.9, "color": "#4cf2ff"}
+      ]
+    }
+  ],
+  "captions": [
+    {
+      "id": "u01",
+      "start": 0,
+      "end": 4,
+      "world": "lab",
+      "light": "neon",
+      "camera": "duo",
+      "move": "push",
+      "speaker": "luna",
+      "text": "El portal del laboratorio se abrió solo… ¡cuidado!",
+      "actions": ["shock", "point"],
+      "expressions": ["shock", "fear"],
+      "fx": [
+        {"type": "portal", "x": 0.5, "y": 0.45, "scale": 1.15, "intensity": 1.2, "color": "#44e6ff"},
+        {"type": "glitch", "intensity": 0.7}
+      ],
+      "ambience": "tension",
+      "sfx": "whoosh"
+    },
+    {
+      "id": "u02",
+      "start": 4,
+      "end": 8,
+      "world": "forest",
+      "light": "overcast",
+      "weather": "snow",
+      "camera": "wide",
+      "move": "panRight",
+      "speaker": "tito",
+      "text": "¿Dónde estamos? ¡Esto es un bosque nevado!",
+      "actions": ["right", "idle"],
+      "expressions": ["confused", "anxious"],
+      "ambience": "wind"
+    },
+    {
+      "id": "u03",
+      "start": 8,
+      "end": 12,
+      "world": "castle",
+      "light": "dramatic",
+      "camera": "american",
+      "speaker": "luna",
+      "text": "¡Ahora en un castillo medieval! Y hay fuego en la entrada.",
+      "actions": ["dodge", "point"],
+      "expressions": ["fear", "shock"],
+      "fx": [
+        {"type": "fire", "x": 0.22, "y": 0.68, "scale": 1.1, "intensity": 1.2},
+        {"type": "sparks", "x": 0.22, "y": 0.62, "scale": 1.0}
+      ],
+      "sfx": "thunder"
+    },
+    {
+      "id": "u04",
+      "start": 12,
+      "end": 16,
+      "world": "fantasy",
+      "light": "neon",
+      "camera": "dutch",
+      "move": "dollyZoom",
+      "timeScale": 0.5,
+      "speaker": "tito",
+      "text": "¡Siento la onda de energía!",
+      "actions": ["celebrate", "dodge"],
+      "expressions": ["shock", "fear"],
+      "fx": [
+        {"type": "energy", "x": 0.5, "y": 0.48, "scale": 1.3, "color": "#c864ff"},
+        {"type": "shockwave", "x": 0.5, "y": 0.48, "scale": 1.2, "start": 13.5, "end": 15.8},
+        {"type": "magic", "x": 0.5, "y": 0.45, "scale": 1.1}
+      ],
+      "sfx": "dramatic"
+    },
+    {
+      "id": "u05",
+      "start": 16,
+      "end": 20,
+      "world": "hospital",
+      "light": "day",
+      "camera": "medium",
+      "speaker": "luna",
+      "text": "Despertaste… solo fue un sueño en el hospital.",
+      "actions": ["lie", "talk"],
+      "expressions": ["tired", "happy"],
+      "ambience": "indoor"
+    },
+    {
+      "id": "u06",
+      "start": 20,
+      "end": 24,
+      "world": "nave_m2",
+      "light": "neon",
+      "camera": "director",
+      "speaker": "tito",
+      "text": "¿Seguro? Porque esto parece un puente de mando personalizado.",
+      "actions": ["work", "laugh"],
+      "expressions": ["sarcastic", "happy"],
+      "fx": [{"type": "magic", "x": 0.5, "y": 0.4, "scale": 0.9, "color": "#4cf2ff"}]
+    }
+  ]
+}

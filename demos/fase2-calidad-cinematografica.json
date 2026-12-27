@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "2.0",
+  "title": "Medianoche en la 1ra",
+  "duration": 20,
+  "demo": false,
+  "setting": "laia",
+  "place": 0,
+  "labels": false,
+  "crowd": 6,
+  "traffic": true,
+  "characters": [
+    {
+      "id": "tito",
+      "name": "Tito",
+      "style": "short",
+      "outfit": "jacket",
+      "color": "#384b6b",
+      "cap": true,
+      "size": 1
+    },
+    {
+      "id": "luna",
+      "name": "Luna",
+      "style": "puffs",
+      "outfit": "hoodie",
+      "color": "#9b5de5",
+      "cap": false,
+      "size": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "llaves",
+      "type": "keys",
+      "label": "Llaves del colmado",
+      "color": "#f4c44e",
+      "owner": null,
+      "x": 0.1,
+      "y": 0.15,
+      "z": -0.2,
+      "zone": 0,
+      "space": "outside",
+      "state": "intact"
+    }
+  ],
+  "captions": [
+    {
+      "id": "f2_01",
+      "start": 0,
+      "end": 4,
+      "zone": 0,
+      "space": "outside",
+      "light": "dawn",
+      "lightTo": "neon",
+      "camera": "security",
+      "speaker": -1,
+      "text": "02:14 AM · Cámara exterior del Colmado Laia.",
+      "actions": ["limp", "work"],
+      "ambience": "city",
+      "sfx": "footstep"
+    },
+    {
+      "id": "f2_02",
+      "start": 4,
+      "end": 8,
+      "zone": 0,
+      "space": "outside",
+      "light": "neon",
+      "camera": "detail",
+      "move": "push",
+      "dof": 0.65,
+      "speaker": "luna",
+      "voiceStyle": "whisper",
+      "text": "Mira el suelo… dejaron las llaves tiradas.",
+      "actions": ["idle", "point"],
+      "expressions": ["anxious", "suspicious"],
+      "ambience": "tension",
+      "sfx": "heartbeat"
+    },
+    {
+      "id": "f2_03",
+      "start": 8,
+      "end": 12,
+      "zone": 0,
+      "space": "outside",
+      "light": "dramatic",
+      "lightTo": "emergency",
+      "camera": "american",
+      "move": "dollyZoom",
+      "timeScale": 0.45,
+      "dof": 0.55,
+      "speaker": "tito",
+      "voiceStyle": "shout",
+      "text": "¡Espera, viene la patrulla!",
+      "actions": ["argue", "shock"],
+      "expressions": ["fear", "shock"],
+      "ambience": "tension",
+      "sfx": "siren"
+    },
+    {
+      "id": "f2_04",
+      "start": 12,
+      "end": 16,
+      "zone": 0,
+      "space": "outside",
+      "light": "emergency",
+      "camera": "director",
+      "speaker": "luna",
+      "voiceStyle": "inner",
+      "text": "Respira… solo tenemos que devolverlas y ya.",
+      "actions": ["drink", "hug"],
+      "expressions": ["nervous", "happy"],
+      "ambience": "rain",
+      "weather": "rain"
+    },
+    {
+      "id": "f2_05",
+      "start": 16,
+      "end": 20,
+      "zone": 0,
+      "space": "outside",
+      "light": "backlight",
+      "camera": "pov",
+      "filter": "cinema",
+      "speaker": "tito",
+      "text": "Mañana nadie nos va a creer esto.",
+      "actions": ["idle", "wave"],
+      "expressions": ["tired", "sarcastic"],
+      "ambience": "night"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import {district,avenue} from './district.js';
-﻿import {createTraffic} from './traffic.js';
+import {createTraffic} from './traffic.js';
 import {createBarrio} from './barrio.js';
 import * as THREE from '../vendor/three.module.js';
 import {createCrowd} from './crowd.js';
@@ -122,7 +122,7 @@ export function createCity(config){
   // Do not shoot through the near lane from the opposite direction.
   if(pos.z< -1.5&&view.z>.3)walkers.visible=false;
   cars.visible=cue?.trafficOn!==false;
-  updateCrowd(t,camera,power);updateTraffic?.(t*15/config.duration);for(let i=0;i<base.length;i+=3){attr.array[i]=base[i]+.34*Math.sin(t*.65+i);attr.array[i+1]=base[i+1]+.14*Math.cos(t*.8+i);attr.array[i+2]=base[i+2]+.30*Math.sin(t*.4+i);}attr.needsUpdate=true; glass.emissiveIntensity=.06+.75*power;bulb.color.set('#ffd995').multiplyScalar(.15+.85*power); pm.opacity=.22+.26*power;}}
+  updateCrowd(t,camera,power);updateTraffic?.(t);for(let i=0;i<base.length;i+=3){attr.array[i]=base[i]+.34*Math.sin(t*.65+i);attr.array[i+1]=base[i+1]+.14*Math.cos(t*.8+i);attr.array[i+2]=base[i+2]+.30*Math.sin(t*.4+i);}attr.needsUpdate=true; glass.emissiveIntensity=.06+.75*power;bulb.color.set('#ffd995').multiplyScalar(.15+.85*power); pm.opacity=.22+.26*power;}}
 }
 
 

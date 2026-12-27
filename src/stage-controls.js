@@ -1,6 +1,7 @@
-import {zones,lights,moves,weathers,filters,textStyles,sfxList,defaultSlot} from './zones.js';
+import {zones,lights,moves,weathers,filters,textStyles,sfxList,ambiences,defaultSlot} from './zones.js';
+import {worldArchetypes} from './world-builder.js';
 import {streets} from './neighborhood.js';
-import {playSfx} from './sfx.js';
+import {playSfx,previewAmbience} from './sfx.js';
 const $=id=>document.getElementById(id);
 function options(id,data){
  $(id).replaceChildren(...Object.entries(data).map(([key,label])=>new Option(label,key)));
@@ -9,6 +10,7 @@ export function stageControls(){
  const host=$('staging');
  host.innerHTML=`
   <div class="grid"><label>Zona<select id="zone"></select></label><label>Espacio<select id="space"></select></label></div>
+  <label>Escenario universal (opcional)<select id="worldPick"></select></label>
   <details id="atlas"><summary>Elegir en el mapa (clic en cualquier punto)</summary>
   <p class="note" style="margin:4px 0">Toca un lugar o haz clic en cualquier calle del mapa para grabar justo ahí.</p>
   <div id="mapPick">
@@ -22,6 +24,7 @@ export function stageControls(){
   <div class="grid"><label>Luz<select id="light"></select></label><label>Fundido<select id="fade"><option value="0">Corte directo</option><option value=".25">0,25 s</option><option value=".5">0,5 s</option><option value="1">1 s</option></select></label></div>`;
  options('zone',{'-1':'Del proyecto',...Object.fromEntries(zones.map((z,i)=>[i,z.short]))});
  $('zone').prepend($('zone').lastElementChild);
+ options('worldPick',{'':'Usar Zona / Ciudad',...Object.fromEntries(Object.entries(worldArchetypes).map(([k,v])=>[k,v.name]))});
  options('light',lights);
  let mapPoint=null;
  function renderMapPin(){
@@ -72,6 +75,11 @@ export function stageControls(){
  <div class="grid"><label>Clima<select id="weather"></select></label><label>Estilo visual<select id="filter"></select></label></div>
  <div class="grid"><label>Estilo de texto<select id="textStyle"></select></label>
  <label>Sonido (SFX)<div style="display:flex;gap:5px"><select id="sfx"></select><button type="button" id="testSfx" title="Probar sonido" style="padding:6px 9px">🔊</button></div></label></div>
+ <label>Buscar efecto <input type="search" id="sfxSearch" placeholder="Puerta, pasos, motor, rain, glass…"></label>
+ <p class="note"><a href="./assets/sfx-library/index.html" target="_blank" rel="noopener">Escuchar las 424 muestras del catálogo CC0</a></p>
+ <div class="grid"><label>Ambiente sonoro<div style="display:flex;gap:5px"><select id="ambience"></select><button type="button" id="testAmbience" title="Probar ambiente">▶</button></div></label>
+ <label>Velocidad <span id="timeScaleRead"></span><input type="range" id="timeScale" min=".2" max="2.5" step=".05" value="1"></label></div>
+ <div class="grid"><label>Volumen SFX<input id="sfxGain" type="range" min="0" max="1.5" step=".05" value="1"></label><label>Volumen ambiente<input id="ambienceGain" type="range" min="0" max="1.5" step=".05" value="1"></label></div>
  <div class="grid"><label>Sacudida <span id="sceneShakeRead"></span><input type="range" id="sceneShake" min="0" max="1" step=".05" value="0"></label>
  <label style="display:flex;align-items:center;gap:6px;margin-top:22px"><input type="checkbox" id="crowdOn" checked> Peatones en escena</label><label><input type="checkbox" id="trafficOn" checked> Tránsito en escena</label></div>
  </details>
@@ -84,8 +92,12 @@ export function stageControls(){
  options('weather',weathers);
  options('filter',filters);
  options('textStyle',textStyles);
- options('sfx',sfxList);
- $('testSfx').onclick=()=>playSfx($('sfx').value);
+ function filterSounds(selected=$('sfx').value){const q=$('sfxSearch').value.trim().toLowerCase();const filtered=Object.fromEntries(Object.entries(sfxList).filter(([k,v])=>k===selected||k==='none'||!q||k.toLowerCase().includes(q)||v.toLowerCase().includes(q)));options('sfx',filtered);$('sfx').value=selected&&Object.hasOwn(filtered,selected)?selected:'none'}
+ filterSounds('none');
+ $('sfxSearch').addEventListener('input',e=>{e.stopPropagation();filterSounds()});$('sfxSearch').addEventListener('change',e=>e.stopPropagation());
+ options('ambience',ambiences);
+ $('testSfx').onclick=()=>playSfx($('sfx').value,+$('sfxGain').value);
+ $('testAmbience').onclick=()=>previewAmbience($('ambience').value,+$('ambienceGain').value);
  const board=$('board'), svg=$('boardSvg'), trackList=$('actorTracks');
  let tracks=[], held=null, actorCount=0;
  function report(at){
@@ -161,8 +173,9 @@ export function stageControls(){
   $('camPitchRead').textContent=(+$('camPitch').value)+'°';
   $('camRollRead').textContent=(+$('camRoll').value)+'°';
   $('sceneShakeRead').textContent=Math.round(+$('sceneShake').value*100)+'%';
+  $('timeScaleRead').textContent=(+$('timeScale').value).toFixed(2)+'×';
  }
- for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake'])$(id).oninput=zoom;
+ for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake','timeScale'])$(id).oninput=zoom;
  $('resetCam').onclick=()=>{
   $('zoom').value=1;$('camYaw').value=0;$('camPitch').value=0;$('camRoll').value=0;
   zoom();$('zoom').dispatchEvent(new Event('input',{bubbles:true}));
@@ -175,7 +188,9 @@ export function stageControls(){
   show(q){
    const n=q.blocking?.length||actorCount||2;
    rebuildBoard(n);
-   for(const key of ['zone','light','move','zoom','camYaw','camPitch','camRoll','weather','filter','textStyle','sfx','sceneShake'])$(key).value=q[key]??0;
+   for(const key of ['zone','light','move','zoom','camYaw','camPitch','camRoll','weather','filter','textStyle','sfx','ambience','timeScale','sceneShake'])$(key).value=q[key]??(key==='timeScale'?1:0);
+   filterSounds(q.sfx??'none');$('sfxGain').value=q.sfxGain??1;$('ambienceGain').value=q.ambienceGain??1;
+   $('worldPick').value=q.world??'';
    $('crowdOn').checked=q.crowdOn!==false;$('trafficOn').checked=q.trafficOn!==false;
    if(![...$('fade').options].some(o=>+o.value===q.fade))$('fade').add(new Option(q.fade+' s',q.fade));
    $('fade').value=[...$('fade').options].find(o=>+o.value===q.fade).value;
@@ -192,9 +207,10 @@ export function stageControls(){
    const [near,far]=depth();
    for(const a of tracks)for(const key of ['z','endZ'])a[key]=Math.max(near,Math.min(far,a[key]));
    paint();
-   Object.assign(q,{zone:+$('zone').value,space:$('space').value,mapPoint:mapPoint?[...mapPoint]:null,light:$('light').value,move:$('move').value,
+   Object.assign(q,{zone:+$('zone').value,space:$('space').value,world:$('worldPick').value,mapPoint:mapPoint?[...mapPoint]:null,light:$('light').value,move:$('move').value,
     zoom:+$('zoom').value,camYaw:+$('camYaw').value,camPitch:+$('camPitch').value,camRoll:+$('camRoll').value,
     weather:$('weather').value,filter:$('filter').value,textStyle:$('textStyle').value,sfx:$('sfx').value,
+    ambience:$('ambience').value,sfxGain:+$('sfxGain').value,ambienceGain:+$('ambienceGain').value,timeScale:+$('timeScale').value,
     sceneShake:+$('sceneShake').value,crowdOn:$('crowdOn').checked,trafficOn:$('trafficOn').checked,
     fade:+$('fade').value,blocking:structuredClone(tracks)});
   }

@@ -1,5 +1,5 @@
 import {enclose,floorColors} from './enclosure.js';
-﻿import * as T from '../vendor/three.module.js';
+import * as T from '../vendor/three.module.js';
 
 const cream='#ffedc5',oak='#ac6139',walnut='#663b32',metal='#263545',brass='#ecac49';
 const themes=[
@@ -290,6 +290,7 @@ export function interior(place,space){
  batch(boxes,new T.BoxGeometry());batch(rounds,new T.CylinderGeometry(1,1,1,12));batch(plants,new T.SphereGeometry(1,8,5));
  return {group:root,update(t,power,camera){
   cutaway(camera);
-  for(const rotor of rotors)rotor.rotation.y=t*4*power;
+  const spin=power>.08?t*4:0;
+  for(const rotor of rotors)rotor.rotation.y=spin;
  }};
 }

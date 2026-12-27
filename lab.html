@@ -1,0 +1,157 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>M2 | Laboratorio de Pruebas</title>
+<style>
+@font-face{font-family:Montserrat;src:url(assets/Montserrat_400Regular.ttf);font-weight:400}
+@font-face{font-family:Montserrat;src:url(assets/Montserrat_700Bold.ttf);font-weight:700}
+:root{color-scheme:dark;--bg:#0a141e;--panel:#13222e;--border:#304657;--gold:#f3bf72;--muted:#b2bbc5}
+*{box-sizing:border-box}body{margin:0;font:13px Montserrat,Arial;background:var(--bg);color:#f8f4ea}
+header{padding:14px 3vw;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+header a{color:var(--gold);text-decoration:none;border:1px solid var(--border);padding:7px 12px;border-radius:8px;font-weight:700}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;padding:18px 3vw}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px}
+h2{margin:0 0 10px;font-size:14px;color:var(--gold)}
+label{display:block;color:var(--muted);font-size:11px;margin:8px 0}
+select,input{width:100%;margin-top:4px;background:#0d1b25;border:1px solid var(--border);border-radius:8px;padding:8px;color:#fff;font:inherit}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{background:#263b47;border:1px solid #496274;padding:8px 11px;border-radius:8px;color:#fff;cursor:pointer;font:inherit}
+button.primary{background:var(--gold);color:#142128;font-weight:700;border-color:var(--gold)}
+.stage{background:#080d16;border-radius:12px;display:grid;place-items:center;padding:10px}
+.stage canvas{max-width:100%;max-height:56vh;display:block}
+pre{background:#09131c;border:1px solid var(--border);border-radius:10px;padding:10px;font:11px/1.45 monospace;overflow:auto;max-height:220px;color:#b8f2e6}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><div><strong>M2 Animation Engine · Laboratorio de Pruebas</strong></div><a href="index.html">← Volver al Editor</a></header>
+<main>
+<section class="panel">
+ <h2>Catálogo interactivo</h2>
+ <div class="grid">
+  <label>Escenario<select id="labWorld"></select></label>
+  <label>Iluminación<select id="labLight"></select></label>
+ </div>
+ <div class="grid">
+  <label>Acción<select id="labAction"></select></label>
+  <label>Capa superior<select id="labUpper"></select></label>
+ </div>
+ <div class="grid">
+  <label>Emoción<select id="labExpr"></select></label>
+  <label>Objeto / Prop<select id="labProp"></select></label>
+ </div>
+ <div class="grid">
+  <label>Cámara<select id="labCam"></select></label>
+  <label>Movimiento<select id="labMove"></select></label>
+ </div>
+ <div class="grid">
+  <label>Clima<select id="labWeather"></select></label>
+  <label>Efecto VFX<select id="labFx"></select></label>
+ </div>
+ <div class="grid">
+  <label>Filtro<select id="labFilter"></select></label>
+  <label>Velocidad<input id="labSpeed" type="range" min=".25" max="2" step=".05" value="1"></label>
+ </div>
+ <div class="row">
+  <button class="primary" id="labPlay">Ⅱ Pausar</button>
+  <button id="labCopy">📋 Copiar JSON</button>
+  <span id="labStatus" style="font-size:11px;color:var(--gold)"></span>
+ </div>
+ <h2 style="margin-top:12px">Ejemplo JSON generado</h2>
+ <pre id="labJson"></pre>
+</section>
+<section class="panel">
+ <div class="stage"><canvas id="labCanvas"></canvas></div>
+ <h2 style="margin-top:12px">Manifiesto de capacidades en vivo (<span id="labVersion"></span>)</h2>
+ <pre id="labManifest"></pre>
+</section>
+</main>
+<script type="module">
+import {CityEngine} from './src/engine.js';
+import {buildCapabilitiesManifest} from './src/schema.js';
+import {actions,expressions,props,cameras} from './src/story.js';
+import {lights,moves,weathers,filters} from './src/zones.js';
+import {worldArchetypes} from './src/world-builder.js';
+import {fxTypes} from './src/vfx.js';
+
+const $=id=>document.getElementById(id);
+const fill=(id,obj,extra={})=>{
+ const el=$(id);el.replaceChildren();
+ for(const [k,v] of Object.entries({...extra,...obj}))el.add(new Option(typeof v==='string'?v:v.name,k));
+};
+fill('labWorld',worldArchetypes,{'laia':'Calle 1ª · Laia'});
+fill('labLight',lights);$('labLight').value='day';
+fill('labAction',actions);$('labAction').value='wave';
+fill('labUpper',actions,{'':'(Ninguna)'});$('labUpper').value='';
+fill('labExpr',expressions);$('labExpr').value='happy';
+fill('labProp',props);$('labProp').value='none';
+fill('labCam',cameras);$('labCam').value='duo';
+fill('labMove',moves);$('labMove').value='still';
+fill('labWeather',weathers);$('labWeather').value='clear';
+fill('labFx',fxTypes,{'':'(Sin VFX)'});$('labFx').value='';
+fill('labFilter',filters);$('labFilter').value='none';
+
+const manifest=buildCapabilitiesManifest();
+$('labVersion').textContent='v'+manifest.schemaVersion;
+$('labManifest').textContent=JSON.stringify(manifest,null,2);
+
+function buildSample(){
+ const world=$('labWorld').value;
+ const upper=$('labUpper').value;
+ const fx=$('labFx').value;
+ return {
+  schemaVersion:'2.0',
+  title:'M2 Lab',
+  duration:8,
+  demo:false,
+  setting:world==='laia'?'laia':world,
+  place:0,
+  crowd:world==='laia'?8:0,
+  traffic:world==='laia',
+  characters:[
+   {id:'tito',name:'Tito',style:'short',outfit:'hoodie',color:'#f4ac41',cap:true,size:1},
+   {id:'luna',name:'Luna',style:'puffs',outfit:'jacket',color:'#7e80ee',cap:false,size:1}
+  ],
+  captions:[{
+   id:'lab_01',start:0,end:8,
+   zone:world==='laia'?0:-1,
+   world:world==='laia'?'':world,
+   light:$('labLight').value,
+   camera:$('labCam').value,
+   move:$('labMove').value,
+   weather:$('labWeather').value,
+   filter:$('labFilter').value,
+   timeScale:+$('labSpeed').value,
+   speaker:0,
+   text:'Prueba en vivo del motor M2.',
+   actions:[$('labAction').value,'idle'],
+   expressions:[$('labExpr').value,'neutral'],
+   props:[$('labProp').value,'none'],
+   layers:upper?[{upperAction:upper},null]:undefined,
+   fx:fx?[{type:fx,x:.5,y:.52,scale:1.1,intensity:1.1}]:[]
+  }]
+ };
+}
+
+await document.fonts.ready;
+const engine=new CityEngine($('labCanvas'),buildSample());
+engine.resize(960,540);
+let playing=true, t0=performance.now();
+
+function update(){
+ const sample=buildSample();
+ $('labJson').textContent=JSON.stringify(sample,null,2);
+ engine.setProject(sample);
+}
+for(const el of document.querySelectorAll('select,input'))el.oninput=update;
+$('labPlay').onclick=()=>{playing=!playing;$('labPlay').textContent=playing?'Ⅱ Pausar':'▶ Reproducir';if(playing)t0=performance.now();};
+$('labCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('labJson').textContent);$('labStatus').textContent='JSON copiado.';}
+ catch{$('labStatus').textContent='Selecciona el JSON manualmente.';}
+};
+update();
+function loop(now){
+ if(playing){
+  const t=((now-t0)/1000)%8;
+  engine.renderAt(t);
+ }
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script></body></html>

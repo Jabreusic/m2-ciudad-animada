@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "2.0",
+  "title": "El vuelto del colmado",
+  "duration": 18,
+  "demo": false,
+  "setting": "laia",
+  "place": 0,
+  "labels": false,
+  "crowd": 10,
+  "traffic": true,
+  "dubTts": true,
+  "characters": [
+    {
+      "id": "tito",
+      "name": "Tito",
+      "role": "Cliente apurado",
+      "personality": "Optimista y distraído",
+      "style": "short",
+      "outfit": "hoodie",
+      "color": "#f4ac41",
+      "cap": true,
+      "size": 1
+    },
+    {
+      "id": "luna",
+      "name": "Luna",
+      "role": "Amiga organizada",
+      "personality": "Observadora y directa",
+      "style": "puffs",
+      "outfit": "jacket",
+      "color": "#7e80ee",
+      "cap": false,
+      "size": 1
+    }
+  ],
+  "objects": [
+    {
+      "id": "dinero",
+      "type": "money",
+      "label": "Billete de 500",
+      "color": "#5cb868",
+      "owner": "tito",
+      "x": -1.2,
+      "y": 0.15,
+      "z": -0.3,
+      "zone": 0,
+      "space": "any",
+      "state": "intact"
+    },
+    {
+      "id": "vaso",
+      "type": "bottle",
+      "label": "Vaso de jugo",
+      "color": "#78d4c8",
+      "owner": null,
+      "x": 0.2,
+      "y": 0.15,
+      "z": -0.25,
+      "zone": 0,
+      "space": "inside",
+      "state": "intact"
+    },
+    {
+      "id": "silla",
+      "type": "chair",
+      "label": "Silla del colmado",
+      "color": "#b87444",
+      "owner": null,
+      "x": -2.4,
+      "y": 0.15,
+      "z": 0.1,
+      "zone": 0,
+      "space": "inside",
+      "state": "intact"
+    }
+  ],
+  "events": [
+    {
+      "id": "ev_caminar_saludar",
+      "type": "actorLayer",
+      "start": 0,
+      "end": 4,
+      "actor": "tito",
+      "locomotion": "right",
+      "upperAction": "wave",
+      "expression": "happy",
+      "lookAt": "luna"
+    },
+    {
+      "id": "ev_entrega_dinero",
+      "type": "give",
+      "after": "ev_caminar_saludar",
+      "delay": 0.5,
+      "objectId": "dinero",
+      "from": "tito",
+      "to": "luna"
+    },
+    {
+      "id": "ev_mueve_silla",
+      "type": "moveObject",
+      "start": 5,
+      "end": 7.5,
+      "objectId": "silla",
+      "x": -2.4,
+      "y": 0.15,
+      "z": 0.1,
+      "endX": -1.6,
+      "endY": 0.15,
+      "endZ": 0.35
+    },
+    {
+      "id": "ev_rompe_vaso",
+      "type": "break",
+      "after": "ev_mueve_silla",
+      "delay": 0.4,
+      "objectId": "vaso",
+      "x": 0.2,
+      "y": 0.15,
+      "z": -0.25
+    },
+    {
+      "id": "ev_cambio_ropa",
+      "type": "changeOutfit",
+      "start": 12,
+      "actor": "tito",
+      "outfit": "jacket",
+      "color": "#2f9d7e",
+      "cap": false
+    }
+  ],
+  "captions": [
+    {
+      "id": "f1_01",
+      "start": 0,
+      "end": 4,
+      "zone": 0,
+      "space": "outside",
+      "light": "day",
+      "camera": "establishing",
+      "move": "push",
+      "speaker": "tito",
+      "text": "¡Luna, ya llegué con los cuartos!",
+      "actions": ["right", "idle"],
+      "blocking": [
+        {"manual": true, "x": -3.8, "z": -0.35, "endX": -1.2, "endZ": -0.35},
+        {"manual": true, "x": 1.3, "z": -0.25, "endX": 1.3, "endZ": -0.25}
+      ]
+    },
+    {
+      "id": "f1_02",
+      "start": 4,
+      "end": 8,
+      "zone": 0,
+      "space": "inside",
+      "light": "warm",
+      "camera": "duo",
+      "speaker": "luna",
+      "text": "Pásame el billete antes de que lo botes.",
+      "actions": ["point", "talk"],
+      "expressions": ["happy", "sarcastic"]
+    },
+    {
+      "id": "f1_03",
+      "start": 8,
+      "end": 12,
+      "zone": 0,
+      "space": "inside",
+      "light": "warm",
+      "camera": "medium",
+      "speaker": "tito",
+      "text": "¡Ay mi madre, tumbé el vaso!",
+      "actions": ["shock", "crossed"],
+      "expressions": ["fear", "confused"],
+      "emotes": ["sweat", "wtf"],
+      "sfx": "hit"
+    },
+    {
+      "id": "f1_04",
+      "start": 12,
+      "end": 18,
+      "zone": 0,
+      "space": "inside",
+      "light": "warm",
+      "camera": "duo",
+      "move": "pull",
+      "speaker": "luna",
+      "text": "Al menos te cambiaste la chaqueta... y los vidrios siguen ahí.",
+      "actions": ["sad", "laugh"],
+      "expressions": ["anxious", "happy"],
+      "layers": [
+        {"lookAt": "camera"},
+        {"lookAt": "tito"}
+      ]
+    }
+  ]
+}

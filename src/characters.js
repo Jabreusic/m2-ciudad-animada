@@ -418,14 +418,15 @@ export function model(c,spec,index){
 
   // Facial features with perspective foreshortening on the far eye
   const mood=resolveMood(pose.expression,action,alarm);
-  const isShock=mood==='shock', isSad=mood==='sad'||mood==='cry', isAngry=mood==='angry';
-  const isLaugh=mood==='laugh', isHappy=mood==='happy', isSusp=mood==='suspicious', isShy=mood==='shy', isWink=mood==='wink';
+  const isShock=mood==='shock'||mood==='fear', isSad=mood==='sad'||mood==='cry'||mood==='tired', isAngry=mood==='angry';
+  const isLaugh=mood==='laugh', isHappy=mood==='happy', isSusp=mood==='suspicious'||mood==='sarcastic'||mood==='tired';
+  const isShy=mood==='shy', isWink=mood==='wink', isConfused=mood==='confused', isNervous=mood==='anxious'||mood==='nervous'||mood==='fear';
   const pitchY=clamp((pose.pitch??0)*7,-4,4);
   c.save();c.translate(shift,pitchY);
   if(isShy){
    for(const side of [-1,1])oval(side*36,28,15,8,mix(skin,'#ff4d5a',.52));
   }
-  const lookX=think?3.5:isSusp?4.5:yaw*4.2;
+  const lookX=think?3.5:isSusp?4.5:isNervous?Math.sin(t*5)*3:yaw*4.2;
   const lookY=think?-4.5:isSad?2.5:0;
   for(const side of [-1,1]){
    const far=side>0&&yaw>.15;
@@ -436,8 +437,8 @@ export function model(c,spec,index){
     path(isLaugh||celebrate||isWink?'M-10 2 Q0 -7 10 2':'M-10 1 Q0 6 10 1',null,ink,5);
    }else{
     oval(0,0,12,isShock?17:isSusp?10:14,'#fffcf4',ink,3);
-    const pr=isShock?5.5:isShy?6.5:7.6;
-    oval(lookX,1+lookY,pr,isShock?8:isSusp?7.5:12,ink);
+    const pr=isShock?4.8:isShy?6.5:7.6;
+    oval(lookX,1+lookY,pr,isShock?7.5:isSusp?7.5:12,ink);
     oval(lookX-2,lookY-4,2.8,2.8,'white');
     if(isSusp){
      path('M-13 -4 H13 V-14 H-13Z',skin,null);
@@ -454,6 +455,9 @@ export function model(c,spec,index){
    // Expressive eyebrows (-10 is inner/nose end, +11 is outer end)
    const brow=isAngry?'M-11 -15 L11 -25':
     isShock?'M-10 -26 Q1 -27 11 -20':
+    isConfused&&side>0?'M-10 -27 Q1 -28 11 -22':
+    isConfused?'M-10 -16 Q1 -19 11 -17':
+    isNervous?'M-10 -25 Q0 -23 11 -17':
     isSad?'M-10 -25 Q0 -23 11 -16':
     isSusp&&side>0?'M-10 -19 Q1 -27 11 -21':
     isSusp?'M-10 -16 L11 -16':
@@ -590,9 +594,9 @@ export function model(c,spec,index){
  }
 
  // --- LEG ---
- function leg(side,bob,stride,lift,footRot,kneeBend,yaw,isProfile,isBack,isFar,tuck){
-  const hipSpread=isProfile?6:lerp(24,14,yaw);
-  const footSpread=isProfile?5:lerp(32,16,yaw);
+ function leg(side,bob,stride,lift,footRot,kneeBend,yaw,yawFull,isProfile,isBack,isFar,tuck){
+  const hipSpread=isBack?24:lerp(24,6,yawFull*yawFull);
+  const footSpread=isBack?32:lerp(32,5,yawFull*yawFull);
   const hip=[160+side*hipSpread,312+bob];
   const foot=[160+side*footSpread+stride,487-lift-tuck*34];
   const kneeForward=(isProfile||yaw>.25?1:side)*(kneeBend+tuck*24+lift*.82);
@@ -642,7 +646,6 @@ export function model(c,spec,index){
   }
   if(opts.point){
    const dir=opts.pointDir??1;
-   line([hand[0],hand[1]-2],[hand[0]+dir*22,hand[1]-4],10,handCol);
    line([hand[0],hand[1]-2],[hand[0]+dir*22,hand[1]-4],14,ink);
    line([hand[0],hand[1]-2],[hand[0]+dir*22,hand[1]-4],9,handCol);
   }
@@ -689,20 +692,45 @@ export function model(c,spec,index){
    path('M-104 -138 Q0 -196 104 -138 Q52 -152 0 -138 Q-52 -152 -104 -138Z',color,ink,5);
    path('M-42 -166 Q0 -182 42 -166',null,light,4);
    c.restore();
+  }else if(opts.prop==='money'){
+   c.save();c.translate(hand[0]+6,hand[1]-6);c.rotate(-.18);
+   path('M-22 -12 H22 V12 H-22Z','#62b56e',ink,3.5);
+   oval(0,0,7,7,'#c8f0c0',ink,2);
+   c.restore();
+  }else if(opts.prop==='keys'){
+   c.save();c.translate(hand[0]+6,hand[1]+6);
+   oval(0,0,8,8,null,gold,4);
+   line([0,8],[-6,24],4,'#cfd8e0');line([0,8],[7,22],4,'#b0bac4');
+   c.restore();
+  }else if(opts.prop==='box'){
+   c.save();c.translate(hand[0]+6,hand[1]-4);
+   path('M-24 -20 H24 V20 H-24Z','#c98d52',ink,4);
+   line([-24,-4],[24,-4],3.5,ink);line([0,-20],[0,-4],3.5,'#e8c488');
+   c.restore();
+  }else if(opts.prop==='bottle'){
+   c.save();c.translate(hand[0]+6,hand[1]-10);
+   path('M-9 -4 H9 L11 22 H-11Z','#66c4b8',ink,3.5);
+   path('M-5 -20 H5 V-4 H-5Z','#66c4b8',ink,3.5);
+   path('M-6 -24 H6 V-19 H-6Z','#e86552',ink,2.5);
+   c.restore();
   }
   oval(...hand,15.5,16.5,handCol,ink,5);
   if(!opts.hideThumb)oval(hand[0]-side*10,hand[1]-5,6.5,8.5,handCol,ink,3);
  }
 
  // Compute expressive arm pose (shoulder, elbow, hand) in torso-local coords
- function computeArm(side,ctx){
-  const {t,yaw,isProfile,walking,running,step,action,speaking,alarm,torch,prop,jumpPhase,elapsed}=ctx;
-  const shX=isProfile?side*4:side*lerp(44,34,yaw);
+ const smoothstep=x=>{const u=clamp(x,0,1);return u*u*(3-2*u)};
+ function evalArm(side,ctx,act){
+  const {t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,speaking,alarm,torch,prop,jumpPhase,elapsed}=ctx;
+  const shX=isBack?side*44:side*lerp(44,6,yawFull*yawFull);
   const sh=[shX,21];
-  // In front/3/4, side===1 is right/active arm; in profile, side===-1 is near arm.
   const primary=isProfile?side===-1:side===1;
   const activeProp=primary?prop:'none';
   const propOpts=activeProp&&activeProp!=='none'&&activeProp!=='torch'?{prop:activeProp,t}:{};
+
+  const breath=Math.sin(t*2.2+index)*2.5;
+  const idleEl=[shX+side*lerp(20,6,yawFull),69+breath*.4];
+  const idleHa=[shX+side*lerp(24,10,yawFull),114+breath];
 
   if((torch||activeProp==='torch')&&primary){
    return {sh,el:[74,50],ha:[80,36],opts:{torch:true}};
@@ -710,57 +738,68 @@ export function model(c,spec,index){
   if(activeProp==='umbrella'&&primary){
    return {sh,el:[shX+28,50],ha:[shX+36,12],opts:propOpts};
   }
-  if(action==='phone'&&primary){
+  if(act==='phone'&&primary){
    return {sh,el:[shX+side*24,62],ha:[isProfile?44:22+yaw*16,28],opts:{prop:'phone',t,hideThumb:true}};
   }
-  if(action==='punch'){
+  if(act==='punch'){
+   // Anticipation wind-up -> explosive snap -> guard recovery
+   const wind=smoothstep(elapsed/.11);
+   const strike=smoothstep((elapsed-.11)/.11);
+   const recoil=smoothstep((elapsed-.28)/.24);
    if(primary){
-    const snap=Math.sin(Math.min(1,elapsed/.22)*Math.PI*.5);
-    const reach=lerp(72,134,snap);
-    return {sh,el:[shX+42,26],ha:[reach,22],opts:{...propOpts,hideThumb:true}};
+    const reach=lerp(lerp(shX+10,shX-18,wind),134,strike)-recoil*34;
+    const ey=lerp(lerp(60,46,wind),24,strike)+recoil*16;
+    const hy=lerp(lerp(56,38,wind),20,strike)+recoil*14;
+    return {sh,el:[lerp(shX-8,shX+46,strike)-recoil*14,ey],ha:[reach,hy],opts:{...propOpts,hideThumb:true}};
    }
    return {sh,el:[shX-18,52],ha:[shX-4,34],opts:{hideThumb:true}};
   }
-  if(action==='dodge'){
+  if(act==='dodge'){
    return {sh,el:[shX+side*28,54],ha:[shX+side*14,10],opts:{...propOpts,hideThumb:true}};
   }
-  if(action==='fall'){
-   const flail=Math.sin(t*14+side)*16;
-   return {sh,el:[shX+side*38,24+flail*.5],ha:[shX+side*68,-18+flail],opts:propOpts};
+  if(act==='fall'){
+   const tip=smoothstep(elapsed/.32);
+   const flail=Math.sin(t*14+side)*16*tip;
+   return {
+    sh,
+    el:[lerp(idleEl[0],shX+side*38,tip),lerp(idleEl[1],24+flail*.5,tip)],
+    ha:[lerp(idleHa[0],shX+side*68,tip),lerp(idleHa[1],-18+flail,tip)],
+    opts:propOpts
+   };
   }
-  if(action==='sit'){
+  if(act==='sit'){
    return {sh,el:[shX+side*18,64],ha:[shX+side*24,106],opts:propOpts};
   }
-  if(action==='crouch'){
+  if(act==='crouch'){
    return {sh,el:[shX+side*24,56],ha:[shX+side*16,86],opts:propOpts};
   }
-  if(action==='wave'&&primary){
+  if(act==='wave'&&primary){
    const w=Math.sin(t*11);
    const bx=isProfile?44:78;
    return {sh,el:[bx,18],ha:[bx+28+14*w,-36+4*Math.cos(t*11)],opts:propOpts};
   }
-  if(action==='wave'&&!primary){
+  if(act==='wave'&&!primary){
    return {sh,el:[shX+side*22,64],ha:[shX+side*4,98],opts:{}};
   }
-  if(action==='point'&&primary){
+  if(act==='point'&&primary){
    const reach=isProfile?116:128;
    return {sh,el:[shX+52,32],ha:[reach,22+2*Math.sin(t*5)],opts:{...propOpts,point:true,pointDir:1}};
   }
-  if(action==='point'&&!primary){
+  if(act==='point'&&!primary){
    return {sh,el:[shX+side*20,66],ha:[shX+side*6,100],opts:{}};
   }
-  if(action==='think'){
+  if(act==='think'){
    if(primary){
     const fx=isProfile?36:14+yaw*18;
     return {sh,el:[shX+side*24,52],ha:[fx,-11+1.5*Math.sin(t*2.4)],opts:{...propOpts,hideThumb:true}};
    }
    return {sh,el:[shX+side*14,68],ha:[isProfile?16:-side*10,64],opts:{}};
   }
-  if(action==='crossed'){
+  if(act==='crossed'){
    const cx=isProfile?22:0;
    return {sh,el:[shX+side*22,66],ha:[cx-side*20,60+side*4],opts:{hideThumb:true}};
   }
-  if(action==='celebrate'){
+  if(act==='celebrate'){
    const pump=Math.sin(t*10.5+side*.6);
    return {sh,el:[shX+side*34,12-pump*8],ha:[shX+side*44,-44-pump*18],opts:propOpts};
   }
@@ -768,42 +807,101 @@ export function model(c,spec,index){
    const shake=Math.sin(t*36)*2.5;
    return {sh,el:[shX+side*32,48+shake],ha:[shX+side*48,-6+shake],opts:propOpts};
   }
-  if(action==='jump'){
-   if(jumpPhase>=0&&jumpPhase<.14){
-    return {sh,el:[shX-22,68],ha:[shX-36,102],opts:propOpts};
+  if(act==='jump'){
+   const u=jumpPhase>=0?jumpPhase:.45;
+   const crouchEl=[shX-lerp(side*-14,22,yawFull),68], crouchHa=[shX-lerp(side*-18,36,yawFull),102];
+   const airEl=[shX+side*36,16], airHa=[shX+side*52,-34];
+   const landEl=[shX+side*26,58], landHa=[shX+side*34,98];
+   let el,ha;
+   if(u<.15){
+    const k=smoothstep(u/.15);
+    el=[lerp(idleEl[0],crouchEl[0],k),lerp(idleEl[1],crouchEl[1],k)];
+    ha=[lerp(idleHa[0],crouchHa[0],k),lerp(idleHa[1],crouchHa[1],k)];
+   }else if(u<.28){
+    const k=smoothstep((u-.15)/.13);
+    el=[lerp(crouchEl[0],airEl[0],k),lerp(crouchEl[1],airEl[1],k)];
+    ha=[lerp(crouchHa[0],airHa[0],k),lerp(crouchHa[1],airHa[1],k)];
+   }else if(u<.64){
+    el=airEl;ha=airHa;
+   }else if(u<.82){
+    const k=smoothstep((u-.64)/.18);
+    el=[lerp(airEl[0],landEl[0],k),lerp(airEl[1],landEl[1],k)];
+    ha=[lerp(airHa[0],landHa[0],k),lerp(airHa[1],landHa[1],k)];
+   }else{
+    const k=smoothstep((u-.82)/.18);
+    el=[lerp(landEl[0],idleEl[0],k),lerp(landEl[1],idleEl[1],k)];
+    ha=[lerp(landHa[0],idleHa[0],k),lerp(landHa[1],idleHa[1],k)];
    }
-   if(jumpPhase>=.14&&jumpPhase<.74){
-    return {sh,el:[shX+side*36,16],ha:[shX+side*52,-34],opts:propOpts};
-   }
-   return {sh,el:[shX+side*26,58],ha:[shX+side*34,98],opts:propOpts};
+   return {sh,el,ha,opts:propOpts};
   }
-  if(action==='laugh'){
+  if(act==='laugh'){
    const b=Math.sin(t*15+side*.4)*7;
    return {sh,el:[shX+side*28,62+b*.5],ha:[shX+side*10,84+b],opts:propOpts};
   }
-  if(action==='sad'){
+  if(act==='sad'){
    return {sh,el:[shX+side*12,72],ha:[shX+side*8,120],opts:propOpts};
   }
-  if(running){
+  if(act==='lie'){
+   return {sh,el:[shX+side*16,66],ha:[shX+side*22,110],opts:propOpts};
+  }
+  if(act==='hug'){
+   const reach=isProfile?86:side*48;
+   return {sh,el:[shX+side*28,44],ha:[isProfile?reach:shX+reach*.5,36+Math.sin(t*3)*3],opts:{...propOpts,hideThumb:true}};
+  }
+  if(act==='argue'){
+   const jab=Math.sin(t*11+side*2.2);
+   return {sh,el:[shX+side*28+jab*10,50-jab*8],ha:[shX+side*(44+jab*18)+(isProfile?26:0),34-jab*18],opts:propOpts};
+  }
+  if(act==='eat'&&primary){
+   const bite=.5+.5*Math.sin(t*4.2);
+   const mx=isProfile?44:14+yaw*16;
+   return {sh,el:[shX+side*26,56],ha:[lerp(shX+side*34,mx,bite),lerp(56,-14,bite)],opts:propOpts};
+  }
+  if(act==='drink'&&primary){
+   const sip=.5+.5*Math.sin(t*2.6);
+   const mx=isProfile?48:16+yaw*16;
+   return {sh,el:[shX+side*28,54],ha:[lerp(shX+side*34,mx,sip),lerp(50,-16,sip)],opts:activeProp==='none'?{prop:'cup',t}:propOpts};
+  }
+  if(act==='carry'){
+   const cx=isProfile?54:side*18;
+   return {sh,el:[shX+side*22,58],ha:[cx,52+Math.sin(t*3)*2],opts:propOpts};
+  }
+  if(act==='work'){
+   const tap=Math.sin(t*13+side*2.4)*5;
+   return {sh,el:[shX+side*24,62],ha:[shX+side*22+(isProfile?28:0),74+tap],opts:propOpts};
+  }
+  if(running&&walkWeight>.001){
    const ph=step*2*Math.PI;
    const sw=-side*Math.cos(ph);
-   const el=[shX+sw*28-6,64-Math.max(0,sw)*10];
-   const ha=[el[0]+34+sw*14,el[1]-14-sw*12];
-   return {sh,el,ha,opts:propOpts};
+   const fwd=isBack?0:lerp(side*10,34,yawFull);
+   const swingX=isBack?sw*8:sw*lerp(12,28,yawFull);
+   const runEl=[shX+swingX-(isBack?0:lerp(0,6,yawFull)),64-Math.max(0,sw)*10];
+   const runHa=[runEl[0]+fwd+sw*(isBack?6:14),runEl[1]-14-sw*12];
+   return {
+    sh,
+    el:[lerp(idleEl[0],runEl[0],walkWeight),lerp(idleEl[1],runEl[1],walkWeight)],
+    ha:[lerp(idleHa[0],runHa[0],walkWeight),lerp(idleHa[1],runHa[1],walkWeight)],
+    opts:propOpts
+   };
   }
-  if(walking){
+  if(walking&&walkWeight>.001){
    const ph=step*2*Math.PI;
    const sw=-side*Math.cos(ph);
-   const swing=sw*(isProfile?36:28);
-   const el=[shX+side*(isProfile?2:16)+swing*.46,68-Math.abs(sw)*5];
-   const ha=[shX+side*(isProfile?6:20)+swing,112-Math.max(0,sw)*14];
-   return {sh,el,ha,opts:propOpts};
+   const swing=sw*(isBack?9:lerp(14,36,yawFull));
+   const walkEl=[shX+side*lerp(16,2,yawFull)+swing*.46,68-Math.abs(sw)*5];
+   const walkHa=[shX+side*lerp(20,6,yawFull)+swing,112-Math.max(0,sw)*14];
+   return {
+    sh,
+    el:[lerp(idleEl[0],walkEl[0],walkWeight),lerp(idleEl[1],walkEl[1],walkWeight)],
+    ha:[lerp(idleHa[0],walkHa[0],walkWeight),lerp(idleHa[1],walkHa[1],walkWeight)],
+    opts:propOpts
+   };
   }
-  if(action==='talk'||(speaking&&action!=='sad')){
+  if(act==='talk'||(speaking&&act!=='sad')){
    const g1=Math.sin(t*7.2+index+side*1.4);
    const g2=Math.cos(t*4.5+side*.9);
-   const amp=action==='talk'?1:0.55;
-   const lift=(action==='talk'?28:14)+g1*14*amp;
+   const amp=act==='talk'?1:0.55;
+   const lift=(act==='talk'?28:14)+g1*14*amp;
    return {
     sh,
     el:[shX+side*(22+g2*6*amp),68-lift*.35],
@@ -815,18 +913,27 @@ export function model(c,spec,index){
   if(activeProp&&activeProp!=='none'&&activeProp!=='bag'){
    return {sh,el:[shX+side*20,66],ha:[shX+side*34,46+Math.sin(t*2.4)*2],opts:propOpts};
   }
-  // Relaxed idle with subtle breathing sway
-  const breath=Math.sin(t*2.2+index)*2.5;
-  return {
-   sh,
-   el:[shX+side*(isProfile?6:20),69+breath*.4],
-   ha:[shX+side*(isProfile?10:24),114+breath],
-   opts:propOpts
-  };
+  return {sh,el:idleEl,ha:idleHa,opts:propOpts};
+ }
+
+ function computeArm(side,ctx){
+  const targetAct=ctx.upperAction||ctx.action;
+  const cur=evalArm(side,ctx,targetAct);
+  if(ctx.actionBlend<1&&ctx.prevAction!==targetAct){
+   const prev=evalArm(side,ctx,ctx.prevAction);
+   const b=ctx.actionBlend;
+   return {
+    sh:cur.sh,
+    el:[lerp(prev.el[0],cur.el[0],b),lerp(prev.el[1],cur.el[1],b)],
+    ha:[lerp(prev.ha[0],cur.ha[0],b),lerp(prev.ha[1],cur.ha[1],b)],
+    opts:cur.opts
+   };
+  }
+  return cur;
  }
 
  return (t,phase,flash,pose)=>{
-  const {walking=false,running=false,turn=0,back=false,relYaw,action='idle',expression='auto',prop='none',emote='none',distance=0,speaking:rawSpeaking=false,mouth=null,elapsed=0,jumpPhase=-1}=pose;
+  const {walking=false,running=false,walkWeight=walking?1:0,turn=0,back=false,relYaw,action='idle',upperAction=null,prevAction=action,actionBlend=1,expression='auto',prop='none',emote='none',distance=0,speaking:rawSpeaking=false,mouth=null,elapsed=0,jumpPhase=-1}=pose;
   const speaking=rawSpeaking||(Number.isFinite(mouth)&&mouth>.12);
   const alarm=action==='shock'||(action==='auto'&&phase===2&&!flash);
   // Resolve 360-degree camera-relative yaw into Front/3/4, Profile, Back-3/4, or Back.
@@ -839,106 +946,184 @@ export function model(c,spec,index){
   const isBack34=!isBack&&absYaw>1.92;
   const isProfile=!isBack&&!isBack34&&absYaw>1.22;
   const yaw=isBack?0:isBack34?.62:isProfile?1:clamp(absYaw/1.22,0,.8);
+  const yawFull=isBack?0:isBack34?.62:clamp(absYaw/(Math.PI/2),0,1);
   const mirror=!isBack&&signedYaw<0;
   const stepDist=running?.66:.84;
   const step=distance/(stepDist*spec.size)+index*.48;
 
-  // Vertical bob, squash/stretch & torso lean
-  let bob=Math.sin(t*2.2+index)*2.2;
-  let lean=0, squashY=1, squashX=1, tuck=0;
-  if(running){
-   const s2=Math.sin(step*2*Math.PI);
-   bob=-12*Math.abs(s2)+3;
-   lean=.13;
-  }else if(walking){
-   bob=-7*Math.sin(step*2*Math.PI)**2;
-   lean=.045;
-  }else if(action==='jump'&&jumpPhase>=0){
-   if(jumpPhase<.14){
-    const u=jumpPhase/.14;
-    bob=16*Math.sin(Math.PI*u);squashY=1-.08*u;squashX=1+.06*u;lean=.06*u;
-   }else if(jumpPhase<.74){
-    const air=(jumpPhase-.14)/.6;
-    tuck=Math.sin(Math.PI*air);
-    bob=-4*tuck;squashY=1+.05*(1-tuck);squashX=1-.03*(1-tuck);
-   }else if(jumpPhase<.9){
-    const land=(jumpPhase-.74)/.16;
-    const s=Math.sin(Math.PI*land);
-    bob=14*s;squashY=1-.09*s;squashX=1+.07*s;
+  // Evaluate posture for an action so transitions can blend smoothly.
+  function evalBody(act){
+   let bob=Math.sin(t*2.2+index)*2.2;
+   let lean=0, squashY=1, squashX=1, tuck=0, headTilt=.024*Math.sin(t*2+index), bodyRot=0;
+   if(running&&walkWeight>.001){
+    const s2=Math.sin(step*2*Math.PI);
+    bob=lerp(bob,-12*Math.abs(s2)+3,walkWeight);
+    lean=.13*walkWeight;
+    headTilt+=.03*Math.sin(step*2*Math.PI-.5)*walkWeight;
+   }else if(walking&&walkWeight>.001){
+    const limp=act==='limp';
+    const cyc=step*2*Math.PI;
+    bob=lerp(bob,limp?(-10*Math.max(0,Math.sin(cyc))+6):(-7*Math.sin(cyc)**2),walkWeight);
+    lean=(limp?.11+.05*Math.sin(cyc):.045)*walkWeight;
+    headTilt+=(limp?.06:.018)*Math.sin(cyc-.5)*walkWeight;
+   }else if(act==='jump'&&jumpPhase>=0){
+    const u=jumpPhase;
+    if(u<.15){
+     const k=Math.sin(Math.PI*(u/.15));
+     bob=16*k;squashY=1-.08*k;squashX=1+.06*k;lean=.06*k;
+    }else if(u<.75){
+     const air=(u-.15)/.6;
+     tuck=Math.sin(Math.PI*air);
+     const stretch=Math.sin(Math.PI*clamp(air*2.2,0,1))*(1-tuck*.6);
+     bob=-4*tuck;squashY=1+.06*stretch;squashX=1-.04*stretch;
+    }else if(u<.92){
+     const land=(u-.75)/.17;
+     const s=Math.sin(Math.PI*land);
+     bob=14*s;squashY=1-.09*s;squashX=1+.07*s;
+    }
+   }else if(act==='laugh'){
+    bob=5*Math.sin(t*15.5);
+    lean=-.035;
+    headTilt+=-.09+.05*Math.sin(t*15.5-.4);
+   }else if(act==='celebrate'){
+    bob=-8*Math.abs(Math.sin(t*5.2));
+    headTilt+=.06*Math.sin(t*10.5-.3);
+   }else if(act==='sad'){
+    bob=4+Math.sin(t*1.6+index)*2;
+    lean=.06;headTilt+=.14;
+   }else if(act==='sit'){
+    bob=54+Math.sin(t*1.8+index)*1.5;
+    lean=.03;
+   }else if(act==='crouch'){
+    bob=46+Math.sin(t*2.4+index)*1.5;
+    lean=.18;
+   }else if(act==='punch'){
+    const wind=smoothstep(elapsed/.11);
+    const strike=smoothstep((elapsed-.11)/.11);
+    const recoil=smoothstep((elapsed-.28)/.24);
+    bob=lerp(4,10,strike)-recoil*3;
+    lean=lerp(-.08*wind,.2,strike)-recoil*.09;
+   }else if(act==='dodge'){
+    bob=12;lean=-.15;
+   }else if(act==='fall'){
+    const tip=smoothstep(elapsed/.32);
+    bob=22*tip;lean=-.42*tip;
+    bodyRot=(-.34+.06*Math.sin(t*12))*tip;
+   }else if(act==='lie'){
+    bob=64;lean=0;bodyRot=-Math.PI/2+.02*Math.sin(t*1.6+index);
+   }else if(act==='argue'){
+    bob=2*Math.sin(t*11);lean=.1+.04*Math.sin(t*11);headTilt+=.06*Math.sin(t*11);
+   }else if(act==='hug'){
+    bob=4;lean=.12;
+   }else if(act==='carry'){
+    bob=4+Math.sin(t*2.4)*1.5;lean=-.05;
+   }else if(act==='work'){
+    bob=6;lean=.1;headTilt+=.14;
+   }else if(act==='point'){
+    lean=.055;
+   }else if(act==='shock'&&elapsed<.25){
+    const pop=Math.sin(Math.PI*(elapsed/.25));
+    bob=-10*pop;squashY=1+.07*pop;squashX=1-.05*pop;
    }
-  }else if(action==='laugh'){
-   bob=5*Math.sin(t*15.5);
-   lean=-.035;
-  }else if(action==='celebrate'){
-   bob=-8*Math.abs(Math.sin(t*5.2));
-  }else if(action==='sad'){
-   bob=4+Math.sin(t*1.6+index)*2;
-   lean=.06;
-  }else if(action==='sit'){
-   bob=54+Math.sin(t*1.8+index)*1.5;
-   lean=.03;
-  }else if(action==='crouch'){
-   bob=46+Math.sin(t*2.4+index)*1.5;
-   lean=.18;
-  }else if(action==='punch'){
-   bob=8;lean=.15;
-  }else if(action==='dodge'){
-   bob=12;lean=-.15;
-  }else if(action==='fall'){
-   bob=22;lean=-.42;
-  }else if(action==='point'){
-   lean=.055;
-  }else if(action==='shock'&&elapsed<.25){
-   const pop=Math.sin(Math.PI*(elapsed/.25));
-   bob=-10*pop;squashY=1+.07*pop;squashX=1-.05*pop;
+   // Emotional posture modulation
+   const em=pose.expression;
+   if(em==='fear'||em==='anxious'||em==='nervous'){
+    bob+=Math.sin(t*26+index)*1.4;
+    lean-=.03;
+   }else if(em==='tired'){
+    bob+=6;lean+=.07;headTilt+=.1;
+   }else if(em==='sarcastic'){
+    headTilt-=.09;
+   }else if(em==='angry'){
+    lean+=.05;
+   }
+   if(alarm)headTilt+=.07;
+   else if(act==='phone')headTilt+=.16;
+   else if(act==='think')headTilt-=.08;
+   else if(speaking||act==='talk')headTilt+=.035*Math.sin(t*5.6+index);
+   return {bob,lean,squashX,squashY,tuck,headTilt,bodyRot};
   }
 
-  const hairSway=(walking||running)?Math.sin(step*2*Math.PI)*(running?6:3.5):Math.sin(t*2.2+index)*1.2;
+  let body=evalBody(action);
+  if(actionBlend<1&&prevAction!==action){
+   const pb=evalBody(prevAction);
+   body={
+    bob:lerp(pb.bob,body.bob,actionBlend),
+    lean:lerp(pb.lean,body.lean,actionBlend),
+    squashX:lerp(pb.squashX,body.squashX,actionBlend),
+    squashY:lerp(pb.squashY,body.squashY,actionBlend),
+    tuck:lerp(pb.tuck,body.tuck,actionBlend),
+    headTilt:lerp(pb.headTilt,body.headTilt,actionBlend),
+    bodyRot:lerp(pb.bodyRot,body.bodyRot,actionBlend)
+   };
+  }
+  const {bob,lean,squashX,squashY,tuck,headTilt,bodyRot}=body;
+
+  // Secondary-motion hair sway with subtle phase lag behind body bounce
+  const hairSway=(walking||running)&&walkWeight>.01
+   ?Math.sin(step*2*Math.PI-.6)*(running?6.5:3.8)*walkWeight
+   :Math.sin(t*2.2+index-.4)*1.3;
 
   c.save();
   if(mirror){c.translate(320,0);c.scale(-1,1);}
-  if(action==='fall'){c.translate(160,370);c.rotate(-.34+.06*Math.sin(t*12));c.translate(-160,-370);}
+  if(Math.abs(bodyRot)>.001){c.translate(160,370);c.rotate(bodyRot);c.translate(-160,-370);}
 
   // Subtle foot tap when arms crossed
   const tapLift=action==='crossed'?Math.max(0,Math.sin(t*7.5))*5:0;
+  const strideScale=isBack?.22:lerp(.26,1,clamp(yawFull/.65,0,1));
+
+  function evalLeg(side,act){
+   let stride=0, lift=0, footRot=0, kneeBend=0;
+   if((walking||running)&&walkWeight>.001){
+    const ph=(step+(side>0?.5:0))%1;
+    const sw=Math.max(0,ph*2-1);
+    const amp=(running?56:40)*strideScale;
+    stride=(ph<.5?amp-amp*4*ph:-amp+amp*2*sw*sw*(3-2*sw))*walkWeight;
+    lift=Math.sin(Math.PI*sw)*(running?50:32)*walkWeight;
+    footRot=(ph<.5?lerp(.12,-.16,ph*2):lerp(-.24,.18,sw))*walkWeight;
+    kneeBend=(running?24+lift*.4:12+lift*.3)*walkWeight;
+   }else if(act==='sit'){
+    stride=isProfile||yaw>.2?34:side*8;
+    kneeBend=62;
+   }else if(act==='crouch'){
+    stride=side*14;kneeBend=58;
+   }else if(act==='punch'){
+    stride=side*28;kneeBend=24;
+   }else if(act==='dodge'){
+    stride=side*22;kneeBend=22;
+   }else if(act==='fall'){
+    const tip=smoothstep(elapsed/.32);
+    if(side===1){stride=48*tip;lift=72*tip;footRot=-.45*tip;kneeBend=28*tip;}
+    else{stride=-26*tip;lift=16*tip;footRot=.25*tip;kneeBend=20*tip;}
+   }else if(act==='jump'&&jumpPhase>=0){
+    if(jumpPhase<.15||jumpPhase>=.75&&jumpPhase<.92){kneeBend=20;}
+    else if(jumpPhase>=.15&&jumpPhase<.75){footRot=.22;kneeBend=18;}
+   }else if(act==='crossed'&&side===1){
+    footRot=-tapLift*.03;
+   }
+   return {stride,lift,footRot,kneeBend};
+  }
 
   // Compute legs (far leg first, near leg second)
   const legOrder=isProfile||isBack34||yaw>.25?[1,-1]:[-1,1];
   const legDraw=side=>{
    const isFar=(isProfile||isBack34||yaw>.25)&&side===1;
-   let stride=0, lift=0, footRot=0, kneeBend=0;
-   if(walking||running){
-    const ph=(step+(side>0?.5:0))%1;
-    const sw=Math.max(0,ph*2-1);
-    const amp=running?56:40;
-    stride=ph<.5?amp-amp*4*ph:-amp+amp*2*sw*sw*(3-2*sw);
-    lift=Math.sin(Math.PI*sw)*(running?50:32);
-    footRot=ph<.5?lerp(.12,-.16,ph*2):lerp(-.24,.18,sw);
-    kneeBend=running?24+lift*.4:12+lift*.3;
-   }else if(action==='sit'){
-    stride=isProfile||yaw>.2?34:side*8;
-    kneeBend=62;
-   }else if(action==='crouch'){
-    stride=side*14;kneeBend=58;
-   }else if(action==='punch'){
-    stride=side*28;kneeBend=24;
-   }else if(action==='dodge'){
-    stride=side*22;kneeBend=22;
-   }else if(action==='fall'){
-    if(side===1){stride=48;lift=72;footRot=-.45;kneeBend=28;}
-    else{stride=-26;lift=16;footRot=.25;kneeBend=20;}
-   }else if(action==='jump'&&jumpPhase>=0){
-    if(jumpPhase<.14||jumpPhase>=.74&&jumpPhase<.9){kneeBend=20;}
-    else if(jumpPhase>=.14&&jumpPhase<.74){footRot=.22;kneeBend=18;}
-   }else if(action==='crossed'&&side===1){
-    footRot=-tapLift*.03;
+   let lg=evalLeg(side,action);
+   if(actionBlend<1&&prevAction!==action){
+    const pl=evalLeg(side,prevAction);
+    lg={
+     stride:lerp(pl.stride,lg.stride,actionBlend),
+     lift:lerp(pl.lift,lg.lift,actionBlend),
+     footRot:lerp(pl.footRot,lg.footRot,actionBlend),
+     kneeBend:lerp(pl.kneeBend,lg.kneeBend,actionBlend)
+    };
    }
-   leg(side,bob,stride,lift,footRot,kneeBend,yaw,isProfile,isBack,isFar,tuck);
+   leg(side,bob,lg.stride,lg.lift,lg.footRot,lg.kneeBend,yaw,yawFull,isProfile,isBack,isFar,tuck);
   };
 
-  // Compute arms
+  // Compute arms (upperAction runs independently from locomotion when specified!)
   const torchFlag=(flash&&luna&&action==='auto'||prop==='torch')&&!isBack&&!isBack34;
-  const armCtx={t,yaw,isProfile,walking,running,step,action,speaking,alarm,torch:torchFlag,prop,jumpPhase,elapsed};
+  const armCtx={t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,speaking,alarm,torch:torchFlag,prop,jumpPhase,elapsed};
   const armLeft=computeArm(-1,armCtx);
   const armRight=computeArm(1,armCtx);
 
@@ -946,13 +1131,13 @@ export function model(c,spec,index){
   legDraw(legOrder[0]);
 
   // Upper body transform
-  const torsoX=160+(walking||running?6:0);
+  const torsoX=160+6*walkWeight;
   const torsoY=192+bob;
 
   // Draw far arm BEHIND torso when turned (3/4, profile, or back-3/4):
   // when facing +x, side===1 is the far shoulder and side===-1 is the near shoulder.
   const turned=isProfile||isBack34||yaw>.2;
-  const keepFarFront=!isBack34&&(action==='think'||action==='crossed'||action==='talk'||action==='phone'||action==='dodge'||action==='punch'||torchFlag||prop!=='none');
+  const keepFarFront=!isBack34&&(action==='think'||action==='crossed'||action==='talk'||action==='phone'||action==='dodge'||action==='punch'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||upperAction==='wave'||upperAction==='point'||upperAction==='talk'||upperAction==='phone'||torchFlag||prop!=='none');
   if(turned&&!keepFarFront){
    c.save();c.translate(torsoX,torsoY);c.rotate(lean);c.scale(squashX,squashY);
    arm(armRight.sh,armRight.el,armRight.ha,1,true,armRight.opts);
@@ -976,7 +1161,7 @@ export function model(c,spec,index){
   }
 
   // In front/back view, draw non-crossed arms behind torso unless overlay gestures or props
-  const frontOverlay=!isBack&&(action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||prop!=='none');
+  const frontOverlay=!isBack&&(action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||prop!=='none');
   if(!turned&&!frontOverlay){
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
    arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);
@@ -989,14 +1174,6 @@ export function model(c,spec,index){
   const headX=isProfile?4:isBack34?-2:yaw*8;
   const headBob=bob*.32+(speaking||action==='talk'?2.2*Math.sin(t*11+index):0);
   c.translate(headX,-79+headBob);
-  let headTilt=.024*Math.sin(t*2+index);
-  if(alarm)headTilt+=.07;
-  else if(action==='sad')headTilt+=.14;
-  else if(action==='phone')headTilt+=.16;
-  else if(action==='think')headTilt-=.08;
-  else if(action==='laugh')headTilt-=.09+.05*Math.sin(t*15.5);
-  else if(action==='celebrate')headTilt+=.06*Math.sin(t*10.5);
-  else if(speaking||action==='talk')headTilt+=.035*Math.sin(t*5.6+index);
   c.rotate(headTilt);
 
   if(isBack)headBack(hairSway);
@@ -1022,6 +1199,7 @@ export function model(c,spec,index){
 
 export function character(spec,index){
  const cv=document.createElement('canvas');cv.width=640;cv.height=1024;const c=cv.getContext('2d');c.scale(2,2);
+ let baseSpec=spec, outfitKey='';
  let draw=model(c,spec,index);
  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.minFilter=map.magFilter=THREE.LinearFilter;map.generateMipmaps=false;
  const material=new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,alphaTest:.025});
@@ -1029,11 +1207,20 @@ export function character(spec,index){
  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.64,24),new THREE.MeshBasicMaterial({color:'#15232c',transparent:true,opacity:.27,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.scale.set(1,.55,1);shadow.position.y=.155;
  let custom=null;
  const update=(t,phase,power,flash,pose)=>{
+  if(pose?.outfit){
+   const o=pose.outfit;
+   const nextKey=o.changed?[o.outfit,o.color,o.pants,o.cap,o.glasses,o.earrings].join('|'):'';
+   if(nextKey!==outfitKey){
+    outfitKey=nextKey;
+    draw=model(c,o.changed?{...baseSpec,...o}:baseSpec,index);
+   }
+  }
   c.clearRect(0,0,320,512);
   if(custom)c.drawImage(custom,0,0,320,512);
   else draw(t,phase,flash,pose);
-  material.color.set('#ffffff').multiplyScalar(custom?1:.55+.45*Math.max(power,flash?.86:0));
+  const illuminated=flash||pose?.lit;
+  material.color.set('#ffffff').multiplyScalar(custom?1:.55+.45*Math.max(power,illuminated?.86:0));
   map.needsUpdate=true;
  };
- return {sprite,shadow,update,configure(next){draw=model(c,next,index)},setImage(img){custom=img;map.needsUpdate=true;}};
+ return {sprite,shadow,update,configure(next){baseSpec=next;outfitKey='';draw=model(c,next,index)},setImage(img){custom=img;map.needsUpdate=true;}};
 }

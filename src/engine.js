@@ -1,9 +1,11 @@
 import {evaluateRig} from './camera-rig.js';
+import {chooseAutoShot,resolveCinematicShot,clampInteriorCamera,lightingPresets} from './director.js';
 import {interior} from './interiors.js';
 import {neighborhood} from './neighborhood.js';
 import {direction,wrapAngle,cameraTarget} from './story.js';
-import {applyWeather,applyFilter,drawIntertitle,drawSpeechBubble} from './vfx.js';
-﻿import * as THREE from '../vendor/three.module.js';
+import {applyWeather,applyFilter,applyFx,drawIntertitle,drawSpeechBubble} from './vfx.js';
+import {createWorld} from './world-builder.js';
+import * as THREE from '../vendor/three.module.js';
 import {createCity} from './city.js';
 import {character} from './characters.js';
 import {normalize} from './project.js';
@@ -57,17 +59,73 @@ export class CityEngine {
   this.shopLight=new THREE.PointLight('#ffb85a',8,9,1.5);this.shopLight.position.set(-1.6,2.8,-2.4);this.scene.add(this.shopLight);
   this.lamp=new THREE.PointLight('#ffe5a8',0,6,1.3);this.scene.add(this.lamp);
   this.actors=this.config.characters.map((p,i)=>character(p,i));for(const a of this.actors){this.scene.add(a.sprite,a.shadow);}
+  this.propGroup=new THREE.Group();this.propMeshes=new Map();this.scene.add(this.propGroup);
   this.flashGlow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:'#fff5bf',transparent:true,opacity:.68,depthWrite:false}));this.scene.add(this.flashGlow);
+ }
+ syncWorldObjects(worldState,set){
+  if(!this.propGroup)return;
+  const activeIds=new Set();
+  for(const obj of worldState?.objects?.values()??[]){
+   const inZone=obj.zone<0||obj.zone===set.place;
+   const inSpace=obj.space==='any'||obj.space===set.space;
+   const visible=obj.owner<0&&obj.state!=='hidden'&&inZone&&inSpace;
+   if(!visible)continue;
+   activeIds.add(obj.id);
+   const key=obj.id+'|'+obj.type+'|'+obj.state+'|'+obj.color;
+   let entry=this.propMeshes.get(obj.id);
+   if(!entry||entry.key!==key){
+    if(entry){this.propGroup.remove(entry.mesh);entry.mesh.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});}
+    const g=new THREE.Group();
+    const mat=new THREE.MeshLambertMaterial({color:obj.color});
+    if(obj.state==='broken'){
+     for(let s=0;s<6;s++){
+      const ang=s*1.05, r=.08+(s%3)*.06;
+      const shard=new THREE.Mesh(new THREE.BoxGeometry(.09,.03,.07),mat);
+      shard.position.set(Math.cos(ang)*r,.02,Math.sin(ang)*r);
+      shard.rotation.set(.2*s,ang,.15*s);
+      g.add(shard);
+     }
+    }else if(obj.type==='door'){
+     const leaf=new THREE.Mesh(new THREE.BoxGeometry(.95,2.1,.08),mat);
+     leaf.position.set(.475,1.05,0);
+     const pivot=new THREE.Group();pivot.add(leaf);
+     pivot.rotation.y=obj.state==='open'?-1.35:0;
+     g.add(pivot);
+    }else if(obj.type==='chair'){
+     const seat=new THREE.Mesh(new THREE.BoxGeometry(.52,.07,.52),mat);seat.position.y=.48;g.add(seat);
+     const back=new THREE.Mesh(new THREE.BoxGeometry(.52,.52,.07),mat);back.position.set(0,.76,-.22);g.add(back);
+     for(const sx of [-.21,.21])for(const sz of [-.21,.21]){
+      const leg=new THREE.Mesh(new THREE.BoxGeometry(.06,.48,.06),mat);leg.position.set(sx,.24,sz);g.add(leg);
+     }
+    }else if(obj.type==='box'){
+     const b=new THREE.Mesh(new THREE.BoxGeometry(.48,.42,.48),mat);b.position.y=.21;g.add(b);
+    }else if(obj.type==='bottle'||obj.type==='cup'){
+     const cyl=new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,.24,10),mat);cyl.position.y=.12;g.add(cyl);
+    }else if(obj.type==='phone'||obj.type==='money'||obj.type==='paper'){
+     const flat=new THREE.Mesh(new THREE.BoxGeometry(.22,.025,.14),mat);flat.position.y=.015;g.add(flat);
+    }else{
+     const m=new THREE.Mesh(new THREE.BoxGeometry(.26,.22,.22),mat);m.position.y=.11;g.add(m);
+    }
+    this.propGroup.add(g);
+    entry={key,mesh:g};
+    this.propMeshes.set(obj.id,entry);
+   }
+   entry.mesh.visible=true;
+   entry.mesh.position.set(obj.x,obj.y,obj.z);
+  }
+  for(const [id,entry] of this.propMeshes){
+   if(!activeIds.has(id))entry.mesh.visible=false;
+  }
  }
  activate(set){
   const pt=set.customPoint?set.mapPoint.join(','):'';
-  const key=[set.setting,set.place,set.space,pt].join('/');
+  const key=[set.setting,set.place,set.space,set.world||'',pt].join('/');
   if(this.city?.group.name===key)return;
   if(this.city)this.city.group.visible=false;
   if(!this.sets.has(key)){
    const config={...this.config,setting:set.setting,place:set.place};
    if(set.setting==='laia')config.seed+=set.place*797+(set.customPoint?set.mapPoint[0]*31+set.mapPoint[1]*131:0);
-   const built=set.inside?interior(set.place,set.space):createCity(config);
+   const built=set.world?createWorld(set.world,config,set.customWorld):set.inside?interior(set.place,set.space):createCity(config);
    built.group.name=key;this.sets.set(key,built);this.scene.add(built.group);
   }
   this.city=this.sets.get(key);this.city.group.visible=true;
@@ -93,8 +151,10 @@ export class CityEngine {
   const portrait=this.camera.aspect<1;this.camera.fov=portrait?51:44;this.camera.updateProjectionMatrix();
   const scene=this.sceneState=direction(c,t);
   const {cue,set}=scene;
+  const animT=cue&&cue.timeScale!==1?cue.start+(t-cue.start)*cue.timeScale:t;
   const explicit=set.inside||cue?.zone>=0||cue?.blocking.some(a=>a.manual||!a.visible);
-  const shot=cue?.camera??'auto';
+  const rawShot=cue?.camera??'auto';
+  const shot=rawShot==='director'?chooseAutoShot(cue,scene,c.characters):rawShot;
   const visibleActors=scene.actors.filter(a=>a.visible);
   const xs=visibleActors.map(a=>a.x);
   const minX=xs.length?Math.min(...xs):0, maxX=xs.length?Math.max(...xs):0;
@@ -117,9 +177,16 @@ export class CityEngine {
   const radius=Math.max(portrait?8.5:5.4,(gap+2)/(this.camera.aspect*2*Math.tan(this.camera.fov*Math.PI/360)));
   const closeIdx=shot==='speaker'?(cue?.speaker>=0&&cue.speaker<c.characters.length?cue.speaker:0):cameraTarget(shot,c.characters.length);
   const byX=[...visibleActors].sort((a,b)=>a.x-b.x);
-  if(closeIdx>=0){
+  const baseFov=portrait?51:44;
+  const cine=resolveCinematicShot({shot,cue,scene,characters:c.characters,portrait,radius,center,byX,visibleActors,baseFov});
+  let extraRoll=shot==='dutch'?.19:0;
+  if(cine){
+   pos=cine.pos;look=cine.look;extraRoll=cine.roll;
+   this.camera.fov=cine.fov;this.camera.updateProjectionMatrix();
+  }else if(closeIdx>=0){
    const k=closeIdx, actor=scene.actors[k],scale=c.characters[k].size;
-   look=[actor.x, .15+scale*1.97+actor.jump,actor.z];
+   const poseDrop=actor.action==='sit'?.3:actor.action==='crouch'?.25:actor.action==='lie'?.75:actor.action==='fall'?.18:0;
+   look=[actor.x, .15+scale*(1.97-poseDrop)+actor.jump,actor.z];
    pos=[actor.x+(k%2?-.49:.49),look[1]+.15,look[2]+scale*(portrait?3.45:2.54)];
   }else if(shot==='otsLeft'||shot==='otsRight'){
    const leftA=byX[0]??scene.actors[0], rightA=byX.at(-1)??scene.actors[0];
@@ -160,7 +227,7 @@ export class CityEngine {
    look=[center,1.57,-.31];
    pos=[center,shot==='high'?5.8:shot==='low'?.61:2.24,radius*(shot==='wide'?1.48:1)];
   }
-  if(set.inside&&closeIdx<0&&shot!=='otsLeft'&&shot!=='otsRight'){
+  if(set.inside&&closeIdx<0&&shot!=='otsLeft'&&shot!=='otsRight'&&shot!=='ecu'&&shot!=='detail'&&shot!=='pov'&&shot!=='security'){
    if(shot==='back'){
     const depth=portrait?Math.max(7.8,radius):Math.max(5,radius);
     pos=[center,1.78,-depth];look=[center,1.56,0];
@@ -172,10 +239,9 @@ export class CityEngine {
     pos=[center,5.4,3.4];look=[center,1.3,-.3];
    }else{
     pos[2]=Math.max(pos[2],portrait?8.9:5.72);
-    if(shot==='wide'||shot==='establishing')pos[2]=Math.max(pos[2],portrait?10.5:8.15);
+    if(shot==='wide'||shot==='establishing'||shot==='extremeWide')pos[2]=Math.max(pos[2],portrait?10.5:8.15);
    }
   }
-  let extraRoll=shot==='dutch'?.19:0;
   if(shot==='free'){
    const view=evaluateRig(cue.rig,scene.actors,tween);
    pos=view.pos;look=view.look;extraRoll=view.roll;
@@ -184,6 +250,18 @@ export class CityEngine {
    let scale=1/cue.zoom;
    if(cue.move==='push')scale*=1.17-.32*tween;
    if(cue.move==='pull')scale*=.85+.32*tween;
+   if(cue.move==='dollyZoom'){
+    // Classic Vertigo effect: pull back while narrowing FOV (keeping subject size constant).
+    const dzScale=lerp(.72,1.42,tween);
+    const ox=pos[0]-look[0], oy=pos[1]-look[1], oz=pos[2]-look[2];
+    pos=[look[0]+ox*dzScale,look[1]+oy*dzScale,look[2]+oz*dzScale];
+    const startFov=this.camera.fov;
+    this.camera.fov=clamp(2*Math.atan(Math.tan(startFov*Math.PI/360)/dzScale)*180/Math.PI,20,82);
+   }
+   if(cue.move==='tracking'){
+    const mover=visibleActors.find(a=>a.running||a.walking)||visibleActors[0];
+    if(mover){pos[0]=mover.x;look[0]=mover.x;}
+   }
    if(cue.move==='pan'||(cue.move==='orbit'&&shot==='back'))pos[0]+=(tween-.5)*2.9;
    if(cue.move==='panLeft'){pos[0]-=(tween-.5)*3;look[0]-=(tween-.5)*1.4;}
    if(cue.move==='panRight'){pos[0]+=(tween-.5)*3;look[0]+=(tween-.5)*1.4;}
@@ -216,7 +294,9 @@ export class CityEngine {
   const until=scripted?t-c.powerCut:-2, demoShock=until>=0&&until<.8?Math.exp(-until*6)*c.shake:0;
   const sceneShock=(cue?.sceneShake??0)*.28;
   const shock=demoShock+sceneShock;
-  pos[0]+=shock*Math.sin(t*81);pos[1]+=shock*.35*Math.cos(t*93);this.camera.position.set(...pos);this.camera.lookAt(vec(look));this.camera.rotateZ(extraRoll+shock*.035*Math.sin(t*93));
+  pos[0]+=shock*Math.sin(t*34);pos[1]+=shock*.35*Math.cos(t*43);
+  if(set.inside)pos=clampInteriorCamera(pos,shot);
+  this.camera.position.set(...pos);this.camera.lookAt(vec(look));this.camera.rotateZ(extraRoll+shock*.035*Math.sin(t*43));
   if(shot==='free'&&cue.rig.fit&&visibleActors.length){
    // Find the smallest retreat along the optical axis that fits each sprite.
    // Screen-aligned bounding boxes stay valid when changing the lens or roll.
@@ -234,48 +314,72 @@ export class CityEngine {
   }
   let power=!scripted||t<c.powerCut?1:0.03;
   if(scripted&&t>=c.powerCut-.37&&t<c.powerCut)power=.2+.8*(Math.sin(t*127)>0?1:0);
-  if(light!=='auto')power={day:1,warm:.72,night:.22,off:.03}[light];
   const second=scene.actors[1];
-  const flash=scripted&&t>=c.lightReturn&&!!second?.visible, night=power<.3;
-  this.key.color.set(light==='warm'?'#ffae62':night?'#99b2ff':'#ffe2a2');
+  const flash=scripted&&t>=c.lightReturn&&!!second?.visible;
+  if(light!=='auto'){
+   const pA=lightingPresets[light]??lightingPresets.day;
+   const lightTo=cue?.lightTo&&cue.lightTo!=='auto'?cue.lightTo:light;
+   const pB=lightingPresets[lightTo]??pA;
+   const mixU=lightTo!==light?tween:0;
+   power=lerp(pA.power,pB.power,mixU);
+   const pulse=light==='emergency'||lightTo==='emergency'?.55+.45*Math.sin(t*8):light==='horror'?.9+.1*Math.sin(t*17):1;
+   this.key.color.set(pA.key).lerp(new THREE.Color(pB.key),mixU);
+   this.hemi.intensity=lerp(pA.hemiInt,pB.hemiInt,mixU);
+   this.key.intensity=lerp(pA.keyInt,pB.keyInt,mixU)*pulse;
+   this.fill.intensity=lerp(pA.fillInt,pB.fillInt,mixU);
+   this.scene.background.set(pA.sky).lerp(new THREE.Color(pB.sky),mixU);
+   this.fog.near=lerp(pA.fogNear,pB.fogNear,mixU);
+   this.fog.far=lerp(pA.fogFar,pB.fogFar,mixU);
+  }else{
+   const night=power<.3;
+   this.key.color.set(night?'#99b2ff':'#ffe2a2');
+   this.hemi.intensity=lerp(.55,1.5,power);
+   this.key.intensity=lerp(.12,1.35,power);
+   this.fill.intensity=night?.56:.45;
+   this.scene.background.set(c.palette.sky).lerp(new THREE.Color('#172d50'),1-power);
+   this.fog.near=17;this.fog.far=70;
+  }
+  const night=power<.3;
   this.shopLight.position.set(set.inside?0:-1.6,set.inside?3.97:2.8,set.inside?-.95:-2.4);
-  const ambient=lerp(.55,1.5,power);this.hemi.intensity=ambient;this.key.intensity=lerp(.12,1.35,power);this.fill.intensity=night?.56:.45;this.shopLight.intensity=(set.inside?11:7)*power;
-  this.scene.background.set(c.palette.sky).lerp(new THREE.Color('#172d50'),1-power);
+  this.shopLight.intensity=(set.inside?11:7)*power;
   this.fog.color.copy(this.scene.background);
   let torchHolder=-1, torchRelYaw=0;
-  this.actors.forEach((p,k)=>{
+  const actorViews=this.actors.map((p,k)=>{
    const pose=scene.actors[k],scale=c.characters[k].size,z=pose.z;
    p.sprite.visible=p.shadow.visible=pose.visible;
-   if(!pose.visible)return;
-   const liftScale=1-Math.min(.36,pose.jump*.55);
+   if(!pose.visible)return null;
    const dx=this.camera.position.x-pose.x, dz=this.camera.position.z-z;
    const camYaw=Math.atan2(dx,dz);
-   const relYaw=wrapAngle(pose.worldYaw-camYaw);
+   const relYaw=pose.lookCamera?0:wrapAngle(pose.worldYaw-camYaw);
    const pitch=Math.atan2(this.camera.position.y-(1.45*scale+pose.jump),Math.hypot(dx,dz)||1);
    if(pose.prop==='torch'||(k===1&&flash&&pose.action==='auto')){torchHolder=k;torchRelYaw=relYaw;}
+   return {pose,scale,z,relYaw,pitch};
+  });
+  const lit=torchHolder>=0&&Math.abs(torchRelYaw)<2.15;
+  actorViews.forEach((v,k)=>{
+   if(!v)return;
+   const p=this.actors[k],{pose,scale,z,relYaw,pitch}=v;
+   const liftScale=1-Math.min(.36,pose.jump*.55);
    p.sprite.scale.set(1.74*scale,2.79*scale,1);
    p.sprite.position.set(pose.x,.15+pose.jump,z);
    p.shadow.position.set(pose.x,.14,z);p.shadow.scale.set(scale*liftScale,.55*scale*liftScale,1);
    const mouth=cue&&cue.speaker===k&&this.mouthSampler?this.mouthSampler(cue,pose.elapsed,c.characters[k]?.voice,t):null;
-   p.update(t,night?2:1,power,flash,{...pose,relYaw,pitch,mouth});
+   p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,lit});
   });
-  const lit=torchHolder>=0&&Math.abs(torchRelYaw)<2.15;
   if(lit){
    const scale=c.characters[torchHolder].size;
    this.lamp.position.set(torchRelYaw<0?-.61:.61,1.63,.06).multiplyScalar(scale)
     .applyQuaternion(this.camera.quaternion).add(this.actors[torchHolder].sprite.position);
   }
-  this.lamp.intensity=lit?12+Math.sin(t*8)*.6:0;
+  this.lamp.intensity=lit?12+Math.sin(animT*8)*.6:0;
   this.flashGlow.position.copy(this.lamp.position);this.flashGlow.visible=lit;
-  // Per-scene crowd & traffic visibility toggle
-  if(this.city?.group&&!set.inside){
-   const crowdObj=this.city.group.getObjectByName('Peatones 2D');
-   if(crowdObj)crowdObj.visible=cue?.crowdOn!==false;
-  }
-  this.city.update(t,power,this.camera,cue);this.renderer.render(this.scene,this.camera);
+  this.syncWorldObjects(scene.worldState,set);
+  this.city.update(animT,power,this.camera,cue);this.renderer.render(this.scene,this.camera);
   this.ctx.drawImage(this.renderer.domElement,0,0,this.canvas.width,this.canvas.height);
-  applyWeather(this.ctx,this.canvas.width,this.canvas.height,t,cue?.weather,set.inside);
-  applyFilter(this.ctx,this.canvas.width,this.canvas.height,t,cue?.filter);
+  applyWeather(this.ctx,this.canvas.width,this.canvas.height,animT,cue?.weather,set.inside);
+  applyFx(this.ctx,this.canvas.width,this.canvas.height,animT,cue?.fx,cue);
+  const activeFilter=cue?.filter&&cue.filter!=='none'?cue.filter:(shot==='security'?'security':'none');
+  applyFilter(this.ctx,this.canvas.width,this.canvas.height,t,activeFilter,cue?.dof??0);
   this.overlay(t,power);this.fade();
  }
  fade(){
@@ -291,7 +395,7 @@ export class CityEngine {
   g.textBaseline='top';
   if(!aerial){g.font='700 '+Math.round(23*s)+'px Montserrat,Arial';g.fillStyle='#ffdc86';g.fillText(this.sceneState.index<0?'M2':'M2  /  ESCENA '+String(this.sceneState.index+1).padStart(2,'0'),margin,top);
   const {set,cue:current}=this.sceneState;
-  const period=({day:'DÍA',warm:'ATARDECER',night:'NOCHE',off:'SIN RED'})[current?.light]??(power<.2?'SIN RED':'ATARDECER');
+  const period=({day:'DÍA',dawn:'AMANECER',warm:'ATARDECER',overcast:'NUBLADO',night:'NOCHE',off:'SIN RED',dramatic:'DRAMÁTICO',horror:'TERROR',neon:'NEÓN',emergency:'ALERTA',backlight:'CONTRALUZ'})[current?.light]??(power<.2?'SIN RED':'ATARDECER');
   const label=set.name.toUpperCase()+'  •  '+(set.inside?(set.space==='kitchen'?'COCINA':set.space==='bedroom'?'HABITACIÓN':'INTERIOR')+'  •  ':'')+period;g.font='400 '+Math.round(20*s)+'px Montserrat,Arial';g.fillStyle='#f3e9d9';g.fillText(label,margin,top+34*s);
   }
   const fade=clamp((2.4-t)/.7,0,1);

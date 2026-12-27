@@ -1,6 +1,6 @@
 // Dubbing & Voice Engine: per-scene mic recording, clip upload, TTS profiles,
 // voice FX (phone/echo/robot), real-time RMS lip-sync, and offline stereo mixdown.
-import {scheduleSfx} from './sfx.js';
+import {scheduleSfx,scheduleAmbience,prepareSoundMix} from './sfx.js';
 
 export const voiceEffects={
  none:'Normal',
@@ -28,28 +28,34 @@ function computeEnvelope(buffer){
  return env;
 }
 
-function connectWithFx(ac,source,dest,fx,gainVal,t0){
- const g=ac.createGain();g.gain.setValueAtTime(gainVal,t0);
- if(fx==='phone'){
+function connectWithFx(ac,source,dest,fx,gainVal,t0,rate=1,trackNodes=null,voiceStyle='normal'){
+ const styleGain=voiceStyle==='whisper'?.55:voiceStyle==='shout'?1.35:voiceStyle==='offscreen'?.78:1;
+ const effectiveFx=voiceStyle==='phone'?'phone':voiceStyle==='inner'?'echo':fx;
+ const g=ac.createGain();g.gain.setValueAtTime(gainVal*styleGain,t0);
+ if(effectiveFx==='phone'){
   const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.setValueAtTime(420,t0);
   const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(2800,t0);
   source.connect(hp).connect(lp).connect(g).connect(dest);
- }else if(fx==='echo'){
-  const dry=ac.createGain();dry.gain.setValueAtTime(.85,t0);
-  const delay=ac.createDelay(.6);delay.delayTime.setValueAtTime(.16,t0);
-  const fb=ac.createGain();fb.gain.setValueAtTime(.34,t0);
-  const wet=ac.createGain();wet.gain.setValueAtTime(.42,t0);
+ }else if(effectiveFx==='echo'){
+  const dry=ac.createGain();dry.gain.setValueAtTime(voiceStyle==='inner'?.65:.85,t0);
+  const delay=ac.createDelay(.6);delay.delayTime.setValueAtTime(voiceStyle==='inner'?.22:.16,t0);
+  const fb=ac.createGain();fb.gain.setValueAtTime(voiceStyle==='inner'?.45:.34,t0);
+  const wet=ac.createGain();wet.gain.setValueAtTime(voiceStyle==='inner'?.52:.42,t0);
   source.connect(dry).connect(g);
   source.connect(delay);delay.connect(fb).connect(delay);delay.connect(wet).connect(g);
   g.connect(dest);
- }else if(fx==='robot'){
+ }else if(effectiveFx==='robot'){
   const ring=ac.createOscillator();ring.type='sine';ring.frequency.setValueAtTime(65,t0);
   const mod=ac.createGain();mod.gain.setValueAtTime(.55,t0);
   const amp=ac.createGain();amp.gain.setValueAtTime(.65,t0);
   ring.connect(mod).connect(amp.gain);
   source.connect(amp).connect(g).connect(dest);
   ring.start(t0);
-  try{ring.stop(t0+(source.buffer?.duration||4)+.5);}catch{}
+  trackNodes?.push(ring);
+  try{ring.stop(t0+((source.buffer?.duration||4)/Math.max(.5,rate))+.5);}catch{}
+ }else if(voiceStyle==='whisper'){
+  const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.setValueAtTime(650,t0);
+  source.connect(hp).connect(g).connect(dest);
  }else{
   source.connect(g).connect(dest);
  }
@@ -213,7 +219,7 @@ export function createDubbing(){
   if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
  }
 
- function playClip(sceneId,voice={},gainVal=1,offset=0){
+ function playClip(sceneId,voice={},gainVal=1,offset=0,voiceStyle='normal'){
   const clip=clips.get(sceneId);
   if(!clip)return false;
   const ac=getCtx();if(!ac)return false;
@@ -221,7 +227,7 @@ export function createDubbing(){
   const src=ac.createBufferSource();
   src.buffer=clip.buffer;
   src.playbackRate.setValueAtTime(rate,ac.currentTime);
-  connectWithFx(ac,src,ac.destination,voice.fx||'none',gainVal,ac.currentTime);
+  connectWithFx(ac,src,ac.destination,voice.fx||'none',gainVal,ac.currentTime,rate,activeNodes,voiceStyle);
   const startAt=Math.max(0,offset*rate);
   if(startAt<clip.buffer.duration){
    src.start(ac.currentTime,startAt);
@@ -260,7 +266,7 @@ export function createDubbing(){
   if(!cue)return;
   const actorVoice=cue.speaker>=0?project.characters[cue.speaker]?.voice:{};
   if(clips.has(cue.id)){
-   playClip(cue.id,actorVoice,cue.voiceGain??1,elapsed);
+   playClip(cue.id,actorVoice,cue.voiceGain??1,elapsed,cue.voiceStyle||'normal');
   }else if(useTts&&cue.text&&elapsed<.35){
    speakTts(cue.text,actorVoice);
   }
@@ -285,13 +291,15 @@ export function createDubbing(){
   return null;
  }
 
- // Render full stereo mix (all scene voice clips + voice FX + SFX + master/background audio)
+ // Render full stereo mix (all scene voice clips + voice FX + SFX + ambience + master/background audio)
  async function renderMix(project,duration,bgAudioFile=null){
   const hasSfx=project.captions.some(q=>q.sfx&&q.sfx!=='none');
+  const hasAmb=project.captions.some(q=>q.ambience&&q.ambience!=='none');
   const hasVoice=project.captions.some(q=>clips.has(q.id));
-  if(!bgAudioFile&&!master&&!hasVoice&&!hasSfx)return null;
+  if(!bgAudioFile&&!master&&!hasVoice&&!hasSfx&&!hasAmb)return null;
   const rate=48000, n=Math.max(1,Math.round(duration*rate));
   const off=new OfflineAudioContext(2,n,rate);
+  await prepareSoundMix(off,project);
 
   // 1. Master viral audio or background music (ducks only when per-scene voice clips exist)
   if(bgAudioFile||master){
@@ -323,17 +331,24 @@ export function createDubbing(){
     const src=off.createBufferSource();src.buffer=clip.buffer;
     const pRate=Math.max(.5,Math.min(2,voice?.pitch??1));
     src.playbackRate.setValueAtTime(pRate,q.start);
-    connectWithFx(off,src,off.destination,voice?.fx||'none',q.voiceGain??1,q.start);
+    connectWithFx(off,src,off.destination,voice?.fx||'none',q.voiceGain??1,q.start,pRate,null,q.voiceStyle||'normal');
     const maxDur=Math.max(.05,(q.end-q.start)*pRate);
     src.start(q.start,0,Math.min(clip.buffer.duration,maxDur));
    }
-   // 3. Per-scene procedural SFX
+   // 3. Per-scene procedural SFX & ambience
    if(q.sfx&&q.sfx!=='none'){
-    scheduleSfx(off,off.destination,q.sfx,q.start);
+    scheduleSfx(off,off.destination,q.sfx,q.start,{duration:Math.max(0,q.end-q.start),seed:q.start,gain:q.sfxGain??1});
+   }
+   if(q.ambience&&q.ambience!=='none'){
+    scheduleAmbience(off,off.destination,q.ambience,q.start,q.end,{gain:q.ambienceGain??1});
    }
   }
 
-  return await off.startRendering();
+  const mixed=await off.startRendering();
+  // Preserve headroom only if summing several sources risks clipping.
+  let peak=0;for(let c=0;c<mixed.numberOfChannels;c++)for(const x of mixed.getChannelData(c))peak=Math.max(peak,Math.abs(x));
+  if(peak>.97){const scale=.97/peak;for(let c=0;c<mixed.numberOfChannels;c++){const d=mixed.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=scale}}
+  return mixed;
  }
 
  return {

@@ -1,4 +1,6 @@
 import {staging,location,defaultSlot} from './zones.js';
+import {evaluateWorldState,normalizeInteraction,resolveActorIndex} from './world-state.js';
+import {normalizeCueLayers,evaluateActorLayers} from './timeline.js';
 export const actions={
  auto:'Automático',
  idle:'En reposo',
@@ -19,6 +21,14 @@ export const actions={
  sit:'Sentado',
  crouch:'Agachado',
  fall:'Caída / Tropiezo',
+ lie:'Acostado',
+ limp:'Cojear →',
+ hug:'Abrazar',
+ argue:'Discutir',
+ eat:'Comer',
+ drink:'Beber',
+ carry:'Cargar objeto',
+ work:'Trabajar / Teclear',
  punch:'Golpe / Acción',
  dodge:'Esquivar / Guardia',
  phone:'Mirar celular'
@@ -31,6 +41,12 @@ export const expressions={
  sad:'Triste',
  cry:'Llorando',
  shock:'Sorpresa',
+ fear:'Miedo',
+ anxious:'Ansiedad',
+ confused:'Confusión',
+ tired:'Cansancio',
+ nervous:'Nerviosismo',
+ sarcastic:'Sarcasmo',
  suspicious:'Sospecha',
  shy:'Avergonzado',
  wink:'Guiño'
@@ -43,7 +59,11 @@ export const props={
  torch:'Linterna',
  paper:'Carta / Papel',
  umbrella:'Paraguas',
- mic:'Micrófono'
+ mic:'Micrófono',
+ money:'Dinero',
+ keys:'Llaves',
+ box:'Caja',
+ bottle:'Botella / Vaso'
 };
 export const emotes={
  none:'Sin ícono',
@@ -69,11 +89,14 @@ export const angles={
 import {rig} from './camera-rig.js';
 export const cameras={
  free:'Cámara libre · A/B',
+ director:'Director automático',
  auto:'Recorrido original',
  map:'Vista aérea',fly:'Sobrevuelo',
+ extremeWide:'Gran plano general',
  establishing:'Plano general abierto',
  wide:'General',
  duo:'Plano de dos',
+ american:'Plano americano',
  medium:'Plano medio',
  diagLeft:'Diagonal ¾ izquierdo',
  diagRight:'Diagonal ¾ derecho',
@@ -87,6 +110,11 @@ export const cameras={
  low:'Contrapicado',
  worm:'Contrapicado extremo',
  dutch:'Plano holandés',
+ pov:'Cámara subjetiva (POV)',
+ security:'Cámara de seguridad (CCTV)',
+ follow:'Cámara de seguimiento',
+ detail:'Plano detalle',
+ ecu:'Primerísimo primer plano',
  speaker:'Primer plano · Quien habla',
  one:'Primer plano · 1',
  two:'Primer plano · 2'
@@ -122,10 +150,15 @@ function pickCamera(key,count){
 }
 let sceneSeq=0;
 export function nextSceneId(){return 'sc_'+(++sceneSeq)+'_'+Math.random().toString(36).slice(2,6);}
-export function scene(raw,count=2){
+export function scene(raw,count=2,characters=[]){
  const n=Math.max(1,count);
- const sp=Number.isInteger(raw.speaker)&&raw.speaker>=0&&raw.speaker<n?raw.speaker:-1;
+ const sp=characters.length?resolveActorIndex(characters,raw.speaker):(Number.isInteger(raw.speaker)&&raw.speaker>=0&&raw.speaker<n?raw.speaker:-1);
  const vg=Number.isFinite(+raw.voiceGain)?Math.max(.2,Math.min(2,+raw.voiceGain)):1;
+ const defaultAt=Number.isFinite(+raw.start)?+raw.start:0;
+ const defaultEnd=Number.isFinite(+raw.end)?+raw.end:defaultAt;
+ const interactions=Array.isArray(raw.interactions)
+  ?raw.interactions.map(it=>normalizeInteraction(it,characters,defaultAt,defaultEnd)).filter(Boolean)
+  :[];
  return {
   id:typeof raw.id==='string'&&raw.id?raw.id:nextSceneId(),
   voiceGain:vg,
@@ -136,11 +169,20 @@ export function scene(raw,count=2){
   angles:Array.from({length:n},(_,i)=>pick(angles,raw.angles?.[i],'auto')),
   expressions:Array.from({length:n},(_,i)=>pick(expressions,raw.expressions?.[i],'auto')),
   props:Array.from({length:n},(_,i)=>pick(props,raw.props?.[i],'none')),
-  emotes:Array.from({length:n},(_,i)=>pick(emotes,raw.emotes?.[i],'none'))
+  emotes:Array.from({length:n},(_,i)=>pick(emotes,raw.emotes?.[i],'none')),
+  layers:normalizeCueLayers(raw.layers,n),
+  interactions
  };
 }
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u)};
+// Smooth acceleration/deceleration path curve with constant-speed middle (12% ramps).
+function easePath(u){
+ const t=clamp(u,0,1), r=.12;
+ if(t<r)return (t*t)/(2*r*(1-r));
+ if(t>1-r)return 1-((1-t)*(1-t))/(2*r*(1-r));
+ return (t-r/2)/(1-r);
+}
 export function wrapAngle(a){
  let r=(a+Math.PI)%(Math.PI*2);
  if(r<0)r+=Math.PI*2;
@@ -152,11 +194,14 @@ function lerpAngle(a,b,u){
 
 function moveSign(action,inDemoWalk){
  if(action==='left'||action==='runLeft')return -1;
- if(action==='right'||action==='runRight'||(action==='auto'&&inDemoWalk))return 1;
+ if(action==='right'||action==='runRight'||action==='limp'||(action==='auto'&&inDemoWalk))return 1;
  return 0;
 }
 function isRunningAction(action){
  return action==='runLeft'||action==='runRight';
+}
+function sameLocation(a,b){
+ return a.place===b.place&&a.space===b.space&&a.setting===b.setting;
 }
 // World-space yaw in radians: 0 = facing +Z (street/front), +PI/2 = facing +X (right),
 // -PI/2 = facing -X (left), PI = facing -Z (buildings/back).
@@ -181,6 +226,7 @@ export function direction(c,t){
  const selected=cue??c.captions.filter(q=>q.end<=t).at(-1);
  const set=location(c,selected);
  const prevCue=index>0?c.captions[index-1]:null;
+ const nextCue=index>=0&&index+1<c.captions.length?c.captions[index+1]:null;
  const endWalk=c.demo?3.4*c.duration/15:0;
  const limits=[-6,5.6];
  const spacing=count<=2?1.55:Math.max(.92,7.8/count);
@@ -188,57 +234,66 @@ export function direction(c,t){
  // Integrate all actor paths together, including completed scenes when seeking.
  const x=count===2?(c.demo?[-3.5,-.7]:[-1.25,1.55]):slots.map(s=>clamp(c.demo?s.x-1.8:s.x,...limits));
  const distance=new Array(count).fill(0);
- function move(start,end,commands){
-  const span=Math.min(t,end)-start;
-  if(span<=0)return;
+ function stepMove(pos,start,end,commands,now=t){
+  const span=Math.min(now,end)-start;
+  if(span<=0)return pos.slice();
   const next=Array.from({length:count},(_,i)=>{
    const action=commands?.[i]??'auto';
-   const dx=action==='auto'&&endWalk?2.25*clamp(Math.min(endWalk,t,end)-start,0,endWalk)/endWalk:
-    action==='left'?-span*.94:action==='right'?span*.94:
+   const dx=action==='auto'&&endWalk?2.25*clamp(Math.min(endWalk,now,end)-start,0,endWalk)/endWalk:
+    action==='left'?-span*.94:action==='right'?span*.94:action==='limp'?span*.52:
     action==='runLeft'?-span*1.78:action==='runRight'?span*1.78:0;
-   return clamp(x[i]+dx,...limits);
+   return clamp(pos[i]+dx,...limits);
   });
   if(count===2){
    if(next[1]-next[0]<spacing){
-    const closing=Math.max(0,next[0]-x[0])+Math.max(0,x[1]-next[1]);
-    const ratio=clamp((x[1]-x[0]-spacing)/(closing||1),0,1);
-    const left=next[0]<=x[0]?next[0]:next[1]>=x[1]?next[1]-spacing:x[0]+(next[0]-x[0])*ratio;
+    const closing=Math.max(0,next[0]-pos[0])+Math.max(0,pos[1]-next[1]);
+    const ratio=clamp((pos[1]-pos[0]-spacing)/(closing||1),0,1);
+    const left=next[0]<=pos[0]?next[0]:next[1]>=pos[1]?next[1]-spacing:pos[0]+(next[0]-pos[0])*ratio;
     next[0]=clamp(left,limits[0],limits[1]-spacing);next[1]=next[0]+spacing;
    }
   }else if(count>2){
-   const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>x[a]-x[b]);
-   for(let pass=0;pass<3;pass++){
-    for(let k=0;k<order.length-1;k++){
-     const a=order[k],b=order[k+1];
-     const overlap=spacing-(next[b]-next[a]);
-     if(overlap>0){
-      next[a]=clamp(next[a]-overlap*.5,limits[0],limits[1]);
-      next[b]=clamp(next[b]+overlap*.5,limits[0],limits[1]);
-     }
-    }
+   const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>pos[a]-pos[b]);
+   // Forward pass (respect left boundary and minimum spacing)
+   for(let k=0;k<order.length;k++){
+    const id=order[k];
+    const minX=k===0?limits[0]:next[order[k-1]]+spacing;
+    if(next[id]<minX)next[id]=minX;
+   }
+   // Backward pass (respect right boundary and minimum spacing)
+   for(let k=order.length-1;k>=0;k--){
+    const id=order[k];
+    const maxX=k===order.length-1?limits[1]:next[order[k+1]]-spacing;
+    if(next[id]>maxX)next[id]=maxX;
    }
   }
+  return next;
+ }
+ function move(start,end,commands){
+  const next=stepMove(x,start,end,commands);
   for(let i=0;i<count;i++){distance[i]+=Math.abs(next[i]-x[i]);x[i]=next[i]}
  }
  let last=0;
- for(const q of c.captions){
+ let prevLoc=location(c,null);
+ for(let ci=0;ci<c.captions.length;ci++){
+  const q=c.captions[ci];
   if(q.start>t)break;
   move(last,q.start);
   const here=location(c,q);
-  if(here.inside||q.zone>=0){
-   const prior=location(c,c.captions[c.captions.indexOf(q)-1]);
-   if(prior.place!==here.place||prior.space!==here.space||prior.setting!==here.setting){
-    slots.forEach((s,i)=>{x[i]=s.x});distance.fill(0);
-   }
+  if(!sameLocation(prevLoc,here)){
+   slots.forEach((s,i)=>{x[i]=s.x});distance.fill(0);
   }
+  prevLoc=here;
   move(Math.max(last,q.start),q.end,q.actions);
   last=Math.max(last,q.end);
  }
  move(last,t);
+ // Probe a tiny forward step to detect actors currently blocked by bounds or neighbors.
+ const probePos=stepMove(x,t,t+.02,cue?.actions,t+.02);
  const inDemoWalk=t<endWalk;
  const signs=Array.from({length:count},(_,i)=>moveSign(cue?.actions[i]??'auto',inDemoWalk));
  const finalX=[...x], finalZ=slots.map(s=>s.z), visibleFlags=new Array(count).fill(true);
  const manualFlags=new Array(count).fill(false), manualWalk=new Array(count).fill(false), manualYaw=new Array(count).fill(null);
+ const manualProgress=new Array(count).fill(0);
 
  // First pass: resolve manual blocking positions & visibility for all actors
  for(let i=0;i<count;i++){
@@ -246,74 +301,145 @@ export function direction(c,t){
   visibleFlags[i]=a?.visible!==false;
   if(a?.manual){
    manualFlags[i]=true;
-   const u=clamp((t-selected.start)/(selected.end-selected.start),0,1);
-   const dx=a.endX-a.x,dz=a.endZ-a.z;
-   finalX[i]=a.x+dx*u;finalZ[i]=a.z+dz*u;distance[i]=Math.hypot(dx,dz)*u;
-   manualWalk[i]=u<1&&Math.hypot(dx,dz)>.01;
+   const span=Math.max(.001,selected.end-selected.start);
+   const u=clamp((t-selected.start)/span,0,1);
+   const eu=easePath(u);
+   const dx=a.endX-a.x,dz=a.endZ-a.z,dist=Math.hypot(dx,dz);
+   finalX[i]=a.x+dx*eu;finalZ[i]=a.z+dz*eu;distance[i]=dist*eu;
+   manualWalk[i]=u<1&&dist>.01;
+   manualProgress[i]=u;
    signs[i]=Math.sign(dx);
-   if(manualWalk[i])manualYaw[i]=Math.atan2(dx,dz);
+   if(dist>.01)manualYaw[i]=Math.atan2(dx,dz);
   }
  }
 
+ const sameSetPrev=!!(cue&&prevCue&&(cue.start-prevCue.end)<.35&&sameLocation(location(c,prevCue),set));
+ const sameSetNext=!!(cue&&nextCue&&(nextCue.start-cue.end)<.35&&sameLocation(location(c,nextCue),set));
+ const worldState=evaluateWorldState(c,t);
+ const layerState=evaluateActorLayers(c,cue,t);
+
  const actors=c.characters.map((p,i)=>{
-  const action=cue?.actions[i]??'auto',angle=cue?.angles[i]??'auto',sign=signs[i];
+  const layer=layerState[i];
+  const baseAction=cue?.actions[i]??'auto';
+  const action=layer?.locomotion||baseAction;
+  const upperAction=layer?.upperAction||null;
+  const angle=cue?.angles[i]??'auto';
+  const sign=layer?.locomotion?moveSign(layer.locomotion,inDemoWalk):signs[i];
   let walking=false;
   if(manualFlags[i]){
    walking=manualWalk[i];
+  }else if(layer?.locomotion&&moveSign(layer.locomotion,false)!==0){
+   walking=true;
   }else{
-   let blocked=false;
-   if(count===2){
-    blocked=x[1]-x[0]<=spacing+.0001&&signs[0]>signs[1]&&sign===(i?-1:1);
-    walking=!blocked&&sign!==0&&(sign>0?x[i]<limits[1]-.001:x[i]>limits[0]+.001)
-      &&!(x[1]-x[0]<=spacing+.0001&&(sign>0?x[1]>=limits[1]-.001:x[0]<=limits[0]+.001));
-   }else{
-    walking=sign!==0&&(sign>0?x[i]<limits[1]-.001:x[i]>limits[0]+.001);
-   }
+   walking=sign!==0&&Math.abs(probePos[i]-x[i])>.002;
   }
   const running=walking&&isRunningAction(action);
-  // Look toward the active speaker if visible, otherwise nearest visible neighbor.
-  let towards=0;
-  if(cue?.speaker>=0&&cue.speaker!==i&&visibleFlags[cue.speaker]){
-   towards=Math.sign(finalX[cue.speaker]-finalX[i]);
-  }else{
-   let bestDist=Infinity,bestDir=0;
-   for(let j=0;j<count;j++){
-    if(j===i||!visibleFlags[j])continue;
-    const d=Math.abs(finalX[j]-finalX[i]);
-    if(d<bestDist){bestDist=d;bestDir=Math.sign(finalX[j]-finalX[i]);}
+  // Look toward explicit lookAt target (actor, object, coordinates, camera), active speaker, or nearest neighbor.
+  let towards=0, lookCamera=false, explicitLookYaw=null;
+  if(layer?.lookAt!==null&&layer?.lookAt!==undefined){
+   if(layer.lookAt==='camera'){
+    lookCamera=true;
+   }else if(Array.isArray(layer.lookAt)&&layer.lookAt.length>=2){
+    const lx=Number(layer.lookAt[0])-finalX[i], lz=Number(layer.lookAt[1])-finalZ[i];
+    if(Math.hypot(lx,lz)>.01)explicitLookYaw=Math.atan2(lx,lz);
+   }else{
+    const targetIdx=resolveActorIndex(c.characters,layer.lookAt);
+    if(targetIdx>=0&&targetIdx!==i&&visibleFlags[targetIdx]){
+     const lx=finalX[targetIdx]-finalX[i], lz=finalZ[targetIdx]-finalZ[i];
+     towards=Math.sign(lx)||towards;
+     if(Math.hypot(lx,lz)>.01)explicitLookYaw=Math.atan2(lx,lz);
+    }else if(typeof layer.lookAt==='string'&&worldState.objects.has(layer.lookAt)){
+     const obj=worldState.objects.get(layer.lookAt);
+     const ox=obj.owner>=0?finalX[obj.owner]:obj.x, oz=obj.owner>=0?finalZ[obj.owner]:obj.z;
+     const lx=ox-finalX[i], lz=oz-finalZ[i];
+     if(Math.hypot(lx,lz)>.01)explicitLookYaw=Math.atan2(lx,lz);
+    }
    }
-   towards=bestDir||(i%2?-1:1);
+  }
+  if(!towards){
+   if(cue?.speaker>=0&&cue.speaker!==i&&visibleFlags[cue.speaker]){
+    towards=Math.sign(finalX[cue.speaker]-finalX[i]);
+   }else{
+    let bestDist=Infinity,bestDir=0;
+    for(let j=0;j<count;j++){
+     if(j===i||!visibleFlags[j])continue;
+     const d=Math.abs(finalX[j]-finalX[i]);
+     if(d<bestDist){bestDist=d;bestDir=Math.sign(finalX[j]-finalX[i]);}
+    }
+    towards=bestDir||(i%2?-1:1);
+   }
   }
   let worldYaw=resolveWorldYaw(angle,action,walking,running,sign,towards);
-  const elapsed=cue?t-cue.start:0;
-  // Smooth deterministic angular turn at scene boundaries or end of demo walk.
-  if(cue&&prevCue&&elapsed<.26){
-   const prevAction=prevCue.actions[i]??'auto';
-   const prevAngle=prevCue.angles[i]??'auto';
-   const prevSign=moveSign(prevAction,prevCue.end<=endWalk);
-   const prevYaw=resolveWorldYaw(prevAngle,prevAction,prevSign!==0,isRunningAction(prevAction),prevSign,towards);
-   worldYaw=lerpAngle(prevYaw,worldYaw,smooth(elapsed/.26));
-  }else if(angle==='auto'&&action==='auto'&&endWalk>0&&t>=endWalk&&t<endWalk+.3){
-   worldYaw=lerpAngle(1.34,worldYaw,smooth((t-endWalk)/.3));
-  }
   if(manualYaw[i]!==null&&angle==='auto')worldYaw=manualYaw[i];
+  if(explicitLookYaw!==null&&angle==='auto')worldYaw=explicitLookYaw;
+
+  const elapsed=cue?t-cue.start:0;
+  const remaining=cue?cue.end-t:0;
+  const prevAction=sameSetPrev?(prevCue.actions[i]??'auto'):action;
+  const prevAngle=sameSetPrev?(prevCue.angles[i]??'auto'):angle;
+  const prevSign=sameSetPrev?moveSign(prevAction,prevCue.end<=endWalk):0;
+  const prevManual=sameSetPrev?prevCue.blocking?.[i]:null;
+  const prevMovedManual=!!(prevManual?.manual&&Math.hypot(prevManual.endX-prevManual.x,prevManual.endZ-prevManual.z)>.01);
+  const prevWalking=sameSetPrev&&(prevMovedManual||prevSign!==0);
+  const nextAction=sameSetNext?(nextCue.actions[i]??'auto'):'auto';
+  const nextSign=sameSetNext?moveSign(nextAction,nextCue.start<endWalk):0;
+  const nextManual=sameSetNext?nextCue.blocking?.[i]:null;
+  const nextWalking=sameSetNext&&(nextSign!==0||!!(nextManual?.manual&&Math.hypot(nextManual.endX-nextManual.x,nextManual.endZ-nextManual.z)>.01));
+
+  // Smooth deterministic angular turn at scene boundaries (same set) or end of demo walk.
+  if(sameSetPrev&&elapsed<.28){
+   let prevYaw=resolveWorldYaw(prevAngle,prevAction,prevWalking,isRunningAction(prevAction),prevSign,towards);
+   if(prevMovedManual&&prevAngle==='auto')prevYaw=Math.atan2(prevManual.endX-prevManual.x,prevManual.endZ-prevManual.z);
+   worldYaw=lerpAngle(prevYaw,worldYaw,smooth(elapsed/.28));
+  }else if(angle==='auto'&&action==='auto'&&endWalk>0&&t>=endWalk&&t<endWalk+.32){
+   worldYaw=lerpAngle(1.34,worldYaw,smooth((t-endWalk)/.32));
+  }
+
+  // Smooth walk-cycle weight (0..1) so legs lift and plant cleanly on start/stop.
+  let walkWeight=walking?1:0;
+  if(walking){
+   if(manualFlags[i]){
+    const span=Math.max(.001,selected.end-selected.start);
+    const rampIn=prevWalking?1:smooth(elapsed/.18);
+    const rampOut=nextWalking?1:smooth((1-manualProgress[i])*span/.18);
+    walkWeight=Math.min(rampIn,rampOut);
+   }else if(cue){
+    const rampIn=prevWalking?1:smooth(elapsed/.18);
+    const rampOut=(nextWalking||(action==='auto'&&inDemoWalk&&endWalk>cue.end))?1:
+     (action==='auto'&&inDemoWalk?smooth((endWalk-t)/.24):smooth(remaining/.18));
+    walkWeight=Math.min(rampIn,rampOut);
+   }else if(inDemoWalk){
+    walkWeight=smooth((endWalk-t)/.24);
+   }
+  }
+
+  // Smooth action/pose blend across adjacent scenes in the same location.
+  const actionBlend=sameSetPrev&&elapsed<.28?smooth(elapsed/.28):1;
+
   let jump=0,jumpPhase=-1;
   if(action==='jump'){
    const cycle=Math.min(1.08,Math.max(.55,cue?cue.end-cue.start:.95));
    const u=(elapsed%cycle)/cycle;
    jumpPhase=u;
-   if(u>=.14&&u<=.74){
-    const air=(u-.14)/.6;
-    jump=.48*Math.sin(Math.PI*air);
+   if(u>=.15&&u<=.75){
+    const air=(u-.15)/.6;
+    jump=.48*Math.pow(Math.sin(Math.PI*air),1.15);
    }
   }
   const absW=Math.abs(worldYaw);
   const back=absW>2.72;
   const turn=back?0:Math.sign(worldYaw)*clamp(absW/(Math.PI/2),0,1);
-  const expression=cue?.expressions?.[i]??'auto';
-  const prop=cue?.props?.[i]??'none';
-  const emote=cue?.emotes?.[i]??'none';
-  return {visible:visibleFlags[i],z:finalZ[i],x:finalX[i],walking,running,worldYaw,turn,back,action,expression,prop,emote,elapsed,jump,jumpPhase,speaking:cue?.speaker===i&&!!cue.text,distance:distance[i]};
+  const expression=layer?.expression||cue?.expressions?.[i]||'auto';
+  const heldObj=worldState.heldByActor[i];
+  const explicitProp=layer?.prop||(cue?.props?.[i]&&cue.props[i]!=='none'?cue.props[i]:null);
+  const prop=explicitProp||(heldObj&&Object.hasOwn(props,heldObj.type)?heldObj.type:'none');
+  const emote=layer?.emote||cue?.emotes?.[i]||'none';
+  const outfit=worldState.outfits[i];
+  return {
+   visible:visibleFlags[i],z:finalZ[i],x:finalX[i],walking,running,walkWeight,
+   worldYaw,lookCamera,turn,back,action,upperAction,prevAction,actionBlend,expression,prop,emote,
+   outfit,elapsed,jump,jumpPhase,speaking:cue?.speaker===i&&!!cue.text,distance:distance[i]
+  };
  });
- return {actors,cue,index,set};
+ return {actors,cue,index,set,worldState};
 }
