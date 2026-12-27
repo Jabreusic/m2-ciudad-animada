@@ -4,38 +4,64 @@ import {buildArena} from './arenas.js';
 import * as T from '../vendor/three.module.js';
 import {createOcclusionManager} from './camera-occlusion.js';
 
+export const worldCategories={
+ all:'Todos',
+ home:'Hogar',
+ city:'Ciudad',
+ nature:'Naturaleza',
+ fantasy:'Fantasía',
+ transport:'Transporte'
+};
+
 export const worldArchetypes={
- fightClub:{name:'Club Laia · Gimnasio',inside:true,floor:'#634438',wall:'#4a3234',accent:'#ef9836',sky:'#403541'},
- rooftop:{name:'Azotea · Cancha urbana',inside:false,floor:'#29394b',wall:'#3a5768',accent:'#ff9d46',sky:'#d68865'},
- warehouse:{name:'Almacén · Combate táctico',inside:true,floor:'#3b424a',wall:'#444d56',accent:'#efb43c',sky:'#26303c'},
- hospital:{name:'Hospital',inside:true,floor:'#d9e5ea',wall:'#eef5f7',accent:'#2b9eb3',sky:'#c5dce6'},
- school:{name:'Escuela / Aula',inside:true,floor:'#c8aa82',wall:'#f3e8d2',accent:'#2f6b4f',sky:'#8fb8d6'},
- police:{name:'Estación policial',inside:true,floor:'#7e8994',wall:'#d3dbe2',accent:'#24436b',sky:'#5b738c'},
- office:{name:'Oficina moderna',inside:true,floor:'#8c959e',wall:'#e4e8ec',accent:'#355c7d',sky:'#7aa0bf'},
- abandoned:{name:'Lugar abandonado',inside:true,floor:'#4d4a46',wall:'#5e5a52',accent:'#3b3834',sky:'#283036'},
- lab:{name:'Laboratorio futurista',inside:true,floor:'#1e2b38',wall:'#293a4a',accent:'#2ae6e6',sky:'#0d1926'},
- highway:{name:'Carretera / Autopista',inside:false,floor:'#343a42',wall:'#4c5560',accent:'#e8b838',sky:'#6e98c4'},
- beach:{name:'Playa',inside:false,floor:'#e8cf9b',wall:'#2b8fb3',accent:'#4aa86b',sky:'#6ec4e8'},
- forest:{name:'Bosque',inside:false,floor:'#3b5739',wall:'#273e29',accent:'#5c4230',sky:'#6c9480'},
- mountain:{name:'Montaña',inside:false,floor:'#6f7578',wall:'#8c969e',accent:'#e8eef2',sky:'#7ba3c7'},
- tunnel:{name:'Túnel / Estación',inside:true,floor:'#3a3f46',wall:'#4b525c',accent:'#e6a83a',sky:'#161b22'},
- castle:{name:'Castillo / Aldea medieval',inside:false,floor:'#6e6a64',wall:'#7c7770',accent:'#9e322e',sky:'#5b6a82'},
- fantasy:{name:'Mundo fantástico',inside:false,floor:'#2b2248',wall:'#443173',accent:'#c464ff',sky:'#1d1238'},
- bedroom:{name:'Dormitorio personalizable',inside:true,floor:'#b89874',wall:'#f0e4d4',accent:'#4d728a',sky:'#8fb8d6'},
- workshop:{name:'Taller / Mecánica',inside:true,floor:'#5b6168',wall:'#7b828a',accent:'#d98636',sky:'#687a8c'},
- street:{name:'Calle urbana amplia',inside:false,floor:'#3c444f',wall:'#6c7682',accent:'#e8b842',sky:'#7194b6'},
- shop:{name:'Local comercial / Tienda',inside:true,floor:'#d8d2c5',wall:'#f4efe4',accent:'#2b8a7e',sky:'#8fb8d6'},
- bathroom:{name:'Baño moderno',inside:true,floor:'#d6e6eb',wall:'#edf5f7',accent:'#4ca3b8',sky:'#b7d5e0'},
- gym:{name:'Gimnasio / Pesas',inside:true,floor:'#3a3f47',wall:'#525a66',accent:'#e6533c',sky:'#485666'},
- restaurant:{name:'Restaurante / Comedor',inside:true,floor:'#7a5138',wall:'#f0dec8',accent:'#9e2f38',sky:'#8c6f5c'},
- bank:{name:'Banco / Bóveda',inside:true,floor:'#cfd4d9',wall:'#e9edf0',accent:'#24594c',sky:'#6d8799'},
- courtroom:{name:'Tribunal / Corte',inside:true,floor:'#6e4930',wall:'#8c6244',accent:'#b88c3e',sky:'#5b4c42'},
- subway:{name:'Vagón de metro / Tren',inside:true,floor:'#4d5661',wall:'#cfd6de',accent:'#e08c2b',sky:'#161b22'},
- library:{name:'Biblioteca / Estudio',inside:true,floor:'#734f35',wall:'#d9c8b0',accent:'#2d6149',sky:'#5d6e78'},
- cinema:{name:'Sala de cine',inside:true,floor:'#2b1e26',wall:'#3d232b',accent:'#b82535',sky:'#140c12'},
- club:{name:'Discoteca / Bar nocturno',inside:true,floor:'#1c192b',wall:'#251f3b',accent:'#d936c8',sky:'#0d0a1a'},
- garage:{name:'Garaje / Marquesina',inside:true,floor:'#6c7278',wall:'#959ca3',accent:'#d67a29',sky:'#6b7f91'},
- custom:{name:'Escenario personalizado',inside:false,floor:'#6e7880',wall:'#9aa6b0',accent:'#e6a84a',sky:'#7194b6'}
+ fightClub:{name:'Club Laia · Gimnasio',cat:'city',inside:true,floor:'#634438',wall:'#4a3234',accent:'#ef9836',sky:'#403541'},
+ rooftop:{name:'Azotea · Cancha urbana',cat:'home',inside:false,floor:'#29394b',wall:'#3a5768',accent:'#ff9d46',sky:'#d68865'},
+ warehouse:{name:'Almacén · Combate táctico',cat:'city',inside:true,floor:'#3b424a',wall:'#444d56',accent:'#efb43c',sky:'#26303c'},
+ hospital:{name:'Hospital',cat:'city',inside:true,floor:'#d9e5ea',wall:'#eef5f7',accent:'#2b9eb3',sky:'#c5dce6'},
+ school:{name:'Escuela / Aula',cat:'city',inside:true,floor:'#c8aa82',wall:'#f3e8d2',accent:'#2f6b4f',sky:'#8fb8d6'},
+ police:{name:'Estación policial',cat:'city',inside:true,floor:'#7e8994',wall:'#d3dbe2',accent:'#24436b',sky:'#5b738c'},
+ office:{name:'Oficina moderna',cat:'city',inside:true,floor:'#8c959e',wall:'#e4e8ec',accent:'#355c7d',sky:'#7aa0bf'},
+ abandoned:{name:'Lugar abandonado',cat:'city',inside:true,floor:'#4d4a46',wall:'#5e5a52',accent:'#3b3834',sky:'#283036'},
+ lab:{name:'Laboratorio futurista',cat:'fantasy',inside:true,floor:'#1e2b38',wall:'#293a4a',accent:'#2ae6e6',sky:'#0d1926'},
+ highway:{name:'Carretera / Autopista',cat:'transport',inside:false,floor:'#343a42',wall:'#4c5560',accent:'#e8b838',sky:'#6e98c4'},
+ beach:{name:'Playa',cat:'nature',inside:false,floor:'#e8cf9b',wall:'#2b8fb3',accent:'#4aa86b',sky:'#6ec4e8'},
+ forest:{name:'Bosque',cat:'nature',inside:false,floor:'#3b5739',wall:'#273e29',accent:'#5c4230',sky:'#6c9480'},
+ mountain:{name:'Montaña',cat:'nature',inside:false,floor:'#6f7578',wall:'#8c969e',accent:'#e8eef2',sky:'#7ba3c7'},
+ tunnel:{name:'Túnel / Estación',cat:'transport',inside:true,floor:'#3a3f46',wall:'#4b525c',accent:'#e6a83a',sky:'#161b22'},
+ castle:{name:'Castillo / Aldea medieval',cat:'fantasy',inside:false,floor:'#6e6a64',wall:'#7c7770',accent:'#9e322e',sky:'#5b6a82'},
+ fantasy:{name:'Mundo fantástico',cat:'fantasy',inside:false,floor:'#2b2248',wall:'#443173',accent:'#c464ff',sky:'#1d1238'},
+ bedroom:{name:'Dormitorio personalizable',cat:'home',inside:true,floor:'#b89874',wall:'#f0e4d4',accent:'#4d728a',sky:'#8fb8d6'},
+ kitchenWorld:{name:'Cocina modular',cat:'home',inside:true,floor:'#d9d2c5',wall:'#f5efe4',accent:'#3a8c7e',sky:'#9ec2db'},
+ livingRoom:{name:'Sala / Comedor hogar',cat:'home',inside:true,floor:'#a8825b',wall:'#f2e6d5',accent:'#3b7a6c',sky:'#9ec2db'},
+ patio:{name:'Patio / Jardín',cat:'home',inside:false,floor:'#5b8c4e',wall:'#c98f63',accent:'#3e7855',sky:'#7dc4e8'},
+ workshop:{name:'Taller / Mecánica',cat:'city',inside:true,floor:'#5b6168',wall:'#7b828a',accent:'#d98636',sky:'#687a8c'},
+ street:{name:'Calle urbana amplia',cat:'city',inside:false,floor:'#3c444f',wall:'#6c7682',accent:'#e8b842',sky:'#7194b6'},
+ alley:{name:'Callejón nocturno',cat:'city',inside:false,floor:'#2c3138',wall:'#4a4240',accent:'#d97b38',sky:'#1c2230'},
+ shop:{name:'Local comercial / Colmado',cat:'city',inside:true,floor:'#d8d2c5',wall:'#f4efe4',accent:'#2b8a7e',sky:'#8fb8d6'},
+ supermarket:{name:'Supermercado / Pasillo',cat:'city',inside:true,floor:'#dde2e6',wall:'#f2f5f7',accent:'#e04f3e',sky:'#9ec2db'},
+ prison:{name:'Cárcel / Celda',cat:'city',inside:true,floor:'#5c6268',wall:'#737a82',accent:'#3b424a',sky:'#2d343d'},
+ hotel:{name:'Hotel / Recepción',cat:'city',inside:true,floor:'#8c6244',wall:'#efe3d0',accent:'#b58938',sky:'#6b86a3'},
+ bathroom:{name:'Baño moderno',cat:'home',inside:true,floor:'#d6e6eb',wall:'#edf5f7',accent:'#4ca3b8',sky:'#b7d5e0'},
+ gym:{name:'Gimnasio / Pesas',cat:'city',inside:true,floor:'#3a3f47',wall:'#525a66',accent:'#e6533c',sky:'#485666'},
+ restaurant:{name:'Restaurante / Comedor',cat:'city',inside:true,floor:'#7a5138',wall:'#f0dec8',accent:'#9e2f38',sky:'#8c6f5c'},
+ bank:{name:'Banco / Bóveda',cat:'city',inside:true,floor:'#cfd4d9',wall:'#e9edf0',accent:'#24594c',sky:'#6d8799'},
+ courtroom:{name:'Tribunal / Corte',cat:'city',inside:true,floor:'#6e4930',wall:'#8c6244',accent:'#b88c3e',sky:'#5b4c42'},
+ subway:{name:'Vagón de metro / Tren',cat:'transport',inside:true,floor:'#4d5661',wall:'#cfd6de',accent:'#e08c2b',sky:'#161b22'},
+ carInterior:{name:'Interior de carro',cat:'transport',inside:true,floor:'#282d35',wall:'#363d47',accent:'#4a90b8',sky:'#6d94bd'},
+ busInterior:{name:'Interior de guagua / Bus',cat:'transport',inside:true,floor:'#474f59',wall:'#c9d1d9',accent:'#d99b26',sky:'#7198c2'},
+ airplane:{name:'Cabina de avión',cat:'transport',inside:true,floor:'#314563',wall:'#e4eaf0',accent:'#2e6ca8',sky:'#5aa2e0'},
+ ship:{name:'Cubierta / Camarote barco',cat:'transport',inside:false,floor:'#8f623c',wall:'#e6edf2',accent:'#245f8c',sky:'#57a8d9'},
+ library:{name:'Biblioteca / Estudio',cat:'city',inside:true,floor:'#734f35',wall:'#d9c8b0',accent:'#2d6149',sky:'#5d6e78'},
+ cinema:{name:'Sala de cine',cat:'city',inside:true,floor:'#2b1e26',wall:'#3d232b',accent:'#b82535',sky:'#140c12'},
+ club:{name:'Discoteca / Bar nocturno',cat:'city',inside:true,floor:'#1c192b',wall:'#251f3b',accent:'#d936c8',sky:'#0d0a1a'},
+ garage:{name:'Garaje / Marquesina',cat:'home',inside:true,floor:'#6c7278',wall:'#959ca3',accent:'#d67a29',sky:'#6b7f91'},
+ cave:{name:'Cueva / Caverna',cat:'nature',inside:true,floor:'#3d3835',wall:'#4d4642',accent:'#685c52',sky:'#1c1a19'},
+ river:{name:'Río / Orilla natural',cat:'nature',inside:false,floor:'#4c7a44',wall:'#2d8cb8',accent:'#7a5a3a',sky:'#72b5db'},
+ desert:{name:'Desierto / Dunas',cat:'nature',inside:false,floor:'#e0b973',wall:'#c99750',accent:'#4e8c4a',sky:'#f0c986'},
+ hell:{name:'Infierno / Inframundo',cat:'fantasy',inside:true,floor:'#291518',wall:'#3d1818',accent:'#ff591f',sky:'#240909'},
+ heaven:{name:'Cielo / Nubes doradas',cat:'fantasy',inside:false,floor:'#f2f7ff',wall:'#dceaff',accent:'#f5d061',sky:'#8cc8ff'},
+ dimension:{name:'Dimensión alternativa',cat:'fantasy',inside:true,floor:'#1b1433',wall:'#2b194f',accent:'#2ee6c5',sky:'#110924'},
+ custom:{name:'Escenario personalizado',cat:'home',inside:false,floor:'#6e7880',wall:'#9aa6b0',accent:'#e6a84a',sky:'#7194b6'}
 };
 
 function rng(seed){
@@ -45,12 +71,20 @@ function rng(seed){
 
 export function createWorld(archetype,config={},customSpec=null){
  const base=worldArchetypes[archetype]??worldArchetypes.custom;
+ const dims=customSpec?.dimensions&&typeof customSpec.dimensions==='object'?customSpec.dimensions:{};
+ const roomW=Math.min(30,Math.max(8,Number.isFinite(+dims.w)?+dims.w:18));
+ const roomH=Math.min(10,Math.max(3.6,Number.isFinite(+dims.h)?+dims.h:6));
+ const roomD=Math.min(24,Math.max(8,Number.isFinite(+dims.d)?+dims.d:14));
  const spec={
   inside:typeof customSpec?.inside==='boolean'?customSpec.inside:base.inside,
   floor:customSpec?.floorColor||base.floor,
   wall:customSpec?.wallColor||base.wall,
   accent:customSpec?.accentColor||base.accent,
   sky:customSpec?.skyColor||base.sky,
+  material:typeof customSpec?.material==='string'?customSpec.material:'matte',
+  roomLight:customSpec?.roomLight&&typeof customSpec.roomLight==='object'?customSpec.roomLight:null,
+  doors:Array.isArray(customSpec?.doors)?customSpec.doors:[],
+  furniture:Array.isArray(customSpec?.furniture)?customSpec.furniture:[],
   props:Array.isArray(customSpec?.props)?customSpec.props:[]
  };
  const rand=rng((config.seed||2026)^archetype.length*997);
@@ -60,6 +94,12 @@ export function createWorld(archetype,config={},customSpec=null){
  root.add(backWall,leftWall,rightWall,roof);
  const occlusion=createOcclusionManager(root);
 
+ if(spec.roomLight){
+  const rl=new T.PointLight(spec.roomLight.color||'#ffe2a8',Number.isFinite(+spec.roomLight.intensity)?+spec.roomLight.intensity:6,18,1.5);
+  rl.position.set(+spec.roomLight.x||0,+spec.roomLight.y||3.6,+spec.roomLight.z||-1.5);
+  root.add(rl);
+ }
+
  const boxes=[], cyls=[], cones=[], spheres=[];
  const animated=[];
  const box=(col,x,y,z,w,h,d,ry=0,target='root')=>boxes.push([col,x,y,z,w,h,d,ry,target]);
@@ -68,15 +108,16 @@ export function createWorld(archetype,config={},customSpec=null){
  const sph=(col,x,y,z,rx,ry,rz,target='root')=>spheres.push([col,x,y,z,rx,ry,rz,0,target]);
 
  // Ground / floor
- box(spec.floor,0,0,0,spec.inside?18:90,.28,spec.inside?14:70,0,'floor');
+ box(spec.floor,0,0,0,spec.inside?roomW:90,.28,spec.inside?roomD:70,0,'floor');
 
  // Interior enclosure shell (back wall + side walls + ceiling with camera cutaway)
  if(spec.inside){
-  box(spec.wall,0,3,-4.3,18,6,.28,0,'back');
-  box(spec.accent,0,.7,-4.14,18,1.2,.08,0,'back');
-  box(spec.wall,-8.8,3,0,.3,6,14,0,'left');
-  box(spec.wall,8.8,3,0,.3,6,14,0,'right');
-  box('#d8dee3',0,5.9,0,18,.18,14,0,'roof');
+  const halfW=roomW/2, backZ=-Math.max(4.3,roomD*.31);
+  box(spec.wall,0,roomH/2,backZ,roomW,roomH,.28,0,'back');
+  box(spec.accent,0,.7,backZ+.16,roomW,1.2,.08,0,'back');
+  box(spec.wall,-halfW+.2,roomH/2,0,.3,roomH,roomD,0,'left');
+  box(spec.wall,halfW-.2,roomH/2,0,.3,roomH,roomD,0,'right');
+  box('#d8dee3',0,roomH-.1,0,roomW,.18,roomD,0,'roof');
  }
 
  // --- ARCHETYPE DETAILS ---
@@ -423,6 +464,192 @@ export function createWorld(archetype,config={},customSpec=null){
   // Storage rack (right) + spare tires
   box('#5c646e',5.2,1.65,-3.2,2.2,3.1,.7);
   for(let tIdx=0;tIdx<3;tIdx++)cyl('#1e2228',4.6,.22+tIdx*.34,-1.8,.42,.3);
+ }else if(archetype==='kitchenWorld'){
+  // Modular home kitchen: counters, cabinets, fridge, stove, island
+  box('#6e4a32',-1.2,.62,-3.3,6.4,1.12,.95);
+  box('#f5efe4',-1.2,1.22,-3.3,6.6,.1,1.05);
+  box('#6e4a32',-1.2,3.1,-3.7,6.2,1.35,.52);
+  box('#d6dde3',3.6,1.45,-3.2,1.55,2.7,1.05);
+  box('#30363e',-3.0,.62,-3.25,1.25,1.12,.98);
+  box('#6e4a32',0,.58,-1.1,2.8,1.02,.95);
+  box('#f5efe4',0,1.12,-1.1,2.95,.1,1.05);
+ }else if(archetype==='livingRoom'){
+  // Modular living room: sofa, coffee table, TV console, rug, framed art
+  box('#3b7a6c',0,.52,-2.6,4.2,.68,1.15);
+  box('#2d6156',0,1.05,-3.08,4.2,.76,.24);
+  box('#784c34',0,.34,-.95,1.9,.46,.9);
+  box('#d9c298',0,.16,-1.1,5.2,.04,2.8);
+  box('#252c36',-4.6,1.8,-3.7,2.4,1.35,.1);
+  box('#8c5a38',-4.6,.56,-3.5,2.6,.86,.65);
+  box('#b5854b',0,2.9,-4.1,3.4,1.8,.08,0,'back');
+ }else if(archetype==='patio'){
+  // Backyard patio: wooden fence, barbecue grill, picnic table, potted plants, tree
+  for(let fx=-12;fx<=12;fx+=1.2)box('#9c6e44',fx,1.4,-4.4,1.05,2.6,.16);
+  box('#7a5130',-2.4,.78,-2.1,2.4,.12,1.15);
+  box('#7a5130',-2.4,.44,-1.25,2.4,.1,.42);
+  box('#7a5130',-2.4,.44,-2.95,2.4,.1,.42);
+  cyl('#2b3038',3.4,.85,-2.6,.48,.42);
+  cyl('#525b66',3.4,.36,-2.6,.08,.65);
+  cyl('#5e412c',6.5,2.2,-4.2,.32,4.4);
+  sph('#3d8546',6.5,4.6,-4.2,2.1,1.6,1.9);
+ }else if(archetype==='alley'){
+  // Urban dark alley: brick walls, dumpster, trash cans, fire escape, flickering street lamp
+  box('#593832',-5.8,3.6,-1.2,1.6,7.2,11);
+  box('#4d3533',5.8,3.6,-1.2,1.6,7.2,11);
+  box('#2e5c42',-3.6,.72,-2.8,1.8,1.25,1.1);
+  cyl('#5e6770',3.4,.52,-2.4,.34,.86);
+  cyl('#3a404a',3.8,3.2,-3.8,.1,6.2);
+  const bulb=new T.Mesh(new T.SphereGeometry(.22,10,8),new T.MeshBasicMaterial({color:'#ffd97d'}));
+  bulb.position.set(3.4,5.8,-3.5);root.add(bulb);
+  animated.push(t=>{bulb.material.color.setHex(Math.sin(t*23)>.82?0x665022:0xffd97d);});
+ }else if(archetype==='supermarket'){
+  // Supermarket aisle: tall stocked shelves, checkout lane, bright ceiling strips
+  const prodCols=['#e04f3e','#f2c94c','#3ca87a','#3d7ec9','#e6853c'];
+  for(const sx of [-4.4,4.4]){
+   box('#c8d0d8',sx,1.8,-3.1,4.8,3.3,.75);
+   for(let r=0;r<4;r++){
+    box('#8f99a3',sx,.55+r*.76,-2.72,4.7,.08,.76);
+    for(let k=0;k<6;k++)box(prodCols[(r+k)%5],sx-1.9+k*.76,.82+r*.76,-2.65,.42,.42,.38);
+   }
+  }
+  box('#2c6e8a',0,.62,-1.9,2.8,1.08,.95);
+  box('#21262c',0,1.2,-1.9,2.2,.08,.58);
+ }else if(archetype==='prison'){
+  // Prison cell / block: iron bars, bunk bed, metal toilet, concrete bench
+  for(let b=-6;b<=6;b+=.55)cyl('#38404a',b,2.7,-3.6,.045,5.2);
+  box('#38404a',0,1.8,-3.6,12.8,.12,.12);
+  box('#47505c',-4.2,.56,-2.2,2.6,.22,1.15);
+  box('#d9dfe6',-4.2,.72,-2.2,2.45,.16,1.02);
+  box('#47505c',-4.2,2.05,-2.2,2.6,.18,1.15);
+  box('#99a3ad',4.2,.44,-2.8,.62,.62,.68);
+ }else if(archetype==='hotel'){
+  // Hotel lobby: marble reception desk, key rack, luggage cart, plush sofa
+  box('#5e3d28',0,.66,-2.7,5.2,1.18,.95);
+  box('#f5f2eb',0,1.28,-2.7,5.4,.1,1.05);
+  box('#d4af37',0,2.7,-4.08,3.6,1.6,.1,0,'back');
+  box('#8c2d3c',-5.2,.52,-1.8,2.6,.68,1.0);
+  box('#73222f',-5.2,1.02,-2.25,2.6,.72,.22);
+  box('#c9a236',4.6,.32,-2.1,1.4,.14,.85);
+  for(const cx of [4.0,5.2])cyl('#c9a236',cx,1.2,-2.1,.04,1.8);
+ }else if(archetype==='carInterior'){
+  // Car interior: dashboard, steering wheel, windshield with scrolling road glow, 2 front seats
+  box('#1e2229',0,.92,-2.8,6.4,1.1,1.1);
+  box('#8cc2e8',0,2.6,-3.8,6.6,2.2,.1,0,'back');
+  cyl('#14171c',-1.5,1.48,-2.25,.38,.09);
+  for(const sx of [-1.6,1.6]){
+   box('#3c4452',sx,.54,-.8,1.35,.22,1.1);
+   box('#323945',sx,1.35,-1.28,1.35,1.45,.24);
+  }
+ }else if(archetype==='busInterior'){
+  // Bus interior: central aisle, paired seats, overhead rails, large windows
+  for(const wx of [-4.2,0,4.2])box('#8cc2e8',wx,2.85,-4.08,3.4,1.7,.1,0,'back');
+  for(const sx of [-3.4,0,3.4]){
+   box('#2b5e8c',sx,.52,-2.5,1.9,.22,.95);
+   box('#224c73',sx,1.15,-2.92,1.9,1.1,.2);
+  }
+  cyl('#e0b338',0,4.15,-1.6,.04,13);
+  for(const px of [-3.8,3.8])cyl('#e0b338',px,2.2,-1.6,.04,4.2);
+ }else if(archetype==='airplane'){
+  // Airplane cabin: curved-look fuselage walls, porthole windows, overhead bins, blue seats
+  for(let wx=-5;wx<=5;wx+=2.5){
+   sph('#8fd1ff',wx,2.6,-4.06,.48,.62,.08,'back');
+  }
+  box('#d4dce6',0,4.3,-3.6,14,.75,1.1,0,'back');
+  for(const sx of [-3.2,0,3.2]){
+   box('#28548a',sx,.52,-2.2,1.65,.22,.95);
+   box('#1e4370',sx,1.22,-2.62,1.65,1.25,.2);
+  }
+ }else if(archetype==='ship'){
+  // Ship deck: wooden planks, white railings, life preserver, animated ocean behind
+  const sea=new T.Mesh(new T.BoxGeometry(90,.24,40),new T.MeshLambertMaterial({color:'#1d6f9c'}));
+  sea.position.set(0,-.1,-24);root.add(sea);
+  box('#e6edf2',0,1.2,-3.8,18,.16,.18);
+  for(let rx=-8;rx<=8;rx+=2)cyl('#e6edf2',rx,.65,-3.8,.06,1.15);
+  box('#d4dce3',-5.2,2.1,-2.8,3.8,3.8,2.2);
+  sph('#e84d35',2.8,1.1,-3.68,.42,.42,.12);
+  animated.push(t=>{sea.position.y=-.1+.08*Math.sin(t*1.8);});
+ }else if(archetype==='cave'){
+  // Cave / Cavern: rocky stalagmites, stalactites, glowing crystals
+  for(let i=0;i<14;i++){
+   const cx=-7+i*1.1, cz=-3.2-(i%3)*.6;
+   cone('#574f4a',cx,.9+(i%3)*.4,cz,.75,1.8+(i%3)*.8);
+   cone('#4a433f',cx,5.1-(i%2)*.4,cz,.65,1.6+(i%2)*.7);
+  }
+  for(const gx of [-3.8,3.8]){
+   const cry=new T.Mesh(new T.OctahedronGeometry(.48),new T.MeshBasicMaterial({color:'#4cf2ff'}));
+   cry.position.set(gx,1.1,-2.6);root.add(cry);
+   animated.push(t=>{cry.rotation.y=t*.8+gx;});
+  }
+ }else if(archetype==='river'){
+  // River bank: animated flowing water strip, boulders, wooden footbridge, pine trees
+  const water=new T.Mesh(new T.BoxGeometry(90,.18,6.5),new T.MeshLambertMaterial({color:'#2d8cb8'}));
+  water.position.set(0,.08,-6.2);root.add(water);
+  const glint=new T.Mesh(new T.BoxGeometry(8,.04,.45),new T.MeshBasicMaterial({color:'#b8eeff'}));
+  glint.position.set(0,.19,-5.2);root.add(glint);
+  animated.push(t=>{glint.position.x=((t*6)%24)-12;});
+  box('#8c5f3c',0,.34,-5.4,3.4,.14,7.2);
+  for(const tx of [-9,-5.5,5.5,9]){
+   cyl('#5e412c',tx,1.8,-10.5,.22,3.6);
+   cone('#2f663c',tx,4.1,-10.5,1.5,3.2);
+  }
+ }else if(archetype==='desert'){
+  // Desert dunes: golden sand mounds, saguaro cacti, sun-baked rocks
+  for(let d=-24;d<=24;d+=8)sph('#d9aa5e',d,.4,-12-(Math.abs(d)%3)*4,6.5,2.4,5.5);
+  for(const cx of [-6.4,-2.8,4.6,8.2]){
+   cyl('#3f8245',cx,1.4,-3.6,.24,2.8);
+   cyl('#3f8245',cx+.42,1.65,-3.6,.14,.85);
+  }
+ }else if(archetype==='hell'){
+  // Hell / Underworld: obsidian pillars, glowing lava trench, animated flames & embers!
+  const lava=new T.Mesh(new T.BoxGeometry(roomW,.08,1.8),new T.MeshBasicMaterial({color:'#ff591f'}));
+  lava.position.set(0,.17,-3.6);root.add(lava);
+  animated.push(t=>{lava.material.color.setHSL(.04+.015*Math.sin(t*3.2),.95,.52+.06*Math.sin(t*5));});
+  for(const px of [-6.2,-2.2,2.2,6.2]){
+   box('#241214',px,roomH/2,-3.8,.78,roomH,.78);
+   const fl=new T.Mesh(new T.ConeGeometry(.32,.95,6),new T.MeshBasicMaterial({color:'#ff8c24'}));
+   fl.position.set(px,2.35,-3.25);root.add(fl);
+   animated.push(t=>{fl.scale.y=.78+.38*Math.sin(t*13+px);fl.scale.x=.88+.18*Math.cos(t*9+px);});
+  }
+ }else if(archetype==='heaven'){
+  // Heaven: luminous golden gates, fluffy white clouds, marble columns
+  for(const cx of [-6,-3,3,6]){
+   cyl('#ffffff',cx,2.8,-4.2,.38,5.6);
+   box('#f5d061',cx,5.6,-4.2,.95,.26,.95);
+  }
+  for(let i=0;i<10;i++)sph('#ffffff',-14+i*3.2,.25+(i%2)*.2,-6-(i%3)*3,2.4,.95,1.8);
+ }else if(archetype==='dimension'){
+  // Alternate dimension: neon grid floor, floating geometric monoliths & spinning portal ring
+  for(let gx=-7;gx<=7;gx+=2)box('#6c38c9',gx,.16,0,.06,.02,13);
+  for(const mx of [-4.6,4.6]){
+   const mono=new T.Mesh(new T.OctahedronGeometry(.85),new T.MeshBasicMaterial({color:'#2ee6c5',wireframe:true}));
+   mono.position.set(mx,2.4,-2.6);root.add(mono);
+   animated.push(t=>{mono.rotation.y=t*1.1+mx;mono.position.y=2.4+.32*Math.sin(t*2+mx);});
+  }
+  const ring=new T.Mesh(new T.TorusGeometry(1.6,.12,10,28),new T.MeshBasicMaterial({color:'#ff47d1'}));
+  ring.position.set(0,2.5,-3.6);root.add(ring);
+  animated.push(t=>{ring.rotation.z=t*.9;});
+ }
+
+ // --- CUSTOM JSON DOORS & FURNITURE (V3) ---
+ for(const d of spec.doors){
+  const dx=+d.x||0, dz=+d.z||-4.05, dw=+d.w||1.15, dh=+d.h||2.35;
+  const dcol=typeof d.color==='string'&&/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#6b4226';
+  box('#2b211e',dx,dh/2+.12,dz,dw+.22,dh+.22,.22);
+  if(d.state!=='open'){
+   box(dcol,dx,dh/2+.12,dz+.06,dw,dh,.1);
+  }else{
+   box(dcol,dx-dw*.48,dh/2+.12,dz+dw*.48,.1,dh,dw);
+  }
+ }
+ for(const f of spec.furniture){
+  const fx=+f.x||0, fz=+f.z||-2.2, fry=+f.yaw||0;
+  const fcol=typeof f.color==='string'&&/^#[0-9a-f]{6}$/i.test(f.color)?f.color:spec.accent;
+  if(f.type==='bed'){box('#6b4428',fx,.42,fz,2.2,.44,1.6,fry);box(fcol,fx,.7,fz,2.1,.22,1.5,fry);}
+  else if(f.type==='sofa'){box(fcol,fx,.46,fz,2.6,.56,1.0,fry);box(fcol,fx,.88,fz-.38,2.6,.58,.22,fry);}
+  else if(f.type==='table'||f.type==='desk'||f.type==='workbench'){box(fcol,fx,.76,fz,1.8,.1,.9,fry);box('#3b3f47',fx-.7,.38,fz,.1,.76,.75,fry);box('#3b3f47',fx+.7,.38,fz,.1,.76,.75,fry);}
+  else if(f.type==='counter'){box(fcol,fx,.58,fz,2.4,1.05,.8,fry);box('#f2ece0',fx,1.12,fz,2.5,.08,.9,fry);}
+  else if(f.type==='chair'||f.type==='stool'){box(fcol,fx,.48,fz,.56,.08,.56,fry);if(f.type==='chair')box(fcol,fx,.76,fz-.24,.56,.54,.08,fry);}
+  else if(f.type==='bench'){box(fcol,fx,.48,fz,1.5,.1,.52,fry);}
  }
 
  // --- CUSTOM JSON PROPS (works on ANY archetype or 'custom') ---
@@ -441,7 +668,10 @@ export function createWorld(archetype,config={},customSpec=null){
   const targets={floor:root,root,back:backWall,left:leftWall,right:rightWall,roof,...skyline,northLit:skyline.north,southLit:skyline.south};
   for(const [k,arr] of Object.entries(groups)){
    if(!arr.length)continue;
-   const mesh=new T.InstancedMesh(geo,k.endsWith('Lit')?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),arr.length);
+   const mat=k.endsWith('Lit')?new T.MeshBasicMaterial()
+    :spec.material==='glossy'||spec.material==='metal'?new T.MeshPhongMaterial({shininess:spec.material==='metal'?90:55})
+    :new T.MeshLambertMaterial();
+   const mesh=new T.InstancedMesh(geo,mat,arr.length);
    const o=new T.Object3D();
    arr.forEach(([col,x,y,z,w,h,d,ry],i)=>{
     o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();

@@ -3,7 +3,7 @@ import {stageControls} from './stage-controls.js';
 import {zones,defaultSlot} from './zones.js';
 import {actions,angles,expressions,props,emotes,cameraOptions,cameraTarget,cameraKeyForActor,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories,scene,nextSceneId} from './story.js';
 import {MAX_ACTORS,makeActor,characterTemplates} from './project.js';
-import {model} from './characters.js';
+import {model,renderCharacterPreview} from './characters.js';
 import {voiceEffects} from './dubbing.js';
 import {getVoiceProfiles} from './voice-engine.js';
 const $=id=>document.getElementById(id);
@@ -107,7 +107,8 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    <div class="grid"><label>Lentes<select id="eyewear${i}"></select></label><label>Accesorio<select id="accessory${i}"></select></label></div>
    <div class="colors">${[['Ropa','color'],['Piel','skin'],['Cabello','hair'],['Inferior','pants']].map(([label,k])=>'<label>'+label+'<input type="color" id="'+k+i+'"></label>').join('')}</div>
    <div class="checks"><label><input type="checkbox" id="earrings${i}"> Aros</label><label><input type="checkbox" id="freckles${i}"> Pecas</label></div>
-   <label>Estatura · <span id="height${i}"></span><input type="range" min=".72" max="1.22" step=".01" id="size${i}"></label>
+   <label>Estatura · <span id="height${i}"></span><input type="range" min=".72" max="1.35" step=".01" id="size${i}"></label>
+   <div class="row" style="margin:4px 0"><a href="character-lab.html" target="_blank" style="font-size:11px;color:#8df1d6;text-decoration:none;border:1px solid var(--border);padding:5px 9px;border-radius:8px;background:#0d1c27">🎭 Personalizar anatomía y rostro en Laboratorio V3 →</a></div>
    <details class="voice-box"><summary>Voz / Doblaje</summary>
    <label>Perfil voz IA local<select id="voiceProfile${i}"></select></label><button type="button" id="testNatural${i}">Probar voz IA</button><label>Voz TTS del navegador<select id="voiceUri${i}"></select></label>
    <div class="grid"><label>Tono <span id="voicePitchRead${i}"></span><input type="range" min=".6" max="1.6" step=".01" id="voicePitch${i}" value="1"></label>
@@ -192,7 +193,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
 
  let actorMeta=[];
  function fillCastInputs(people){
-  actorMeta=people.map(({id,role,personality})=>({id,role,personality}));
+  actorMeta=people.map(({id,role,personality,anatomy,face,hairConfig,silhouetteOnly})=>({id,role,personality,anatomy,face,hairConfig,silhouetteOnly}));
   people.forEach((a,i)=>{
    const normalized={
     ...a,
@@ -301,11 +302,12 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   lastPeople=people;
   people.forEach((p,i)=>{
    if(!$('avatar'+i))return;
-   $('height'+i).textContent=Math.round(p.size*100)+' %';
+   const hScale=p.anatomy?.height??p.size;
+   $('height'+i).textContent=Math.round(hScale*100)+' %';
    const view=previewViews[previewIndex[i]??0];
    $('turnView'+i).textContent='↻ '+view.label;
-   const ctx=$('avatar'+i).getContext('2d');ctx.clearRect(0,0,320,512);
-   model(ctx,p,i)(.2,1,false,{walking:false,running:false,relYaw:view.relYaw,action:'idle',distance:0,speaking:false,elapsed:0,jumpPhase:-1});
+   const ctx=$('avatar'+i).getContext('2d');
+   renderCharacterPreview(ctx,p,i,{t:.2,relYaw:view.relYaw,action:'idle',mode:'full'});
   });
  }
  function timeline(){
@@ -420,7 +422,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   const q=items[selected];
   if(!q)return;
   const a=+$('start').value,b=+$('end').value;
-  if(!$('start').value||!(b>a&&a>=0&&b<=300))throw Error('Usa un intervalo válido entre 0 y 300 segundos.');
+  if(!$('start').value||!(b>a&&a>=0&&b<=600))throw Error('Usa un intervalo válido entre 0 y 600 segundos.');
   if(a<items[selected-1]?.end||b>items[selected+1]?.start)throw Error('El intervalo se superpone con otra escena.');
   if(b>q.end&&b>+$('duration').value)$('duration').value=b;
   stage.read(q);desk.save(q);
@@ -471,9 +473,9 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
  }
  function add(copy){
   const start=items.at(-1)?.end??0;
-  if(start>=300)throw Error('El proyecto llegó a 300 s. Acorta la última escena.');
+  if(start>=600)throw Error('El proyecto llegó a 600 s. Acorta la última escena.');
   const q=copy?structuredClone(items[selected]):null;
-  const end=Math.min(300,+(start+(q?q.end-q.start:3)).toFixed(3));
+  const end=Math.min(600,+(start+(q?q.end-q.start:3)).toFixed(3));
   const previous=items[selected];
   const base=scene(previous?{zone:previous.zone,world:previous.world,space:previous.space,mapPoint:previous.mapPoint,mapYaw:previous.mapYaw,light:previous.light,weather:previous.weather,filter:previous.filter,textStyle:previous.textStyle,blocking:previous.blocking.map(a=>({...a,x:a.endX,z:a.endZ}))}:{},actorCount);
   const created={...(q??{...base,text:''}),id:nextSceneId(),start,end};

@@ -30,7 +30,7 @@ export function blendPerformance(c,scene,t,continued,sample){
    if(!seconds)return null;
    let start=continued?cue.start:-Infinity,end=cue.end;
    for(const e of c.events??[]){
-    if(e.type!=='actorLayer'||e.actor!==i||!keys.some(key=>e[key]!=null))continue;
+    if(!['actorLayer','reaction','interrupt'].includes(e.type)||e.actor!==i||!keys.some(key=>e[key]!=null))continue;
     for(const edge of [e.start,e.end]){
      if(edge<=cue.start||edge>=cue.end)continue;
      if(edge<=t)start=Math.max(start,edge);

@@ -1,10 +1,11 @@
 import {staging,location,defaultSlot} from './zones.js';
 import {evaluateWorldState,normalizeInteraction,resolveActorIndex} from './world-state.js';
-import {normalizeCueLayers,evaluateActorLayers} from './timeline.js';
+import {normalizeCueLayers,evaluateActorLayers,evaluateNarrativeState} from './timeline.js';
 import {actionModes,directAction} from './action.js';
 import {normalizeCombat,evaluateCombat} from './combat.js';
 import {evaluateVehicles,getSeatWorldPose} from './vehicles.js';
 import {getSetAnchors,resolveAnchorTarget} from './anchors.js';
+import {getActorWorldScale} from './character-v3.js';
 export const actions={
  auto:'Automático',
  idle:'En reposo',
@@ -64,7 +65,16 @@ export const actions={
  bow:'Reverencia / Saludo',
  stretch:'Estirarse',
  salute:'Saludo militar',
- panic:'Pánico'
+ panic:'Pánico',
+ doubleTake:'Doble mirada cómica',
+ bellyLaugh:'Carcajada (agarrarse barriga)',
+ faint:'Desmayo cómico',
+ interrupt:'Interrumpir (alto ahí)',
+ whisper:'Susurrar',
+ flex:'Presumir músculos',
+ dramaticGasp:'Sobresalto dramático',
+ slowClap:'Aplauso lento sarcástico',
+ eyebrowRaise:'Levantar una ceja'
 };
 export const expressions={
  auto:'Automática',
@@ -92,7 +102,15 @@ export const expressions={
  heartbroken:'Corazón roto',
  inLove:'Enamorado/a',
  betrayed:'Traicionado / Herido',
- melancholy:'Melancolía / Nostalgia'
+ melancholy:'Melancolía / Nostalgia',
+ jawDrop:'Mandíbula caída (comedia)',
+ eyePop:'Ojos saltones (impacto)',
+ deadpan:'Cara de póker (sin emoción)',
+ disgusted:'Asco exagerado',
+ cringe:'Vergüenza ajena (dientes)',
+ evilGrin:'Sonrisa diabólica',
+ exhausted:'Agotado (lengua afuera)',
+ starstruck:'Ojos de estrella'
 };
 export const props={
  none:'Ninguno',
@@ -161,7 +179,16 @@ export const props={
  dumbbell:'Mancuerna / Pesa',
  trophy:'Trofeo dorado',
  clipboard:'Carpeta / Portapapeles',
- headphones:'Audífonos / Cascos'
+ headphones:'Audífonos / Cascos',
+ cigarette:'Cigarrillo',
+ cigar:'Habano / Puro',
+ cigarBox:'Caja de habanos',
+ lighter:'Encendedor',
+ glass:'Vaso / Copa',
+ food:'Alimento / Comida',
+ medicine:'Medicamento / Pastillas',
+ toy:'Juguete infantil',
+ document:'Documento / Expediente'
 };
 export const emotes={
  none:'Sin ícono',
@@ -232,9 +259,16 @@ export const cameras={
  security:'Cámara de seguridad (CCTV)',
  follow:'Cámara de seguimiento',
  followVehicle:'Seguimiento de vehículo',
+ followObject:'Seguimiento de objeto',
  detail:'Plano detalle',
  ecu:'Primerísimo primer plano',
  speaker:'Primer plano · Quien habla',
+ reaction:'Plano reacción (quien escucha)',
+ twoShotTight:'Plano cerrado de dos (comedia)',
+ dialogueCycle:'Alternancia diálogo / reacción',
+ faceDetail:'Detalle facial',
+ handDetail:'Detalle de manos / gesto',
+ silhouetteWide:'Plano general de siluetas',
  one:'Primer plano · 1',
  two:'Primer plano · 2'
 };
@@ -247,7 +281,11 @@ export const builds={
  average:'Estándar',
  slim:'Delgado/a',
  athletic:'Atlético/a',
- stocky:'Robusto/a'
+ muscular:'Musculoso/a',
+ stocky:'Robusto/a',
+ obese:'Obeso/a',
+ short:'Bajito/a',
+ tall:'Alto/a'
 };
 export const ages={
  adult:'Joven / Adulto',
@@ -260,27 +298,51 @@ export const haircuts={
  curls:'Rizos',
  long:'Largo',
  bald:'Calvo / Rapado',
- buzz:'Fade / Rapado',
+ buzz:'Rapado militar',
+ fade:'Degradado clásico (Fade)',
+ lowFade:'Degradado bajo (Low Fade)',
+ highFade:'Degradado alto (High Fade)',
+ curlyFade:'Degradado con rizos arriba',
  afro:'Afro',
+ afroPuff:'Afro con degradado',
+ flatTop:'Flat-Top / Alto',
+ tightCurls:'Rizos apretados',
  bob:'Media melena (Bob)',
  ponytail:'Coleta',
  bun:'Moño alto',
- braids:'Trenzas / Dreads',
+ braids:'Trenzas',
+ cornrows:'Trenzas pegadas (Cornrows)',
+ boxBraids:'Trenzas largas con cuentas',
+ dreadlocks:'Dreadlocks / Rastas',
  spiky:'De punta / Anime',
  sidepart:'Raya al lado',
- wavy:'Ondulado largo'
+ wavy:'Ondulado largo',
+ longStraight:'Largo liso',
+ longCurly:'Largo rizado',
+ receding:'Entradas / Calvicie parcial',
+ monkBald:'Calvicie superior',
+ mullet:'Mullet',
+ mohawk:'Mohawk / Cresta',
+ slickBack:'Peinado hacia atrás',
+ pompadour:'Copete / Pompadour'
 };
 export const facialHairs={
  none:'Sin barba',
  stubble:'Barba de días',
  mustache:'Bigote',
+ handlebar:'Bigote curvo',
+ soulPatch:'Mosca bajo el labio',
  goatee:'Candado / Chiva',
- beard:'Barba completa'
+ vanDyke:'Bigote fino + mosca + chiva',
+ chinCurtain:'Barba de contorno',
+ beard:'Barba completa',
+ fullBeard:'Barba larga y densa'
 };
 export const outfits={
  hoodie:'Sudadera',
  jacket:'Chaqueta',
  tee:'Camiseta',
+ plainTee:'Camiseta lisa',
  shirt:'Camisa',
  suit:'Traje / Saco',
  dress:'Vestido',
@@ -414,6 +476,13 @@ export function scene(raw,count=2,characters=[]){
   props:Array.from({length:n},(_,i)=>pick(props,raw.props?.[i],'none')),
   emotes:Array.from({length:n},(_,i)=>pick(emotes,raw.emotes?.[i],'none')),
   anchors:Array.isArray(raw.anchors)?Array.from({length:n},(_,i)=>raw.anchors[i]??null):null,
+  crowdType:typeof raw.crowdType==='string'&&['mixed','kids','adults','families','passengers','spectators'].includes(raw.crowdType)?raw.crowdType:'mixed',
+  subDialogue:Array.isArray(raw.subDialogue)?raw.subDialogue.slice(0,6).filter(s=>s&&typeof s==='object'&&typeof s.text==='string'&&s.text.trim()).map(s=>({
+   speaker:s.speaker===null||s.speaker===undefined||s.speaker===-1?-1:resolveActorIndex(characters,s.speaker),
+   text:String(s.text).trim().slice(0,120),
+   start:Math.max(defaultAt,Number.isFinite(+s.start)?+s.start:defaultAt),
+   end:Math.min(defaultEnd,Number.isFinite(+s.end)?+s.end:defaultEnd)
+  })):[],
   frameMode:['auto','face','fullBody','group','object'].includes(raw.frameMode)?raw.frameMode:'auto',
   autoFrame:raw.autoFrame!==false,
   focusObject:typeof raw.focusObject==='string'?raw.focusObject.trim():'',
@@ -589,9 +658,32 @@ export function direction(c,t,sampleDrops=true,blend=true){
  const sameSetNext=!!(cue&&nextCue&&(nextCue.start-cue.end)<.35&&sameLocation(location(c,nextCue),set));
  const worldState=evaluateWorldState(c,t);
  if(sampleDrops)settleDrops(worldState,t,at=>direction(c,at,false,false));
+ // Apply real door entrances & exits (useDoor events) to actor position, visibility & walk animation
+ if(worldState.doorWalks?.size){
+  for(const [idx,dw] of worldState.doorWalks){
+   if(idx<0||idx>=count)continue;
+   if(!dw.visible){visibleFlags[idx]=false;continue;}
+   visibleFlags[idx]=true;
+   if(dw.active){
+    finalX[idx]=dw.x;finalZ[idx]=dw.z;
+    manualFlags[idx]=true;manualWalk[idx]=true;manualProgress[idx]=dw.u;
+    const ddx=dw.endX-dw.startX, ddz=dw.endZ-dw.startZ;
+    distance[idx]=Math.hypot(ddx,ddz)*dw.u;
+    signs[idx]=Math.sign(ddx)||1;
+    if(Math.hypot(ddx,ddz)>.01)manualYaw[idx]=Math.atan2(ddx,ddz);
+   }else if(!manualFlags[idx]){
+    finalX[idx]=dw.x;finalZ[idx]=dw.z;
+   }
+  }
+ }
  const vehicleState=evaluateVehicles(c,t);
  const setAnchors=getSetAnchors(set,worldState);
  const layerState=evaluateActorLayers(c,cue,t);
+ const narrative=evaluateNarrativeState(c,t);
+ const activeSpeaker=narrative.silence?-1:(narrative.interrupt?narrative.interrupt.actor:(cue?.speaker??-1));
+ const activeText=narrative.silence?'':(narrative.interrupt&&narrative.interrupt.text?narrative.interrupt.text:(cue?.text??''));
+ const activeSpeakStart=narrative.interrupt?narrative.interrupt.start:(cue?.start??0);
+ const activeSpeakDur=narrative.interrupt?Math.max(.2,narrative.interrupt.end-narrative.interrupt.start):(cue?Math.max(.2,cue.end-cue.start):2);
  // Evaluate persistent anchor events up to time t
  const eventAnchors=new Array(count).fill(null);
  if(Array.isArray(c.events)){
@@ -685,7 +777,8 @@ export function direction(c,t,sampleDrops=true,blend=true){
   }
   const running=cov?.directed?!!cov.running:walking&&isRunningAction(action);
   // Look toward explicit lookAt target (actor, object, coordinates, camera), active speaker, or nearest neighbor.
-  let towards=0, lookCamera=angle==='camera', lookAway=angle==='away', explicitLookYaw=null, partnerYaw=null;
+  // Also compute height-aware eye-contact gaze (gazeX, gazeY) between characters of different statures!
+  let towards=0, lookCamera=angle==='camera', lookAway=angle==='away', explicitLookYaw=null, partnerYaw=null, gazeTargetIdx=-1;
   if(layer?.lookAt!==null&&layer?.lookAt!==undefined){
    if(layer.lookAt==='camera'){
     lookCamera=true;lookAway=false;
@@ -697,6 +790,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
     if(targetIdx>=0&&targetIdx!==i&&visibleFlags[targetIdx]){
      const lx=finalX[targetIdx]-finalX[i], lz=finalZ[targetIdx]-finalZ[i];
      towards=Math.sign(lx)||towards;
+     gazeTargetIdx=targetIdx;
      if(Math.hypot(lx,lz)>.01)explicitLookYaw=Math.atan2(lx,lz);
     }else if(typeof layer.lookAt==='string'&&worldState.objects.has(layer.lookAt)){
      const obj=worldState.objects.get(layer.lookAt);
@@ -707,9 +801,10 @@ export function direction(c,t,sampleDrops=true,blend=true){
    }
   }
   if(!towards){
-   if(cue?.speaker>=0&&cue.speaker!==i&&visibleFlags[cue.speaker]){
-    const lx=finalX[cue.speaker]-finalX[i], lz=finalZ[cue.speaker]-finalZ[i];
+   if(activeSpeaker>=0&&activeSpeaker!==i&&visibleFlags[activeSpeaker]){
+    const lx=finalX[activeSpeaker]-finalX[i], lz=finalZ[activeSpeaker]-finalZ[i];
     towards=Math.sign(lx);
+    gazeTargetIdx=activeSpeaker;
     if(Math.hypot(lx,lz)>.01)partnerYaw=Math.atan2(lx,lz);
    }else{
     let bestDist=Infinity,bestDir=0,bestIdx=-1;
@@ -718,9 +813,19 @@ export function direction(c,t,sampleDrops=true,blend=true){
      const d=Math.hypot(finalX[j]-finalX[i],finalZ[j]-finalZ[i]);
      if(d<bestDist){bestDist=d;bestDir=Math.sign(finalX[j]-finalX[i]);bestIdx=j;}
     }
-    if(bestIdx>=0&&bestDist>.01)partnerYaw=Math.atan2(finalX[bestIdx]-finalX[i],finalZ[bestIdx]-finalZ[i]);
+    if(bestIdx>=0&&bestDist>.01){partnerYaw=Math.atan2(finalX[bestIdx]-finalX[i],finalZ[bestIdx]-finalZ[i]);gazeTargetIdx=bestIdx;}
     towards=bestDir||(i%2?-1:1);
    }
+  }
+  // Height-aware vertical eye gaze between characters (short looking up at tall, tall looking down at short!)
+  let gazeX=0, gazeY=0;
+  if(gazeTargetIdx>=0&&!lookCamera&&!lookAway){
+   const myH=getActorWorldScale(c.characters[i])*2.05+actorY;
+   const targetH=getActorWorldScale(c.characters[gazeTargetIdx])*2.05+(bindings[gazeTargetIdx]?.actorY??0);
+   const hDist=Math.max(.55,Math.hypot(finalX[gazeTargetIdx]-finalX[i],finalZ[gazeTargetIdx]-finalZ[i]));
+   const elev=Math.atan2(targetH-myH,hDist);
+   gazeY=clamp(-elev*7.2,-4.2,4.2);
+   gazeX=clamp(towards*1.2,-2.2,2.2);
   }
   const handover=worldState.handovers?.get(i)??null;
   if(handover&&handover.partner>=0&&visibleFlags[handover.partner]){
@@ -800,17 +905,18 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const prop=cov?.directed?cov.prop:handover?(handover.prop||'none'):(listed||(heldObj&&Object.hasOwn(props,heldObj.type)?heldObj.type:'none'));
   const emote=layer?.emote||cue?.emotes?.[i]||'none';
   const outfit=worldState.outfits[i];
+  const isSpeakingNow=activeSpeaker===i&&!!activeText;
   return {
    peek:cov?.peek,shotAge:cov?.shotAge,visible:visibleFlags[i],z:finalZ[i],x:finalX[i],y:actorY,walking,running,walkWeight,
-   worldYaw,lookCamera,lookAway,directedLook:layer?.lookAt!=null,turn,back,action,upperAction,headAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
+   worldYaw,lookCamera,lookAway,directedLook:layer?.lookAt!=null,gazeX,gazeY,turn,back,action,upperAction,headAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
    outfit,handover,propColor:handover?.color??(heldObj?.type===prop?heldObj.color:null),
    released:worldState.released[i],auraColor:cov?.auraColor??null,smearColor:cov?.smearColor??null,combatPhase:cov?.phase??-1,hitPulse:cov?.hitPulse??0,
    vehicleId:vehBind?.vehicleId??null,vehicleType:vehObj?.type??null,seat:vehBind?.seat??-1,anchorId:anchorPose?.id??null,
-   elapsed,jump,jumpPhase,speaking:cue?.speaker===i&&!!cue.text,distance:distance[i]
+   elapsed,jump,jumpPhase,speaking:isSpeakingNow,cueText:isSpeakingNow?activeText:'',cueElapsed:Math.max(0,t-activeSpeakStart),cueDuration:activeSpeakDur,distance:distance[i]
   };
  });
  idleDirection(c,cue,index,t,actors);
  if(blend)blendPerformance(c,{cue,actors},t,sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001,
   at=>direction(c,at,false,false).actors);
- return {actors,cue,index,set,worldState,vehicleState,setAnchors,automatic,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
+ return {actors,cue,index,set,worldState,vehicleState,setAnchors,automatic,narrative,activeSpeaker,activeText,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
 }

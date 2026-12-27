@@ -86,6 +86,20 @@ export const objectTypes={
  trophy:'Trofeo dorado',
  clipboard:'Carpeta / Portapapeles',
  headphones:'Audífonos / Cascos',
+ cigarette:'Cigarrillo',
+ cigar:'Habano / Puro',
+ cigarBox:'Caja de habanos',
+ lighter:'Encendedor',
+ glass:'Vaso / Copa',
+ food:'Alimento / Comida',
+ medicine:'Medicamento / Pastillas',
+ toy:'Juguete infantil',
+ document:'Documento / Expediente',
+ windowObj:'Ventana modular',
+ lock:'Cerradura / Candado',
+ stairs:'Escalera modular',
+ elevator:'Ascensor / Puerta elevador',
+ wardrobe:'Armario / Clóset',
  bed:'Cama modular',
  sofa:'Sofá modular',
  desk:'Escritorio modular',
@@ -108,6 +122,12 @@ export const interactionTypes={
  show:'Mostrar objeto',
  occupy:'Marcar mueble como ocupado',
  vacate:'Marcar mueble como libre',
+ store:'Guardar objeto en inventario',
+ consume:'Consumir alimento, bebida o cigarro',
+ lock:'Bloquear con cerradura',
+ unlock:'Desbloquear cerradura',
+ useDoor:'Entrar o salir por una puerta real',
+ ageCharacter:'Salto temporal / Envejecer personaje',
  changeOutfit:'Cambiar vestimenta persistente',
  vehicleMove:'Mover vehículo por trayectoria',
  boardVehicle:'Subir personaje a vehículo',
@@ -133,26 +153,40 @@ export function resolveActorIndex(characters,ref){
  return -1;
 }
 
+const HINGE_TYPES=new Set(['door','cigarBox','wardrobe','elevator','windowObj','chest']);
+const POWER_TYPES=new Set(['lighter','candle','lantern','torch','cigarette','cigar']);
+
 export function normalizeObject(raw={},index=0,characters=[]){
  const type=Object.hasOwn(objectTypes,raw.type)?raw.type:'custom';
  const id=typeof raw.id==='string'&&raw.id.trim()?raw.id.trim().slice(0,40):'obj_'+(index+1);
  const owner=raw.owner===null||raw.owner===undefined||raw.owner===-1?-1:resolveActorIndex(characters,raw.owner);
- const state=['intact','open','closed','broken','hidden','occupied'].includes(raw.state)?raw.state:(type==='door'?'closed':'intact');
+ const state=['intact','open','closed','broken','hidden','occupied','stored','consumed'].includes(raw.state)?raw.state:(type==='door'||type==='elevator'||type==='wardrobe'?'closed':'intact');
+ const parts=Array.isArray(raw.parts)?raw.parts.slice(0,32).filter(p=>p&&typeof p==='object').map(p=>({
+  shape:['box','cylinder','cone','sphere'].includes(p.shape)?p.shape:'box',
+  x:Number.isFinite(+p.x)?+p.x:0,y:Number.isFinite(+p.y)?+p.y:0,z:Number.isFinite(+p.z)?+p.z:0,
+  w:Number.isFinite(+p.w)?clamp(+p.w,.02,6):.25,h:Number.isFinite(+p.h)?clamp(+p.h,.02,6):.25,d:Number.isFinite(+p.d)?clamp(+p.d,.02,6):.25,
+  color:typeof p.color==='string'&&/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#d9b26f',
+  rotY:Number.isFinite(+p.rotY)?+p.rotY:0
+ })):undefined;
  return {
   id,
   type,
-  label:String(raw.label??objectTypes[type]).slice(0,32),
+  label:String(raw.label??objectTypes[type]).slice(0,36),
   color:typeof raw.color==='string'&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color:(home[type]?.[1]??'#e8b85a'),
   owner:isHome(type)?-1:owner,
-  ...(isHome(type)?{
-   yaw:Number.isFinite(+raw.yaw)?clamp(+raw.yaw,-180,180):0,
-   scale:Number.isFinite(+raw.scale)?clamp(+raw.scale,.3,2):1,
-   powered:hasPower(type)&&raw.powered===true,
-   setting:typeof raw.setting==='string'?raw.setting:''
-  }:{}),
-  x:Number.isFinite(+raw.x)?clamp(+raw.x,-6,6):0,
+  yaw:Number.isFinite(+raw.yaw)?clamp(+raw.yaw,-180,180):0,
+  scale:Number.isFinite(+raw.scale)?clamp(+raw.scale,.3,2.5):1,
+  powered:(hasPower(type)||POWER_TYPES.has(type))&&raw.powered===true,
+  locked:raw.locked===true,
+  setting:typeof raw.setting==='string'?raw.setting:'',
+  world:typeof raw.world==='string'?raw.world.trim():'',
+  ...(parts?.length?{parts}:{}),
+  ...(typeof raw.sprite==='string'&&raw.sprite.trim()?{sprite:raw.sprite.trim().slice(0,250000)}:{}),
+  ...(raw.anchor&&typeof raw.anchor==='object'?{anchor:raw.anchor}:{}),
+  ...(raw.collider&&typeof raw.collider==='object'?{collider:{w:clamp(+raw.collider.w||.5,.1,6),d:clamp(+raw.collider.d||.5,.1,6)}}:{}),
+  x:Number.isFinite(+raw.x)?clamp(+raw.x,-8,8):0,
   y:Number.isFinite(+raw.y)?clamp(+raw.y,0,4):.15,
-  z:Number.isFinite(+raw.z)?clamp(+raw.z,-3.5,4):-.2,
+  z:Number.isFinite(+raw.z)?clamp(+raw.z,-4.2,4.5):-.2,
   zone:Number.isInteger(raw.zone)?raw.zone:-1,
   space:typeof raw.space==='string'?raw.space:'any',
   state
@@ -201,7 +235,11 @@ export function normalizeInteraction(raw={},characters=[],defaultTime=0,defaultE
   cap:typeof raw.cap==='boolean'?raw.cap:null,
   glasses:typeof raw.glasses==='boolean'?raw.glasses:null,
   earrings:typeof raw.earrings==='boolean'?raw.earrings:null,
-  freckles:typeof raw.freckles==='boolean'?raw.freckles:null
+  freckles:typeof raw.freckles==='boolean'?raw.freckles:null,
+  direction:raw.direction==='enter'||raw.direction==='exit'?raw.direction:'exit',
+  age:['kid','adult','elder'].includes(raw.age)?raw.age:null,
+  hair:typeof raw.hair==='string'&&/^#[0-9a-f]{6}$/i.test(raw.hair)?raw.hair:null,
+  size:raw.size!==null&&raw.size!==undefined&&Number.isFinite(+raw.size)?clamp(+raw.size,.72,1.22):null
  };
 }
 
@@ -230,22 +268,52 @@ export function evaluateWorldState(project,t){
  const objects=new Map();
  if(Array.isArray(project.objects)){
   for(const obj of project.objects){
-   objects.set(obj.id,{...obj,...(isHome(obj.type)?{opening:obj.state==='open'?1:0}:{})});
+   const hasH=isHome(obj.type)||HINGE_TYPES.has(obj.type);
+   objects.set(obj.id,{...obj,...(hasH?{opening:obj.state==='open'?1:0}:{})});
   }
  }
  const outfits=project.characters.map(c=>({
   outfit:c.outfit,bottom:c.bottom,shoes:c.shoes,headwear:c.headwear,eyewear:c.eyewear,
-  accessory:c.accessory,style:c.style,facialHair:c.facialHair,
+  accessory:c.accessory,style:c.style,facialHair:c.facialHair,age:c.age,hair:c.hair,size:c.size,
   color:c.color,pants:c.pants,cap:c.cap,glasses:c.glasses,earrings:c.earrings,freckles:c.freckles,changed:false
  }));
 
  const interactions=collectInteractions(project);
  const handovers=new Map(); // actorIdx -> {role:'give'|'receive', partner, prop, u, contact}
+ const doorWalks=new Map(); // actorIdx -> {doorId, direction, u, x, z, startX, startZ, endX, endZ, visible}
  const HANDOVER_HALF=.85;
  const released=project.characters.map(()=>new Set());
  const recent=new Map();
  const transfers=[];
  for(const ev of interactions){
+  if(ev.type==='useDoor'){
+   const door=objects.get(ev.objectId);
+   if(door&&ev.actor>=0&&!door.locked){
+    const dur=Math.max(.6,(ev.end??ev.at)-ev.at);
+    const endT=ev.at+dur;
+    const rad=(door.yaw||0)*Math.PI/180;
+    const fx=Math.sin(rad), fz=Math.cos(rad);
+    const insideX=door.x-fx*.65, insideZ=door.z-fz*.65;
+    const outsideX=ev.endX!==null?ev.endX:(door.x+fx*1.45);
+    const outsideZ=ev.endZ!==null?ev.endZ:(door.z+fz*1.45);
+    if(t<ev.at){
+     if(ev.direction==='exit')doorWalks.set(ev.actor,{doorId:door.id,direction:'exit',u:0,x:insideX,z:insideZ,visible:false,active:false});
+    }else if(t<=endT){
+     const u=smooth((t-ev.at)/dur);
+     const sx=ev.direction==='exit'?insideX:outsideX, sz=ev.direction==='exit'?insideZ:outsideZ;
+     const ex=ev.direction==='exit'?outsideX:insideX, ez=ev.direction==='exit'?outsideZ:insideZ;
+     door.state='open';
+     door.opening=u<.82?smooth(u/.25):1-smooth((u-.82)/.18);
+     doorWalks.set(ev.actor,{doorId:door.id,direction:ev.direction,u,x:sx+(ex-sx)*u,z:sz+(ez-sz)*u,startX:sx,startZ:sz,endX:ex,endZ:ez,visible:true,active:true});
+    }else{
+     door.state='closed';
+     door.opening=0;
+     if(ev.direction==='enter')doorWalks.set(ev.actor,{doorId:door.id,direction:'enter',u:1,x:insideX,z:insideZ,visible:false,active:false});
+     else doorWalks.set(ev.actor,{doorId:door.id,direction:'exit',u:1,x:outsideX,z:outsideZ,visible:true,active:false});
+    }
+   }
+   continue;
+  }
   if(ev.at>t+HANDOVER_HALF)break;
   if(ev.type==='give'){
    const obj=objects.get(ev.objectId);
@@ -257,7 +325,7 @@ export function evaluateWorldState(project,t){
    }
   }
   if(ev.at>t)continue;
-  if(ev.type==='changeOutfit'){
+  if(ev.type==='changeOutfit'||ev.type==='ageCharacter'){
    const idx=ev.actor;
    if(idx>=0&&idx<outfits.length){
     const o=outfits[idx];
@@ -267,6 +335,9 @@ export function evaluateWorldState(project,t){
     if(ev.accessory)o.accessory=ev.accessory;
     if(ev.style)o.style=ev.style;
     if(ev.facialHair)o.facialHair=ev.facialHair;
+    if(ev.age)o.age=ev.age;
+    if(ev.hair)o.hair=ev.hair;
+    if(ev.size!==null)o.size=ev.size;
     if(ev.color)o.color=ev.color;
     if(ev.pants)o.pants=ev.pants;
     if(ev.headwear){o.headwear=ev.headwear;o.cap=ev.headwear==='cap';}
@@ -281,25 +352,33 @@ export function evaluateWorldState(project,t){
   }
   const obj=objects.get(ev.objectId);
   if(!obj)continue;
+  if(ev.type==='lock'){obj.locked=true;if(obj.state==='open')obj.state='closed';continue;}
+  if(ev.type==='unlock'){obj.locked=false;continue;}
+  if(ev.type==='turnOn'||ev.type==='turnOff'){
+   if(hasPower(obj.type)||POWER_TYPES.has(obj.type))obj.powered=ev.type==='turnOn';
+   continue;
+  }
   if(isHome(obj.type)){
-   if(['pickup','give','drop'].includes(ev.type))continue;
-   if(ev.type==='turnOn'||ev.type==='turnOff'){
-    obj.powered=hasPower(obj.type)&&ev.type==='turnOn';continue;
-   }
+   if(['pickup','give','drop','store','consume'].includes(ev.type))continue;
    if(ev.type==='open'||ev.type==='close'){
-    if(!hasDoor(obj.type)||obj.state==='broken')continue;
+    if(!hasDoor(obj.type)||obj.state==='broken'||obj.locked)continue;
     const from=doorAt(obj,ev.at);
     obj.hinge={at:ev.at,from,to:ev.type==='open'?1:0};
     if(obj.state==='hidden')continue;
    }
+  }else if(HINGE_TYPES.has(obj.type)&&(ev.type==='open'||ev.type==='close')){
+   if(obj.state==='broken'||(ev.type==='open'&&obj.locked))continue;
+   const from=doorAt(obj,ev.at);
+   obj.hinge={at:ev.at,from,to:ev.type==='open'?1:0};
   }
   const previous=obj.owner;
   if(ev.type==='give'){
    obj.owner=ev.to;
+   if(obj.state==='stored')obj.state='intact';
   }else if(ev.type==='pickup'){
    if(ev.actor<0||obj.state==='broken'||(previous>=0&&previous!==ev.actor))continue;
    obj.owner=ev.actor;
-   obj.state=obj.state==='hidden'?'intact':obj.state;
+   obj.state=obj.state==='hidden'||obj.state==='stored'?'intact':obj.state;
   }else if(ev.type==='drop'){
    if(ev.actor>=0&&previous!==ev.actor)continue;
    if(previous>=0)obj.release={at:ev.at,actor:previous,x:ev.x,y:ev.y,z:ev.z};
@@ -307,7 +386,15 @@ export function evaluateWorldState(project,t){
    if(ev.x!==null)obj.x=ev.x;
    if(ev.y!==null)obj.y=ev.y;
    if(ev.z!==null)obj.z=ev.z;
-   obj.state=obj.state==='hidden'?'intact':obj.state;
+   obj.state=obj.state==='hidden'||obj.state==='stored'?'intact':obj.state;
+  }else if(ev.type==='store'){
+   if(ev.actor>=0&&previous>=0&&previous!==ev.actor)continue;
+   if(ev.actor>=0)obj.owner=ev.actor;
+   obj.state='stored';
+  }else if(ev.type==='consume'){
+   if(ev.actor>=0&&previous>=0&&previous!==ev.actor)continue;
+   obj.owner=-1;
+   obj.state='consumed';
   }else if(ev.type==='moveObject'){
    obj.owner=-1;
    const sx=ev.x!==null?ev.x:obj.x, sy=ev.y!==null?ev.y:obj.y, sz=ev.z!==null?ev.z:obj.z;
@@ -323,7 +410,7 @@ export function evaluateWorldState(project,t){
    if(ev.y!==null)obj.y=ev.y;
    if(ev.z!==null)obj.z=ev.z;
   }else if(ev.type==='open'){
-   obj.state='open';
+   if(!obj.locked)obj.state='open';
   }else if(ev.type==='close'){
    obj.state='closed';
   }else if(ev.type==='hide'){
@@ -336,7 +423,7 @@ export function evaluateWorldState(project,t){
    obj.state='intact';
   }
   if(obj.owner>=0||ev.type==='moveObject'||ev.type==='break')delete obj.release;
-  if(previous>=0&&(previous!==obj.owner||obj.state==='hidden'))released[previous].add(obj.type);
+  if(previous>=0&&(previous!==obj.owner||obj.state==='hidden'||obj.state==='stored'||obj.state==='consumed'))released[previous].add(obj.type);
   if(obj.owner>=0&&['give','pickup','show'].includes(ev.type)){
    released[obj.owner].delete(obj.type);
    recent.set(obj.owner,obj);
@@ -345,13 +432,13 @@ export function evaluateWorldState(project,t){
 
  function doorAt(o,now){
   const h=o.hinge;
-  return h?h.from+(h.to-h.from)*smooth((now-h.at)/.55):o.opening;
+  return h?h.from+(h.to-h.from)*smooth((now-h.at)/.55):(o.opening??0);
  }
  for(const o of objects.values())if(o.hinge)o.opening=doorAt(o,t);
  // Map actor index -> primary held object (if any)
  const heldByActor=new Array(project.characters.length).fill(null);
  for(const obj of objects.values()){
-  if(obj.owner>=0&&obj.owner<heldByActor.length&&obj.state!=='hidden'&&obj.state!=='broken'){
+  if(obj.owner>=0&&obj.owner<heldByActor.length&&obj.state!=='hidden'&&obj.state!=='broken'&&obj.state!=='stored'&&obj.state!=='consumed'){
    if(!heldByActor[obj.owner]||recent.get(obj.owner)===obj)heldByActor[obj.owner]=obj;
   }
  }
@@ -365,5 +452,5 @@ export function evaluateWorldState(project,t){
   handovers.set(ev.actor,{...motion,role:'give',partner:ev.to,prop:t<ev.at?obj.type:null});
   handovers.set(ev.to,{...motion,role:'receive',partner:ev.actor,prop:t>=ev.at?obj.type:null});
  }
- return {objects,outfits,heldByActor,handovers,released};
+ return {objects,outfits,heldByActor,handovers,released,doorWalks};
 }

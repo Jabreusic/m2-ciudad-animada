@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M2 | Laboratorio de Personajes V3</title>
+<style>
+@font-face{font-family:Montserrat;src:url(assets/Montserrat_400Regular.ttf);font-weight:400}
+@font-face{font-family:Montserrat;src:url(assets/Montserrat_700Bold.ttf);font-weight:700}
+:root{
+ color-scheme:dark;
+ --bg:#09131c;--panel:#11202c;--card:#0c1822;--border:#2b4254;
+ --gold:#f3bf72;--mint:#8df1d6;--muted:#a8bac7;--text:#f8f4ea;
+}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 Montserrat,Arial,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+header{
+ padding:12px 2.5vw;border-bottom:1px solid var(--border);
+ display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+ background:#0b1721;position:sticky;top:0;z-index:20;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{background:var(--gold);color:#122029;padding:4px 8px;border-radius:8px;font-size:14px}
+.brand strong{font-size:16px}
+.brand span{color:var(--mint);font-size:11px;font-weight:700;padding:2px 8px;border:1px solid #2e665c;border-radius:999px}
+nav.top-links{display:flex;gap:8px;flex-wrap:wrap}
+nav.top-links a{
+ color:var(--gold);text-decoration:none;border:1px solid var(--border);
+ padding:7px 12px;border-radius:9px;font-weight:700;font-size:12px;background:#132432;
+}
+nav.top-links a:hover{border-color:var(--mint);color:var(--mint)}
+
+.preset-strip{
+ display:flex;gap:7px;flex-wrap:wrap;align-items:center;
+ padding:10px 2.5vw;border-bottom:1px solid var(--border);background:#0c1924;
+}
+.preset-strip small{color:var(--muted);font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.06em;margin-right:4px}
+.pill{
+ background:#172a38;border:1px solid #355064;color:#e7f2f8;
+ padding:6px 11px;border-radius:999px;cursor:pointer;font:700 12px Montserrat,Arial;
+}
+.pill:hover,.pill.active{background:#214941;border-color:#54c7aa;color:var(--mint)}
+.pill.gold{background:var(--gold);border-color:var(--gold);color:#132129}
+
+main{
+ display:grid;grid-template-columns:minmax(330px,430px) minmax(0,1fr);
+ gap:16px;padding:16px 2.5vw;align-items:start;
+}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px;min-width:0}
+.tabs{display:flex;gap:4px;background:#0a151e;padding:4px;border-radius:11px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{
+ flex:1;min-width:70px;border:0;background:transparent;color:#bdd0dd;
+ padding:8px 6px;border-radius:8px;font:700 11px Montserrat,Arial;cursor:pointer;
+}
+.tabs button.active{background:#214941;color:var(--mint)}
+.tab-pane{display:none;max-height:70vh;overflow:auto;padding-right:4px}
+.tab-pane.active{display:block}
+h2{margin:0 0 10px;font-size:13px;color:var(--gold);display:flex;justify-content:space-between;align-items:center}
+h3{margin:12px 0 6px;font-size:11px;color:var(--mint);text-transform:uppercase;letter-spacing:.05em}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{display:block;font-size:11px;color:var(--muted);margin:6px 0}
+.slider-row label{margin:7px 0}
+.slider-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.slider-head output{color:var(--mint);font-variant-numeric:tabular-nums;font-weight:700}
+select,input[type=text],textarea{
+ width:100%;margin-top:4px;background:#0a1620;border:1px solid var(--border);
+ border-radius:8px;padding:7px 8px;color:#fff;font:inherit;
+}
+input[type=range]{width:100%;accent-color:#72ddbf;margin:2px 0 0;cursor:pointer}
+input[type=color]{width:100%;height:32px;margin-top:4px;border:1px solid var(--border);border-radius:7px;background:transparent;cursor:pointer}
+.checks{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
+.checks label{display:flex;align-items:center;gap:6px;margin:0;color:var(--text);cursor:pointer}
+input[type=checkbox]{accent-color:#72ddbf;width:auto}
+
+.btn{
+ background:#233846;border:1px solid #456275;color:#fff;
+ padding:7px 11px;border-radius:9px;cursor:pointer;font:700 11px Montserrat,Arial;
+}
+.btn:hover{border-color:var(--mint);color:var(--mint)}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:#142128}
+.btn.active{background:#214941;border-color:#54c7aa;color:var(--mint)}
+
+.preview-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:12px}
+.stage-card{
+ background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px;
+ display:flex;flex-direction:column;align-items:center;
+}
+.stage-card canvas{
+ width:100%;height:auto;display:block;border-radius:10px;
+ background:radial-gradient(circle at 50% 42%,#243c4d,#0b141d 76%);
+}
+.stage-card.sil-bg canvas{background:linear-gradient(180deg,#eef3f8,#d7e1ec)}
+.view-bar{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.view-bar button{padding:5px 7px;font-size:10px}
+.lineup-card{margin-top:12px}
+.lineup-card canvas{
+ width:100%;height:auto;display:block;border-radius:10px;
+ background:linear-gradient(180deg,#162938,#0c1721);
+}
+.lineup-card.sil-bg canvas{background:linear-gradient(180deg,#f5f8fc,#e2ebf3)}
+.metrics{
+ display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--muted);
+}
+.metrics span{background:#0b1721;border:1px solid var(--border);padding:4px 8px;border-radius:8px}
+.metrics strong{color:var(--mint)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+pre{
+ background:#08121a;border:1px solid var(--border);border-radius:10px;padding:10px;
+ font:11px/1.45 monospace;color:#b8f2e6;max-height:210px;overflow:auto;margin:6px 0 0;
+}
+#status{font-size:11px;color:var(--gold);min-height:16px}
+@media(max-width:980px){
+ main{grid-template-columns:minmax(0,1fr);padding:12px 10px}
+ main > section:last-child{order:-1}
+ .tab-pane{max-height:none}
+}
+@media(max-width:640px){
+ .preview-grid{grid-template-columns:minmax(0,1fr)}
+ .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ header{padding:10px 12px}
+ .preset-strip{padding:8px 10px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <b>M2</b>
+  <strong>Laboratorio de Personajes</strong>
+  <span>Engine V3</span>
+ </div>
+ <nav class="top-links">
+  <a href="index.html">← Editor Principal</a>
+  <a href="lab.html">Lab de Escenas</a>
+ </nav>
+</header>
+
+<div class="preset-strip" id="presetStrip">
+ <small>Elenco V3:</small>
+ <button class="pill active" data-preset="japosai">Japosai (Obeso)</button>
+ <button class="pill" data-preset="ciwa">Ciwa (Bajito)</button>
+ <button class="pill" data-preset="chris">Chris (Alto)</button>
+ <button class="pill" data-preset="diablo">El Diablo</button>
+ <button class="pill gold" data-preset="cara_demo">Cara Demo (Parecido)</button>
+ <button class="pill" data-preset="tito">Tito (Clásico)</button>
+ <button class="pill" data-preset="luna">Luna (Clásica)</button>
+ <button class="pill" id="btnRandom">🎲 Aleatorio V3</button>
+</div>
+
+<main>
+ <section class="panel">
+  <div class="tabs" id="labTabs">
+   <button class="active" data-tab="anatomy">Anatomía</button>
+   <button data-tab="face">Rostro</button>
+   <button data-tab="hair">Peinado</button>
+   <button data-tab="style">Identidad</button>
+   <button data-tab="act">Actuación</button>
+  </div>
+
+  <!-- ANATOMY TAB -->
+  <div class="tab-pane active" id="tab-anatomy">
+   <h2>Proporciones Anatómicas <button class="btn" id="resetAnatomy">Restablecer</button></h2>
+   <div class="grid">
+    <label>Complexión base<select id="fBuild"></select></label>
+    <label>Extra silueta<select id="aTail"></select></label>
+   </div>
+   <div class="slider-row" id="anatomySliders"></div>
+  </div>
+
+  <!-- FACE TAB -->
+  <div class="tab-pane" id="tab-face">
+   <h2>Rostro Paramétrico <button class="btn" id="resetFace">Restablecer</button></h2>
+   <h3>Cráneo, Mandíbula y Mentón</h3>
+   <div class="grid3">
+    <label>Cabeza<select id="fcHeadShape"></select></label>
+    <label>Mandíbula<select id="fcJawShape"></select></label>
+    <label>Mentón<select id="fcChinShape"></select></label>
+   </div>
+   <div class="slider-row" id="faceStructureSliders"></div>
+
+   <h3>Ojos, Cejas y Nariz</h3>
+   <div class="grid3">
+    <label>Ojos<select id="fcEyeShape"></select></label>
+    <label>Cejas<select id="fcBrowShape"></select></label>
+    <label>Nariz<select id="fcNoseShape"></select></label>
+   </div>
+   <div class="grid">
+    <label>Color de iris (opcional)<input type="color" id="fcEyeColor" value="#4a3020"></label>
+    <label style="display:flex;align-items:flex-end;gap:6px"><input type="checkbox" id="fcUseEyeColor"> Usar color de iris</label>
+   </div>
+   <div class="slider-row" id="faceFeatureSliders"></div>
+
+   <h3>Labios, Orejas y Detalles</h3>
+   <div class="grid3">
+    <label>Labios<select id="fcLipShape"></select></label>
+    <label>Orejas<select id="fcEarShape"></select></label>
+    <label>Complexión piel<select id="fcComplexion"></select></label>
+   </div>
+   <label>Barba / Bigote<select id="fFacialHair"></select></label>
+   <div class="slider-row" id="faceDetailSliders"></div>
+  </div>
+
+  <!-- HAIR TAB -->
+  <div class="tab-pane" id="tab-hair">
+   <h2>Peinado en 3 Capas</h2>
+   <label>Peinado base (preset rápido)<select id="fStyle"></select></label>
+   <div class="grid">
+    <label>Pelo frontal<select id="hcFront"></select></label>
+    <label>Pelo lateral<select id="hcSides"></select></label>
+   </div>
+   <div class="grid">
+    <label>Pelo posterior<select id="hcBack"></select></label>
+    <label>Línea de nacimiento<select id="hcHairline"></select></label>
+   </div>
+   <div class="slider-row" id="hairSliders"></div>
+  </div>
+
+  <!-- IDENTITY / STYLE TAB -->
+  <div class="tab-pane" id="tab-style">
+   <h2>Identidad y Vestuario</h2>
+   <div class="grid">
+    <label>Nombre<input type="text" id="fName" maxlength="24"></label>
+    <label>ID (JSON)<input type="text" id="fId" maxlength="24"></label>
+   </div>
+   <div class="grid">
+    <label>Género<select id="fGender"></select></label>
+    <label>Edad<select id="fAge"></select></label>
+   </div>
+   <div class="grid">
+    <label>Vestuario<select id="fOutfit"></select></label>
+    <label>Prenda inferior<select id="fBottom"></select></label>
+   </div>
+   <div class="grid">
+    <label>Calzado<select id="fShoes"></select></label>
+    <label>Cabeza / Cuernos<select id="fHeadwear"></select></label>
+   </div>
+   <div class="grid">
+    <label>Lentes<select id="fEyewear"></select></label>
+    <label>Accesorio<select id="fAccessory"></select></label>
+   </div>
+   <div class="grid3">
+    <label>Piel<input type="color" id="fSkin"></label>
+    <label>Cabello<input type="color" id="fHair"></label>
+    <label>Ropa<input type="color" id="fColor"></label>
+   </div>
+   <div class="grid">
+    <label>Pantalón<input type="color" id="fPants"></label>
+    <div class="checks" style="align-items:flex-end">
+     <label><input type="checkbox" id="fEarrings"> Aros</label>
+     <label><input type="checkbox" id="fFreckles"> Pecas</label>
+    </div>
+   </div>
+  </div>
+
+  <!-- ACTING TAB -->
+  <div class="tab-pane" id="tab-act">
+   <h2>Prueba de Actuación y Continuidad</h2>
+   <div class="grid">
+    <label>Acción / Postura<select id="pAction"></select></label>
+    <label>Expresión facial<select id="pExpr"></select></label>
+   </div>
+   <label>Texto para probar Lip-Sync<input type="text" id="pText" value="¡Oye! ¿Tú viste el tamaño de esa barriga?"></label>
+   <div class="checks">
+    <label><input type="checkbox" id="pSpeak"> Hablando (Lip-Sync)</label>
+    <label><input type="checkbox" id="pSpin"> Rotar 360° automático</label>
+    <label><input type="checkbox" id="pSilhouette"> Modo Silueta Pura (sin colores ni ropa)</label>
+   </div>
+   <label>Ángulo manual (<output id="pYawRead">0°</output>)<input type="range" id="pYaw" min="-180" max="180" step="1" value="0"></label>
+  </div>
+ </section>
+
+ <section class="panel">
+  <div class="preview-grid">
+   <div class="stage-card" id="fullCard">
+    <h2 style="width:100%">Cuerpo Completo <span id="fullLabel" style="color:var(--mint);font-size:11px">Frente</span></h2>
+    <canvas id="fullCanvas" width="460" height="580"></canvas>
+    <div class="view-bar" id="viewBar"></div>
+   </div>
+   <div class="stage-card" id="faceCard">
+    <h2 style="width:100%">Rostro Ampliado <button class="btn" id="toggleSilQuick">Silueta Pura</button></h2>
+    <canvas id="faceCanvas" width="380" height="380"></canvas>
+    <div class="metrics" id="charMetrics"></div>
+   </div>
+  </div>
+
+  <div class="stage-card lineup-card" id="lineupCard">
+   <h2 style="width:100%">
+    Comparación de Estaturas y Siluetas (Elenco de Prueba V3)
+    <button class="btn" id="toggleLineupSil">Probar Siluetas sin Vestuario</button>
+   </h2>
+   <canvas id="lineupCanvas" width="960" height="390"></canvas>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+   <button class="btn primary" id="btnCopyJson">📋 Copiar Preset JSON</button>
+   <button class="btn" id="btnDownloadJson">⬇ Descargar JSON</button>
+   <button class="btn" id="btnSaveLib">💾 Guardar en Biblioteca del Editor</button>
+   <button class="btn" id="btnImportJson">📥 Pegar / Importar JSON</button>
+   <span id="status" role="status" aria-live="polite"></span>
+  </div>
+  <pre id="jsonOut"></pre>
+ </section>
+</main>
+
+<script type="module" src="src/character-lab.js"></script>
+</body>
+</html>

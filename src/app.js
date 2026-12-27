@@ -5,6 +5,7 @@ import {exportDeterministic,exportSrt} from './export.js';
 import {defaults,normalize} from './project.js';
 import {validateProject,buildCapabilitiesManifest} from './schema.js';
 import {evaluateWorldState} from './world-state.js';
+import {mountLibraryUI} from './library-ui.js';
 import {CityEngine} from './engine.js';
 import {zones} from './zones.js';
 import {BARRIO_SCALE,EXTRA_SPOTS} from './barrio-3d.js';
@@ -416,6 +417,15 @@ previewCv.addEventListener('wheel',e=>{
 },{passive:false});
 
 try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+mountLibraryUI($('v3Library'),{
+ getProject:()=>project,
+ applyWorld:id=>{
+  if($('worldPick')){$('worldPick').value=id;$('worldPick').dispatchEvent(new Event('input',{bubbles:true}));}
+  else{project.setting=id;refresh(current);}
+ },
+ addObject:obj=>{project.objects=[...(project.objects||[]),obj];refresh(current);},
+ removeObject:idx=>{project.objects=(project.objects||[]).filter((_,i)=>i!==idx);refresh(current);}
+});
 if(location.hash.startsWith('#m2=')){
  try{const shared=await decodeProjectHash(location.hash);if(shared){dubbing.clearGeneratedClips();setup(shared);status('Proyecto abierto desde el enlace.');void autoNaturalVoices();}}
  catch(e){status('No se pudo abrir el enlace: '+e.message);$('pasteProject').open=true;$('pasteStatus').textContent=e.message;}

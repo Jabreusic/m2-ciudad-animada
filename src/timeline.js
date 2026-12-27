@@ -1,5 +1,6 @@
-// M2 Multilayer Timeline: resolves chained events (after: eventId) and
-// independent per-actor performance layers (locomotion, upperAction, expression, lookAt, prop).
+// M2 Multilayer Timeline: resolves chained events (after: eventId),
+// independent per-actor performance layers, chained reactions, interruptions,
+// dramatic silences, and mid-scene camera alternation.
 import {resolveActorIndex,normalizeInteraction,interactionTypes} from './world-state.js';
 import {crowdModes} from './zones.js';
 
@@ -8,6 +9,10 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 export const eventTypes={
  turnOn:interactionTypes.turnOn,turnOff:interactionTypes.turnOff,
  actorLayer:'Capa de actuación independiente (caminar + brazos + cabeza + torso + mirar + emoción)',
+ reaction:'Reacción encadenada de un personaje (expresión, gesto, mirada y emote)',
+ interrupt:'Interrupción en medio de un diálogo con gesto, mirada del grupo y texto propio',
+ silence:'Silencio dramático o pausa cómica con tensión y control de cámara',
+ cameraCut:'Cambio de cámara dentro de un plano (alternar diálogo, reacción y detalle)',
  crowd:'Control de multitud (chismear, correr, pánico, curiosear, celebrar, etc.)',
  give:'Entregar objeto',
  pickup:'Recoger objeto',
@@ -20,6 +25,12 @@ export const eventTypes={
  show:'Mostrar objeto',
  occupy:'Marcar mueble ocupado',
  vacate:'Marcar mueble libre',
+ store:'Guardar objeto en contenedor',
+ consume:'Consumir objeto',
+ lock:'Cerrar con llave',
+ unlock:'Abrir con llave',
+ useDoor:'Cruzar puerta',
+ ageCharacter:'Cambiar edad de personaje',
  changeOutfit:'Cambiar vestimenta persistente',
  vehicleMove:'Mover vehículo por trayectoria',
  boardVehicle:'Subir personaje a vehículo',
@@ -29,7 +40,7 @@ export const eventTypes={
  releaseAnchor:'Soltar anclaje de mueble (levantarse)'
 };
 
-// Resolve `after` dependencies between events deterministically (single pass + topological cap).
+// Resolve `after` dependencies between events deterministically (multi-pass topological cap).
 export function normalizeEvents(rawEvents,characters,duration){
  if(!Array.isArray(rawEvents)||!rawEvents.length)return [];
  const resolved=new Map();
@@ -40,16 +51,17 @@ export function normalizeEvents(rawEvents,characters,duration){
 
  const inputOrder=new Map(pending.map((item,i)=>[item.id,i]));
  const out=[];
- for(let pass=0;pass<4&&pending.length;pass++){
+ for(let pass=0;pass<6&&pending.length;pass++){
   for(let i=pending.length-1;i>=0;i--){
    const item=pending[i], e=item.raw;
    const afterId=typeof e.after==='string'?e.after.trim():'';
-   if(afterId&&!resolved.has(afterId)&&pass<3)continue;
+   if(afterId&&!resolved.has(afterId)&&pass<5)continue;
    const baseStart=afterId&&resolved.has(afterId)?resolved.get(afterId).end:0;
    const delay=Number.isFinite(+e.delay)?Math.max(0,+e.delay):0;
    const start=clamp(Number.isFinite(+e.start)?+e.start:Number.isFinite(+e.at)?+e.at:baseStart+delay,0,duration);
    const dur=Number.isFinite(+e.duration)?Math.max(0,+e.duration):null;
-   const end=clamp(Number.isFinite(+e.end)?+e.end:(dur!==null?start+dur:start),start,duration);
+   const defaultDur=e.type==='reaction'?1.2:e.type==='interrupt'?1.6:e.type==='silence'?1.4:e.type==='cameraCut'?2.0:0;
+   const end=clamp(Number.isFinite(+e.end)?+e.end:(dur!==null?start+dur:start+defaultDur),start,duration);
 
    let norm=null;
    if(Object.hasOwn(interactionTypes,e.type)){
@@ -74,6 +86,64 @@ export function normalizeEvents(rawEvents,characters,duration){
       lookAt:e.lookAt??null
      };
     }
+   }else if(e.type==='reaction'){
+    const actor=resolveActorIndex(characters,e.actor);
+    if(actor>=0){
+     norm={
+      id:item.id,
+      type:'reaction',
+      start,end:Math.max(start+.05,end),
+      actor,
+      upperAction:typeof (e.upperAction||e.action)==='string'?(e.upperAction||e.action):null,
+      headAction:typeof e.headAction==='string'?e.headAction:null,
+      torsoAction:typeof e.torsoAction==='string'?e.torsoAction:null,
+      expression:typeof e.expression==='string'?e.expression:'shock',
+      intensity:e.intensity!=null&&Number.isFinite(+e.intensity)?clamp(+e.intensity,.2,2):1.2,
+      emote:typeof e.emote==='string'?e.emote:null,
+      lookAt:e.lookAt??null
+     };
+    }
+   }else if(e.type==='interrupt'){
+    const actor=resolveActorIndex(characters,e.actor);
+    if(actor>=0){
+     const target=e.target!==undefined&&e.target!==null?resolveActorIndex(characters,e.target):-1;
+     norm={
+      id:item.id,
+      type:'interrupt',
+      start,end:Math.max(start+.1,end),
+      actor,
+      target,
+      text:typeof e.text==='string'?e.text.slice(0,320):'',
+      upperAction:typeof (e.upperAction||e.action)==='string'?(e.upperAction||e.action):'interrupt',
+      expression:typeof e.expression==='string'?e.expression:'determined',
+      emote:typeof e.emote==='string'?e.emote:'excl',
+      camera:typeof e.camera==='string'?e.camera:''
+     };
+    }
+   }else if(e.type==='silence'){
+    const target=e.target!==undefined&&e.target!==null?resolveActorIndex(characters,e.target):-1;
+    norm={
+     id:item.id,
+     type:'silence',
+     start,end:Math.max(start+.15,end),
+     tension:['awkward','tense','comic'].includes(e.tension)?e.tension:'awkward',
+     target,
+     emote:typeof e.emote==='string'?e.emote:(e.tension==='comic'?'sweat':'none'),
+     camera:typeof e.camera==='string'?e.camera:''
+    };
+   }else if(e.type==='cameraCut'){
+    const actor=e.actor!==undefined&&e.actor!==null?resolveActorIndex(characters,e.actor):
+     (e.target!==undefined&&e.target!==null?resolveActorIndex(characters,e.target):-1);
+    norm={
+     id:item.id,
+     type:'cameraCut',
+     start,end:Math.max(start+.1,end),
+     camera:typeof e.camera==='string'&&e.camera.trim()?e.camera.trim():'reaction',
+     actor,
+     focusObject:typeof e.focusObject==='string'?e.focusObject.trim():'',
+     move:typeof e.move==='string'?e.move:'',
+     zoom:e.zoom!=null&&Number.isFinite(+e.zoom)?clamp(+e.zoom,.7,1.8):null
+    };
    }else if(e.type==='crowd'){
     const mode=Object.hasOwn(crowdModes,e.mode)?e.mode:'normal';
     norm={
@@ -117,7 +187,8 @@ export function normalizeCueLayers(rawLayers,count){
  });
 }
 
-// Resolve active actor layers at time t by combining cue.layers and active project.events (actorLayer).
+// Resolve active actor layers at time t by combining cue.layers and active project.events
+// (actorLayer, reaction, interrupt, silence).
 export function evaluateActorLayers(project,cue,t){
  const count=project.characters.length;
  const out=Array.from({length:count},(_,i)=>{
@@ -126,22 +197,58 @@ export function evaluateActorLayers(project,cue,t){
  });
  if(Array.isArray(project.events)){
   for(const ev of project.events){
-   if(ev.type!=='actorLayer')continue;
    if(t<ev.start||t>=ev.end)continue;
-   const dst=out[ev.actor];
-   if(!dst)continue;
-   if(ev.locomotion)dst.locomotion=ev.locomotion;
-   if(ev.upperAction)dst.upperAction=ev.upperAction;
-   if(ev.headAction)dst.headAction=ev.headAction;
-   if(ev.torsoAction)dst.torsoAction=ev.torsoAction;
-   if(ev.expression)dst.expression=ev.expression;
-   if(ev.intensity!==null)dst.intensity=ev.intensity;
-   if(ev.prop)dst.prop=ev.prop;
-   if(ev.emote)dst.emote=ev.emote;
-   if(ev.lookAt!==null&&ev.lookAt!==undefined)dst.lookAt=ev.lookAt;
+   if(ev.type==='actorLayer'||ev.type==='reaction'){
+    const dst=out[ev.actor];
+    if(!dst)continue;
+    if(ev.locomotion)dst.locomotion=ev.locomotion;
+    if(ev.upperAction)dst.upperAction=ev.upperAction;
+    if(ev.headAction)dst.headAction=ev.headAction;
+    if(ev.torsoAction)dst.torsoAction=ev.torsoAction;
+    if(ev.expression)dst.expression=ev.expression;
+    if(ev.intensity!==null&&ev.intensity!==undefined)dst.intensity=ev.intensity;
+    if(ev.prop)dst.prop=ev.prop;
+    if(ev.emote)dst.emote=ev.emote;
+    if(ev.lookAt!==null&&ev.lookAt!==undefined)dst.lookAt=ev.lookAt;
+   }else if(ev.type==='interrupt'){
+    const dst=out[ev.actor];
+    if(dst){
+     if(ev.upperAction)dst.upperAction=ev.upperAction;
+     if(ev.expression)dst.expression=ev.expression;
+     if(ev.emote)dst.emote=ev.emote;
+     if(ev.target>=0)dst.lookAt=ev.target;
+    }
+    // Interrupted target reacts in surprise and turns toward the interrupter
+    if(ev.target>=0&&out[ev.target]){
+     if(!out[ev.target].expression)out[ev.target].expression='shock';
+     out[ev.target].lookAt=ev.actor;
+    }
+   }else if(ev.type==='silence'){
+    if(ev.target>=0&&out[ev.target]){
+     if(!out[ev.target].expression)out[ev.target].expression=ev.tension==='tense'?'suspicious':'deadpan';
+     if(ev.emote&&ev.emote!=='none'&&!out[ev.target].emote)out[ev.target].emote=ev.emote;
+    }else if(ev.tension==='comic'||ev.tension==='awkward'){
+     for(let i=0;i<count;i++){
+      if(!out[i].expression)out[i].expression='deadpan';
+     }
+    }
+   }
   }
  }
  return out;
+}
+
+// Evaluate active narrative overrides at time t (interruption, dramatic silence, mid-scene cameraCut).
+export function evaluateNarrativeState(project,t){
+ let interrupt=null, silence=null, cameraCut=null;
+ if(!Array.isArray(project?.events))return {interrupt,silence,cameraCut};
+ for(const ev of project.events){
+  if(t<ev.start||t>=ev.end)continue;
+  if(ev.type==='interrupt')interrupt=ev;
+  else if(ev.type==='silence')silence=ev;
+  else if(ev.type==='cameraCut')cameraCut=ev;
+ }
+ return {interrupt,silence,cameraCut};
 }
 
 // Resolve active mid-scene crowd event at time t (returns latest active crowd event or null).

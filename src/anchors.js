@@ -83,6 +83,60 @@ export function getSetAnchors(set,worldState){
   }else if(w==='garage'){
    list.push({id:'garage_bench',label:'Gabinete herramientas',mode:'lean',x:-5.2,y:0,z:-2.1,yaw:Math.PI});
    list.push({id:'garage_stool',label:'Zona de trabajo',mode:'stand',x:0,y:0,z:-1.6,yaw:0});
+  }else if(w==='kitchenWorld'){
+   list.push({id:'kitchen_counter',label:'Mostrador cocina',mode:'lean',x:-1.2,y:0,z:-2.45,yaw:Math.PI});
+   list.push({id:'kitchen_island',label:'Isla de cocina',mode:'lean',x:0,y:0,z:-.35,yaw:Math.PI});
+  }else if(w==='livingRoom'){
+   list.push({id:'living_sofa_left',label:'Sofá izq.',mode:'sit',x:-1.2,y:.06,z:-2.0,yaw:0});
+   list.push({id:'living_sofa_center',label:'Sofá centro',mode:'sit',x:0,y:.06,z:-2.0,yaw:0});
+   list.push({id:'living_sofa_right',label:'Sofá der.',mode:'sit',x:1.2,y:.06,z:-2.0,yaw:0});
+   list.push({id:'living_sofa_lie',label:'Acostado en sofá',mode:'lie',x:0,y:.44,z:-2.45,yaw:0});
+  }else if(w==='patio'){
+   list.push({id:'patio_bench',label:'Mesa picnic',mode:'sit',x:-2.4,y:.04,z:-1.2,yaw:Math.PI});
+   list.push({id:'patio_grill',label:'Parrilla',mode:'stand',x:2.6,y:0,z:-2.4,yaw:Math.PI/2});
+  }else if(w==='prison'){
+   list.push({id:'prison_bed',label:'Litera celda',mode:'lie',x:-4.2,y:.44,z:-2.1,yaw:0});
+   list.push({id:'prison_bars',label:'Rejas',mode:'lean',x:0,y:0,z:-3.1,yaw:Math.PI});
+  }else if(w==='hotel'){
+   list.push({id:'hotel_desk',label:'Recepción hotel',mode:'lean',x:0,y:0,z:-1.95,yaw:Math.PI});
+   list.push({id:'hotel_sofa',label:'Sofá lobby',mode:'sit',x:-5.2,y:.06,z:-1.4,yaw:0});
+  }else if(w==='supermarket'){
+   list.push({id:'checkout',label:'Caja supermercado',mode:'lean',x:0,y:0,z:-1.2,yaw:Math.PI});
+  }else if(w==='carInterior'){
+   list.push({id:'car_driver',label:'Asiento conductor',mode:'sit',x:-1.6,y:.06,z:-.65,yaw:0});
+   list.push({id:'car_passenger',label:'Asiento copiloto',mode:'sit',x:1.6,y:.06,z:-.65,yaw:0});
+  }else if(w==='busInterior'){
+   list.push({id:'bus_seat_left',label:'Asiento guagua izq.',mode:'sit',x:-3.4,y:.06,z:-2.1,yaw:0});
+   list.push({id:'bus_seat_center',label:'Asiento guagua centro',mode:'sit',x:0,y:.06,z:-2.1,yaw:0});
+   list.push({id:'bus_seat_right',label:'Asiento guagua der.',mode:'sit',x:3.4,y:.06,z:-2.1,yaw:0});
+  }else if(w==='airplane'){
+   list.push({id:'plane_seat_left',label:'Asiento avión izq.',mode:'sit',x:-3.2,y:.06,z:-1.85,yaw:0});
+   list.push({id:'plane_seat_center',label:'Asiento avión centro',mode:'sit',x:0,y:.06,z:-1.85,yaw:0});
+   list.push({id:'plane_seat_right',label:'Asiento avión der.',mode:'sit',x:3.2,y:.06,z:-1.85,yaw:0});
+  }else if(w==='ship'){
+   list.push({id:'ship_rail',label:'Baranda del barco',mode:'lean',x:0,y:0,z:-3.25,yaw:Math.PI});
+  }else if(w==='hell'){
+   list.push({id:'hell_door_1',label:'Frente a puerta 1',mode:'stand',x:-3.8,y:0,z:-2.2,yaw:0});
+   list.push({id:'hell_door_2',label:'Frente a puerta 2',mode:'stand',x:0,y:0,z:-2.2,yaw:0});
+   list.push({id:'hell_door_3',label:'Frente a puerta 3',mode:'stand',x:3.8,y:0,z:-2.2,yaw:0});
+  }else if(w==='heaven'){
+   list.push({id:'heaven_gate',label:'Puerta dorada',mode:'stand',x:0,y:0,z:-2.5,yaw:0});
+  }
+  // Custom world furniture anchors (V3)
+  if(Array.isArray(set.customWorld?.furniture)){
+   set.customWorld.furniture.forEach((f,i)=>{
+    const def=modularFurniture[f?.type];
+    if(!def)return;
+    list.push({
+     id:f.id||('furn_'+(i+1)),
+     label:f.label||def.label,
+     mode:def.anchor.mode,
+     x:(+f.x||0)+def.anchor.dx,
+     y:(+f.y||0)+def.anchor.y,
+     z:(+f.z||-2.2)+def.anchor.dz,
+     yaw:Number.isFinite(+f.yaw)?+f.yaw:def.anchor.yaw
+    });
+   });
   }
  }else if(set?.inside){
   const p=set.place??0, sp=set.space??'inside';
@@ -125,10 +179,23 @@ export function getSetAnchors(set,worldState){
   }
  }
 
- // Also generate dynamic anchors for every placed modular furniture object in worldState
+ // Also generate dynamic anchors for every placed modular furniture or custom-anchor object in worldState
  if(worldState?.objects){
   for(const obj of worldState.objects.values()){
    if(obj.owner>=0||obj.state==='hidden'||obj.state==='broken')continue;
+   if(obj.anchor&&typeof obj.anchor==='object'){
+    list.push({
+     id:obj.id,
+     label:obj.label||'Punto de interacción',
+     mode:Object.hasOwn(anchorModes,obj.anchor.mode)?obj.anchor.mode:'stand',
+     x:obj.x+(+obj.anchor.dx||0),
+     y:obj.y+(+obj.anchor.dy||0),
+     z:obj.z+(+obj.anchor.dz||0),
+     yaw:Number.isFinite(+obj.anchor.yaw)?+obj.anchor.yaw:0,
+     objectId:obj.id
+    });
+    continue;
+   }
    const def=modularFurniture[obj.type];
    if(!def)continue;
    list.push({

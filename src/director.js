@@ -5,6 +5,7 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
 // Auto-director selects an intentional shot based on action, dialogue, emotion, and cast count.
 import {home,isHome} from './home-catalog.js';
+import {getActorWorldScale,getActorWidthFactor} from './character-v3.js';
 export function chooseAutoShot(cue,scene,characters){
  const visible=scene.actors.filter(a=>a.visible);
  if(!visible.length)return 'wide';
@@ -26,13 +27,89 @@ export function chooseAutoShot(cue,scene,characters){
 
 // Compute camera {pos, look, fov, roll} for advanced cinematic shots.
 // Returns null if the shot should fall through to standard engine framing.
-export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov,tween=0}){
- const spIdx=cue?.speaker>=0&&cue.speaker<characters.length&&scene.actors[cue.speaker]?.visible
-  ?cue.speaker
-  :scene.actors.findIndex(a=>a.visible);
+export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov,tween=0,targetActor=-1}){
+ const activeSp=scene.activeSpeaker>=0&&scene.activeSpeaker<characters.length&&scene.actors[scene.activeSpeaker]?.visible
+  ?scene.activeSpeaker
+  :(cue?.speaker>=0&&cue.speaker<characters.length&&scene.actors[cue.speaker]?.visible?cue.speaker:scene.actors.findIndex(a=>a.visible));
+ const spIdx=targetActor>=0&&targetActor<characters.length&&scene.actors[targetActor]?.visible?targetActor:activeSp;
  const subject=spIdx>=0?scene.actors[spIdx]:scene.actors[0];
- const scale=spIdx>=0?(characters[spIdx]?.size??1):1;
- const poseDrop=subject?(subject.action==='sit'?.3:subject.action==='crouch'||subject.action==='takeCover'?.25:subject.action==='lie'?.75:subject.action==='fall'?.18:0):0;
+ const scale=spIdx>=0?getActorWorldScale(characters[spIdx]):1;
+ const poseDrop=subject?(subject.action==='sit'?.3:subject.action==='crouch'||subject.action==='takeCover'?.25:subject.action==='lie'||subject.action==='faint'?.75:subject.action==='fall'?.18:0):0;
+
+ if(shot==='reaction'){
+  // Frame the non-speaking listener/reactor (or explicit targetActor from cameraCut)
+  let rIdx=targetActor>=0&&scene.actors[targetActor]?.visible?targetActor:-1;
+  if(rIdx<0){
+   rIdx=scene.actors.findIndex((a,i)=>a.visible&&i!==activeSp);
+   if(rIdx<0)rIdx=Math.max(0,spIdx);
+  }
+  const a=scene.actors[rIdx]??{x:center,y:0,z:-.3,jump:0};
+  const sc=getActorWorldScale(characters[rIdx]);
+  const pd=a.action==='sit'?.3:a.action==='lie'||a.action==='faint'?.75:0;
+  const y=.15+(a.y??0)+sc*(1.96-pd)+a.jump;
+  return {
+   look:[a.x,y,a.z],
+   pos:[a.x+(rIdx%2?-.36:.36),y+.1,a.z+sc*(portrait?2.75:2.05)],
+   fov:portrait?45:38,
+   roll:0
+  };
+ }
+ if(shot==='twoShotTight'){
+  const first=byX[0]??subject??{x:center-.6,y:0,z:-.3,jump:0};
+  const last=byX.at(-1)??subject??{x:center+.6,y:0,z:-.3,jump:0};
+  const midX=(first.x+last.x)/2, midZ=(first.z+last.z)/2;
+  const spread=Math.abs(last.x-first.x);
+  const avgScale=visibleActors.reduce((acc,_,idx)=>acc+getActorWorldScale(characters[idx]),0)/Math.max(1,visibleActors.length);
+  return {
+   look:[midX,1.62*avgScale,midZ],
+   pos:[midX,1.72*avgScale,midZ+Math.max(portrait?4.2:2.9,spread*(portrait?1.65:1.15)+1.6)],
+   fov:portrait?48:40,
+   roll:0
+  };
+ }
+ if(shot==='dialogueCycle'){
+  // Deterministically alternates speaker -> reaction -> tight two-shot across long conversations
+  const beat=Math.floor(tween*3.6)%3;
+  if(beat===1)return resolveCinematicShot({shot:'reaction',cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov,tween,targetActor:-1});
+  if(beat===2)return resolveCinematicShot({shot:'twoShotTight',cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov,tween,targetActor:-1});
+  const a=subject??{x:center,y:0,z:-.3,jump:0};
+  const y=.15+(a.y??0)+scale*(1.96-poseDrop)+a.jump;
+  return {
+   look:[a.x,y,a.z],
+   pos:[a.x+(spIdx%2?-.42:.42),y+.1,a.z+scale*(portrait?2.9:2.18)],
+   fov:portrait?45:39,
+   roll:0
+  };
+ }
+ if(shot==='faceDetail'){
+  const a=subject??{x:0,y:0,z:-.3,jump:0};
+  const y=.15+(a.y??0)+scale*(2.14-poseDrop)+a.jump;
+  return {
+   look:[a.x,y,a.z],
+   pos:[a.x+(spIdx%2?-.16:.16),y+.02,a.z+scale*(portrait?1.88:1.38)],
+   fov:portrait?40:34,
+   roll:0
+  };
+ }
+ if(shot==='handDetail'){
+  const a=subject??{x:0,y:0,z:-.3,jump:0};
+  const y=.15+(a.y??0)+scale*(1.28-poseDrop)+a.jump;
+  return {
+   look:[a.x+.14,y,a.z],
+   pos:[a.x+.24,y+.08,a.z+scale*(portrait?2.05:1.48)],
+   fov:36,
+   roll:0
+  };
+ }
+ if(shot==='silhouetteWide'){
+  const span=byX.length>1?Math.abs(byX.at(-1).x-byX[0].x):2;
+  return {
+   look:[center,1.45,-.3],
+   pos:[center,1.62,Math.max(portrait?7.8:5.4,span*(portrait?1.85:1.18)+3.2)],
+   fov:portrait?50:42,
+   roll:0
+  };
+ }
 
  if(shot==='aerialOrbit'){
   // Drone aerial orbit circling high above the active 3D scene
@@ -153,6 +230,18 @@ export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,
    roll:-.04
   };
  }
+ if(shot==='followObject'){
+  const objMap=scene.worldState?.objects;
+  const focused=(cue?.focusObject&&objMap?.get(cue.focusObject))||[...(objMap?.values()??[])].find(o=>o.state!=='hidden'&&o.state!=='stored'&&o.state!=='consumed');
+  if(focused){
+   if(focused.owner>=0&&scene.actors[focused.owner]?.visible){
+    const oa=scene.actors[focused.owner], osc=characters[focused.owner]?.size??1;
+    const y=.15+(oa.y??0)+osc*1.35+oa.jump;
+    return {look:[oa.x,y,oa.z],pos:[oa.x+.55,y+.28,oa.z+(portrait?3.8:2.65)],fov:42,roll:0};
+   }
+   return {look:[focused.x,focused.y+.24,focused.z],pos:[focused.x+.65,focused.y+.85,focused.z+(portrait?3.1:2.25)],fov:42,roll:0};
+  }
+ }
  if(shot==='followVehicle'){
   const vMap=scene.vehicleState?.vehicles;
   const v=(cue?.focusVehicle&&vMap?.get(cue.focusVehicle))||[...(vMap?.values()??[])].find(x=>x.visible!==false);
@@ -202,12 +291,13 @@ export function computeSafeAutoFrame({camera,actors,characters,vehicles,shot,fra
    const target=shot==='one'?0:shot==='two'?1:/^actor\d+$/.test(shot||'')?+shot.slice(5):-1;
    if(target>=0&&i!==target)continue;
   }
-  const scale=characters[i]?.size??1;
+  const scale=getActorWorldScale(characters[i]);
+  const widthF=getActorWidthFactor(characters[i]);
   const baseY=.15+(a.y??0)+a.jump;
   const h=2.79*scale;
-  const topH=isGroup?h*1.06:h*1.04;
-  const botH=isGroup?0:h*.58;
-  const halfW=h*(isGroup?.31:.25);
+  const topH=isGroup?h*1.08:h*1.04;
+  const botH=isGroup?0:h*.56;
+  const halfW=h*(isGroup?.31:.25)*Math.max(1,widthF*.85);
   const v=new THREE.Vector3(a.x,baseY,a.z).sub(camera.position).applyQuaternion(inverse);
   // In camera local space, forward is -Z, so depth d = -v.z
   const reqZ=Math.max(

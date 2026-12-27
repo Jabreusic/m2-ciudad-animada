@@ -57,6 +57,14 @@ export const crowdModes={
  protest:'Protesta / Agitación',
  scatter:'Dispersarse (vaciar calle)'
 };
+export const crowdTypes={
+ mixed:'Mixta (barrio general)',
+ kids:'Niños / Escolares',
+ adults:'Adultos / Transeúntes',
+ families:'Familias',
+ passengers:'Pasajeros / Viajeros',
+ spectators:'Espectadores / Público'
+};
 export const filters={none:'Normal',pastel:'Pastel / Serie infantil',dreamy:'Ensueño / Cuento',melancholy:'Melancolía (Drama)',goldenHour:'Hora dorada (Romance)',tealOrange:'Blockbuster (Teal & Orange)',thermal:'Cámara térmica (Acción)',vhs:'VHS / Found Footage',horror:'Terror / Pesadilla',nightVision:'Visión nocturna',cinema:'Cine (letterbox)',warm:'Cálido / Nostalgia',cold:'Frío / Tensión',noir:'Blanco y negro',sepia:'Flashback (sepia)',speed:'Líneas de acción',security:'Cámara de seguridad (CCTV)'};
 export const textStyles={subtitle:'Subtítulo cine',bubble:'Globo de cómic',card:'Cartel / Intertítulo'};
 export const sfxList={

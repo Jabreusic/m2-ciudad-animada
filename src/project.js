@@ -4,6 +4,7 @@ import {normalizeObject} from './world-state.js';
 import {normalizeEvents} from './timeline.js';
 import {worldArchetypes} from './world-builder.js';
 import {normalizeVehicle} from './vehicles.js';
+import {normalizeAnatomy,normalizeFace,normalizeHairConfig,v3CastPresets} from './character-v3.js';
 
 export const MAX_ACTORS=8;
 export const actorPresets=[
@@ -49,7 +50,12 @@ export const characterTemplates={
   galan:{label:'Galán / Gala (Drama)',gender:'male',build:'athletic',age:'adult',style:'sidepart',facialHair:'stubble',outfit:'tuxedo',bottom:'pants',shoes:'formal',headwear:'none',eyewear:'none',accessory:'bowtie',color:'#1c202e',pants:'#171a26',hair:'#241c24',skin:'#c48462',earrings:false,freckles:false,size:1.06},
   novia:{label:'Novia / Boda',gender:'female',build:'slim',age:'adult',style:'bun',facialHair:'none',outfit:'gown',bottom:'longSkirt',shoes:'heels',headwear:'veil',eyewear:'none',accessory:'chain',color:'#f4f0e8',pants:'#e8e2d5',hair:'#3a2520',skin:'#cfa080',earrings:true,freckles:false,size:.98},
   villana:{label:'Villana / Telenovela',gender:'female',build:'slim',age:'adult',style:'long',facialHair:'none',outfit:'gown',bottom:'longSkirt',shoes:'heels',headwear:'tiara',eyewear:'none',accessory:'chain',color:'#7d182d',pants:'#54101e',hair:'#1f1622',skin:'#d69c7a',earrings:true,freckles:false,size:1.01},
-  bohemio:{label:'Bohemio / Poeta',gender:'neutral',build:'slim',age:'adult',style:'curls',facialHair:'none',outfit:'cardigan',bottom:'pants',shoes:'formal',headwear:'beret',eyewear:'round',accessory:'scarf',color:'#7d5b4b',pants:'#38333d',hair:'#332226',skin:'#c98e6b',earrings:false,freckles:true,size:1}
+  bohemio:{label:'Bohemio / Poeta',gender:'neutral',build:'slim',age:'adult',style:'curls',facialHair:'none',outfit:'cardigan',bottom:'pants',shoes:'formal',headwear:'beret',eyewear:'round',accessory:'scarf',color:'#7d5b4b',pants:'#38333d',hair:'#332226',skin:'#c98e6b',earrings:false,freckles:true,size:1},
+  japosai:{label:'V3 · Japosai (Obeso)',...structuredClone(v3CastPresets.japosai)},
+  ciwa:{label:'V3 · Ciwa (Bajito)',...structuredClone(v3CastPresets.ciwa)},
+  chris:{label:'V3 · Chris (Alto)',...structuredClone(v3CastPresets.chris)},
+  diablo:{label:'V3 · El Diablo',...structuredClone(v3CastPresets.diablo)},
+  caraDemo:{label:'V3 · Cara Demo (Parecido)',...structuredClone(v3CastPresets.cara_demo)}
 };
 
 export function makeActor(index){
@@ -97,7 +103,7 @@ export function normalize(raw={}){
   const d=structuredClone(defaults);
   if(raw.metadata&&typeof raw.metadata==='object'&&!Array.isArray(raw.metadata))d.metadata=structuredClone(raw.metadata);
   d.schemaVersion=raw.schemaVersion?String(raw.schemaVersion):'1.0';
-  const duration=clamp(finite(raw.duration,d.duration),5,300);
+  const duration=clamp(finite(raw.duration,d.duration),5,600);
   d.duration=duration; d.title=String(raw.title??d.title).slice(0,75);
   d.demo=raw.demo!==false;
   d.idleMode=idleModes.includes(raw.idleMode)?raw.idleMode:'natural';
@@ -109,11 +115,26 @@ export function normalize(raw={}){
     name:String(w.name??'Escenario').slice(0,36),
     archetype:Object.hasOwn(worldArchetypes,w.archetype)?w.archetype:'custom',
     inside:typeof w.inside==='boolean'?w.inside:undefined,
+    dimensions:w.dimensions&&typeof w.dimensions==='object'?{
+      w:clamp(finite(w.dimensions.w,18),8,30),
+      h:clamp(finite(w.dimensions.h,6),3.6,10),
+      d:clamp(finite(w.dimensions.d,14),8,24)
+    }:undefined,
+    material:['matte','glossy','metal','wood','stone'].includes(w.material)?w.material:'matte',
+    roomLight:w.roomLight&&typeof w.roomLight==='object'?{
+      color:color(w.roomLight.color,'#ffe2a8'),
+      intensity:clamp(finite(w.roomLight.intensity,6),0,20),
+      x:clamp(finite(w.roomLight.x,0),-12,12),
+      y:clamp(finite(w.roomLight.y,3.6),1,9),
+      z:clamp(finite(w.roomLight.z,-1.5),-10,8)
+    }:undefined,
     floorColor:color(w.floorColor,''),
     wallColor:color(w.wallColor,''),
     accentColor:color(w.accentColor,''),
     skyColor:color(w.skyColor,''),
-    props:Array.isArray(w.props)?w.props.slice(0,60):[]
+    doors:Array.isArray(w.doors)?w.doors.slice(0,12):[],
+    furniture:Array.isArray(w.furniture)?w.furniture.slice(0,24):[],
+    props:Array.isArray(w.props)?w.props.slice(0,80):[]
   })):[];
   const customWorldIds=new Set(d.worlds.map(w=>w.id));
   d.setting=(['laia','barrio','downtown','costero'].includes(raw.setting)||Object.hasOwn(worldArchetypes,raw.setting)||customWorldIds.has(raw.setting))?raw.setting:'barrio';
@@ -151,7 +172,11 @@ export function normalize(raw={}){
     }else if(typeof a.glasses==='boolean'){
       p.eyewear=a.glasses?'glasses':'none';
     }
-    p.size=clamp(finite(a.size,p.size),.72,1.22);
+    p.size=clamp(finite(a.size,p.size),.72,1.35);
+    if(a.anatomy&&typeof a.anatomy==='object')p.anatomy=normalizeAnatomy(a.anatomy,p.build);
+    if(a.face&&typeof a.face==='object')p.face=normalizeFace(a.face,{...p,anatomy:p.anatomy});
+    if(a.hairConfig&&typeof a.hairConfig==='object')p.hairConfig=normalizeHairConfig(a.hairConfig);
+    if(typeof a.silhouetteOnly==='boolean')p.silhouetteOnly=a.silhouetteOnly;
     p.name=String(a.name??p.name).trim().slice(0,24)||p.name;
     let id=typeof a.id==='string'&&a.id.trim()?slug(a.id,'actor_'+i):slug(p.name,'actor_'+i);
     if(usedIds.has(id))id=id+'_'+i;
@@ -186,6 +211,6 @@ export function normalize(raw={}){
   d.shake=clamp(finite(raw.shake,.35),0,1);
   d.powerCut=clamp(finite(raw.powerCut,6.1),0,duration);
   d.lightReturn=clamp(finite(raw.lightReturn,11.2),d.powerCut,duration);
-  d.captions=(Array.isArray(raw.captions)?raw.captions:d.captions).filter(x=>x&&Number.isFinite(+x.start)&&Number.isFinite(+x.end)&&+x.end>+x.start).map(x=>({...scene(x,count,d.characters),start:clamp(+x.start,0,duration),end:clamp(+x.end,0,duration),text:String(x.text??'').slice(0,180)})).filter(x=>x.end>x.start).sort((a,b)=>a.start-b.start);
+  d.captions=(Array.isArray(raw.captions)?raw.captions:d.captions).filter(x=>x&&Number.isFinite(+x.start)&&Number.isFinite(+x.end)&&+x.end>+x.start).map(x=>({...scene(x,count,d.characters),start:clamp(+x.start,0,duration),end:clamp(+x.end,0,duration),text:String(x.text??'').slice(0,320)})).filter(x=>x.end>x.start).sort((a,b)=>a.start-b.start);
   return d;
 }

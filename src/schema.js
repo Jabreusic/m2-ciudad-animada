@@ -2,10 +2,10 @@
 // Guarantees backward compatibility with v1 projects while validating references,
 // time ranges, overlaps, and unknown enum values with clear diagnostics.
 import {actions,angles,expressions,props,emotes,cameras,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories,cameraTarget} from './story.js';
-import {zones,spaces,lights,moves,weathers,filters,crowdModes,textStyles,sfxList,ambiences,voiceStyles,transitions,blurModes} from './zones.js';
+import {zones,spaces,lights,moves,weathers,filters,crowdModes,crowdTypes,textStyles,sfxList,ambiences,voiceStyles,transitions,blurModes} from './zones.js';
 import {objectTypes,interactionTypes,resolveActorIndex} from './world-state.js';
 import {eventTypes} from './timeline.js';
-import {worldArchetypes} from './world-builder.js';
+import {worldArchetypes,worldCategories} from './world-builder.js';
 import {actionModes} from './action.js';
 import {combatMoves} from './combat.js';
 import {fxTypes} from './vfx.js';
@@ -16,21 +16,25 @@ import {anchorModes,modularFurniture} from './anchors.js';
 
 import {blendDefaults} from './performance.js';
 import {idleModes} from './idle.js';
-export const SCHEMA_VERSION='2.1';
+import {headShapes,jawShapes,chinShapes,noseShapes,eyeShapes,browShapes,lipShapes,earShapes,complexions,hairFrontStyles,hairSideStyles,hairBackStyles,hairlines,tailStyles,v3CastPresets} from './character-v3.js';
+export const SCHEMA_VERSION='3.0';
 
 const KNOWN_ROOT_KEYS=new Set(['idleMode','schemaVersion','metadata','title','duration','demo','crowd','traffic','seed','setting','labels','showHud','place','palette','characters','worlds','objects','vehicles','events','audioMarkers','lipSyncOffset','cameraSpeed','shake','powerCut','lightReturn','dubTts','captions']);
-const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice']);
-const KNOWN_CUE_KEYS=new Set(['actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','textStyle','voiceGain','voiceStyle','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
+const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly']);
+const KNOWN_CUE_KEYS=new Set(['actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
 
 export function buildCapabilitiesManifest(){
  return {
   idleModes,performance:{...blendDefaults,minSeconds:0,maxSeconds:1.5},
-  engine:'M2 Animation Engine',
+  engine:'M2 Animation Engine V3',
   schemaVersion:SCHEMA_VERSION,
-  backwardCompatibleWith:['1.0'],
-  limits:{maxActors:MAX_ACTORS,minDuration:5,maxDuration:300,maxTextLength:180},
+  backwardCompatibleWith:['1.0','2.0','2.1'],
+  limits:{maxActors:MAX_ACTORS,minDuration:5,maxDuration:600,maxTextLength:320},
   settings:['laia','barrio','downtown','costero',...Object.keys(worldArchetypes)],
+  worldCategories:Object.keys(worldCategories),
   worldArchetypes:Object.keys(worldArchetypes),
+  customWorldFields:['id','name','archetype','inside','dimensions','material','roomLight','floorColor','wallColor','accentColor','skyColor','doors','furniture','props'],
+  customObjectFields:['id','type','label','color','owner','x','y','z','yaw','scale','powered','locked','zone','space','world','setting','state','parts','sprite','anchor','collider'],
   fxTypes:Object.keys(fxTypes),
   zones:zones.map((z,i)=>({id:i,short:z.short,name:z.name,room:z.room})),
   spaces:Object.keys(spaces),
@@ -56,6 +60,7 @@ export function buildCapabilitiesManifest(){
   weathers:Object.keys(weathers),
   filters:Object.keys(filters),
   crowdModes:Object.keys(crowdModes),
+  crowdTypes:Object.keys(crowdTypes),
   transitions:Object.keys(transitions),
   blurModes:Object.keys(blurModes),
   textStyles:Object.keys(textStyles),
@@ -77,7 +82,25 @@ export function buildCapabilitiesManifest(){
   combatMoves:Object.keys(combatMoves),
   actionModes:Object.keys(actionModes),
   eventTypes:Object.keys(eventTypes),
-  layers:['locomotion','upperAction','headAction','torsoAction','expression','intensity','lookAt','prop','emote']
+  layers:['locomotion','upperAction','headAction','torsoAction','expression','intensity','lookAt','prop','emote'],
+  characterV3:{
+   anatomyFields:['height','weight','shoulders','belly','waist','neckWidth','neckLength','legLength','armLength','muscle','tail'],
+   headShapes:Object.keys(headShapes),
+   jawShapes:Object.keys(jawShapes),
+   chinShapes:Object.keys(chinShapes),
+   noseShapes:Object.keys(noseShapes),
+   eyeShapes:Object.keys(eyeShapes),
+   browShapes:Object.keys(browShapes),
+   lipShapes:Object.keys(lipShapes),
+   earShapes:Object.keys(earShapes),
+   complexions:Object.keys(complexions),
+   hairFrontStyles:Object.keys(hairFrontStyles),
+   hairSideStyles:Object.keys(hairSideStyles),
+   hairBackStyles:Object.keys(hairBackStyles),
+   hairlines:Object.keys(hairlines),
+   tailStyles:Object.keys(tailStyles),
+   presets:Object.keys(v3CastPresets)
+  }
  };
 }
 
@@ -91,8 +114,8 @@ export function validateProject(raw){
   if(!KNOWN_ROOT_KEYS.has(k))warnings.push(`Campo desconocido en raíz del proyecto: "${k}".`);
  }
  const duration=Number(raw.duration);
- if(!Number.isFinite(duration)||duration<5||duration>300){
-  errors.push('duration debe ser un número entre 5 y 300 segundos.');
+ if(!Number.isFinite(duration)||duration<5||duration>600){
+  errors.push('duration debe ser un número entre 5 y 600 segundos.');
  }
  const chars=Array.isArray(raw.characters)?raw.characters:[];
  if(!chars.length)errors.push('characters debe contener al menos 1 personaje.');
@@ -270,7 +293,7 @@ export function validateProject(raw){
    }else if(['vehicleMove','boardVehicle','exitVehicle','vehicleLights'].includes(ev.type)){
     const vid=ev.vehicleId||ev.objectId;
     if(vid&&!vehIds.has(vid))warnings.push(`Evento #${i+1} referencia vehículo inexistente "${vid}".`);
-   }else if(!['actorLayer','changeOutfit','anchor','releaseAnchor'].includes(ev.type)&&ev.objectId&&!objIds.has(ev.objectId)){
+   }else if(!['actorLayer','reaction','interrupt','silence','cameraCut','changeOutfit','anchor','releaseAnchor'].includes(ev.type)&&ev.objectId&&!objIds.has(ev.objectId)){
     warnings.push(`Evento #${i+1} referencia objeto inexistente "${ev.objectId}".`);
    }
   });
