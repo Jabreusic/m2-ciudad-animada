@@ -1,4 +1,4 @@
-import {zones,lights,moves,weathers,filters,textStyles,sfxList,ambiences,transitions,blurModes,defaultSlot} from './zones.js';
+import {zones,lights,moves,weathers,filters,crowdModes,textStyles,sfxList,ambiences,transitions,blurModes,defaultSlot} from './zones.js';
 import {worldArchetypes} from './world-builder.js';
 import {streets} from './neighborhood.js';
 import {EXTRA_SPOTS} from './barrio-3d.js';
@@ -128,6 +128,10 @@ export function stageControls(){
  <div class="grid"><label>Sacudida <span id="sceneShakeRead"></span><input type="range" id="sceneShake" min="0" max="1" step=".05" value="0"></label>
  <label>Blur <span id="blurRead"></span><input type="range" id="blur" min="0" max="1" step=".05" value="0"></label></div>
  <div class="checks"><label><input type="checkbox" id="crowdOn" checked> Peatones en escena</label><label><input type="checkbox" id="trafficOn" checked> Tránsito en escena</label></div>
+ <div class="grid"><label>Multitud (acción)<select id="crowdMode"></select></label>
+ <label>Foco de multitud<select id="crowdFocus"><option value="actors">Seguir actores</option><option value="0">Centro (0)</option><option value="-4">Izquierda (−4)</option><option value="4">Derecha (+4)</option></select></label></div>
+ <div class="grid"><label>Densidad multitud <span id="crowdDensityRead"></span><input type="range" id="crowdDensity" min="0" max="1" step=".05" value="1"></label>
+ <label>Velocidad multitud <span id="crowdSpeedRead"></span><input type="range" id="crowdSpeed" min=".2" max="3" step=".1" value="1"></label></div>
  </details>
  <details id="positions"><summary>Posiciones y recorridos</summary>
  <p class="note">Arrastra los puntos para mover al personaje de lado o en profundidad. Arriba está el fondo y abajo la entrada. A es el inicio y B el final. Para dejar al personaje quieto, usa la misma posición.</p>
@@ -137,6 +141,7 @@ export function stageControls(){
  options('move',moves);
  options('weather',weathers);
  options('filter',filters);
+ options('crowdMode',crowdModes);
  options('textStyle',textStyles);
  function filterSounds(selected=$('sfx').value){const q=$('sfxSearch').value.trim().toLowerCase();const filtered=Object.fromEntries(Object.entries(sfxList).filter(([k,v])=>k===selected||k==='none'||!q||k.toLowerCase().includes(q)||v.toLowerCase().includes(q)));options('sfx',filtered);$('sfx').value=selected&&Object.hasOwn(filtered,selected)?selected:'none'}
  filterSounds('none');
@@ -221,8 +226,10 @@ export function stageControls(){
   $('sceneShakeRead').textContent=Math.round(+$('sceneShake').value*100)+'%';
   $('blurRead').textContent=Math.round(+$('blur').value*100)+'%';
   $('timeScaleRead').textContent=(+$('timeScale').value).toFixed(2)+'×';
+  $('crowdDensityRead').textContent=Math.round(+$('crowdDensity').value*100)+'%';
+  $('crowdSpeedRead').textContent=(+$('crowdSpeed').value).toFixed(1)+'×';
  }
- for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake','blur','timeScale'])$(id).oninput=zoom;
+ for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake','blur','timeScale','crowdDensity','crowdSpeed'])$(id).oninput=zoom;
  $('resetCam').onclick=()=>{
   $('zoom').value=1;$('camYaw').value=0;$('camPitch').value=0;$('camRoll').value=0;
   zoom();$('zoom').dispatchEvent(new Event('input',{bubbles:true}));
@@ -239,6 +246,12 @@ export function stageControls(){
    filterSounds(q.sfx??'none');$('sfxGain').value=q.sfxGain??1;$('ambienceGain').value=q.ambienceGain??1;
    $('worldPick').value=q.world??'';
    $('crowdOn').checked=q.crowdOn!==false;$('trafficOn').checked=q.trafficOn!==false;
+   $('crowdMode').value=q.crowdMode??'normal';
+   $('crowdDensity').value=q.crowdDensity??1;
+   $('crowdSpeed').value=q.crowdSpeed??1;
+   const cf=q.crowdFocus===undefined||q.crowdFocus===null||q.crowdFocus==='actors'?'actors':String(q.crowdFocus);
+   if(![...$('crowdFocus').options].some(o=>o.value===cf))$('crowdFocus').add(new Option('Posición X = '+cf,cf));
+   $('crowdFocus').value=cf;
    if(![...$('fade').options].some(o=>+o.value===q.fade))$('fade').add(new Option(q.fade+' s',q.fade));
    $('fade').value=[...$('fade').options].find(o=>+o.value===q.fade).value;
    mapPoint=Array.isArray(q.mapPoint)?[...q.mapPoint]:null;
@@ -267,7 +280,10 @@ export function stageControls(){
     zoom:+$('zoom').value,camYaw:+$('camYaw').value,camPitch:+$('camPitch').value,camRoll:+$('camRoll').value,
     weather:$('weather').value,filter:$('filter').value,textStyle:$('textStyle').value,sfx:$('sfx').value,
     ambience:$('ambience').value,sfxGain:+$('sfxGain').value,ambienceGain:+$('ambienceGain').value,timeScale:+$('timeScale').value,
-    sceneShake:+$('sceneShake').value,crowdOn:$('crowdOn').checked,trafficOn:$('trafficOn').checked,
+    sceneShake:+$('sceneShake').value,crowdOn:$('crowdOn').checked,
+    crowdMode:$('crowdMode').value,crowdDensity:+$('crowdDensity').value,crowdSpeed:+$('crowdSpeed').value,
+    crowdFocus:$('crowdFocus').value==='actors'?'actors':+$('crowdFocus').value,
+    trafficOn:$('trafficOn').checked,
     fade:+$('fade').value,blocking:structuredClone(tracks)});
   }
  };

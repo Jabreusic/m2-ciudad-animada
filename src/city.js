@@ -3,6 +3,7 @@ import {createTraffic} from './traffic.js';
 import {createBarrio} from './barrio.js';
 import * as THREE from '../vendor/three.module.js';
 import {createCrowd} from './crowd.js';
+import {createOcclusionManager} from './camera-occlusion.js';
 const rng = seed => { let a=seed|0; return ()=>{a=(a*1664525+1013904223)|0;return (a>>>0)/4294967296;}; };
 export function createCity(config){
  const random=rng(config.seed), group=new THREE.Group(), windows=[], glow=[], materials=new Map();
@@ -64,24 +65,40 @@ export function createCity(config){
  cube(matte('#68959a'),-1.4,.18,-2.40,5.9,.12,1.12);
  }
  const skylineMeshes=group.children.slice(edgeStart);
- const fixtureStart=group.children.length;
- // Trees and street fixtures.
+ const occlusion=createOcclusionManager(group);
+ const fixtureGroups=[];
+ // Trees and street fixtures (grouped so each tree/lamp occludes cleanly as a unit).
  const trunk=matte('#7a594c'),leaves=matte(config.setting==='costero'?'#4d966f':'#4e766c');
  for(const [tx,tz] of [[-8,-.7],[7,-.7],[-15,8],[13,8],[19,-1.4]]){
-  add(cyl,trunk,tx,1.17,tz,.31,2.35,.31);
-  add(cone,leaves,tx,2.60,tz,1.65,1.9,1.65);add(cone,leaves,tx,3.25,tz,1.1,1.5,1.1);
+  const tg=new THREE.Group();group.add(tg);
+  const mk=(geo,mat,x,y,z,w,h,d)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);tg.add(m);};
+  mk(cyl,trunk,tx,1.17,tz,.31,2.35,.31);
+  mk(cone,leaves,tx,2.60,tz,1.65,1.9,1.65);mk(cone,leaves,tx,3.25,tz,1.1,1.5,1.1);
+  occlusion.addObject(tg,tx,2.0,tz,1.7,4.0,1.7,0,.55,.3);
+  fixtureGroups.push({g:tg,z:tz});
  }
  const poleMat=matte('#424b54'), bulb=basic('#ffd995');glow.push(bulb);
  for(const px of [-12,6,22]){
-  add(cyl,poleMat,px,2.3,.35,.18,4.6,.18);rod([px,4.38,.35],[px+.85,4.38,.35],.055,poleMat);
-  cube(poleMat,px+.85,4.32,.35,.55,.16,.32);cube(bulb,px+.85,4.22,.35,.37,.05,.23);
+  const lg=new THREE.Group();group.add(lg);
+  const mk=(geo,mat,x,y,z,w,h,d)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(w,h,d);lg.add(m);return m;};
+  mk(cyl,poleMat,px,2.3,.35,.18,4.6,.18);
+  const va=new THREE.Vector3(px,4.38,.35),vb=new THREE.Vector3(px+.85,4.38,.35),d=vb.clone().sub(va);
+  const arm=mk(cyl,poleMat,...va.clone().add(vb).multiplyScalar(.5).toArray(),.11,d.length(),.11);
+  arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  mk(box,poleMat,px+.85,4.32,.35,.55,.16,.32);mk(box,bulb,px+.85,4.22,.35,.37,.05,.23);
+  occlusion.addObject(lg,px+.3,2.3,.35,1.2,4.7,.6,0,.5,.3);
+  fixtureGroups.push({g:lg,z:.35});
  }
 
- const fixtures=group.children.slice(fixtureStart);
  const utilityStart=group.children.length;
  const poles=[-25,-12.5,barrio?(config.setting==='laia'&&[1,2,3].includes(config.place)?2.51:1.71):0,12.5,25], poleZ=barrio?-1.98:-2.45;
+ const poleGroups=[];
  for(const px of poles){
-  add(cyl,poleMat,px,3,poleZ,.17,6,.17);cube(poleMat,px,5.64,poleZ,1.2,.12,.16);
+  const pg=new THREE.Group();group.add(pg);
+  const m1=new THREE.Mesh(cyl,poleMat);m1.position.set(px,3,poleZ);m1.scale.set(.17,6,.17);pg.add(m1);
+  const m2=new THREE.Mesh(box,poleMat);m2.position.set(px,5.64,poleZ);m2.scale.set(1.2,.12,.16);pg.add(m2);
+  occlusion.addObject(pg,px,3,poleZ,.5,6,.5,0,.45,.3);
+  poleGroups.push(pg);
  }
  for(let i=1;i<poles.length;i++)for(let k=0;k<2;k++){
   const points=[];for(let n=0;n<=18;n++){const v=n/18;points.push(new THREE.Vector3(poles[i-1]+(poles[i]-poles[i-1])*v,5.7-.68*Math.sin(Math.PI*v)+k*.18,poleZ-.02+k*.10));}
@@ -96,6 +113,7 @@ export function createCity(config){
  carMesh(matte('#bd754e'),box,0,.55,0,3.1,.66,1.36);carMesh(matte('#5d798b'),box,-.2,1,0,1.65,.67,1.23);carMesh(matte('#d3be9a'),box,0,.39,.72,2.9,.12,.14);
  for(const xx of [-1,1])for(const zz of [-.73,.73]){const m=carMesh(dark,cyl,xx,.37,zz,.63,.26,.63);m.rotation.x=Math.PI/2;}
  group.add(car);
+ occlusion.addObject(car,5,.7,6.5,3.2,1.5,1.6,0,.55,.3);
  }
  // Small crates, painted bollards, benches; closer objects add depth.
  for(const [cx,cz] of barrio?[[-4.9,-2.01],[2.37,-2.01]]:[[-5,-1.95],[2.16,-2],[4.4,-2.26]]){cube(matte('#a46c45'),cx,.28,cz,.62,.55,.64);cube(matte('#d1a363'),cx,.55,cz,.67,.08,.7);}
@@ -107,7 +125,7 @@ export function createCity(config){
  const dust=new THREE.Points(particles,pm);group.add(dust);
  const walkers=new THREE.Group();group.add(walkers);
  const updateCrowd=createCrowd(walkers,config.crowd,rng(config.seed^0x7351));
- return {group,windows,glow,dust,base, update(t,power,camera,cue){
+ return {group,windows,glow,dust,base, update(t,power,camera,cue,crowdState=null){
   const pos=camera.position;
   const view=camera.getWorldDirection(new THREE.Vector3());
   opposite.visible=pos.z<8.3||view.z>-.24||pos.y>10;
@@ -116,13 +134,15 @@ export function createCity(config){
   // panels and window bars cannot remain in front of the reverse shot.
   const rear=pos.z< -1.86&&view.z>0&&pos.y<10;
   for(const m of skylineMeshes)m.visible=!rear;
-  for(const obj of fixtures)obj.visible=!rear||obj.position.z>4;
-  for(const obj of utility)obj.visible=pos.z>poleZ+.25||view.z<0||pos.y>9;
+  occlusion.update(camera);
+  for(const f of fixtureGroups)if(rear&&f.z<=4)f.g.visible=false;
+  const showUtil=pos.z>poleZ+.25||view.z<0||pos.y>9;
+  for(const obj of utility)if(!showUtil)obj.visible=false;
   walkers.visible=cue?.crowdOn!==false;
   // Do not shoot through the near lane from the opposite direction.
   if(pos.z< -1.5&&view.z>.3)walkers.visible=false;
   cars.visible=cue?.trafficOn!==false;
-  updateCrowd(t,camera,power);updateTraffic?.(t);for(let i=0;i<base.length;i+=3){attr.array[i]=base[i]+.34*Math.sin(t*.65+i);attr.array[i+1]=base[i+1]+.14*Math.cos(t*.8+i);attr.array[i+2]=base[i+2]+.30*Math.sin(t*.4+i);}attr.needsUpdate=true; glass.emissiveIntensity=.06+.75*power;bulb.color.set('#ffd995').multiplyScalar(.15+.85*power); pm.opacity=.22+.26*power;}}
+  updateCrowd(t,camera,power,crowdState);updateTraffic?.(t);for(let i=0;i<base.length;i+=3){attr.array[i]=base[i]+.34*Math.sin(t*.65+i);attr.array[i+1]=base[i+1]+.14*Math.cos(t*.8+i);attr.array[i+2]=base[i+2]+.30*Math.sin(t*.4+i);}attr.needsUpdate=true; glass.emissiveIntensity=.06+.75*power;bulb.color.set('#ffd995').multiplyScalar(.15+.85*power); pm.opacity=.22+.26*power;}}
 }
 
 

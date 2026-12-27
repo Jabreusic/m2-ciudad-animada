@@ -253,19 +253,22 @@ export function createBarrioTraffic(worldRoot, scale, matte, boxGeo, cylGeo){
   ['moto', '#39a094', 8, -1, 10.2, 0.51],
   ['camion', '#d46a3c', 0, 1, 6.6, 0.68]
  ];
+ const sizeFor = kind => kind === 'guagua' ? [2.35, 2.55, 6.5] : kind === 'camion' ? [2.15, 2.65, 5.4] : kind === 'moto' ? [0.85, 1.85, 1.7] : [1.95, 1.75, 4.4];
  const agents = fleet.map(([kind, color, routeIdx, dir, speed, offset], i) => {
   const path = compiled[routeIdx % compiled.length];
   const v = createBarrioVehicle(kind, color, matte, boxGeo, cylGeo);
+  const [bw, bh, bd] = sizeFor(kind);
   group.add(v.root);
-  return {v, path, dir, speed, offset, phase: i * 1.3};
+  return {v, path, dir, speed, offset, phase: i * 1.3, bw, bh, bd};
  });
  return {
   group,
-  update(t){
+  update(t, isBlocked = null){
    for(const a of agents){
     const s = samplePath(a.path, t * a.speed + a.offset * a.path.totalLen, a.dir);
     a.v.root.position.set(s.x, 0, s.z);
     a.v.root.rotation.y = s.yaw;
+    a.v.root.visible = !(isBlocked && isBlocked(s.x, a.bh * 0.5, s.z, a.bw, a.bh, a.bd, s.yaw));
     if(a.v.sirenA && a.v.sirenB){
      const blink = Math.sin(t * 14 + a.phase) > 0;
      a.v.sirenA.color.set(blink ? '#ff2a3c' : '#551218');
@@ -327,45 +330,72 @@ export function createBarrioPedestrians(worldRoot, scale, count, rand){
  const obj = new THREE.Object3D();
  return {
   group,
-  update(t){
+  update(t, crowdState = null, isBlocked = null){
+   const mode = crowdState?.mode || 'normal';
+   const speedMul = Math.max(0.2, Math.min(3, Number.isFinite(crowdState?.speed) ? crowdState.speed : 1));
+   const density = Math.max(0, Math.min(1, Number.isFinite(crowdState?.density) ? crowdState.density : 1));
+   const startT = Number.isFinite(crowdState?.startT) ? crowdState.startT : 0;
+   const activeTotal = Math.round(total * density);
+   const isFast = mode === 'run' || mode === 'panic' || mode === 'scatter';
+   const isStopped = mode === 'gossip' || mode === 'watch' || mode === 'shock' || mode === 'cheer' || mode === 'protest';
+   const isJumping = mode === 'cheer' || mode === 'protest';
+   const runFactor = mode === 'panic' || mode === 'scatter' ? 3.05 : mode === 'run' ? 2.55 : 1;
+
    for(let i = 0; i < total; i++){
+    if(i >= activeTotal){
+     obj.scale.set(0, 0, 0); obj.updateMatrix();
+     for(const m of [torsos, heads, legL, legR, shadows]) m.setMatrixAt(i, obj.matrix);
+     continue;
+    }
     const w = walkers[i];
-    const s = samplePath(w.path, t * w.speed + w.offset * w.path.totalLen, w.dir);
-    const wx = s.x - s.dz * w.lateral;
-    const wz = s.z + s.dx * w.lateral;
+    const effSpeed = w.speed * speedMul * runFactor;
+    const sampleT = isStopped ? startT : t;
+    const s = samplePath(w.path, sampleT * (isStopped ? w.speed : effSpeed) + w.offset * w.path.totalLen, w.dir);
+    const panicJitter = mode === 'panic' ? Math.sin(t * 9 + w.phase) * 0.22 : mode === 'shock' ? Math.sin(t * 26 + w.phase) * 0.04 : 0;
+    const wx = s.x - s.dz * (w.lateral + panicJitter);
+    const wz = s.z + s.dx * (w.lateral + panicJitter);
     const sc = w.hScale;
-    const stride = Math.sin(t * w.speed * 4.8 + w.phase);
-    const bob = Math.abs(stride) * 0.06 * sc;
+    if(isBlocked && isBlocked(wx, 0.9 * sc, wz, 0.7 * sc, 1.85 * sc, 0.7 * sc, 0)){
+     obj.scale.set(0, 0, 0); obj.updateMatrix();
+     for(const m of [torsos, heads, legL, legR, shadows]) m.setMatrixAt(i, obj.matrix);
+     continue;
+    }
+    const stride = isStopped ? 0 : Math.sin(t * effSpeed * (isFast ? 5.8 : 4.8) + w.phase);
+    const jump = isJumping ? Math.abs(Math.sin(t * 6.4 * speedMul + w.phase)) * 0.24 * sc : 0;
+    const bob = isStopped ? (mode === 'gossip' ? Math.sin(t * 4.5 + w.phase) * 0.025 * sc : jump) : Math.abs(stride) * (isFast ? 0.11 : 0.06) * sc;
+    const yaw = mode === 'gossip' ? s.yaw + (i % 2 ? 0.9 : -0.9) : s.yaw;
+    const leanX = isFast ? 0.22 : mode === 'gossip' ? 0.1 : mode === 'shock' ? -0.1 : 0;
 
     // Shadow
     obj.position.set(wx, 0.04, wz);
     obj.rotation.set(0, 0, 0);
-    obj.scale.set(sc, 1, sc);
+    const shScale = sc * (1 - Math.min(0.3, jump * 0.8));
+    obj.scale.set(shScale, 1, shScale);
     obj.updateMatrix();
     shadows.setMatrixAt(i, obj.matrix);
 
     // Torso
     obj.position.set(wx, 1.02 * sc + bob, wz);
-    obj.rotation.set(0, s.yaw, 0);
+    obj.rotation.set(leanX, yaw, mode === 'panic' ? Math.sin(t * 14 + w.phase) * 0.12 : 0);
     obj.scale.set(0.44 * sc, 0.64 * sc, 0.26 * sc);
     obj.updateMatrix();
     torsos.setMatrixAt(i, obj.matrix);
 
     // Head
     obj.position.set(wx, 1.54 * sc + bob, wz);
-    obj.rotation.set(0, s.yaw, 0);
+    obj.rotation.set(0, yaw + (mode === 'gossip' ? Math.sin(t * 6 + w.phase) * 0.25 : 0), 0);
     obj.scale.set(0.36 * sc, 0.38 * sc, 0.36 * sc);
     obj.updateMatrix();
     heads.setMatrixAt(i, obj.matrix);
 
     // Legs swinging in stride
-    const co = Math.cos(s.yaw), si = Math.sin(s.yaw);
+    const co = Math.cos(yaw), si = Math.sin(yaw);
     for(const side of [-1, 1]){
-     const sw = side * stride * 0.16 * sc;
+     const sw = side * stride * (isFast ? 0.25 : 0.16) * sc;
      const lx = wx + co * (side * 0.11 * sc) + si * sw;
      const lz = wz - si * (side * 0.11 * sc) + co * sw;
-     obj.position.set(lx, 0.36 * sc, lz);
-     obj.rotation.set(side * stride * 0.42, s.yaw, 0);
+     obj.position.set(lx, 0.36 * sc + jump * 0.85, lz);
+     obj.rotation.set(side * stride * (isFast ? 0.65 : 0.42), yaw, 0);
      obj.scale.set(0.16 * sc, 0.72 * sc, 0.18 * sc);
      obj.updateMatrix();
      (side < 0 ? legL : legR).setMatrixAt(i, obj.matrix);

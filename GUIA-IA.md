@@ -225,6 +225,11 @@ El motor mantiene compatibilidad total con guiones v1 y añade capacidades narra
   - Movimientos coreografiados (`move`): `dash` (flash-step), `combo` (3 golpes fluidos con defensa automática), `kick` (patada alta con hitstop y knockback), `uppercut` (gancho ascendente con lanzamiento parabólico), `clash` (choque de fuerzas en el centro con chispas y ondas), `parry` (desvío y contraataque), `powerUp` (carga de aura).
   - Acciones individuales también usables directo en `actions[]`: `dash`, `combo`, `kick`, `uppercut`, `clash`, `parry`, `knockback`, `powerUp`.
   - Incluye **hitstop** automático (congelación de impacto de 60–90 ms), **smear arcs** en golpes, **auras** y SFX `animeClash`, `flashStep`, `powerAura`. Ver demo `demos/combate-anime-coreografiado.json`.
+- **Control de multitudes y reacciones (`crowdMode`, `crowdDensity`, `crowdSpeed`, `crowdFocus` y eventos `type: "crowd"`)**:
+  - Por plano en `captions[]`: `crowdMode` elige el comportamiento de los peatones (`normal`, `auto` reacción automática a disparos/explosiones/peleas/apagones/celebraciones, `gossip` chismear en parejas con globos `···`, `watch` curiosear/bochinche apuntando o grabando con celular, `run` correr rápido, `panic` huir en pánico con brazos arriba y `!`, `shock` congelados en sorpresa con `?!`, `cheer` celebrar/aplaudir saltando, `protest` protesta/agitación, `scatter` dispersarse y vaciar la calle).
+  - Parámetros opcionales por plano: `crowdDensity` (`0`–`1`), `crowdSpeed` (`0.2`–`3`), `crowdFocus` (`"actors"` o coordenada X de `-10` a `10`).
+  - Cambios a mitad de plano con `events`: `{"type": "crowd", "start": 7.5, "end": 12, "mode": "panic", "speed": 1.4, "focus": 0}` (admite `after` y `delay`).
+  - Nuevos SFX de multitud: `crowdMurmur`, `crowdGasp`, `crowdPanic`. Ver demo `demos/control-multitudes.json`.
 
 
 ### Sonido CC0 integrado (M2)

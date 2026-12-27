@@ -9,6 +9,7 @@ import * as THREE from '../vendor/three.module.js';
 import {createCity} from './city.js';
 import {createBarrio3D,BARRIO_SCALE} from './barrio-3d.js';
 import {zones,nearestZone} from './zones.js';
+import {evaluateCrowdEvent} from './timeline.js';
 import {character,SPRITE_W,SPRITE_H} from './characters.js';
 import {normalize} from './project.js';
 
@@ -17,6 +18,39 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const lerp=(a,b,x)=>a+(b-a)*x;
 const mix=(a,b,v)=>a.map((x,i)=>lerp(x,b[i],v));
 const vec=a=>new THREE.Vector3(...a);
+
+function resolveCrowdState(project,cue,scene,t,center){
+ const ev=evaluateCrowdEvent(project,t);
+ let mode=ev?.mode??cue?.crowdMode??'normal';
+ const speed=ev?.speed??cue?.crowdSpeed??1;
+ const density=ev?.density??cue?.crowdDensity??1;
+ const rawFocus=ev?.focus??cue?.crowdFocus??'actors';
+ const focusX=Number.isFinite(rawFocus)?rawFocus:center;
+ const startT=ev?ev.start:(cue?.start??0);
+ if(mode==='auto'){
+  const visible=scene.actors.filter(a=>a.visible);
+  const acts=new Set(visible.map(a=>a.action));
+  const fxSet=new Set((cue?.fx??[]).map(f=>f.type));
+  const sfx=cue?.sfx??'none';
+  const light=cue?.light??'auto';
+  if(acts.has('shoot')||acts.has('aim')||fxSet.has('explosion')||fxSet.has('fire')||fxSet.has('muzzleFlash')||fxSet.has('shockwave')||
+   sfx==='gunshot'||sfx==='burst'||sfx==='explosion'||sfx==='siren'||sfx==='alarm'||sfx==='crowdPanic'||light==='emergency'||light==='horror'){
+   mode='panic';
+  }else if((cue?.combat?.length>0)||acts.has('punch')||acts.has('grapple')||acts.has('clash')||acts.has('combo')||
+   acts.has('kick')||acts.has('uppercut')||acts.has('shove')||acts.has('argue')){
+   mode=acts.has('clash')||acts.has('knockback')?'panic':'watch';
+  }else if(acts.has('celebrate')||acts.has('laugh')||sfx==='applause'){
+   mode='cheer';
+  }else if(light==='off'||sfx==='thunder'||sfx==='crowdGasp'||acts.has('shock')||acts.has('fall')){
+   mode='shock';
+  }else if(acts.has('runRight')||acts.has('runLeft')||acts.has('dash')){
+   mode='watch';
+  }else{
+   mode='normal';
+  }
+ }
+ return {mode,speed,density,focusX,startT};
+}
 
 export class CityEngine {
  constructor(canvas,raw){
@@ -62,7 +96,79 @@ export class CityEngine {
   this.lamp=new THREE.PointLight('#ffe5a8',0,6,1.3);this.scene.add(this.lamp);
   this.actors=this.config.characters.map((p,i)=>character(p,i));for(const a of this.actors){this.scene.add(a.sprite,a.shadow);}
   this.propGroup=new THREE.Group();this.propMeshes=new Map();this.scene.add(this.propGroup);
+  this.fxGroup=new THREE.Group();this.fxSprites=new Map();this.scene.add(this.fxGroup);
   this.flashGlow=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),new THREE.MeshBasicMaterial({color:'#fff5bf',transparent:true,opacity:.68,depthWrite:false}));this.scene.add(this.flashGlow);
+ }
+ syncWorldFx(fxList,t,cue,visibleActors,centerX){
+  const rendered3d=new Set();
+  if(!this.fxGroup)return rendered3d;
+  const activeKeys=new Set();
+  const sceneStart=cue?.start??0, sceneEnd=cue?.end??(sceneStart+4);
+  const minZ=visibleActors.length?Math.min(...visibleActors.map(a=>a.z)):0;
+  (fxList??[]).forEach((fx,idx)=>{
+   if(!fx)return;
+   const is3d=(fx.type==='portal'&&fx.layer!=='front')||((fx.layer==='back'||fx.behind===true)&&(fx.type==='portal'||fx.type==='energy'));
+   if(!is3d)return;
+   const fStart=Number.isFinite(+fx.start)?+fx.start:sceneStart;
+   const fEnd=Number.isFinite(+fx.end)?+fx.end:sceneEnd;
+   if(t<fStart||t>fEnd)return;
+   rendered3d.add(fx);
+   const key='fx_'+idx;
+   activeKeys.add(key);
+   let entry=this.fxSprites.get(key);
+   if(!entry){
+    const cv=document.createElement('canvas');cv.width=256;cv.height=384;
+    const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.minFilter=tex.magFilter=THREE.LinearFilter;tex.generateMipmaps=false;
+    const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:true});
+    const sprite=new THREE.Sprite(mat);
+    this.fxGroup.add(sprite);
+    entry={cv,ctx:cv.getContext('2d'),tex,sprite};
+    this.fxSprites.set(key,entry);
+   }
+   const {cv,ctx,tex,sprite}=entry;
+   ctx.clearRect(0,0,cv.width,cv.height);
+   const col=typeof fx.color==='string'&&/^#[0-9a-f]{6}$/i.test(fx.color)?fx.color:null;
+   const inten=Number.isFinite(+fx.intensity)?Math.max(.2,Math.min(2,+fx.intensity)):1;
+   const sc=Number.isFinite(+fx.scale)?Math.max(.3,Math.min(2.5,+fx.scale)):1;
+   ctx.save();
+   ctx.translate(cv.width*.5,cv.height*.5);
+   if(fx.type==='portal'){
+    const rx=84, ry=138;
+    const grad=ctx.createRadialGradient(0,0,rx*.12,0,0,ry);
+    grad.addColorStop(0,'rgba(240,255,255,.92)');
+    grad.addColorStop(.52,col||'rgba(128,96,255,.78)');
+    grad.addColorStop(1,'rgba(20,10,60,0)');
+    ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=4;
+    for(let k=0;k<3;k++){
+     ctx.beginPath();ctx.ellipse(0,0,rx*(.52+k*.2),ry*(.52+k*.2),0,t*4+k*2,t*4+k*2+3.6);ctx.stroke();
+    }
+   }else{
+    const r=105*(.9+.1*Math.sin(t*12));
+    const grad=ctx.createRadialGradient(0,0,r*.1,0,0,r);
+    grad.addColorStop(0,'rgba(255,255,255,.78)');
+    grad.addColorStop(.5,col||'rgba(140,90,255,.58)');
+    grad.addColorStop(1,'rgba(40,10,120,0)');
+    ctx.fillStyle=grad;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();
+   tex.needsUpdate=true;
+   if(Array.isArray(fx.worldPos)){
+    sprite.position.set(fx.worldPos[0],fx.worldPos[1],fx.worldPos[2]);
+   }else{
+    const fxX=Number.isFinite(+fx.x)?+fx.x:.5;
+    const fxY=Number.isFinite(+fx.y)?+fx.y:.55;
+    sprite.position.set(centerX+(fxX-.5)*5.8,clamp(1.75+(.55-fxY)*2.2,1.2,3.1),minZ-1.35);
+   }
+   const sW=(fx.type==='portal'?2.15:2.4)*sc*Math.min(1.4,inten);
+   const sH=(fx.type==='portal'?3.25:2.4)*sc*Math.min(1.4,inten);
+   sprite.scale.set(sW,sH,1);
+   sprite.visible=true;
+  });
+  for(const [k,entry] of this.fxSprites){
+   if(!activeKeys.has(k))entry.sprite.visible=false;
+  }
+  return rendered3d;
  }
  syncWorldObjects(worldState,set){
   if(!this.propGroup)return;
@@ -176,6 +282,7 @@ export class CityEngine {
   this.camera.position.set(cam.x,cam.y,cam.z);
   this.camera.rotation.order='YXZ';
   this.camera.rotation.set(cam.pitch,cam.yaw,0);
+  this.camera.userData.sightTargets=null;
   b.update(cam.time||0,1,this.camera,null,true);
   this.renderer.render(this.scene,this.camera);
   this.ctx.drawImage(this.renderer.domElement,0,0,this.canvas.width,this.canvas.height);
@@ -442,7 +549,16 @@ export class CityEngine {
   this.lamp.intensity=lit?12+Math.sin(animT*8)*.6:0;
   this.flashGlow.position.copy(this.lamp.position);this.flashGlow.visible=lit;
   this.syncWorldObjects(scene.worldState,set);
-  this.city.update(animT,power,this.camera,cue);this.renderer.render(this.scene,this.camera);
+  const rendered3dFx=this.syncWorldFx(cue?.fx,animT,cue,visibleActors,center);
+  const sightTargets=[look];
+  actorViews.forEach(v=>{
+   if(!v)return;
+   const {pose,scale,z}=v, y0=.15+pose.jump;
+   sightTargets.push([pose.x,y0+1.15*scale,z],[pose.x,y0+2.05*scale,z]);
+  });
+  this.camera.userData.sightTargets=sightTargets;
+  const crowdState=resolveCrowdState(c,cue,scene,animT,center);
+  this.city.update(animT,power,this.camera,cue,crowdState);this.renderer.render(this.scene,this.camera);
   this.ctx.drawImage(this.renderer.domElement,0,0,this.canvas.width,this.canvas.height);
   applyWeather(this.ctx,this.canvas.width,this.canvas.height,animT,cue?.weather,set.inside);
   const projectedCombatFx=(scene.combatFx??[]).map(fx=>{
@@ -451,7 +567,8 @@ export class CityEngine {
    if(p.z>=1)return {...fx,x:.5,y:.5};
    return {...fx,x:clamp(p.x*.5+.5,.05,.95),y:clamp(-.5*p.y+.5,.05,.95)};
   });
-  const allFx=projectedCombatFx.length?[...(cue?.fx??[]),...projectedCombatFx]:cue?.fx;
+  const cue2dFx=(cue?.fx??[]).filter(fx=>!rendered3dFx.has(fx));
+  const allFx=projectedCombatFx.length?[...cue2dFx,...projectedCombatFx]:cue2dFx;
   applyFx(this.ctx,this.canvas.width,this.canvas.height,animT,allFx,cue);
   applyBlur(this.ctx,this.canvas.width,this.canvas.height,cue?.blur??0,cue?.blurMode);
   const activeFilter=cue?.filter&&cue.filter!=='none'?cue.filter:(shot==='security'?'security':'none');
@@ -470,13 +587,14 @@ export class CityEngine {
   const grad=g.createRadialGradient(w*.51,h*.46,Math.min(w,h)*.18,w*.5,h*.5,Math.max(w,h)*.72);grad.addColorStop(0,'rgba(0,0,0,0)');grad.addColorStop(1,'rgba(6,12,24,.35)');g.fillStyle=grad;g.fillRect(0,0,w,h);
   const top=portrait?64*s:38*s;const margin=portrait?62*s:54*s;
   g.textBaseline='top';
-  if(!aerial){g.font='700 '+Math.round(23*s)+'px Montserrat,Arial';g.fillStyle='#ffdc86';g.fillText(this.sceneState.index<0?'M2':'M2  /  ESCENA '+String(this.sceneState.index+1).padStart(2,'0'),margin,top);
+  const showHud=!aerial&&this.config.showHud;
+  if(showHud){g.font='700 '+Math.round(23*s)+'px Montserrat,Arial';g.fillStyle='#ffdc86';g.fillText(this.sceneState.index<0?'M2':'M2  /  ESCENA '+String(this.sceneState.index+1).padStart(2,'0'),margin,top);
   const {set,cue:current}=this.sceneState;
   const period=({day:'DÍA',dawn:'AMANECER',warm:'ATARDECER',overcast:'NUBLADO',night:'NOCHE',off:'SIN RED',dramatic:'DRAMÁTICO',horror:'TERROR',neon:'NEÓN',emergency:'ALERTA',backlight:'CONTRALUZ'})[current?.light]??(power<.2?'SIN RED':'ATARDECER');
   const label=set.name.toUpperCase()+'  •  '+(set.inside?(set.space==='kitchen'?'COCINA':set.space==='bedroom'?'HABITACIÓN':'INTERIOR')+'  •  ':'')+period;g.font='400 '+Math.round(20*s)+'px Montserrat,Arial';g.fillStyle='#f3e9d9';g.fillText(label,margin,top+34*s);
   }
   const fade=clamp((2.4-t)/.7,0,1);
-  if(t<2.4&&this.config.title){g.globalAlpha=fade;if(aerial){g.shadowColor='#111';g.shadowBlur=7*s;}g.fillStyle='#fff2d0';g.font='700 '+Math.round(43*s)+'px Montserrat,Arial';g.fillText(this.config.title.toUpperCase().slice(0,28),margin,top+77*s, w-2*margin);g.globalAlpha=1;g.shadowBlur=0;}
+  if(t<2.4&&this.config.title){g.globalAlpha=fade;if(aerial||!showHud){g.shadowColor='#111';g.shadowBlur=7*s;}g.fillStyle='#fff2d0';g.font='700 '+Math.round(43*s)+'px Montserrat,Arial';g.fillText(this.config.title.toUpperCase().slice(0,28),margin,showHud?top+77*s:top, w-2*margin);g.globalAlpha=1;g.shadowBlur=0;}
   const cue=this.sceneState.cue;
   if(!cue?.text)return;
   if(cue.textStyle==='card'){
@@ -499,7 +617,7 @@ export class CityEngine {
   const speaker=cue.speaker>=0&&this.config.characters[cue.speaker]?this.config.characters[cue.speaker].name.toUpperCase()+': ':'';
   const words=(speaker+cue.text).split(/\s+/),lines=[];let line='';
   for(const word of words){const next=line?line+' '+word:word;if(g.measureText(next).width>maxWidth-50*s&&line){lines.push(line);line=word;}else line=next;}
-  if(line)lines.push(line);const row=font*1.24, height=lines.length*row+38*s, bottom=h-(portrait?180:90)*s;
+  if(line)lines.push(line);const row=font*1.24, height=lines.length*row+38*s, bottom=h-(portrait?196:126)*s;
   const widest=Math.min(maxWidth,Math.max(...lines.map(x=>g.measureText(x).width))+62*s),x=(w-widest)/2,y=bottom-height;
   g.fillStyle='rgba(8,17,29,.86)';g.beginPath();g.roundRect(x,y,widest,height,18*s);g.fill();
   g.fillStyle='#fad272';g.fillRect(x,y+15*s,5*s,height-30*s);

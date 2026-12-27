@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "2.0",
+  "title": "Bochinche en el Barrio",
+  "duration": 20,
+  "demo": false,
+  "setting": "laia",
+  "place": 0,
+  "labels": false,
+  "crowd": 28,
+  "traffic": true,
+  "dubTts": true,
+  "characters": [
+    {"id": "tito", "name": "Tito", "style": "short", "outfit": "hoodie", "color": "#f4ac41", "cap": true, "size": 1},
+    {"id": "luna", "name": "Luna", "style": "puffs", "outfit": "jacket", "color": "#7e80ee", "cap": false, "size": 1}
+  ],
+  "events": [
+    {"id": "ev_shock", "type": "crowd", "start": 9.5, "end": 11.2, "mode": "shock", "focus": 0},
+    {"id": "ev_panic", "type": "crowd", "after": "ev_shock", "delay": 0, "duration": 4.8, "mode": "panic", "speed": 1.35, "focus": 0}
+  ],
+  "captions": [
+    {
+      "id": "cm01", "start": 0, "end": 4,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "wide", "move": "push",
+      "speaker": 1, "text": "Mira la esquina, todo el barrio está en pleno chisme.",
+      "actions": ["idle", "point"], "expressions": ["suspicious", "happy"],
+      "crowdOn": true, "crowdMode": "gossip", "crowdDensity": 1, "crowdSpeed": 1,
+      "sfx": "crowdMurmur", "ambience": "city"
+    },
+    {
+      "id": "cm02", "start": 4, "end": 8,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "duo", "move": "still",
+      "speaker": 0, "text": "¡Ey! ¡Deja de mirar que ahora todos se pararon a grabar!",
+      "actions": ["argue", "laugh"], "expressions": ["angry", "happy"], "emotes": ["anger", "none"],
+      "crowdOn": true, "crowdMode": "watch", "crowdFocus": "actors", "crowdDensity": 1
+    },
+    {
+      "id": "cm03", "start": 8, "end": 12,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "wide", "move": "handheld", "sceneShake": 0.45,
+      "speaker": 0, "text": "¡CUIDADO! ¡Se rompió el transformador del poste!",
+      "actions": ["shock", "shock"], "expressions": ["fear", "shock"], "emotes": ["wtf", "excl"],
+      "crowdOn": true, "crowdMode": "watch", "crowdFocus": 0,
+      "fx": [{"type": "sparks", "x": 0.5, "y": 0.25, "scale": 1.3, "intensity": 1, "start": 9.4, "end": 11.5}],
+      "sfx": "crowdGasp"
+    },
+    {
+      "id": "cm04", "start": 12, "end": 16,
+      "zone": 0, "space": "outside", "light": "emergency",
+      "camera": "establishing", "move": "pull", "sceneShake": 0.35,
+      "speaker": 1, "text": "¡Sálvese quien pueda! ¡Todo el mundo salió corriendo!",
+      "actions": ["runRight", "runRight"], "expressions": ["fear", "fear"], "emotes": ["sweat", "excl"],
+      "crowdOn": true, "crowdMode": "panic", "crowdSpeed": 1.4, "crowdFocus": 0,
+      "sfx": "crowdPanic"
+    },
+    {
+      "id": "cm05", "start": 16, "end": 20,
+      "zone": 0, "space": "outside", "light": "day",
+      "camera": "wide", "move": "orbit",
+      "speaker": 0, "text": "Falsa alarma... ¡solo fue un globo explotando!",
+      "actions": ["celebrate", "laugh"], "expressions": ["happy", "happy"], "emotes": ["stars", "heart"],
+      "crowdOn": true, "crowdMode": "cheer", "crowdFocus": "actors", "crowdDensity": 1,
+      "sfx": "applause"
+    }
+  ]
+}

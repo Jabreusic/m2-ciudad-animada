@@ -161,7 +161,7 @@ export function enclose(root,id,accent,wall,back,roof){
   back.visible=z>-1.82;
   front.visible=z<3.24;
   sides[0].visible=x>-6.78;sides[1].visible=x<6.78;
-  roof.visible=y<4.19;
+  roof.visible=y<3.72;
   outside.visible=z<5.35;
  };
 }

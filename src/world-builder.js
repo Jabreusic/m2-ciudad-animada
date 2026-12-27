@@ -1,6 +1,7 @@
 // M2 World Builder: Universal procedural 3D set constructor driven purely by JSON.
 // Supports 13 genre archetypes + fully custom JSON sets with instanced geometry.
 import * as T from '../vendor/three.module.js';
+import {createOcclusionManager} from './camera-occlusion.js';
 
 export const worldArchetypes={
  hospital:{name:'Hospital',inside:true,floor:'#d9e5ea',wall:'#eef5f7',accent:'#2b9eb3',sky:'#c5dce6'},
@@ -36,8 +37,9 @@ export function createWorld(archetype,config={},customSpec=null){
  };
  const rand=rng((config.seed||2026)^archetype.length*997);
  const root=new T.Group();
- const backWall=new T.Group(), roof=new T.Group();
- root.add(backWall,roof);
+ const backWall=new T.Group(), leftWall=new T.Group(), rightWall=new T.Group(), roof=new T.Group();
+ root.add(backWall,leftWall,rightWall,roof);
+ const occlusion=createOcclusionManager(root);
 
  const boxes=[], cyls=[], cones=[], spheres=[];
  const animated=[];
@@ -47,14 +49,14 @@ export function createWorld(archetype,config={},customSpec=null){
  const sph=(col,x,y,z,rx,ry,rz,target='root')=>spheres.push([col,x,y,z,rx,ry,rz,0,target]);
 
  // Ground / floor
- box(spec.floor,0,0,0,spec.inside?18:90,.28,spec.inside?14:70);
+ box(spec.floor,0,0,0,spec.inside?18:90,.28,spec.inside?14:70,0,'floor');
 
  // Interior enclosure shell (back wall + side walls + ceiling with camera cutaway)
  if(spec.inside){
   box(spec.wall,0,3,-4.3,18,6,.28,0,'back');
   box(spec.accent,0,.7,-4.14,18,1.2,.08,0,'back');
-  box(spec.wall,-8.8,3,0,.3,6,14,0,'root');
-  box(spec.wall,8.8,3,0,.3,6,14,0,'root');
+  box(spec.wall,-8.8,3,0,.3,6,14,0,'left');
+  box(spec.wall,8.8,3,0,.3,6,14,0,'right');
   box('#d8dee3',0,5.9,0,18,.18,14,0,'roof');
  }
 
@@ -211,8 +213,9 @@ export function createWorld(archetype,config={},customSpec=null){
  }
 
  function flush(list,geo){
-  const groups={root:[],back:[],roof:[]};
-  for(const item of list)groups[item[8]||'root'].push(item);
+  const groups={floor:[],root:[],back:[],left:[],right:[],roof:[]};
+  for(const item of list)(groups[item[8]||'root']||groups.root).push(item);
+  const targets={floor:root,root,back:backWall,left:leftWall,right:rightWall,roof};
   for(const [k,arr] of Object.entries(groups)){
    if(!arr.length)continue;
    const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial(),arr.length);
@@ -221,7 +224,12 @@ export function createWorld(archetype,config={},customSpec=null){
     o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();
     mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,new T.Color(col));
    });
-   (k==='back'?backWall:k==='roof'?roof:root).add(mesh);
+   targets[k].add(mesh);
+   if(k==='root'){
+    arr.forEach(([,x,y,z,w,h,d,ry],i)=>{
+     if(h>.25&&w<40&&d<40)occlusion.addInstances([{mesh,index:i}],x,y,z,w,h,d,ry,.5,.25);
+    });
+   }
   }
  }
  flush(boxes,new T.BoxGeometry());
@@ -235,8 +243,11 @@ export function createWorld(archetype,config={},customSpec=null){
   update(t,power,camera){
    if(spec.inside&&camera){
     backWall.visible=camera.position.z>-1.9;
+    leftWall.visible=camera.position.x>-7.4;
+    rightWall.visible=camera.position.x<7.4;
     roof.visible=camera.position.y<4.3;
    }
+   occlusion.update(camera);
    for(const fn of animated)fn(t,power);
   }
  };

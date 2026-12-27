@@ -41,7 +41,7 @@ const ui=editor({refresh,seek:t=>{pause();draw(t)},preview:q=>{pause();draw(q.st
 });
 function show(){
  for(const key of fields)$(key).value=project[key];
- for(const key of ['traffic','demo','labels','dubTts'])$(key).checked=project[key];
+ for(const key of ['traffic','demo','labels','dubTts','showHud'])$(key).checked=project[key];
  for(const k of Object.keys(project.palette))$('color-'+k).value=project.palette[k];
  $('scrub').max=project.duration;ui.show(project);
 }
@@ -49,7 +49,7 @@ function read(){
  const raw=structuredClone(project);
  ui.read(raw);
  for(const key of fields)raw[key]=$(key).value;
- for(const key of ['traffic','demo','labels','dubTts'])raw[key]=$(key).checked;
+ for(const key of ['traffic','demo','labels','dubTts','showHud'])raw[key]=$(key).checked;
  for(const k of Object.keys(raw.palette))raw.palette[k]=$('color-'+k).value;
  return normalize(raw);
 }

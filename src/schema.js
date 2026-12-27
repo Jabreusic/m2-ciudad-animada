@@ -2,7 +2,7 @@
 // Guarantees backward compatibility with v1 projects while validating references,
 // time ranges, overlaps, and unknown enum values with clear diagnostics.
 import {actions,angles,expressions,props,emotes,cameras,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories,cameraTarget} from './story.js';
-import {zones,spaces,lights,moves,weathers,filters,textStyles,sfxList,ambiences,voiceStyles,transitions,blurModes} from './zones.js';
+import {zones,spaces,lights,moves,weathers,filters,crowdModes,textStyles,sfxList,ambiences,voiceStyles,transitions,blurModes} from './zones.js';
 import {objectTypes,interactionTypes,resolveActorIndex} from './world-state.js';
 import {eventTypes} from './timeline.js';
 import {worldArchetypes} from './world-builder.js';
@@ -45,6 +45,7 @@ export function buildCapabilitiesManifest(){
   lights:Object.keys(lights),
   weathers:Object.keys(weathers),
   filters:Object.keys(filters),
+  crowdModes:Object.keys(crowdModes),
   transitions:Object.keys(transitions),
   blurModes:Object.keys(blurModes),
   textStyles:Object.keys(textStyles),
@@ -140,6 +141,7 @@ export function validateProject(raw){
   if(q.lightTo&&!Object.hasOwn(lights,q.lightTo))warnings.push(`Escena #${idx+1} usa lightTo desconocido: "${q.lightTo}".`);
   if(q.weather&&!Object.hasOwn(weathers,q.weather))warnings.push(`Escena #${idx+1} usa clima desconocido: "${q.weather}".`);
   if(q.filter&&!Object.hasOwn(filters,q.filter))warnings.push(`Escena #${idx+1} usa filtro desconocido: "${q.filter}".`);
+  if(q.crowdMode&&!Object.hasOwn(crowdModes,q.crowdMode))warnings.push(`Escena #${idx+1} usa crowdMode desconocido: "${q.crowdMode}".`);
   if(q.transition&&!Object.hasOwn(transitions,q.transition))warnings.push(`Escena #${idx+1} usa transición desconocida: "${q.transition}".`);
   if(q.blurMode&&!Object.hasOwn(blurModes,q.blurMode))warnings.push(`Escena #${idx+1} usa blurMode desconocido: "${q.blurMode}".`);
   if(q.sfx&&!Object.hasOwn(sfxList,q.sfx))warnings.push(`Escena #${idx+1} usa SFX desconocido: "${q.sfx}".`);
@@ -179,6 +181,8 @@ export function validateProject(raw){
   raw.events.forEach((ev,i)=>{
    if(!ev?.type||!Object.hasOwn(eventTypes,ev.type)){
     warnings.push(`Evento #${i+1} tiene tipo desconocido: "${ev?.type}".`);
+   }else if(ev.type==='crowd'){
+    if(ev.mode&&!Object.hasOwn(crowdModes,ev.mode))warnings.push(`Evento #${i+1} usa crowd mode desconocido: "${ev.mode}".`);
    }else if(ev.type!=='actorLayer'&&ev.type!=='changeOutfit'&&ev.objectId&&!objIds.has(ev.objectId)){
     warnings.push(`Evento #${i+1} referencia objeto inexistente "${ev.objectId}".`);
    }

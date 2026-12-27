@@ -48,6 +48,7 @@ export const defaults = {
   seed: 20261226,
   setting: 'laia',
   labels: true,
+  showHud: false,
   place: 0,
   palette: { wall: '#df895c', roof: '#db986f', accent: '#28c6b5', sky: '#7194b6', road: '#374961' },
   characters: actorPresets.slice(0,2).map(a=>structuredClone(a)),
@@ -93,6 +94,7 @@ export function normalize(raw={}){
   d.setting=(['laia','barrio','downtown','costero'].includes(raw.setting)||Object.hasOwn(worldArchetypes,raw.setting)||customWorldIds.has(raw.setting))?raw.setting:'barrio';
   d.place=Math.round(clamp(finite(raw.place,0),0,11));
   d.labels=raw.labels!==false;
+  d.showHud=raw.showHud===true;
   d.dubTts=raw.dubTts===true;
   for(const k of Object.keys(d.palette))d.palette[k]=color(raw.palette?.[k],d.palette[k]);
   const source=Array.isArray(raw.characters)&&raw.characters.length?raw.characters.slice(0,MAX_ACTORS):d.characters;

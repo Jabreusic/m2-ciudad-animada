@@ -1,11 +1,13 @@
 // M2 Multilayer Timeline: resolves chained events (after: eventId) and
 // independent per-actor performance layers (locomotion, upperAction, expression, lookAt, prop).
 import {resolveActorIndex,normalizeInteraction,interactionTypes} from './world-state.js';
+import {crowdModes} from './zones.js';
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
 export const eventTypes={
  actorLayer:'Capa de actuación independiente (caminar + gesticular + mirar + emoción)',
+ crowd:'Control de multitud (chismear, correr, pánico, curiosear, celebrar, etc.)',
  give:'Entregar objeto',
  pickup:'Recoger objeto',
  drop:'Dejar objeto en escena',
@@ -59,6 +61,17 @@ export function normalizeEvents(rawEvents,characters,duration){
       lookAt:e.lookAt??null
      };
     }
+   }else if(e.type==='crowd'){
+    const mode=Object.hasOwn(crowdModes,e.mode)?e.mode:'normal';
+    norm={
+     id:item.id,
+     type:'crowd',
+     start,end:Math.max(start+.05,end),
+     mode,
+     speed:Number.isFinite(+e.speed)?clamp(+e.speed,.2,3):null,
+     density:Number.isFinite(+e.density)?clamp(+e.density,0,1):null,
+     focus:e.focus==='actors'||e.focus===undefined||e.focus===null?null:(Number.isFinite(+e.focus)?clamp(+e.focus,-10,10):null)
+    };
    }
    if(norm){
     resolved.set(item.id,{start,end:norm.end??end});
@@ -110,4 +123,15 @@ export function evaluateActorLayers(project,cue,t){
   }
  }
  return out;
+}
+
+// Resolve active mid-scene crowd event at time t (returns latest active crowd event or null).
+export function evaluateCrowdEvent(project,t){
+ if(!Array.isArray(project?.events))return null;
+ let active=null;
+ for(const ev of project.events){
+  if(ev.type!=='crowd')continue;
+  if(t>=ev.start&&t<ev.end)active=ev;
+ }
+ return active;
 }

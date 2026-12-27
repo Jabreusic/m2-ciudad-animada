@@ -4,6 +4,7 @@ import {zones} from './zones.js';
 import {createCrowd} from './crowd.js';
 import {createBarrioTraffic, createBarrioPedestrians} from './barrio-routes.js';
 import {addBarrioDecorations} from './barrio-props.js';
+import {createOcclusionManager} from './camera-occlusion.js';
 
 export const BARRIO_SCALE = 0.55;
 export const EXTRA_SPOTS = [
@@ -181,6 +182,7 @@ export function createBarrio3D(config){
  const worldRoot = new THREE.Group();
  worldPivot.add(worldRoot);
  rootGroup.add(worldPivot);
+ const occlusion = createOcclusionManager(worldRoot);
 
  // 1. Paint high-resolution ground & road mask (same exact layout as neighborhood.js)
  const maskCv = document.createElement('canvas');
@@ -358,9 +360,11 @@ export function createBarrio3D(config){
    // Two basketball hoops along X
    const iron = matte('#253646'), white = matte('#fff4db'), rim = matte('#dc5838'), wood = matte('#8a5233');
    for(const sx of [-1, 1]){
-    addPart(pg, cylGeo, iron, sx * 13.5, 2.1, 0, 0.22, 4.2, 0.22);
-    addPart(pg, boxGeo, white, sx * 13.1, 3.6, 0, 0.14, 1.15, 1.75);
-    addPart(pg, boxGeo, rim, sx * 12.6, 3.3, 0, 0.65, 0.1, 0.65);
+    const hg = new THREE.Group(); pg.add(hg);
+    addPart(hg, cylGeo, iron, sx * 13.5, 2.1, 0, 0.22, 4.2, 0.22);
+    addPart(hg, boxGeo, white, sx * 13.1, 3.6, 0, 0.14, 1.15, 1.75);
+    addPart(hg, boxGeo, rim, sx * 12.6, 3.3, 0, 0.65, 0.1, 0.65);
+    occlusion.addObjectFromBounds(hg, 0.45, 0.25);
    }
    // Park benches around the court
    for(const [bx, bz, ry] of [[-7, -14.5, 0], [7, -14.5, 0], [-7, 14.5, Math.PI], [7, 14.5, Math.PI]]){
@@ -369,19 +373,24 @@ export function createBarrio3D(config){
     addPart(bg, boxGeo, wood, 0, 0.88, -0.24, 2.2, 0.5, 0.1);
     addPart(bg, boxGeo, iron, -0.85, 0.28, 0, 0.12, 0.56, 0.5);
     addPart(bg, boxGeo, iron, 0.85, 0.28, 0, 0.12, 0.56, 0.5);
+    occlusion.addObjectFromBounds(bg, 0.4, 0.2);
    }
    // Basketball on court + corner park globe lamps + low perimeter fence rails
    const ballM = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), matte('#e26a2c'));
    ballM.position.set(1.8, 0.22, -1.2); pg.add(ballM);
    const parkGlow = new THREE.MeshBasicMaterial({color: '#ffe49c'}); glowMats.push(parkGlow);
    for(const [lx, lz] of [[-21, -19], [21, -19], [-21, 19], [21, 19]]){
-    addPart(pg, cylGeo, iron, lx, 1.9, lz, 0.14, 3.8, 0.14);
+    const lg = new THREE.Group(); pg.add(lg);
+    addPart(lg, cylGeo, iron, lx, 1.9, lz, 0.14, 3.8, 0.14);
     const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), parkGlow);
-    globe.position.set(lx, 3.9, lz); pg.add(globe);
+    globe.position.set(lx, 3.9, lz); lg.add(globe);
+    occlusion.addObjectFromBounds(lg, 0.4, 0.25);
    }
    for(const sx of [-1, 1]){
-    addPart(pg, boxGeo, iron, sx * 24.5, 0.55, -10, 0.12, 1.0, 18);
-    addPart(pg, boxGeo, iron, sx * 24.5, 0.55, 10, 0.12, 1.0, 18);
+    const f1 = addPart(pg, boxGeo, iron, sx * 24.5, 0.55, -10, 0.12, 1.0, 18);
+    const f2 = addPart(pg, boxGeo, iron, sx * 24.5, 0.55, 10, 0.12, 1.0, 18);
+    occlusion.addObjectFromBounds(f1, 0.4, 0.2);
+    occlusion.addObjectFromBounds(f2, 0.4, 0.2);
    }
    // Stage anchor right at the south edge of the court looking across the court & hoops
    zoneAnchors[idx] = {mx: 518, mz: 486, heading: 0};
@@ -405,10 +414,13 @@ export function createBarrio3D(config){
    const mapPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.85), new THREE.MeshBasicMaterial({map: mapTex}));
    mapPanel.position.set(-1.3, 1.85, -0.7); bg.add(mapPanel);
    // Route sign pole
-   addPart(bg, cylGeo, iron, 3.2, 1.8, 0.4, 0.14, 3.6, 0.14);
+   const signG = new THREE.Group(); bg.add(signG);
+   addPart(signG, cylGeo, iron, 3.2, 1.8, 0.4, 0.14, 3.6, 0.14);
    const signTex = makeSignTexture('PARADA', 'RUTA 22', '#245a88', '#ffd166');
    const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.6), new THREE.MeshBasicMaterial({map: signTex}));
-   signMesh.position.set(3.2, 3.2, 0.52); bg.add(signMesh);
+   signMesh.position.set(3.2, 3.2, 0.52); signG.add(signMesh);
+   occlusion.addObject(bg, mx * S, 1.6, mz * S, 5.4, 3.2, 2.0, road.heading, 0.55, 0.3);
+   occlusion.addObjectFromBounds(signG, 0.45, 0.25);
    const stageDist = 4.2 / S;
    zoneAnchors[idx] = {mx: mx + road.nx * stageDist, mz: mz + road.nz * stageDist, heading: road.heading};
    return;
@@ -421,18 +433,23 @@ export function createBarrio3D(config){
    ag.rotation.y = road.heading;
    worldRoot.add(ag);
    const iron = matte('#253646');
-   // Flanking narrow brick/plaster alley walls framing a 5.4m walkable corridor
-   addPart(ag, boxGeo, matte('#6e515c'), -3.6, 2.4, -3.5, 1.4, 4.8, 9.5);
-   addPart(ag, boxGeo, matte('#594959'), 3.6, 2.2, -3.5, 1.4, 4.4, 9.5);
-   addPart(ag, boxGeo, matte('#423442'), -2.86, 0.55, -3.5, 0.12, 1.1, 9.5);
-   addPart(ag, boxGeo, matte('#423442'), 2.86, 0.55, -3.5, 0.12, 1.1, 9.5);
+   // Flanking narrow brick/plaster alley walls framing a 5.4m walkable corridor (split so side shots only hide the blocking wall)
+   const leftWallG = new THREE.Group(), rightWallG = new THREE.Group(), archG = new THREE.Group();
+   ag.add(leftWallG, rightWallG, archG);
+   addPart(leftWallG, boxGeo, matte('#6e515c'), -3.6, 2.4, -3.5, 1.4, 4.8, 9.5);
+   addPart(leftWallG, boxGeo, matte('#423442'), -2.86, 0.55, -3.5, 0.12, 1.1, 9.5);
+   addPart(leftWallG, boxGeo, matte('#4a5b69'), -2.25, 0.58, -2.6, 1.05, 1.1, 0.9);
+   addPart(rightWallG, boxGeo, matte('#594959'), 3.6, 2.2, -3.5, 1.4, 4.4, 9.5);
+   addPart(rightWallG, boxGeo, matte('#423442'), 2.86, 0.55, -3.5, 0.12, 1.1, 9.5);
+   addPart(rightWallG, boxGeo, matte('#a46c45'), 2.25, 0.42, -2.2, 0.85, 0.82, 0.85);
+   addPart(rightWallG, boxGeo, matte('#c96842'), 2.25, 1.05, -2.2, 0.55, 0.45, 0.55);
    // Entrance iron arch with sign
-   addPart(ag, cylGeo, iron, -2.75, 2.1, 1.1, 0.16, 4.2, 0.16);
-   addPart(ag, cylGeo, iron, 2.75, 2.1, 1.1, 0.16, 4.2, 0.16);
-   addPart(ag, boxGeo, iron, 0, 4.15, 1.1, 5.7, 0.22, 0.22);
+   addPart(archG, cylGeo, iron, -2.75, 2.1, 1.1, 0.16, 4.2, 0.16);
+   addPart(archG, cylGeo, iron, 2.75, 2.1, 1.1, 0.16, 4.2, 0.16);
+   addPart(archG, boxGeo, iron, 0, 4.15, 1.1, 5.7, 0.22, 0.22);
    const alleySign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.58), new THREE.MeshBasicMaterial({map: makeSignTexture('CALLEJÓN NORTE', '', '#382a3b', '#f2b84b')}));
-   alleySign.position.set(0, 4.22, 1.24); ag.add(alleySign);
-   // Overhead festive alley string lights + warm wall lantern + crates & dumpster
+   alleySign.position.set(0, 4.22, 1.24); archG.add(alleySign);
+   // Overhead festive alley string lights
    const bulbMat = new THREE.MeshBasicMaterial({color: '#ffe28a'});
    glowMats.push(bulbMat);
    for(let row = 0; row < 2; row++){
@@ -442,9 +459,9 @@ export function createBarrio3D(config){
      addPart(ag, boxGeo, bulbMat, lx, ly, zRow, 0.16, 0.2, 0.16);
     }
    }
-   addPart(ag, boxGeo, matte('#4a5b69'), -2.25, 0.58, -2.6, 1.05, 1.1, 0.9);
-   addPart(ag, boxGeo, matte('#a46c45'), 2.25, 0.42, -2.2, 0.85, 0.82, 0.85);
-   addPart(ag, boxGeo, matte('#c96842'), 2.25, 1.05, -2.2, 0.55, 0.45, 0.55);
+   occlusion.addObjectFromBounds(leftWallG, 0.55, 0.3);
+   occlusion.addObjectFromBounds(rightWallG, 0.55, 0.3);
+   occlusion.addObjectFromBounds(archG, 0.45, 0.25);
    zoneAnchors[idx] = {mx, mz, heading: road.heading};
    return;
   }
@@ -551,6 +568,10 @@ export function createBarrio3D(config){
    }
   }
 
+  // Register hero landmark as a single oriented occluder (including awning & front props)
+  const occH = spec.church ? hh + 3.0 : hh + 0.5;
+  occlusion.addObject(bg, cx * S, occH * 0.5, cz * S, hw + 0.5, occH, hd + 2.2, rInfo.heading, 0.65, 0.35);
+
   // Stage anchor right in front of the landmark on the sidewalk/street
   const frontOffsetMap = (hd / 2 + 4.2) / S;
   const ax = cx + rInfo.nx * frontOffsetMap;
@@ -565,12 +586,15 @@ export function createBarrio3D(config){
 
  // 3. Pack neighborhood houses, roofs, tanks, and trees (matching neighborhood.js feel)
  const houses = [], roofs = [], tanks = [], treeTrunks = [], treeCrowns = [];
+ const houseMeta = [], treeMeta = [];
  const roofPalette = ['#d0c7b9','#e8dfd1','#aaa8a4','#b0b3b4','#b6755e','#924d40','#d7cdc1','#967c74','#b1a499','#a3a6b1','#e6dace'];
  const wallPalette = ['#e8a078','#7dc2b4','#e6b968','#8fa9cf','#88be8d','#e2909d','#e9d5b5','#d98468'];
 
  function addTree(x, z, r){
   g.fillStyle = '#2a312b66'; g.beginPath(); g.arc(x + 2, z + 3, r, 0, Math.PI * 2); g.fill();
   const h = (r * 0.95 + 4) * S;
+  const trunkIdx = treeTrunks.length;
+  const crownStart = treeCrowns.length;
   treeTrunks.push([x * S, h * 0.35, z * S, Math.max(0.28, r * 0.08 * S), h * 0.7, Math.max(0.28, r * 0.08 * S), '#78543d', 0]);
   for(let i = 0; i < 3; i++){
    const a = i * 2.1 + rand();
@@ -583,6 +607,7 @@ export function createBarrio3D(config){
     pick(['#2f7258','#3b7b58','#4c8856','#316450','#5f8f58']), a
    ]);
   }
+  treeMeta.push({x: x * S, z: z * S, w: r * 1.65 * S, h: h + 1.6, trunkIdx, crownStart});
  }
 
  // Park & avenue trees
@@ -608,11 +633,16 @@ export function createBarrio3D(config){
   g.save(); g.translate(x, z); g.rotate(a);
   g.fillStyle = '#34202255'; g.fillRect(-w / 2 + 2, -d / 2 + 3, w + 1, d + 1);
   g.restore();
+  const houseIdx = houses.length;
   houses.push([x * S, h / 2, z * S, ws, h, ds, pick(wallPalette), -a]);
+  const roofIdx = roofs.length;
   roofs.push([x * S, h + 0.18, z * S, ws + 0.35, 0.36, ds + 0.35, pick(roofPalette), -a]);
+  let tankIdx = -1;
   if(rand() < 0.26){
+   tankIdx = tanks.length;
    tanks.push([(x - w * 0.18) * S, h + 0.95, z * S, 1.05, 1.45, 1.05, '#2f3d49', 0]);
   }
+  houseMeta.push({x: x * S, z: z * S, w: ws + 0.35, h: tankIdx >= 0 ? h + 1.7 : h + 0.4, d: ds + 0.35, ry: -a, houseIdx, roofIdx, tankIdx});
  }
 
  for(let i = 0; i < 1600; i++){
@@ -652,11 +682,26 @@ export function createBarrio3D(config){
   return mesh;
  }
 
- addBatch(houses, boxGeo, buildingMat);
- addBatch(roofs, boxGeo, new THREE.MeshLambertMaterial());
- addBatch(tanks, cylGeo, new THREE.MeshLambertMaterial());
- addBatch(treeTrunks, cylGeo, new THREE.MeshLambertMaterial());
- addBatch(treeCrowns, new THREE.DodecahedronGeometry(0.5, 1), new THREE.MeshLambertMaterial({flatShading: true}));
+ const houseMesh = addBatch(houses, boxGeo, buildingMat);
+ const roofMesh = addBatch(roofs, boxGeo, new THREE.MeshLambertMaterial());
+ const tankMesh = addBatch(tanks, cylGeo, new THREE.MeshLambertMaterial());
+ const trunkMesh = addBatch(treeTrunks, cylGeo, new THREE.MeshLambertMaterial());
+ const crownMesh = addBatch(treeCrowns, new THREE.DodecahedronGeometry(0.5, 1), new THREE.MeshLambertMaterial({flatShading: true}));
+
+ for(const hm of houseMeta){
+  const parts = [{mesh: houseMesh, index: hm.houseIdx}, {mesh: roofMesh, index: hm.roofIdx}];
+  if(hm.tankIdx >= 0 && tankMesh) parts.push({mesh: tankMesh, index: hm.tankIdx});
+  occlusion.addInstances(parts, hm.x, hm.h * 0.5, hm.z, hm.w, hm.h, hm.d, hm.ry, 0.72, 0.35);
+ }
+ for(const tm of treeMeta){
+  const parts = [
+   {mesh: trunkMesh, index: tm.trunkIdx},
+   {mesh: crownMesh, index: tm.crownStart},
+   {mesh: crownMesh, index: tm.crownStart + 1},
+   {mesh: crownMesh, index: tm.crownStart + 2}
+  ];
+  occlusion.addInstances(parts, tm.x, tm.h * 0.5, tm.z, tm.w, tm.h, tm.w, 0, 0.65, 0.35);
+ }
 
  // 4. Streetlights & overhead sagging power cables along main avenues
  const lampPoles = [], lampBulbs = [], wireVerts = [];
@@ -694,7 +739,7 @@ export function createBarrio3D(config){
    acc = (acc + segLen) % 58;
   }
  }
- addBatch(lampPoles, cylGeo, new THREE.MeshLambertMaterial());
+ const poleMesh = addBatch(lampPoles, cylGeo, new THREE.MeshLambertMaterial());
  if(wireVerts.length){
   const wireGeo = new THREE.BufferGeometry();
   wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wireVerts, 3));
@@ -702,10 +747,15 @@ export function createBarrio3D(config){
  }
  const bulbBatchMat = new THREE.MeshBasicMaterial({color: '#ffd995'});
  glowMats.push(bulbBatchMat);
- addBatch(lampBulbs, boxGeo, bulbBatchMat);
+ const bulbMesh = addBatch(lampBulbs, boxGeo, bulbBatchMat);
+ if(poleMesh && bulbMesh){
+  lampPoles.forEach(([wx, , wz], i) => {
+   occlusion.addInstances([{mesh: poleMesh, index: i}, {mesh: bulbMesh, index: i}], wx, 2.8, wz, 0.55, 5.7, 0.55, 0, 0.5, 0.3);
+  });
+ }
 
  // 5. Neighborhood landmarks, street signs, murals, glorieta, fruit stall, domino table & props
- addBarrioDecorations(worldRoot, S, matte, boxGeo, cylGeo, glowMats);
+ addBarrioDecorations(worldRoot, S, matte, boxGeo, cylGeo, glowMats, occlusion);
 
  // 6. Animated 3D vehicles (conchos, guaguas, motoconchos, pickups, camiones, SUVs, patrulla) on connected routes
  const barrioTraffic = createBarrioTraffic(worldRoot, S, matte, boxGeo, cylGeo);
@@ -743,16 +793,19 @@ export function createBarrio3D(config){
   return base;
  }
 
- function update(t, power, camera, cue, exploreMode = false){
+ function update(t, power, camera, cue, exploreOrCrowd = false){
+  const exploreMode = exploreOrCrowd === true;
+  const crowdState = exploreOrCrowd && typeof exploreOrCrowd === 'object' ? exploreOrCrowd : null;
   buildingMat.emissiveIntensity = (0.04 + 0.72 * power) * (power < 0.4 ? 0.35 : 0.85);
   for(const m of glowMats) m.color.set('#ffd995').multiplyScalar(0.18 + 0.82 * power);
+  const isBlocked = occlusion.update(camera, exploreMode);
   barrioTraffic.group.visible = exploreMode ? config.traffic : (config.traffic && cue?.trafficOn !== false);
-  if(barrioTraffic.group.visible) barrioTraffic.update(t);
+  if(barrioTraffic.group.visible) barrioTraffic.update(t, isBlocked);
   const crowdActive = exploreMode ? config.crowd > 0 : (cue?.crowdOn !== false);
   barrioWalkers.group.visible = crowdActive;
-  if(crowdActive) barrioWalkers.update(t);
+  if(crowdActive) barrioWalkers.update(t, crowdState, isBlocked);
   walkers.visible = !exploreMode && crowdActive;
-  if(walkers.visible) updateCrowd(t, camera, power);
+  if(walkers.visible) updateCrowd(t, camera, power, crowdState);
  }
 
  return {

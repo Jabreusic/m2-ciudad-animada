@@ -45,6 +45,18 @@ export const moves={
  handheld:'Cámara en mano'
 };
 export const weathers={clear:'Despejado',rain:'Lluvia',storm:'Tormenta eléctrica',snow:'Nieve',wind:'Viento',fog:'Neblina / Drama'};
+export const crowdModes={
+ normal:'Caminar normal',
+ auto:'Reacción automática (inteligente)',
+ gossip:'Chismear / Conversar en grupos',
+ watch:'Curiosear / Mirar (bochinche)',
+ run:'Correr (carrera rápida)',
+ panic:'Pánico / Huir despavoridos',
+ shock:'Sorpresa / Congelados',
+ cheer:'Celebrar / Aplaudir',
+ protest:'Protesta / Agitación',
+ scatter:'Dispersarse (vaciar calle)'
+};
 export const filters={none:'Normal',cinema:'Cine (letterbox)',warm:'Cálido / Nostalgia',cold:'Frío / Tensión',noir:'Blanco y negro',sepia:'Flashback (sepia)',speed:'Líneas de acción',security:'Cámara de seguridad (CCTV)'};
 export const textStyles={subtitle:'Subtítulo cine',bubble:'Globo de cómic',card:'Cartel / Intertítulo'};
 export const sfxList={
@@ -70,6 +82,9 @@ export const sfxList={
  bell:'Timbre / Campana',
  dramatic:'Suspenso dramático',
  applause:'Celebración',
+ crowdMurmur:'Murmullo / Chisme de multitud',
+ crowdGasp:'Asombro colectivo (gasp)',
+ crowdPanic:'Gritos y carreras de pánico',
  ...sampleSfxLabels
 };
 export const ambiences={
@@ -152,6 +167,10 @@ export function staging(raw,count=2){
   voiceStyle:Object.hasOwn(voiceStyles,raw.voiceStyle)?raw.voiceStyle:'normal',
   sceneShake:num(raw.sceneShake,0,0,1),
   crowdOn:raw.crowdOn!==false,
+  crowdMode:Object.hasOwn(crowdModes,raw.crowdMode)?raw.crowdMode:'normal',
+  crowdDensity:num(raw.crowdDensity,1,0,1),
+  crowdSpeed:num(raw.crowdSpeed,1,.2,3),
+  crowdFocus:raw.crowdFocus==='actors'||raw.crowdFocus===undefined||raw.crowdFocus===null||raw.crowdFocus===''?'actors':num(raw.crowdFocus,0,-10,10),
   trafficOn:raw.trafficOn!==false,
   blocking:Array.from({length:count},(_,i)=>{
    const a=raw.blocking?.[i]??{}, slot=defaultSlot(i,count);

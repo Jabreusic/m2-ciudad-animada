@@ -51,7 +51,7 @@ function makeMuralTex(variant = 0){
  return tex;
 }
 
-export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, glowMats){
+export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, glowMats, occlusion = null){
  const S = scale;
  const group = new THREE.Group();
  worldRoot.add(group);
@@ -79,6 +79,7 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
   const lanternMat = new THREE.MeshBasicMaterial({color: '#ffe292'});
   glowMats.push(lanternMat);
   addPart(g, boxGeo, lanternMat, 0, 3.15, 0, 0.36, 0.42, 0.36);
+  occlusion?.addObjectFromBounds(g, 0.55, 0.3);
  }
 
  // 2. Gradas (bleachers) & Marcador (scoreboard) at the basketball court
@@ -95,6 +96,7 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
   const sbTex = makeStreetSignTex('LOCAL 24 · VIS 22', '#172636', '#ffd25c');
   const sb = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.75), new THREE.MeshBasicMaterial({map: sbTex}));
   sb.position.set(6.5, 3.25, -1.28); g.add(sb);
+  occlusion?.addObjectFromBounds(g, 0.55, 0.3);
  }
 
  // 3. Puesto de Frutas y Empanadas near Colmado Laia / Calle 1ª corner
@@ -114,6 +116,7 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
   }
   const stSign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.55), new THREE.MeshBasicMaterial({map: makeStreetSignTex('FRUTAS Y EMPANADAS', '#a63e2e', '#fff2cc')}));
   stSign.position.set(0, 2.98, 0.6); g.add(stSign);
+  occlusion?.addObjectFromBounds(g, 0.55, 0.3);
  }
 
  // 4. Mesa de Dominó barrial con sombrilla y sillas (outside Colmado Altura y Clase)
@@ -139,6 +142,7 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
   for(let d = 0; d < 6; d++){
    addPart(g, boxGeo, matte('#1b2530'), (d - 2.5) * 0.14, 0.82, Math.sin(d) * 0.22, 0.09, 0.025, 0.16, 0, d * 0.7, 0);
   }
+  occlusion?.addObjectFromBounds(g, 0.55, 0.3);
  }
 
  // 5. Hito / Monumento "BIENVENIDOS A LAIA" at Calle 1ª × Transversal Norte
@@ -150,6 +154,7 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
   const wSign = new THREE.Mesh(new THREE.PlaneGeometry(3.35, 1.05), new THREE.MeshBasicMaterial({map: makeStreetSignTex('BARRIO LAIA', '#184e59', '#ffd466')}));
   wSign.position.set(0, 1.68, 0.16); g.add(wSign);
   const wSignB = wSign.clone(); wSignB.position.z = -0.16; wSignB.rotation.y = Math.PI; g.add(wSignB);
+  occlusion?.addObjectFromBounds(g, 0.55, 0.3);
  }
 
  // 6. Banderines festivos (colorful overhead flags across Callejón Norte & Church plaza)
@@ -170,8 +175,10 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
  // 7. Murales callejeros en esquinas clave
  const muralA = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.8), new THREE.MeshLambertMaterial({map: makeMuralTex(0)}));
  muralA.position.set(383 * S, 2.0, 130 * S); muralA.rotation.y = -Math.PI / 2; group.add(muralA);
+ occlusion?.addObject(muralA, 383 * S, 2.0, 130 * S, 0.3, 2.8, 5.6, 0, 0.45, 0.25);
  const muralB = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.6), new THREE.MeshLambertMaterial({map: makeMuralTex(1)}));
  muralB.position.set(475 * S, 1.9, 432 * S); muralB.rotation.y = 0; group.add(muralB);
+ occlusion?.addObject(muralB, 475 * S, 1.9, 432 * S, 5.2, 2.6, 0.3, 0, 0.45, 0.25);
 
  // 8. Street name signs at major intersections
  const streetSigns = [
@@ -188,6 +195,7 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.44), new THREE.MeshBasicMaterial({map: makeStreetSignTex(label)}));
   pl.position.set(0, 3.0, 0.07); sg.add(pl);
   const plB = pl.clone(); plB.position.z = -0.07; plB.rotation.y = Math.PI; sg.add(plB);
+  occlusion?.addObjectFromBounds(sg, 0.45, 0.25);
  }
 
  // 9. Instanced street furniture (hydrants, trash bins, planters, traffic cones, beverage crates)
@@ -216,6 +224,11 @@ export function addBarrioDecorations(worldRoot, scale, matte, boxGeo, cylGeo, gl
   mesh.instanceMatrix.needsUpdate = true;
   if(mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   group.add(mesh);
+  if(occlusion){
+   rows.forEach(([x, y, z, w, h, d], i) => {
+    occlusion.addInstances([{mesh, index: i}], x, y, z, w, h, d, 0, 0.42, 0.25);
+   });
+  }
  }
  batchProps(hydrants, cylGeo);
  batchProps(bins, cylGeo);

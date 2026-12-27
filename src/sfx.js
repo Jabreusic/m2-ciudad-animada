@@ -62,6 +62,9 @@ export function scheduleSfx(ac,dest,name,t0,{duration=Infinity,gain=1,seed=t0,of
  else if(name==='bell'){osc('sine',1046,1040,.55,.2);osc('sine',1568,1560,.45,.11);}
  else if(name==='dramatic'){osc('sawtooth',110,104,.85,.16);osc('sawtooth',131,124,.85,.12,.04);osc('sine',55,48,.95,.22);}
  else if(name==='applause'){for(let k=0;k<6;k++)noise(ac,dest,.14,.14,2200,t0+k*.085);}
+ else if(name==='crowdMurmur'){for(let k=0;k<5;k++){noise(ac,dest,.32,.11,760+k*110,t0+k*.18);osc('triangle',165+(k%3)*35,140+(k%2)*40,.22,.05,k*.19);}}
+ else if(name==='crowdGasp'){noise(ac,dest,.28,.24,2400,t0);osc('sine',420,690,.16,.11,0);osc('sine',510,780,.18,.09,.03);}
+ else if(name==='crowdPanic'){for(let k=0;k<6;k++){noise(ac,dest,.16,.19,1400+k*220,t0+k*.14);osc('sawtooth',520+(k%3)*120,380+(k%2)*90,.18,.09,k*.15);}}
 }
 
 // Deterministic ambient bed for offline mixdown & live playback.

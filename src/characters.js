@@ -560,7 +560,7 @@ export function model(c,spec,index){
   }else{
    const eyeS=isKid?1.12:1;
    oval(0,0,9.5*eyeS,(isShock?16:isSusp?9.5:13.5)*eyeS,'#fffcf4',ink,3);
-   const py=think?-4:isSad?2:0;
+   const py=think?-4:isSad?2:(pose.idleLookY||0);
    oval(3.2,py,(isShock?4.6:5.6)*eyeS,(isShock?8:isSusp?7:11)*eyeS,ink);
    oval(1.5,py-4,2.4,2.4,'white');
    if(isSusp)path('M-10 -6 H11 V-14 H-10Z',skin,null);
@@ -733,8 +733,8 @@ export function model(c,spec,index){
    path('M-18 -34 Q0 -38 18 -34',null,shade,2.5);
    path('M-34 36 Q-30 46 -26 52 M34 36 Q30 46 26 52',null,shade,2.5);
   }
-  const lookX=think?3.5:isSusp?4.5:isNervous?Math.sin(t*5)*3:yaw*4.2;
-  const lookY=think?-4.5:isSad?2.5:0;
+  const lookX=think?3.5:isSusp?4.5:isNervous?Math.sin(t*5)*3:yaw*4.2+(pose.idleLookX||0);
+  const lookY=think?-4.5:isSad?2.5:(pose.idleLookY||0);
   for(const side of [-1,1]){
    const far=side>0&&yaw>.15;
    const ex=side*(far?26-yaw*7:26-yaw*2);
@@ -1204,21 +1204,27 @@ export function model(c,spec,index){
  }
 
  // --- ARM (explicit shoulder -> elbow -> hand target) ---
+ // Draws upper arm first, then forearm on top so bent/foreshortened arms keep clear depth.
  function arm(shoulder,elbow,hand,side,isFar,opts={}){
   const col=isFar?sleeveFar:sleeveColor;
   const handCol=isFar?skinFar:skin;
   const cuffCol=isFar?mix(dark,ink,.2):dark;
   const armW=32+Math.round(limbDelta*.75);
-  for(const [strokeCol,w] of [[ink,armW+10],[col,armW]]){
-   line(shoulder,elbow,w,strokeCol);
-   line(elbow,hand,w-5,strokeCol);
-  }
-  const cuff=[hand[0]*.66+elbow[0]*.34,hand[1]*.66+elbow[1]*.34];
+  // Upper arm (shoulder -> elbow)
+  line(shoulder,elbow,armW+10,ink);
+  line(shoulder,elbow,armW,col);
   if(shortSleeve){
    const mid=[(shoulder[0]+elbow[0])*.48,(shoulder[1]+elbow[1])*.48];
-   line(shoulder,mid,armW+3,isFar?shoulderSleeveFar:shoulderSleeve);
-  }else if(!sleeveless){
-   line(cuff,hand,armW-3,cuffCol);
+   line(shoulder,mid,armW+9,ink);
+   line(shoulder,mid,armW+2,isFar?shoulderSleeveFar:shoulderSleeve);
+  }
+  // Forearm (elbow -> hand) layered over upper arm for clean overlap
+  line(elbow,hand,armW+4,ink);
+  line(elbow,hand,armW-5,col);
+  const cuff=[hand[0]*.72+elbow[0]*.28,hand[1]*.72+elbow[1]*.28];
+  if(!shortSleeve&&!sleeveless){
+   line(cuff,hand,armW+2,ink);
+   line(cuff,hand,armW-6,cuffCol);
   }
   if(accessory==='watch'&&!isFar&&side===-1){
    const wr=[lerp(elbow[0],hand[0],.82),lerp(elbow[1],hand[1],.82)];
@@ -1315,8 +1321,8 @@ export function model(c,spec,index){
    }
    c.restore();
   }
-  oval(...hand,15.5,16.5,handCol,ink,5);
-  if(!opts.hideThumb)oval(hand[0]-side*10,hand[1]-5,6.5,8.5,handCol,ink,3);
+  oval(...hand,14.5,15.5,handCol,ink,4.5);
+  if(!opts.hideThumb)oval(hand[0]-side*9,hand[1]-4.5,5.8,7.5,handCol,ink,3);
  }
 
  // Compute expressive arm pose (shoulder, elbow, hand) in torso-local coords
@@ -1326,9 +1332,12 @@ export function model(c,spec,index){
  const elasticPulse=x=>{const u=clamp(x,0,1);return Math.sin(Math.PI*Math.pow(u,.65));};
  function evalArm(side,ctx,act){
   const {t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,speaking,alarm,torch,prop,jumpPhase,elapsed}=ctx;
+  const turned=isProfile||yaw>.2;
   const shX=isBack?side*44:side*lerp(44,6,yawFull*yawFull);
   const sh=[shX,21];
-  const primary=isProfile?side===-1:side===1;
+  // In 3/4 and profile views, side===-1 is the near arm drawn in front of the torso/head.
+  const primary=turned?side===-1:side===1;
+  const dirX=turned?1:side;
   const activeProp=primary?prop:'none';
   const propOpts=activeProp&&activeProp!=='none'&&activeProp!=='torch'?{prop:activeProp,t}:{};
 
@@ -1337,13 +1346,13 @@ export function model(c,spec,index){
   const idleHa=[shX+side*lerp(24,10,yawFull),114+breath];
 
   if((torch||activeProp==='torch')&&primary){
-   return {sh,el:[74,50],ha:[80,36],opts:{torch:true}};
+   return {sh,el:[shX+dirX*36,48],ha:[shX+dirX*54,34],opts:{torch:true}};
   }
   if(activeProp==='umbrella'&&primary){
-   return {sh,el:[shX+28,50],ha:[shX+36,12],opts:propOpts};
+   return {sh,el:[shX+dirX*30,50],ha:[shX+dirX*40,12],opts:propOpts};
   }
   if(act==='phone'&&primary){
-   return {sh,el:[shX+side*24,62],ha:[isProfile?44:22+yaw*16,28],opts:{prop:'phone',t,hideThumb:true}};
+   return {sh,el:[shX+side*24,64],ha:[isProfile?38:16+yaw*16,22],opts:{prop:'phone',t,hideThumb:true}};
   }
   if(act==='punch'){
    // Chamber coil -> explosive snap punch -> guard retraction
@@ -1494,25 +1503,24 @@ export function model(c,spec,index){
   }
   if(act==='wave'&&primary){
    const w=Math.sin(t*11);
-   const bx=isProfile?44:78;
-   return {sh,el:[bx,18],ha:[bx+28+14*w,-36+4*Math.cos(t*11)],opts:propOpts};
+   return {sh,el:[shX+dirX*36,22],ha:[shX+dirX*56+14*w,-34+4*Math.cos(t*11)],opts:propOpts};
   }
   if(act==='wave'&&!primary){
-   return {sh,el:[shX+side*22,64],ha:[shX+side*4,98],opts:{}};
+   return {sh,el:[shX+side*18,70],ha:[shX+side*12,110],opts:{}};
   }
   if(act==='point'&&primary){
-   const reach=isProfile?116:128;
-   return {sh,el:[shX+52,32],ha:[reach,22+2*Math.sin(t*5)],opts:{...propOpts,point:true,pointDir:1}};
+   const reach=turned?(isProfile?108:shX+104):shX+92;
+   return {sh,el:[shX+dirX*46,38],ha:[reach,28+2*Math.sin(t*5)],opts:{...propOpts,point:true,pointDir:1}};
   }
   if(act==='point'&&!primary){
-   return {sh,el:[shX+side*20,66],ha:[shX+side*6,100],opts:{}};
+   return {sh,el:[shX+side*18,70],ha:[shX+side*12,108],opts:{}};
   }
   if(act==='think'){
    if(primary){
-    const fx=isProfile?36:14+yaw*18;
-    return {sh,el:[shX+side*24,52],ha:[fx,-11+1.5*Math.sin(t*2.4)],opts:{...propOpts,hideThumb:true}};
+    const fx=isProfile?32:10+yaw*16;
+    return {sh,el:[shX+side*24,66],ha:[fx,-2+1.5*Math.sin(t*2.4)],opts:{...propOpts,hideThumb:true}};
    }
-   return {sh,el:[shX+side*14,68],ha:[isProfile?16:-side*10,64],opts:{}};
+   return {sh,el:[shX+side*16,70],ha:[isProfile?14:shX+side*6,106],opts:{}};
   }
   if(act==='crossed'){
    const cx=isProfile?22:0;
@@ -1523,8 +1531,14 @@ export function model(c,spec,index){
    return {sh,el:[shX+side*34,12-pump*8],ha:[shX+side*44,-44-pump*18],opts:propOpts};
   }
   if(alarm){
-   const shake=Math.sin(t*36)*2.5;
-   return {sh,el:[shX+side*32,48+shake],ha:[shX+side*48,-6+shake],opts:propOpts};
+   const shake=Math.sin(t*28+side)*2.2;
+   const hi=primary?1:0;
+   return {
+    sh,
+    el:[shX+side*(28+hi*6),58-hi*6+shake],
+    ha:[shX+side*(34+hi*12)+(isProfile?18:0),18-hi*16+shake],
+    opts:propOpts
+   };
   }
   if(act==='jump'){
    const u=jumpPhase>=0?jumpPhase:.45;
@@ -1568,8 +1582,14 @@ export function model(c,spec,index){
    return {sh,el:[shX+side*28,44],ha:[isProfile?reach:shX+reach*.5,36+Math.sin(t*3)*3],opts:{...propOpts,hideThumb:true}};
   }
   if(act==='argue'){
-   const jab=Math.sin(t*11+side*2.2);
-   return {sh,el:[shX+side*28+jab*10,50-jab*8],ha:[shX+side*(44+jab*18)+(isProfile?26:0),34-jab*18],opts:propOpts};
+   const jab=Math.sin(t*10.5+side*2.4);
+   const lead=primary?1:.65;
+   return {
+    sh,
+    el:[shX+side*(24+jab*6*lead),64-jab*6*lead],
+    ha:[shX+side*(44+jab*14*lead)+(isProfile?24:0),40-jab*14*lead],
+    opts:propOpts
+   };
   }
   if(act==='eat'&&primary){
    const bite=.5+.5*Math.sin(t*4.2);
@@ -1617,20 +1637,57 @@ export function model(c,spec,index){
    };
   }
   if(act==='talk'||(speaking&&act!=='sad')){
-   const g1=Math.sin(t*7.2+index+side*1.4);
-   const g2=Math.cos(t*4.5+side*.9);
+   const g1=Math.sin(t*6.4+index+side*1.7);
+   const g2=Math.cos(t*4.1+index+side*.9);
    const amp=act==='talk'?1:0.55;
-   const lift=(act==='talk'?28:14)+g1*14*amp;
+   if(primary){
+    // Expressive gesturing hand with clear elbow-to-hand length
+    const lift=(act==='talk'?24:14)+g1*12*amp;
+    return {
+     sh,
+     el:[shX+side*(20+g2*4*amp),74-lift*.2],
+     ha:[shX+side*(42+g1*10*amp)+(isProfile?26:0),86-lift],
+     opts:propOpts
+    };
+   }
+   // Relaxed secondary hand with subtle complementary sway
+   const lift=(act==='talk'?10:5)+g2*7*amp;
    return {
     sh,
-    el:[shX+side*(22+g2*6*amp),68-lift*.35],
-    ha:[shX+side*(28+g1*12*amp)+(isProfile?24:0),98-lift],
+    el:[shX+side*(16+g1*3*amp),74-lift*.15],
+    ha:[shX+side*(24+g2*6*amp)+(isProfile?14:0),106-lift],
     opts:propOpts
    };
   }
   // Holding a handheld prop lifts the forearm naturally
   if(activeProp&&activeProp!=='none'&&activeProp!=='bag'){
    return {sh,el:[shX+side*20,66],ha:[shX+side*34,46+Math.sin(t*2.4)*2],opts:propOpts};
+  }
+  // Expressive idle micro-actions when not talking/walking
+  const iq=ctx.idle;
+  if(iq&&iq.armEnv>.001&&(act==='idle'||act==='auto')){
+   const e=iq.armEnv, u=iq.armPhase;
+   let qEl=null, qHa=null, qOpts=propOpts;
+   if(iq.armQuirk==='weightTap'&&primary){
+    qEl=[shX+side*30,62];qHa=[shX+side*6,94];qOpts={hideThumb:true};
+   }else if(iq.armQuirk==='sniffPit'&&primary){
+    qEl=[shX+side*42,16];qHa=[shX+side*22,-4];qOpts={hideThumb:true};
+   }else if(iq.armQuirk==='scratchHead'&&primary){
+    const w=Math.sin(u*Math.PI*8)*4;
+    qEl=[shX+side*36,20];qHa=[shX+side*12+w,-46+Math.abs(w)*.4];qOpts={hideThumb:true};
+   }else if(iq.armQuirk==='checkWatch'&&primary){
+    qEl=[shX+side*26,62];qHa=[isProfile?32:8,46];qOpts={hideThumb:true};
+   }else if(iq.armQuirk==='stretch'){
+    qEl=[shX+side*28,60];qHa=[shX+side*34,94];
+   }
+   if(qEl&&qHa){
+    return {
+     sh,
+     el:[lerp(idleEl[0],qEl[0],e),lerp(idleEl[1],qEl[1],e)],
+     ha:[lerp(idleHa[0],qHa[0],e),lerp(idleHa[1],qHa[1],e)],
+     opts:qOpts
+    };
+   }
   }
   return {sh,el:idleEl,ha:idleHa,opts:propOpts};
  }
@@ -1672,6 +1729,75 @@ export function model(c,spec,index){
   const mirror=!isBack&&signedYaw<0;
   const stepDist=running?.66:.84;
   const step=distance/(stepDist*spec.size)+index*.48;
+
+  // Deterministic idle micro-life for characters in the scene who are not speaking/walking:
+  // weight shifting, looking around, foot tapping, armpit sniff, head scratch, checking wrist, stretching.
+  const isTrueIdle=(action==='idle'||action==='auto')&&!speaking&&!walking&&!running&&walkWeight<.05&&!alarm&&prop==='none'&&!upperAction&&t>.35;
+  const idle={
+   shiftX:0,lean:0,bob:0,headTilt:0,squashY:1,
+   lookX:0,lookY:0,
+   footSide:0,footTap:0,kneeSide:0,kneeAmt:0,
+   armQuirk:'none',armEnv:0,armPhase:0
+  };
+  if(isTrueIdle){
+   const wPhase=t*(.82+(index%3)*.13)+index*2.1;
+   const wHold=Math.tanh(Math.sin(wPhase)*1.75);
+   idle.shiftX=wHold*7.5;
+   idle.lean=-wHold*.024;
+   idle.bob=Math.abs(wHold)*2;
+   idle.kneeSide=wHold>0?-1:1;
+   idle.kneeAmt=Math.abs(wHold)*9;
+   idle.footSide=idle.kneeSide;
+
+   const gCycle=3.1+(index%4)*.45;
+   const gt=(t+index*1.7)%gCycle, gu=gt/gCycle;
+   const gIdx=Math.floor((t+index*1.7)/gCycle);
+   const gEnv=smoothstep(gu/.18)*(1-smoothstep((gu-.68)/.22));
+   const gDir=((gIdx*7+index*3)%5)-2;
+   idle.lookX=clamp(gDir*2.1,-4.2,4.2)*gEnv;
+   idle.lookY=((gIdx+index)%4===0?-2.2:0)*gEnv;
+   idle.headTilt=idle.lookX*.012;
+
+   const qPeriod=7.2+(index%3)*1.1;
+   const qTime=t+index*3.9;
+   const qIdx=Math.floor(qTime/qPeriod);
+   const qLocal=qTime-qIdx*qPeriod;
+   const qDur=2.6;
+   if(qLocal<qDur){
+    const u=qLocal/qDur;
+    const env=smoothstep(u/.2)*(1-smoothstep((u-.78)/.22));
+    const quirks=['lookAround','weightTap','sniffPit','scratchHead','checkWatch','stretch'];
+    const qName=quirks[(qIdx*5+index*2)%quirks.length];
+    idle.armQuirk=qName;idle.armEnv=env;idle.armPhase=u;
+    if(qName==='lookAround'){
+     const sweep=Math.sin(u*Math.PI*2);
+     idle.lookX=sweep*4.5*env;
+     idle.headTilt=sweep*.11*env;
+     idle.lean+=sweep*.025*env;
+    }else if(qName==='weightTap'){
+     idle.shiftX=9*env;idle.lean=-.035*env;
+     idle.footSide=-1;idle.footTap=Math.max(0,Math.sin(u*Math.PI*6))*7*env;
+     idle.kneeSide=-1;idle.kneeAmt=12*env;
+    }else if(qName==='sniffPit'){
+     const sniff=Math.sin(clamp((u-.28)/.44,0,1)*Math.PI*2);
+     const dip=smoothstep((u-.16)/.18)*(1-smoothstep((u-.76)/.18));
+     const toward=(isProfile||yaw>.2)?-1:1;
+     idle.headTilt+=toward*.22*dip+sniff*.05*dip;
+     idle.lean+=toward*.05*dip;
+     idle.bob+=4*dip+Math.abs(sniff)*2.5*dip;
+     idle.lookX=(u>.65?-4.2:2.8)*env;
+     idle.lookY=(u>.2&&u<.68?3.2:0)*env;
+    }else if(qName==='scratchHead'){
+     idle.headTilt-=.08*env;idle.lookX=-2.5*env;idle.lookY=-2.5*env;
+    }else if(qName==='checkWatch'){
+     idle.headTilt+=.14*env;idle.lookY=3.2*env;idle.lean+=.03*env;
+    }else if(qName==='stretch'){
+     const inh=Math.sin(u*Math.PI);
+     idle.bob-=5*inh;idle.squashY=1+.04*inh;idle.lean-=.04*inh;idle.headTilt-=.06*inh;
+    }
+   }
+  }
+  const headPose=isTrueIdle?{...pose,idleLookX:idle.lookX,idleLookY:idle.lookY}:pose;
 
   // Evaluate posture for an action so transitions can blend smoothly.
   function evalBody(act){
@@ -1827,6 +1953,9 @@ export function model(c,spec,index){
    }else if(em==='angry'){
     lean+=.05;
    }
+   if(act==='idle'||act==='auto'){
+    bob+=idle.bob;lean+=idle.lean;shiftX+=idle.shiftX;headTilt+=idle.headTilt;squashY*=idle.squashY;
+   }
    if(alarm)headTilt+=.07;
    else if(act==='phone')headTilt+=.16;
    else if(act==='think')headTilt-=.08;
@@ -1934,6 +2063,9 @@ export function model(c,spec,index){
     else if(jumpPhase>=.15&&jumpPhase<.75){footRot=.22;kneeBend=18;}
    }else if(act==='crossed'&&side===1){
     footRot=-tapLift*.03;
+   }else if(isTrueIdle&&(act==='idle'||act==='auto')){
+    if(side===idle.kneeSide){kneeBend=idle.kneeAmt;lift=idle.footTap*.45;}
+    if(side===idle.footSide){footRot=-idle.footTap*.035;}
    }
    return {stride,lift,footRot,kneeBend};
   }
@@ -1965,7 +2097,7 @@ export function model(c,spec,index){
 
   // Compute arms (upperAction runs independently from locomotion when specified!)
   const torchFlag=(flash&&luna&&action==='auto'||prop==='torch')&&!isBack&&!isBack34;
-  const armCtx={t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,jumpPhase,elapsed};
+  const armCtx={t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,jumpPhase,elapsed,idle};
   const armLeft=computeArm(-1,armCtx);
   const armRight=computeArm(1,armCtx);
 
@@ -2036,7 +2168,8 @@ export function model(c,spec,index){
   }
 
   // In front/back view, draw non-crossed arms behind torso unless overlay gestures or props
-  const frontOverlay=!isBack&&(action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||prop!=='none');
+  const idleArmFront=idle.armEnv>.01&&(idle.armQuirk==='weightTap'||idle.armQuirk==='sniffPit'||idle.armQuirk==='scratchHead'||idle.armQuirk==='checkWatch');
+  const frontOverlay=!isBack&&(idleArmFront||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||prop!=='none');
   if(!turned&&!frontOverlay){
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
    arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);
@@ -2054,8 +2187,8 @@ export function model(c,spec,index){
 
   if(isBack)headBack(hairSway);
   else if(isBack34)headBack34(hairSway);
-  else if(isProfile)headProfile(t,alarm,pose,hairSway);
-  else headFront34(t,alarm,pose,yaw,hairSway);
+  else if(isProfile)headProfile(t,alarm,headPose,hairSway);
+  else headFront34(t,alarm,headPose,yaw,hairSway);
   c.restore();
 
   // Foreground arms (near arm in 3/4, profile & back-3/4, plus foreground gestures)
