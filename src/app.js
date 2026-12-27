@@ -1,4 +1,5 @@
 import {editor} from './editor.js';
+import {parseProjectText,decodeProjectHash} from './project-import.js';
 import {exportDeterministic} from './export.js';
 import {defaults,normalize} from './project.js';
 import {CityEngine} from './engine.js';
@@ -87,7 +88,15 @@ $('apply').onclick=()=>refresh();
 $('format').onchange=()=>{if(exporting)return;pause();engine.resize(...previewSize());draw(current)};
 $('play').onclick=()=>{if(!exporting){if(playing)pause();else if(refresh())play()}};$('stop').onclick=()=>{if(!exporting){pause();draw(0)}};$('scrub').oninput=()=>{if(!exporting){pause();draw(+$('scrub').value)}};
 $('save').onclick=()=>{try{download(new Blob([JSON.stringify(read(),null,2)],{type:'application/json'}),'m2-proyecto.json')}catch(e){status(e.message)}};
-$('open').onclick=()=>$('file').click();$('file').onchange=async()=>{if(exporting)return;try{setup(JSON.parse(await $('file').files[0].text()));status('Proyecto abierto.')}catch(e){status('JSON inválido: '+e.message)}};
+function importProjectText(raw){
+ if(exporting)return false;
+ try{
+  setup(parseProjectText(raw));status('Proyecto abierto.');$('pasteStatus').textContent='Proyecto cargado correctamente.';return true;
+ }catch(e){const msg='JSON inválido: '+e.message;status(msg);$('pasteStatus').textContent=msg;return false;}
+}
+$('open').onclick=()=>{const file=$('file');file.value='';file.click()};
+$('file').onchange=async()=>{if(exporting||!$('file').files?.length)return;try{importProjectText(await $('file').files[0].text())}catch(e){const msg='No se pudo leer el archivo: '+e.message;status(msg);$('pasteStatus').textContent=msg;}};
+$('loadProjectText').onclick=()=>{if(importProjectText($('projectText').value))$('pasteProject').open=false;};
 $('loadViral').onclick=()=>$('audioFile').click();
 $('splitNow').onclick=()=>{if(ui.splitAt(current))drawWaveform();};
 $('autoCut').onclick=()=>{ui.autoCutFromAudio();drawWaveform();};
@@ -129,3 +138,7 @@ $('exportWav').onclick=async()=>{
 };
 await document.fonts.ready;
 try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+if(location.hash.startsWith('#m2=')){
+ try{const shared=await decodeProjectHash(location.hash);if(shared){setup(shared);status('Proyecto abierto desde el enlace.');}}
+ catch(e){status('No se pudo abrir el enlace: '+e.message);$('pasteProject').open=true;$('pasteStatus').textContent=e.message;}
+}
