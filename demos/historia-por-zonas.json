@@ -1,0 +1,559 @@
+{
+  "title": "¿Dónde está el dominó?",
+  "duration": 39,
+  "demo": false,
+  "crowd": 10,
+  "traffic": true,
+  "seed": 20261226,
+  "setting": "laia",
+  "labels": true,
+  "place": 0,
+  "palette": {
+    "wall": "#df895c",
+    "roof": "#db986f",
+    "accent": "#28c6b5",
+    "sky": "#7194b6",
+    "road": "#374961"
+  },
+  "characters": [
+    {
+      "name": "Tito",
+      "color": "#f4ac41",
+      "skin": "#cf8e66",
+      "cap": true,
+      "hair": "#352639",
+      "style": "short",
+      "outfit": "hoodie",
+      "pants": "#374363",
+      "glasses": false,
+      "earrings": false,
+      "size": 1
+    },
+    {
+      "name": "Luna",
+      "color": "#7e80ee",
+      "skin": "#a96147",
+      "cap": false,
+      "hair": "#352639",
+      "style": "puffs",
+      "outfit": "jacket",
+      "pants": "#393357",
+      "glasses": false,
+      "earrings": true,
+      "size": 1
+    }
+  ],
+  "cameraSpeed": 1,
+  "shake": 0.35,
+  "powerCut": 6.1,
+  "lightReturn": 11.2,
+  "captions": [
+    {
+      "zone": 0,
+      "space": "outside",
+      "light": "day",
+      "move": "still",
+      "fade": 0.25,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": -1,
+      "camera": "fly",
+      "actions": [
+        "auto",
+        "auto"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 0,
+      "end": 3,
+      "text": ""
+    },
+    {
+      "zone": 0,
+      "space": "outside",
+      "light": "day",
+      "move": "push",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 0,
+      "camera": "wide",
+      "actions": [
+        "wave",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 3,
+      "end": 6,
+      "text": "¡Luna! Hoy juega el barrio entero."
+    },
+    {
+      "zone": 0,
+      "space": "inside",
+      "light": "day",
+      "move": "pan",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 1,
+      "camera": "duo",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 6,
+      "end": 9,
+      "text": "¿Y quién tiene las fichas?"
+    },
+    {
+      "zone": 2,
+      "space": "outside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -3,
+          "endX": -0.6,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.4,
+          "endX": 2,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": -1,
+      "camera": "wide",
+      "actions": [
+        "right",
+        "right"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 9,
+      "end": 12,
+      "text": "Primera parada, la ferretería."
+    },
+    {
+      "zone": 2,
+      "space": "inside",
+      "light": "day",
+      "move": "push",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 0,
+      "camera": "duo",
+      "actions": [
+        "point",
+        "crossed"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 12,
+      "end": 15,
+      "text": "Aquí hay de todo… menos dominó."
+    },
+    {
+      "zone": 1,
+      "space": "outside",
+      "light": "day",
+      "move": "pan",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 1,
+      "camera": "wide",
+      "actions": [
+        "idle",
+        "point"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 15,
+      "end": 18,
+      "text": "¿Preguntamos en la iglesia?"
+    },
+    {
+      "zone": 1,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 1,
+      "camera": "duo",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 18,
+      "end": 21,
+      "text": "Dicen que las vio el dueño de Kanajo."
+    },
+    {
+      "zone": 4,
+      "space": "inside",
+      "light": "day",
+      "move": "orbit",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 0,
+      "camera": "duo",
+      "actions": [
+        "laugh",
+        "shock"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 21,
+      "end": 24,
+      "text": "¡Las dejé en casa después de comer!"
+    },
+    {
+      "zone": 5,
+      "space": "outside",
+      "light": "warm",
+      "move": "pull",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -4,
+          "endX": 0.5,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -1.4,
+          "endX": 3,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": -1,
+      "camera": "wide",
+      "actions": [
+        "runRight",
+        "runRight"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 24,
+      "end": 27,
+      "text": "De vuelta a la C. M4."
+    },
+    {
+      "zone": 5,
+      "space": "kitchen",
+      "light": "warm",
+      "move": "pan",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 1,
+      "camera": "duo",
+      "actions": [
+        "think",
+        "point"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 27,
+      "end": 30,
+      "text": "Mira en la sala, junto al sofá."
+    },
+    {
+      "zone": 5,
+      "space": "inside",
+      "light": "warm",
+      "move": "push",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 0,
+      "camera": "duo",
+      "actions": [
+        "celebrate",
+        "laugh"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 30,
+      "end": 33,
+      "text": "¡Las encontré!"
+    },
+    {
+      "zone": 3,
+      "space": "outside",
+      "light": "warm",
+      "move": "pan",
+      "fade": 0,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": -1,
+      "camera": "wide",
+      "actions": [
+        "wave",
+        "wave"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 33,
+      "end": 36,
+      "text": "En Las Torres ya esperan los vecinos."
+    },
+    {
+      "zone": 3,
+      "space": "inside",
+      "light": "warm",
+      "move": "pull",
+      "fade": 0.5,
+      "zoom": 1,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "speaker": 1,
+      "camera": "duo",
+      "actions": [
+        "celebrate",
+        "point"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 36,
+      "end": 39,
+      "text": "¡Tranca el juego, Tito!"
+    }
+  ]
+}

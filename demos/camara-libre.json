@@ -1,0 +1,1121 @@
+{
+  "title": "",
+  "duration": 36,
+  "demo": false,
+  "crowd": 24,
+  "traffic": true,
+  "seed": 20261226,
+  "setting": "laia",
+  "labels": true,
+  "place": 0,
+  "palette": {
+    "wall": "#df895c",
+    "roof": "#db986f",
+    "accent": "#28c6b5",
+    "sky": "#7194b6",
+    "road": "#374961"
+  },
+  "characters": [
+    {
+      "name": "Tito",
+      "color": "#f4ac41",
+      "skin": "#cf8e66",
+      "cap": true,
+      "hair": "#352639",
+      "style": "short",
+      "outfit": "hoodie",
+      "pants": "#374363",
+      "glasses": false,
+      "earrings": false,
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "pitch": 0.96,
+        "rate": 1,
+        "fx": "none"
+      }
+    },
+    {
+      "name": "Luna",
+      "color": "#7e80ee",
+      "skin": "#a96147",
+      "cap": false,
+      "hair": "#352639",
+      "style": "puffs",
+      "outfit": "jacket",
+      "pants": "#393357",
+      "glasses": false,
+      "earrings": true,
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "pitch": 1.12,
+        "rate": 1.02,
+        "fx": "none"
+      }
+    }
+  ],
+  "cameraSpeed": 1,
+  "shake": 0.35,
+  "powerCut": 6.1,
+  "lightReturn": 11.2,
+  "captions": [
+    {
+      "id": "sc_1_kids",
+      "voiceGain": 1,
+      "zone": 0,
+      "space": "outside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": -52,
+          "pitch": 17,
+          "radius": 11,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": -30,
+          "pitch": 8,
+          "radius": 7.8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "point",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 0,
+      "end": 3,
+      "text": ""
+    },
+    {
+      "id": "sc_2_qve2",
+      "voiceGain": 1,
+      "zone": 0,
+      "space": "outside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": 154,
+          "pitch": 5,
+          "radius": 5.8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 179,
+          "pitch": 10,
+          "radius": 6.4,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 3,
+      "end": 6,
+      "text": ""
+    },
+    {
+      "id": "sc_3_5cxf",
+      "voiceGain": 1,
+      "zone": 0,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": 11,
+          "pitch": 8,
+          "radius": 7,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": -18,
+          "pitch": 5,
+          "radius": 5.7,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "point",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 6,
+      "end": 9,
+      "text": ""
+    },
+    {
+      "id": "sc_4_jrvf",
+      "voiceGain": 1,
+      "zone": 0,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": 55,
+          "pitch": 8,
+          "radius": 6.1,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 71,
+          "pitch": 11,
+          "radius": 5.8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 9,
+      "end": 12,
+      "text": ""
+    },
+    {
+      "id": "sc_5_byc8",
+      "voiceGain": 1,
+      "zone": 0,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": 160,
+          "pitch": 8,
+          "radius": 6.8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 133,
+          "pitch": 4,
+          "radius": 5.6,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "point",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 12,
+      "end": 15,
+      "text": ""
+    },
+    {
+      "id": "sc_6_90ak",
+      "voiceGain": 1,
+      "zone": 0,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": -46,
+          "pitch": 6,
+          "radius": 3.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.91,
+          "z": 0,
+          "roll": 0
+        },
+        "b": {
+          "yaw": -34,
+          "pitch": 3,
+          "radius": 2.9,
+          "fov": 44,
+          "x": 0,
+          "y": 1.91,
+          "z": 0,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": 1
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 15,
+      "end": 18,
+      "text": ""
+    },
+    {
+      "id": "sc_7_ur2g",
+      "voiceGain": 1,
+      "zone": 5,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": 32,
+          "pitch": 54,
+          "radius": 9.2,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 14,
+          "pitch": 39,
+          "radius": 8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "point",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 18,
+      "end": 21,
+      "text": ""
+    },
+    {
+      "id": "sc_8_s8u0",
+      "voiceGain": 1,
+      "zone": 4,
+      "space": "inside",
+      "light": "warm",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": -141,
+          "pitch": 10,
+          "radius": 7,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": -162,
+          "pitch": 5,
+          "radius": 5.4,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 21,
+      "end": 24,
+      "text": ""
+    },
+    {
+      "id": "sc_9_kwnp",
+      "voiceGain": 1,
+      "zone": 2,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": -62,
+          "pitch": 9,
+          "radius": 6.2,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": -29,
+          "pitch": 19,
+          "radius": 7.2,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "point",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 24,
+      "end": 27,
+      "text": ""
+    },
+    {
+      "id": "sc_10_s0br",
+      "voiceGain": 1,
+      "zone": 3,
+      "space": "outside",
+      "light": "warm",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": 124,
+          "pitch": 7,
+          "radius": 7,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 151,
+          "pitch": 2,
+          "radius": 5.8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 27,
+      "end": 30,
+      "text": ""
+    },
+    {
+      "id": "sc_11_jki6",
+      "voiceGain": 1,
+      "zone": 5,
+      "space": "kitchen",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -2.45,
+          "endX": 0.45,
+          "z": 1.2,
+          "endZ": -0.2
+        },
+        {
+          "visible": false,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 15,
+          "pitch": 3,
+          "radius": 5.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.91,
+          "z": 0,
+          "roll": 0
+        },
+        "b": {
+          "yaw": -6,
+          "pitch": 4,
+          "radius": 4.8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.91,
+          "z": 0,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": 0
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "point",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 30,
+      "end": 33,
+      "text": ""
+    },
+    {
+      "id": "sc_12_52i1",
+      "voiceGain": 1,
+      "zone": 1,
+      "space": "inside",
+      "light": "day",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "sceneShake": 0,
+      "crowdOn": false,
+      "trafficOn": false,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": false,
+          "x": -1.4,
+          "endX": -1.4,
+          "z": -0.42,
+          "endZ": -0.42
+        },
+        {
+          "visible": true,
+          "manual": false,
+          "x": 1.4,
+          "endX": 1.4,
+          "z": -0.2,
+          "endZ": -0.2
+        }
+      ],
+      "rig": {
+        "fit": true,
+        "a": {
+          "yaw": -32,
+          "pitch": 3,
+          "radius": 6.8,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 5,
+          "pitch": 16,
+          "radius": 8.3,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": true,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "free",
+      "actions": [
+        "think",
+        "talk"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "start": 33,
+      "end": 36,
+      "text": ""
+    }
+  ],
+  "dubTts": false
+}

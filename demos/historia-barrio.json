@@ -1,0 +1,110 @@
+{
+  "title": "Una vuelta por el barrio",
+  "duration": 10,
+  "demo": false,
+  "crowd": 24,
+  "traffic": false,
+  "seed": 20261226,
+  "setting": "barrio",
+  "palette": {
+    "wall": "#df895c",
+    "roof": "#db986f",
+    "accent": "#28c6b5",
+    "sky": "#7194b6",
+    "road": "#374961"
+  },
+  "characters": [
+    {
+      "name": "Raúl",
+      "color": "#f4ac41",
+      "skin": "#cf8e66",
+      "cap": false,
+      "hair": "#352639",
+      "style": "curls",
+      "outfit": "tee",
+      "pants": "#374363",
+      "glasses": true,
+      "earrings": false,
+      "size": 1
+    },
+    {
+      "name": "Luna",
+      "color": "#7e80ee",
+      "skin": "#a96147",
+      "cap": false,
+      "hair": "#532b26",
+      "style": "long",
+      "outfit": "jacket",
+      "pants": "#393357",
+      "glasses": false,
+      "earrings": true,
+      "size": 1
+    }
+  ],
+  "cameraSpeed": 1,
+  "shake": 0.35,
+  "powerCut": 6.1,
+  "lightReturn": 10,
+  "captions": [
+    {
+      "speaker": -1,
+      "camera": "wide",
+      "actions": [
+        "right",
+        "right"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 0,
+      "end": 2.5,
+      "text": "Una tarde en el barrio…"
+    },
+    {
+      "speaker": 0,
+      "camera": "one",
+      "actions": [
+        "wave",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 2.5,
+      "end": 5,
+      "text": "¡Luna! ¿Vamos al colmado?"
+    },
+    {
+      "speaker": 1,
+      "camera": "two",
+      "actions": [
+        "idle",
+        "point"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 5,
+      "end": 7,
+      "text": "¡Dale, que está ahí mismo!"
+    },
+    {
+      "speaker": -1,
+      "camera": "left",
+      "actions": [
+        "left",
+        "left"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "start": 7,
+      "end": 10,
+      "text": ""
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+.vscode/
+.env*
+__pycache__/
+*.pyc
+check-*
+demos/los-65-pesos-adaptacion.json

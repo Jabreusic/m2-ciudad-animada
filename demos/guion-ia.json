@@ -1,0 +1,56 @@
+{
+  "title": "El mandado",
+  "duration": 15,
+  "demo": false,
+  "setting": "laia",
+  "place": 0,
+  "labels": false,
+  "crowd": 12,
+  "traffic": true,
+  "dubTts": true,
+  "characters": [
+    {"name": "Tito", "style": "short", "outfit": "hoodie", "color": "#f4ac41", "cap": true, "size": 1},
+    {"name": "Luna", "style": "puffs", "outfit": "jacket", "color": "#7e80ee", "cap": false, "size": 1}
+  ],
+  "captions": [
+    {
+      "id": "mandado_01", "start": 0, "end": 3,
+      "zone": 0, "space": "outside", "light": "warm",
+      "camera": "establishing", "move": "push",
+      "speaker": -1, "text": "",
+      "actions": ["right", "wave"],
+      "blocking": [
+        {"manual": true, "x": -4, "z": -0.4, "endX": -1.4, "endZ": -0.4},
+        {"manual": true, "x": 1.4, "z": -0.2, "endX": 1.4, "endZ": -0.2}
+      ]
+    },
+    {
+      "id": "mandado_02", "start": 3, "end": 7,
+      "zone": 0, "space": "inside", "light": "warm",
+      "camera": "free",
+      "rig": {
+        "follow": -1, "fit": true, "animate": true,
+        "a": {"yaw": -30, "pitch": 10, "radius": 7, "fov": 44, "x": 0, "y": 1.5, "z": 0, "roll": 0},
+        "b": {"yaw": -12, "pitch": 5, "radius": 5.8, "fov": 44, "x": 0, "y": 1.5, "z": 0, "roll": 0}
+      },
+      "speaker": 1, "text": "Tito, ¿trajiste la lista de la compra?",
+      "actions": ["think", "talk"], "angles": ["right", "left"],
+      "expressions": ["suspicious", "neutral"], "emotes": ["none", "question"]
+    },
+    {
+      "id": "mandado_03", "start": 7, "end": 11,
+      "zone": 0, "space": "inside", "light": "warm",
+      "camera": "one", "speaker": 0, "text": "¡Claro! Le tiré una foto con el celular.",
+      "actions": ["phone", "idle"], "props": ["phone", "none"],
+      "expressions": ["happy", "suspicious"]
+    },
+    {
+      "id": "mandado_04", "start": 11, "end": 15,
+      "zone": 0, "space": "inside", "light": "warm",
+      "camera": "duo", "move": "pull",
+      "speaker": 1, "text": "¡Pero esa es la lista del mes pasado!",
+      "actions": ["shock", "laugh"], "props": ["phone", "none"],
+      "expressions": ["shock", "happy"], "emotes": ["sweat", "none"], "sfx": "pop"
+    }
+  ]
+}

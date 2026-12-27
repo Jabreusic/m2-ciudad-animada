@@ -1,0 +1,453 @@
+import {cameraDesk} from './camera-rig.js';
+import {stageControls} from './stage-controls.js';
+import {zones,defaultSlot} from './zones.js';
+import {actions,angles,expressions,props,emotes,cameraOptions,cameraTarget,cameraKeyForActor,haircuts,outfits,scene,nextSceneId} from './story.js';
+import {MAX_ACTORS,makeActor} from './project.js';
+import {model} from './characters.js';
+import {voiceEffects} from './dubbing.js';
+const $=id=>document.getElementById(id);
+const keys=['name','style','outfit','size','color','skin','hair','pants','cap','glasses','earrings'];
+function menu(id,options){
+ const el=$(id);el.replaceChildren();
+ for(const [k,v] of Object.entries(options))el.add(new Option(v,k));
+}
+export function editor({refresh,seek,preview,notify,image,onCastChange,dubbing}){
+ let items=[],selected=0,backup=null,lastPeople=[],actorCount=0;
+ const stage=stageControls(),desk=cameraDesk();
+ const previewViews=[
+  {label:'Frente',relYaw:0},
+  {label:'¾ →',relYaw:.78},
+  {label:'Perfil →',relYaw:Math.PI/2},
+  {label:'Espalda ¾ →',relYaw:2.35},
+  {label:'Espalda',relYaw:Math.PI}
+ ];
+ let previewIndex=[];
+ function tab(key){
+  for(const button of $('tabs').children){
+   const active=button.dataset.tab===key;
+   button.classList.toggle('active',active);$(button.dataset.tab).hidden=!active;
+  }
+ }
+ for(const button of $('tabs').children)button.onclick=()=>tab(button.dataset.tab);
+ for(const [key,name] of Object.entries({wall:'Muros',roof:'Techos',accent:'Acento',sky:'Cielo',road:'Suelo'})){
+  const label=document.createElement('label');label.textContent=name;
+  const input=document.createElement('input');input.type='color';input.id='color-'+key;
+  label.append(input);$('palette').append(label);
+ }
+
+ $('cast').innerHTML=`<div class="head"><h2>Elenco (<span id="castCount"></span>)</h2><button type="button" id="addActor">+ Personaje</button></div><div id="castList"></div>`;
+
+ function buildActors(count){
+  actorCount=count;
+  while(previewIndex.length<count)previewIndex.push(0);
+  previewIndex.length=count;
+  $('castCount').textContent=count+' / '+MAX_ACTORS;
+  $('addActor').disabled=count>=MAX_ACTORS;
+  $('poses').replaceChildren();
+  $('castList').replaceChildren();
+  for(let i=0;i<count;i++){
+   $('poses').insertAdjacentHTML('beforeend',`<div class="actor-pose"><strong id="actor${i}"></strong>
+   <div class="grid"><label>Acción<select id="action${i}"></select></label><label>Orientación<select id="angle${i}"></select></label></div>
+   <div class="grid"><label>Expresión<select id="expr${i}"></select></label><label>Objeto<select id="prop${i}"></select></label></div>
+   <label>Ícono / Emote<select id="emote${i}"></select></label></div>`);
+   menu('action'+i,actions);menu('angle'+i,angles);menu('expr'+i,expressions);menu('prop'+i,props);menu('emote'+i,emotes);
+   $('castList').insertAdjacentHTML('beforeend',`<article><div class="head" style="margin-bottom:6px"><small class="actor-badge actor${i%6}">#${i+1}</small><button type="button" class="remove-actor" id="removeActor${i}" ${count<=1?'hidden':''}>Quitar</button></div>
+   <div class="grid">
+   <div class="avatar-box"><canvas id="avatar${i}" width="320" height="512"></canvas><button type="button" class="mini-angle" id="turnView${i}" title="Rotar vista del personaje">Frente</button></div>
+   <div><label>Nombre · ${i+1}<input id="name${i}" maxlength="24"></label>
+   <label>Peinado<select id="style${i}"></select></label>
+   <label>Vestuario<select id="outfit${i}"></select></label></div></div>
+   <div class="colors">${['Ropa','Piel','Cabello','Pantalón'].map((label,k)=>'<label>'+label+'<input type="color" id="'+keys[4+k]+i+'"></label>').join('')}</div>
+   <div class="checks"><label><input type="checkbox" id="cap${i}"> Gorra</label><label><input type="checkbox" id="glasses${i}"> Lentes</label><label><input type="checkbox" id="earrings${i}"> Aros</label></div>
+   <label>Estatura · <span id="height${i}"></span><input type="range" min=".75" max="1.18" step=".01" id="size${i}"></label>
+   <details class="voice-box"><summary>Voz / Doblaje</summary>
+   <label>Voz TTS<select id="voiceUri${i}"></select></label>
+   <div class="grid"><label>Tono <span id="voicePitchRead${i}"></span><input type="range" min=".6" max="1.6" step=".02" id="voicePitch${i}" value="1"></label>
+   <label>Velocidad <span id="voiceRateRead${i}"></span><input type="range" min=".7" max="1.4" step=".02" id="voiceRate${i}" value="1"></label></div>
+   <div class="grid"><label>Efecto de voz<select id="voiceFx${i}"></select></label>
+   <label style="display:flex;align-items:flex-end"><button type="button" id="testVoice${i}" style="width:100%">▶ Probar voz</button></label></div>
+   </details>
+   <details><summary>Usar imagen estática</summary><input id="sprite${i}" type="file" accept="image/png,image/webp"><button type="button" id="restore${i}">Volver al personaje animado</button></details></article>`);
+   menu('style'+i,haircuts);menu('outfit'+i,outfits);menu('voiceFx'+i,voiceEffects);
+   populateVoiceMenu(i);
+   $('turnView'+i).onclick=()=>{previewIndex[i]=(previewIndex[i]+1)%previewViews.length;if(lastPeople.length)portraits(lastPeople);};
+   $('testVoice'+i).onclick=()=>{
+    const v={uri:$('voiceUri'+i).value,pitch:+$('voicePitch'+i).value,rate:+$('voiceRate'+i).value,fx:$('voiceFx'+i).value};
+    dubbing?.speakTts('Hola, soy '+($('name'+i).value.trim()||'Personaje '+(i+1))+'.',v);
+   };
+   $('sprite'+i).onchange=()=>image(i,$('sprite'+i).files[0]);
+   $('restore'+i).onclick=()=>{$('sprite'+i).value='';image(i,null)};
+   $('removeActor'+i).onclick=()=>removeActor(i);
+  }
+ }
+
+ function populateVoiceMenu(i,selectedUri=''){
+  const el=$('voiceUri'+i);if(!el)return;
+  const keep=selectedUri||el.value||'';
+  el.replaceChildren(new Option('Voz del sistema (automática)',''));
+  const list=dubbing?.listTtsVoices?.()??[];
+  for(const v of list)el.add(new Option(v.name+' ('+v.lang+')',v.voiceURI));
+  el.value=[...el.options].some(o=>o.value===keep)?keep:'';
+ }
+ if(typeof speechSynthesis!=='undefined'){
+  speechSynthesis.addEventListener?.('voiceschanged',()=>{
+   for(let i=0;i<actorCount;i++)populateVoiceMenu(i);
+  });
+ }
+
+ function fillCastInputs(people){
+  people.forEach((a,i)=>{
+   for(const k of keys)$(k+i)[typeof a[k]==='boolean'?'checked':'value']=a[k];
+   const v=a.voice??{uri:'',pitch:1,rate:1,fx:'none'};
+   populateVoiceMenu(i,v.uri);
+   $('voicePitch'+i).value=v.pitch;$('voicePitchRead'+i).textContent=Math.round(v.pitch*100)+'%';
+   $('voiceRate'+i).value=v.rate;$('voiceRateRead'+i).textContent=Math.round(v.rate*100)+'%';
+   $('voiceFx'+i).value=v.fx;
+  });
+ }
+ function readCastInputs(){
+  return Array.from({length:actorCount},(_,i)=>{
+   const a={};
+   for(const k of keys)a[k]=$(k+i)[typeof $(k+i).checked==='boolean'&&$(k+i).type==='checkbox'?'checked':'value'];
+   a.size=+a.size;
+   const pitch=+$('voicePitch'+i).value, rate=+$('voiceRate'+i).value;
+   $('voicePitchRead'+i).textContent=Math.round(pitch*100)+'%';
+   $('voiceRateRead'+i).textContent=Math.round(rate*100)+'%';
+   a.voice={uri:$('voiceUri'+i).value,pitch,rate,fx:$('voiceFx'+i).value};
+   return a;
+  });
+ }
+
+ function addActor(){
+  if(actorCount>=MAX_ACTORS)return;
+  try{validate();}catch{}
+  const current=readCastInputs();
+  const nextCount=current.length+1;
+  current.push(makeActor(current.length));
+  items.forEach(q=>{
+   q.actions.push('auto');
+   q.angles.push('auto');
+   q.expressions??=[];q.expressions.push('auto');
+   q.props??=[];q.props.push('none');
+   q.emotes??=[];q.emotes.push('none');
+   const slot=defaultSlot(nextCount-1,nextCount);
+   q.blocking.push({visible:true,manual:false,x:slot.x,endX:slot.x,z:slot.z,endZ:slot.z});
+  });
+  onCastChange?.('add',nextCount-1);
+  buildActors(nextCount);
+  fillCastInputs(current);
+  names();portraits(current);display();
+  refresh();
+ }
+
+ function removeActor(idx){
+  if(actorCount<=1)return;
+  try{validate();}catch{}
+  const current=readCastInputs();
+  current.splice(idx,1);
+  previewIndex.splice(idx,1);
+  const nextCount=current.length;
+  items.forEach(q=>{
+   q.actions.splice(idx,1);
+   q.angles.splice(idx,1);
+   q.expressions?.splice(idx,1);
+   q.props?.splice(idx,1);
+   q.emotes?.splice(idx,1);
+   q.blocking.splice(idx,1);
+   if(q.speaker===idx)q.speaker=-1;
+   else if(q.speaker>idx)q.speaker--;
+   if(q.rig?.follow===idx)q.rig.follow=-2;
+   else if(q.rig?.follow>idx)q.rig.follow--;
+   const target=cameraTarget(q.camera,nextCount+1);
+   if(target===idx)q.camera='auto';
+   else if(target>idx)q.camera=cameraKeyForActor(target-1);
+  });
+  onCastChange?.('remove',idx);
+  buildActors(nextCount);
+  fillCastInputs(current);
+  names();portraits(current);display();
+  refresh();
+ }
+
+ $('addActor').onclick=addActor;
+
+ function names(){
+  const who=$('speaker').value,cam=$('camera').value;
+  const list=Array.from({length:actorCount},(_,i)=>$('name'+i).value.trim()||'Personaje '+(i+1));
+  stage.names(list);desk.names(list);
+  list.forEach((name,i)=>$('actor'+i).textContent=name);
+  const speakerOpts={'-1':'Narración'};
+  list.forEach((name,i)=>{speakerOpts[i]=name;});
+  menu('speaker',speakerOpts);
+  const camOpts=cameraOptions(list);
+  menu('camera',camOpts);
+  $('speaker').value=Object.hasOwn(speakerOpts,who)?who:'-1';
+  $('camera').value=Object.hasOwn(camOpts,cam)?cam:'auto';
+ }
+ function portraits(people){
+  lastPeople=people;
+  people.forEach((p,i)=>{
+   if(!$('avatar'+i))return;
+   $('height'+i).textContent=Math.round(p.size*100)+' %';
+   const view=previewViews[previewIndex[i]??0];
+   $('turnView'+i).textContent='↻ '+view.label;
+   const ctx=$('avatar'+i).getContext('2d');ctx.clearRect(0,0,320,512);
+   model(ctx,p,i)(.2,1,false,{walking:false,running:false,relYaw:view.relYaw,action:'idle',distance:0,speaking:false,elapsed:0,jumpPhase:-1});
+  });
+ }
+ function timeline(){
+  $('timeline').replaceChildren();
+  items.forEach((q,i)=>{
+   const b=document.createElement('button'),label=document.createElement('small');
+   const hasDub=dubbing?.getClip(q.id);
+   label.textContent=(hasDub?'🎙 ':'')+(i+1)+'  ·  '+q.start+'–'+q.end+' s';
+   const site=zones[q.zone];
+   const info=site?site.short+(q.space==='outside'?' · Ext.':q.space==='kitchen'?' · Cocina':' · '+site.room):'';
+   if(info){const small=document.createElement('small');small.textContent=info;b.append(small)}
+   b.append(label,q.text||'Sin diálogo');b.classList.toggle('active',i===selected);
+   b.onclick=()=>{selected=i;tab('story');display();seek(q.start+Math.min(q.fade,(q.end-q.start)*.45))};
+   $('timeline').append(b);
+  });
+  const strip=$('timeline'),button=strip.children[selected];
+  if(button){
+   const offset=button.getBoundingClientRect().left-strip.getBoundingClientRect().left;
+   if(offset<0||offset+button.offsetWidth>strip.clientWidth)strip.scrollLeft+=offset;
+  }
+ }
+ function updateDubUi(){
+  const q=items[selected];if(!q||!dubbing)return;
+  const clip=dubbing.getClip(q.id);
+  const rec=dubbing.isRecording();
+  $('dubRec').textContent=rec?'⏹ Detener':'🎤 Grabar';
+  $('dubRec').classList.toggle('recording',rec);
+  $('dubInfo').textContent=rec?'Grabando voz…':clip?`Clip: ${clip.name} (${clip.duration.toFixed(2)} s · lip-sync activo)`:'Sin clip de voz (usa micrófono, audio o TTS)';
+  $('dubFit').disabled=!clip;
+  $('dubClear').disabled=!clip;
+  $('voiceGain').value=q.voiceGain??1;
+  $('voiceGainRead').textContent=Math.round((q.voiceGain??1)*100)+'%';
+ }
+ $('dubRec').onclick=async()=>{
+  const q=items[selected];if(!q||!dubbing)return;
+  try{
+   if(dubbing.isRecording()){
+    const clip=await dubbing.stopRecord();
+    if(clip)notify('Voz grabada ('+clip.duration.toFixed(2)+' s).');
+    updateDubUi();timeline();refresh();
+   }else{
+    await dubbing.startRecord(q.id);
+    updateDubUi();notify('Grabando micrófono para escena '+(selected+1)+'…');
+   }
+  }catch(e){notify(e.message);updateDubUi();}
+ };
+ $('dubPick').onclick=()=>$('dubFile').click();
+ $('dubFile').onchange=async()=>{
+  const q=items[selected], f=$('dubFile').files[0];
+  $('dubFile').value='';if(!q||!f||!dubbing)return;
+  try{
+   const clip=await dubbing.loadClip(q.id,f);
+   notify('Audio vinculado a escena '+(selected+1)+' ('+clip.duration.toFixed(2)+' s).');
+   updateDubUi();timeline();refresh();
+  }catch(e){notify('No se pudo cargar el audio: '+e.message);}
+ };
+ $('dubPlay').onclick=()=>{
+  const q=items[selected];if(!q||!dubbing)return;
+  dubbing.stopPlayback();
+  const sp=+$('speaker').value;
+  const voice=sp>=0?readCastInputs()[sp]?.voice:{};
+  if(dubbing.getClip(q.id)){
+   dubbing.playClip(q.id,voice,+$('voiceGain').value,0);
+  }else if($('dialogue').value.trim()){
+   dubbing.speakTts($('dialogue').value.trim(),voice);
+  }else{notify('Escribe diálogo o graba/sube un clip de voz primero.');}
+ };
+ $('dubFit').onclick=()=>{
+  const q=items[selected], clip=q?dubbing?.getClip(q.id):null;
+  if(!clip)return;
+  const sp=+$('speaker').value;
+  const pitch=sp>=0?(+$('voicePitch'+sp).value||1):1;
+  const dur=+(clip.duration/pitch+.18).toFixed(2);
+  const delta=dur-(q.end-q.start);
+  if(q.start+dur>300){notify('Excede 300 s.');return;}
+  q.end=+(q.start+dur).toFixed(2);
+  for(const next of items.slice(selected+1)){
+   next.start=+(next.start+delta).toFixed(2);
+   next.end=+(next.end+delta).toFixed(2);
+  }
+  const total=items.at(-1)?.end??q.end;
+  $('duration').value=Math.min(300,Math.max(5,+total.toFixed(2)));
+  display();refresh(q.start);notify('Duración ajustada al clip ('+dur+' s).');
+ };
+ $('dubClear').onclick=()=>{
+  const q=items[selected];if(!q||!dubbing)return;
+  dubbing.removeClip(q.id);updateDubUi();timeline();refresh();notify('Clip de voz eliminado.');
+ };
+ $('voiceGain').oninput=()=>{$('voiceGainRead').textContent=Math.round(+$('voiceGain').value*100)+'%';};
+
+ function display(){
+  const q=items[selected];$('director').hidden=!q;desk.load(q,selected);
+  if(q){
+   $('sceneNumber').textContent='Escena '+(selected+1)+' de '+items.length;
+   for(const key of ['start','end','camera','speaker'])$(key).value=q[key];
+   stage.show(q);$('dialogue').value=q.text;
+   for(let i=0;i<actorCount;i++){
+    $('action'+i).value=q.actions[i]??'auto';
+    $('angle'+i).value=q.angles[i]??'auto';
+    $('expr'+i).value=q.expressions?.[i]??'auto';
+    $('prop'+i).value=q.props?.[i]??'none';
+    $('emote'+i).value=q.emotes?.[i]??'none';
+   }
+   updateDubUi();
+  }
+  timeline();
+ }
+ function validate(){
+  const q=items[selected];
+  if(!q)return;
+  const a=+$('start').value,b=+$('end').value;
+  if(!$('start').value||!(b>a&&a>=0&&b<=300))throw Error('Usa un intervalo válido entre 0 y 300 segundos.');
+  if(a<items[selected-1]?.end||b>items[selected+1]?.start)throw Error('El intervalo se superpone con otra escena.');
+  if(b>q.end&&b>+$('duration').value)$('duration').value=b;
+  stage.read(q);desk.save(q);
+  Object.assign(q,{start:a,end:b,text:$('dialogue').value,speaker:+$('speaker').value,camera:$('camera').value,
+   voiceGain:+$('voiceGain').value,
+   actions:Array.from({length:actorCount},(_,i)=>$('action'+i).value),
+   angles:Array.from({length:actorCount},(_,i)=>$('angle'+i).value),
+   expressions:Array.from({length:actorCount},(_,i)=>$('expr'+i).value),
+   props:Array.from({length:actorCount},(_,i)=>$('prop'+i).value),
+   emotes:Array.from({length:actorCount},(_,i)=>$('emote'+i).value)});
+ }
+ $('director').oninput=e=>{
+  if(e.target.type==='number')return;
+  edit(e);
+ };
+ function edit(e){
+  try{
+   validate();timeline();
+   const q=items[selected],at=e?.detail?.at;
+   const edge=Math.min(.45,q.fade/(q.end-q.start));
+   const u=at===1?.999-edge:at===0?edge:e?.target.id==='move'?.5:Math.min(.5,(q.fade+.25)/(q.end-q.start));
+   refresh(q.start+(q.end-q.start)*u);
+  }
+  catch(e){notify(e.message)}
+ }
+ $('start').onchange=$('end').onchange=edit;
+ $('viewScene').onclick=()=>{if(refresh())preview(items[selected])};
+ $('cast').oninput=e=>{if(e.target.type!=='file'){names();refresh()}};
+ $('world').onchange=e=>{if(e.target.type!=='file')refresh()};
+ function mutate(fn){
+  try{
+   validate();
+   const old={items:structuredClone(items),selected,duration:$('duration').value,title:$('title').value,demo:$('demo').checked};
+   if(fn()===false)return;
+   backup=old;$('undoStory').hidden=false;display();refresh(items[selected]?.start??0);
+  }catch(e){notify(e.message)}
+ }
+ function add(copy){
+  const start=items.at(-1)?.end??0;
+  if(start>=300)throw Error('El proyecto llegó a 300 s. Acorta la última escena.');
+  const q=copy?structuredClone(items[selected]):null;
+  const end=Math.min(300,+(start+(q?q.end-q.start:3)).toFixed(3));
+  const previous=items[selected];
+  const base=scene(previous?{zone:previous.zone,space:previous.space,light:previous.light,weather:previous.weather,filter:previous.filter,textStyle:previous.textStyle,blocking:previous.blocking.map(a=>({...a,x:a.endX,z:a.endZ}))}:{},actorCount);
+  const created={...(q??{...base,text:''}),id:nextSceneId(),start,end};
+  if(q&&dubbing)dubbing.copyClip(q.id,created.id);
+  items.push(created);
+  selected=items.length-1;$('duration').value=Math.max(+$('duration').value,end);
+ }
+ $('importScript').onclick=()=>mutate(()=>{
+  const raw=$('scriptText').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!raw.length)throw Error('Escribe al menos una línea de guion.');
+  const castNames=Array.from({length:actorCount},(_,i)=>$('name'+i).value.trim().toLowerCase());
+  const built=[];let cursor=0;
+  for(const line of raw){
+   if(cursor>=298)break;
+   const m=line.match(/^([^:]{1,24}):\s*(.+)$/);
+   let speaker=-1, text=line, textStyle='subtitle';
+   if(m){
+    const who=m[1].trim().toLowerCase();
+    const idx=castNames.findIndex(n=>n&&(n===who||n.startsWith(who)));
+    if(idx>=0){speaker=idx;text=m[2].trim();}
+    else if(who==='cartel'||who==='titulo'||who==='título'){textStyle='card';text=m[2].trim();}
+    else if(who==='narrador'||who==='narracion'||who==='narración'){text=m[2].trim();}
+   }
+   const dur=Math.min(6,Math.max(2.2,+(1.5+text.length*.045).toFixed(2)));
+   const end=Math.min(300,+(cursor+dur).toFixed(2));
+   const base=scene({speaker,textStyle,camera:speaker>=0?'duo':'wide'},actorCount);
+   built.push({...base,start:cursor,end,text});
+   cursor=end;
+  }
+  items=built;selected=0;$('demo').checked=false;$('duration').value=Math.max(5,Math.ceil(cursor));
+  $('scriptImport').open=false;
+ });
+ $('addScene').onclick=()=>mutate(()=>add(false));
+ $('copyScene').onclick=()=>mutate(()=>add(true));
+ $('removeScene').onclick=()=>mutate(()=>{
+  if(!items.length)return false;
+  const [old]=items.splice(selected,1),gap=old.end-old.start;
+  for(const q of items.slice(selected)){
+   q.start=+(q.start-gap).toFixed(4);q.end=+(q.end-gap).toFixed(4);
+  }
+  $('duration').value=Math.max(5,+(+$('duration').value-gap).toFixed(4));
+  selected=Math.max(0,selected-1);
+ });
+ for(const [id,delta] of [['earlier',-1],['later',1]])$(id).onclick=()=>mutate(()=>{
+  const other=selected+delta;
+  if(!items[other])return false;
+  const a=items[selected],b=items[other];
+  items[selected]={...b,start:a.start,end:a.end};items[other]={...a,start:b.start,end:b.end};selected=other;
+ });
+ $('newStory').onclick=()=>mutate(()=>{
+  items=[];selected=0;$('title').value='';$('duration').value=5;$('demo').checked=false;add(false);items[0].end=5;
+ });
+ $('undoStory').onclick=()=>{
+  if(!backup)return;
+  ({items,selected}=backup);$('duration').value=backup.duration;$('title').value=backup.title;$('demo').checked=backup.demo;
+  backup=null;$('undoStory').hidden=true;display();refresh(items[selected]?.start??0);
+ };
+ function splitAt(time){
+  const t=+time.toFixed(2);
+  const idx=items.findIndex(q=>t>q.start+.2&&t<q.end-.2);
+  if(idx<0){notify('Coloca el cursor dentro de una escena (al menos a 0.2 s del borde).');return false;}
+  mutate(()=>{
+   const a=items[idx];
+   const nextSpeaker=a.speaker>=0?(a.speaker+1)%actorCount:0;
+   let nextCam=a.camera;
+   const target=cameraTarget(a.camera,actorCount);
+   if(target>=0)nextCam=cameraKeyForActor(nextSpeaker);
+   const b={...structuredClone(a),id:nextSceneId(),start:t,end:a.end,speaker:nextSpeaker,camera:nextCam,text:''};
+   a.end=t;
+   items.splice(idx+1,0,b);
+   selected=idx+1;
+  });
+  return true;
+ }
+ function autoCutFromAudio(){
+  const master=dubbing?.getMaster();
+  if(!master){notify('Primero carga un audio viral.');return;}
+  const segs=dubbing.detectSegments();
+  if(!segs.length){notify('No se detectaron segmentos en el audio.');return;}
+  const shots=['duo','one','two','diagLeft','diagRight'];
+  mutate(()=>{
+   items=segs.map((seg,i)=>{
+    const sp=i%actorCount;
+    const cam=actorCount>=2?(i===0?'duo':cameraKeyForActor(sp)):shots[i%shots.length];
+    return {...scene({speaker:sp,camera:cam},actorCount),start:seg.start,end:seg.end,text:''};
+   });
+   selected=0;
+   $('demo').checked=false;
+   $('duration').value=Math.min(300,Math.max(5,+Math.min(300,master.duration).toFixed(2)));
+  });
+  notify('Audio dividido automáticamente en '+segs.length+' escenas listas para actuar.');
+ }
+ return {portraits,splitAt,autoCutFromAudio,show(p){
+  items=structuredClone(p.captions);selected=0;backup=null;$('undoStory').hidden=true;
+  buildActors(p.characters.length);
+  fillCastInputs(p.characters);
+  names();portraits(p.characters);display();
+ },read(raw){
+  validate();
+  if(+$('duration').value<(items.at(-1)?.end??0))throw Error('Acorta las escenas antes de reducir la duración.');
+  raw.captions=items;
+  raw.characters=readCastInputs();
+ },mark(index){Array.from($('timeline').children).forEach((b,i)=>b.classList.toggle('playing',i===index))}};
+}
