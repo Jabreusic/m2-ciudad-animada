@@ -1,0 +1,149 @@
+{
+  "schemaVersion": "2.0",
+  "title": "Duelo en la 1ra · Estilo Anime",
+  "duration": 22,
+  "demo": false,
+  "setting": "fantasy",
+  "labels": false,
+  "crowd": 0,
+  "traffic": false,
+  "characters": [
+    {
+      "id": "tito",
+      "name": "Tito",
+      "style": "short",
+      "outfit": "jacket",
+      "color": "#f4ac41",
+      "cap": false,
+      "size": 1.02
+    },
+    {
+      "id": "kuro",
+      "name": "Kuro",
+      "style": "long",
+      "outfit": "hoodie",
+      "color": "#7e57ff",
+      "cap": false,
+      "size": 1.04
+    }
+  ],
+  "captions": [
+    {
+      "id": "an01",
+      "start": 0,
+      "end": 4,
+      "world": "fantasy",
+      "light": "neon",
+      "camera": "aerialSweep",
+      "transition": "fade",
+      "transitionDur": 0.4,
+      "speaker": "tito",
+      "voiceStyle": "shout",
+      "text": "¡Vamos con todo!",
+      "expressions": ["angry", "sarcastic"],
+      "combat": [
+        {"move": "powerUp", "start": 0.4, "end": 3.8, "attacker": "tito", "color": "#ffd966"}
+      ],
+      "sfx": "powerAura",
+      "ambience": "tension"
+    },
+    {
+      "id": "an02",
+      "start": 4,
+      "end": 9,
+      "world": "fantasy",
+      "light": "dramatic",
+      "camera": "american",
+      "move": "handheld",
+      "transition": "whipRight",
+      "transitionDur": 0.22,
+      "blur": 0.42,
+      "blurMode": "motion",
+      "speaker": -1,
+      "text": "",
+      "expressions": ["angry", "shock"],
+      "blocking": [
+        {"manual": true, "x": -3.2, "z": -0.3, "endX": -3.2, "endZ": -0.3},
+        {"manual": true, "x": 2.2, "z": -0.3, "endX": 2.2, "endZ": -0.3}
+      ],
+      "combat": [
+        {"move": "dash", "start": 4.0, "end": 5.3, "attacker": "tito", "defender": "kuro", "color": "#ffd966"},
+        {"move": "combo", "start": 5.3, "end": 8.9, "attacker": "tito", "defender": "kuro", "defense": "block", "knockback": 1.4, "color": "#ffd966"}
+      ],
+      "sfx": "flashStep",
+      "ambience": "tension"
+    },
+    {
+      "id": "an03",
+      "start": 9,
+      "end": 13.5,
+      "world": "fantasy",
+      "light": "neon",
+      "camera": "dutch",
+      "move": "dollyZoom",
+      "transition": "flash",
+      "transitionDur": 0.18,
+      "blur": 0.48,
+      "blurMode": "radial",
+      "speaker": "kuro",
+      "voiceStyle": "shout",
+      "text": "¡No es suficiente!",
+      "expressions": ["angry", "angry"],
+      "blocking": [
+        {"manual": true, "x": -2.4, "z": -0.3, "endX": -2.4, "endZ": -0.3},
+        {"manual": true, "x": 2.4, "z": -0.3, "endX": 2.4, "endZ": -0.3}
+      ],
+      "combat": [
+        {"move": "clash", "start": 9.1, "end": 13.4, "attacker": "tito", "defender": "kuro", "color": "#ffcf56"}
+      ],
+      "sfx": "animeClash",
+      "ambience": "tension"
+    },
+    {
+      "id": "an04",
+      "start": 13.5,
+      "end": 18,
+      "world": "fantasy",
+      "light": "dramatic",
+      "lightTo": "neon",
+      "camera": "diagLeft",
+      "move": "push",
+      "transition": "whipLeft",
+      "transitionDur": 0.22,
+      "blur": 0.5,
+      "blurMode": "radial",
+      "timeScale": 0.5,
+      "speaker": "tito",
+      "voiceStyle": "shout",
+      "text": "¡Ahora sí… toma esto!",
+      "expressions": ["angry", "shock"],
+      "blocking": [
+        {"manual": true, "x": -1.6, "z": -0.3, "endX": -1.6, "endZ": -0.3},
+        {"manual": true, "x": 1.4, "z": -0.3, "endX": 1.4, "endZ": -0.3}
+      ],
+      "combat": [
+        {"move": "parry", "start": 13.5, "end": 15.2, "attacker": "kuro", "defender": "tito"},
+        {"move": "uppercut", "start": 15.2, "end": 18.0, "attacker": "tito", "defender": "kuro", "knockback": 3.2, "color": "#ffe066"}
+      ],
+      "sfx": "animeClash",
+      "ambience": "tension"
+    },
+    {
+      "id": "an05",
+      "start": 18,
+      "end": 22,
+      "world": "fantasy",
+      "light": "backlight",
+      "camera": "aerialOrbit",
+      "transition": "fade",
+      "transitionDur": 0.5,
+      "filter": "cinema",
+      "speaker": -1,
+      "text": "Fin del duelo.",
+      "actions": ["idle", "lie"],
+      "expressions": ["tired", "sad"],
+      "fx": [{"type": "magic", "x": 0.5, "y": 0.48, "scale": 1.2, "color": "#ffd966"}],
+      "ambience": "wind"
+    }
+  ]
+}

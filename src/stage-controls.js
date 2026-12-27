@@ -1,6 +1,7 @@
-import {zones,lights,moves,weathers,filters,textStyles,sfxList,ambiences,defaultSlot} from './zones.js';
+import {zones,lights,moves,weathers,filters,textStyles,sfxList,ambiences,transitions,blurModes,defaultSlot} from './zones.js';
 import {worldArchetypes} from './world-builder.js';
 import {streets} from './neighborhood.js';
+import {EXTRA_SPOTS} from './barrio-3d.js';
 import {playSfx,previewAmbience} from './sfx.js';
 const $=id=>document.getElementById(id);
 function options(id,data){
@@ -11,29 +12,49 @@ export function stageControls(){
  host.innerHTML=`
   <div class="grid"><label>Zona<select id="zone"></select></label><label>Espacio<select id="space"></select></label></div>
   <label>Escenario universal (opcional)<select id="worldPick"></select></label>
-  <details id="atlas"><summary>Elegir en el mapa (clic en cualquier punto)</summary>
-  <p class="note" style="margin:4px 0">Toca un lugar o haz clic en cualquier calle del mapa para grabar justo ahí.</p>
+  <details id="atlas" open><summary>🗺️ Mapa del barrio para grabar (clic en cualquier calle o hito)</summary>
+  <p class="note" style="margin:4px 0">Toca un lugar, un hito o cualquier calle/callejón del plano para grabar ahí.</p>
   <div id="mapPick">
    <svg viewBox="0 0 806 591" aria-hidden="true">
     <rect x="472" y="430" width="96" height="92" rx="14" fill="#325d49"/>
     <rect x="492" y="452" width="54" height="42" fill="#236667" stroke="#d9f0e7" stroke-width="2"/>
-    ${streets.map(([w,d])=>'<path d="'+d+'" fill="none" stroke="#628182" stroke-width="'+w+'"/>').join('')}
+    <rect x="476" y="146" width="58" height="52" rx="6" fill="#4f5f63"/>
+    <rect x="362" y="118" width="28" height="34" rx="4" fill="#5e4b59"/>
+    ${streets.map(([w,d])=>'<path d="'+d+'" fill="none" stroke="#628182" stroke-width="'+w+'" stroke-linecap="round"/>').join('')}
+    ${streets.slice(0,10).map(([,d])=>'<path d="'+d+'" fill="none" stroke="#c8dfd744" stroke-width="1.4" stroke-dasharray="6 8"/>').join('')}
+    <g fill="#d6ece6aa" font-size="14" font-weight="700" font-family="Montserrat,Arial" text-anchor="middle">
+     <text transform="translate(366,358) rotate(-89)">Calle 1ª</text>
+     <text transform="translate(58,392) rotate(-88)">C. 2da</text>
+     <text transform="translate(282,366) rotate(-90)">C. M4</text>
+     <text transform="translate(652,282) rotate(-81)">Las Torres</text>
+     <text transform="translate(764,292) rotate(-88)">C. 22</text>
+    </g>
    </svg>
    <span id="customPin" hidden title="Punto libre de grabación">🎬</span>
+  </div>
+  <div class="grid" style="margin-top:6px;align-items:end">
+   <label style="margin:0">Orientación en calle <span id="mapYawRead">Auto</span><input type="range" id="mapYawRange" min="-180" max="180" step="5" value="0"></label>
+   <div style="display:flex;gap:5px"><button type="button" id="mapYawAuto" style="padding:7px 8px" title="Alinear automáticamente con la calle">Auto</button><button type="button" id="exploreFromMap" style="flex:1;padding:7px 8px">🧭 Ver en 3D</button></div>
   </div></details>
-  <div class="grid"><label>Luz<select id="light"></select></label><label>Fundido<select id="fade"><option value="0">Corte directo</option><option value=".25">0,25 s</option><option value=".5">0,5 s</option><option value="1">1 s</option></select></label></div>`;
+  <div class="grid"><label>Luz<select id="light"></select></label><label>Transición<select id="transition"></select></label></div>
+  <div class="grid"><label>Fundido<select id="fade"><option value="0">Corte directo</option><option value=".25">0,25 s</option><option value=".5">0,5 s</option><option value="1">1 s</option></select></label><label>Modo Blur<select id="blurMode"></select></label></div>`;
  options('zone',{'-1':'Del proyecto',...Object.fromEntries(zones.map((z,i)=>[i,z.short]))});
  $('zone').prepend($('zone').lastElementChild);
  options('worldPick',{'':'Usar Zona / Ciudad',...Object.fromEntries(Object.entries(worldArchetypes).map(([k,v])=>[k,v.name]))});
  options('light',lights);
- let mapPoint=null;
+ options('transition',transitions);
+ options('blurMode',blurModes);
+ let mapPoint=null, mapYaw=null;
  function renderMapPin(){
   const pin=$('customPin');if(!pin)return;
   if(mapPoint){
    pin.hidden=false;
    pin.style.left=Math.max(3,Math.min(97,mapPoint[0]/8.06))+'%';
    pin.style.top=Math.max(4,Math.min(96,mapPoint[1]/5.91))+'%';
+   pin.textContent=Number.isFinite(mapYaw)?'🎥':'🎬';
   }else pin.hidden=true;
+  if($('mapYawRead'))$('mapYawRead').textContent=Number.isFinite(mapYaw)?mapYaw+'°':'Auto';
+  if($('mapYawRange'))$('mapYawRange').value=Number.isFinite(mapYaw)?mapYaw:0;
  }
  function spaces(value){
   const n=+$('zone').value,place=n<0?+$('place').value:n;
@@ -44,20 +65,44 @@ export function stageControls(){
   renderMapPin();
  }
  $('place').addEventListener('change',()=>spaces($('space').value));
- $('zone').oninput=()=>{mapPoint=null;spaces($('space').value)};
+ $('zone').oninput=()=>{mapPoint=null;mapYaw=null;spaces($('space').value)};
  zones.forEach(({point:[x,y],short,name,color},i)=>{
   const b=document.createElement('button');b.type='button';b.title=name;b.textContent=short;
   b.style.left=Math.max(10,Math.min(88,x/8.06))+'%';b.style.top=Math.max(9,Math.min(91,y/5.91))+'%';
   b.style.borderColor=color;
-  b.onclick=e=>{e.stopPropagation();mapPoint=null;$('zone').value=i;$('zone').dispatchEvent(new Event('input',{bubbles:true}))};
+  b.onclick=e=>{e.stopPropagation();mapPoint=null;mapYaw=null;$('zone').value=i;$('zone').dispatchEvent(new Event('input',{bubbles:true}))};
   $('mapPick').append(b);
  });
+ EXTRA_SPOTS.forEach(({point:[x,y],short,name,yaw,color})=>{
+  const b=document.createElement('button');b.type='button';b.title=name+' (hito barrial)';b.textContent='★ '+short;
+  b.style.left=Math.max(10,Math.min(88,x/8.06))+'%';b.style.top=Math.max(9,Math.min(91,y/5.91))+'%';
+  b.style.borderColor=color;b.style.background='#1c3542';b.style.color='#ffe7a8';
+  b.onclick=e=>{
+   e.stopPropagation();
+   mapPoint=[x,y];mapYaw=yaw;
+   $('zone').value='-1';$('worldPick').value='';
+   spaces('outside');
+   host.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  $('mapPick').append(b);
+ });
+ $('mapYawRange').oninput=()=>{
+  mapYaw=+$('mapYawRange').value;
+  renderMapPin();
+  host.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ $('mapYawAuto').onclick=()=>{
+  mapYaw=null;
+  renderMapPin();
+  host.dispatchEvent(new Event('input',{bubbles:true}));
+ };
  $('mapPick').onclick=e=>{
   if(e.target.tagName==='BUTTON')return;
   const r=$('mapPick').getBoundingClientRect();
   const x=Math.round(((e.clientX-r.left)/r.width)*806);
   const y=Math.round(((e.clientY-r.top)/r.height)*591);
   mapPoint=[Math.max(10,Math.min(796,x)),Math.max(10,Math.min(581,y))];
+  mapYaw=null;
   $('zone').value='-1';
   spaces($('space').value);
   host.dispatchEvent(new Event('input',{bubbles:true}));
@@ -81,7 +126,8 @@ export function stageControls(){
  <label>Velocidad <span id="timeScaleRead"></span><input type="range" id="timeScale" min=".2" max="2.5" step=".05" value="1"></label></div>
  <div class="grid"><label>Volumen SFX<input id="sfxGain" type="range" min="0" max="1.5" step=".05" value="1"></label><label>Volumen ambiente<input id="ambienceGain" type="range" min="0" max="1.5" step=".05" value="1"></label></div>
  <div class="grid"><label>Sacudida <span id="sceneShakeRead"></span><input type="range" id="sceneShake" min="0" max="1" step=".05" value="0"></label>
- <label style="display:flex;align-items:center;gap:6px;margin-top:22px"><input type="checkbox" id="crowdOn" checked> Peatones en escena</label><label><input type="checkbox" id="trafficOn" checked> Tránsito en escena</label></div>
+ <label>Blur <span id="blurRead"></span><input type="range" id="blur" min="0" max="1" step=".05" value="0"></label></div>
+ <div class="checks"><label><input type="checkbox" id="crowdOn" checked> Peatones en escena</label><label><input type="checkbox" id="trafficOn" checked> Tránsito en escena</label></div>
  </details>
  <details id="positions"><summary>Posiciones y recorridos</summary>
  <p class="note">Arrastra los puntos para mover al personaje de lado o en profundidad. Arriba está el fondo y abajo la entrada. A es el inicio y B el final. Para dejar al personaje quieto, usa la misma posición.</p>
@@ -141,7 +187,7 @@ export function stageControls(){
    };
    for(const k of [0,1]){
     const dot=document.createElement('button');dot.type='button';dot.id='pin'+i+k;dot.textContent=(i+1)+(k?'B':'A');
-    dot.className='pin actor'+(i%6);board.append(dot);
+    dot.className='pin actor'+(i%8);board.append(dot);
     dot.onpointerdown=e=>{held=dot;dot.setPointerCapture(e.pointerId)};
     dot.onlostpointercapture=()=>{held=null};
     function update(x,z){
@@ -173,9 +219,10 @@ export function stageControls(){
   $('camPitchRead').textContent=(+$('camPitch').value)+'°';
   $('camRollRead').textContent=(+$('camRoll').value)+'°';
   $('sceneShakeRead').textContent=Math.round(+$('sceneShake').value*100)+'%';
+  $('blurRead').textContent=Math.round(+$('blur').value*100)+'%';
   $('timeScaleRead').textContent=(+$('timeScale').value).toFixed(2)+'×';
  }
- for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake','timeScale'])$(id).oninput=zoom;
+ for(const id of ['zoom','camYaw','camPitch','camRoll','sceneShake','blur','timeScale'])$(id).oninput=zoom;
  $('resetCam').onclick=()=>{
   $('zoom').value=1;$('camYaw').value=0;$('camPitch').value=0;$('camRoll').value=0;
   zoom();$('zoom').dispatchEvent(new Event('input',{bubbles:true}));
@@ -188,13 +235,14 @@ export function stageControls(){
   show(q){
    const n=q.blocking?.length||actorCount||2;
    rebuildBoard(n);
-   for(const key of ['zone','light','move','zoom','camYaw','camPitch','camRoll','weather','filter','textStyle','sfx','ambience','timeScale','sceneShake'])$(key).value=q[key]??(key==='timeScale'?1:0);
+   for(const key of ['zone','light','transition','blurMode','move','zoom','camYaw','camPitch','camRoll','weather','filter','textStyle','sfx','ambience','timeScale','sceneShake','blur'])$(key).value=q[key]??(key==='timeScale'?1:key==='transition'?'cut':key==='blurMode'?'none':0);
    filterSounds(q.sfx??'none');$('sfxGain').value=q.sfxGain??1;$('ambienceGain').value=q.ambienceGain??1;
    $('worldPick').value=q.world??'';
    $('crowdOn').checked=q.crowdOn!==false;$('trafficOn').checked=q.trafficOn!==false;
    if(![...$('fade').options].some(o=>+o.value===q.fade))$('fade').add(new Option(q.fade+' s',q.fade));
    $('fade').value=[...$('fade').options].find(o=>+o.value===q.fade).value;
    mapPoint=Array.isArray(q.mapPoint)?[...q.mapPoint]:null;
+   mapYaw=Number.isFinite(q.mapYaw)?q.mapYaw:null;
    spaces(q.space);zoom();
    tracks=Array.from({length:n},(_,i)=>{
     const a=q.blocking?.[i], slot=defaultSlot(i,n);
@@ -203,11 +251,19 @@ export function stageControls(){
    tracks.forEach((a,i)=>{$('vis'+i).checked=a.visible;$('manual'+i).checked=a.manual});
    paint();
   },
+  setSpot(mx,mz,yawDeg=null){
+   mapPoint=[Math.round(Math.max(10,Math.min(796,mx))),Math.round(Math.max(10,Math.min(581,mz)))];
+   mapYaw=Number.isFinite(yawDeg)?Math.round(Math.max(-180,Math.min(180,yawDeg))):null;
+   $('zone').value='-1';
+   $('worldPick').value='';
+   spaces('outside');
+   host.dispatchEvent(new Event('input',{bubbles:true}));
+  },
   read(q){
    const [near,far]=depth();
    for(const a of tracks)for(const key of ['z','endZ'])a[key]=Math.max(near,Math.min(far,a[key]));
    paint();
-   Object.assign(q,{zone:+$('zone').value,space:$('space').value,world:$('worldPick').value,mapPoint:mapPoint?[...mapPoint]:null,light:$('light').value,move:$('move').value,
+   Object.assign(q,{zone:+$('zone').value,space:$('space').value,world:$('worldPick').value,mapPoint:mapPoint?[...mapPoint]:null,mapYaw:Number.isFinite(mapYaw)?mapYaw:null,light:$('light').value,transition:$('transition').value,blurMode:$('blurMode').value,blur:+$('blur').value,move:$('move').value,
     zoom:+$('zoom').value,camYaw:+$('camYaw').value,camPitch:+$('camPitch').value,camRoll:+$('camRoll').value,
     weather:$('weather').value,filter:$('filter').value,textStyle:$('textStyle').value,sfx:$('sfx').value,
     ambience:$('ambience').value,sfxGain:+$('sfxGain').value,ambienceGain:+$('ambienceGain').value,timeScale:+$('timeScale').value,

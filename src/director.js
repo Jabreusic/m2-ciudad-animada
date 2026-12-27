@@ -25,14 +25,46 @@ export function chooseAutoShot(cue,scene,characters){
 
 // Compute camera {pos, look, fov, roll} for advanced cinematic shots.
 // Returns null if the shot should fall through to standard engine framing.
-export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov}){
+export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov,tween=0}){
  const spIdx=cue?.speaker>=0&&cue.speaker<characters.length&&scene.actors[cue.speaker]?.visible
   ?cue.speaker
   :scene.actors.findIndex(a=>a.visible);
  const subject=spIdx>=0?scene.actors[spIdx]:scene.actors[0];
  const scale=spIdx>=0?(characters[spIdx]?.size??1):1;
- const poseDrop=subject?(subject.action==='sit'?.3:subject.action==='crouch'?.25:subject.action==='lie'?.75:subject.action==='fall'?.18:0):0;
+ const poseDrop=subject?(subject.action==='sit'?.3:subject.action==='crouch'||subject.action==='takeCover'?.25:subject.action==='lie'?.75:subject.action==='fall'?.18:0):0;
 
+ if(shot==='aerialOrbit'){
+  // Drone aerial orbit circling high above the active 3D scene
+  const ang=-.85+tween*1.7;
+  const dist=Math.max(11,radius*1.85);
+  return {
+   look:[center,1.35,-.3],
+   pos:[center+Math.sin(ang)*dist,9.8-tween*1.4,Math.cos(ang)*dist],
+   fov:portrait?58:52,
+   roll:0
+  };
+ }
+ if(shot==='aerialSweep'){
+  // Drone flyby sweeping from left-high to right-mid over the action
+  const x=center+(-10+tween*20);
+  const y=11.5-tween*4.2;
+  const z=Math.max(9.5,radius*1.5)-tween*2.2;
+  return {
+   look:[center,1.45,-.3],
+   pos:[x,y,z],
+   fov:portrait?58:50,
+   roll:(tween-.5)*.05
+  };
+ }
+ if(shot==='aerialTop'){
+  // High top-down drone surveillance over street, vehicles & actors
+  return {
+   look:[center,1.1,-.3],
+   pos:[center,14.5-tween*2.2,2.2],
+   fov:portrait?56:48,
+   roll:0
+  };
+ }
  if(shot==='extremeWide'){
   return {
    look:[center,1.95,-.8],

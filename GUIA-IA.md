@@ -24,11 +24,29 @@ Devuelve un único objeto JSON. Usa comillas dobles, números con punto decimal,
 
 ### 2. Reparto
 
-Usa de 1 a 6 objetos en `characters`. Cada posición hereda los valores de su modelo si omites atributos. Los modelos por orden son Tito, Luna, Raúl, Sofía, Mateo y Camila. Para personalizar incluye `name` (1–24 caracteres), `size` (0.75–1.18, normal 1), colores `color` (ropa), `skin`, `hair`, `pants` en "#RRGGBB" y booleanos `cap`, `glasses`, `earrings`.
+Usa de 1 a 8 objetos en `characters`. Cada posición hereda los valores de su modelo si omites atributos. Los modelos por orden son Tito, Luna, Raúl, Sofía, Mateo, Camila, Don Carlos y Valeria. Para personalizar incluye `name` (1–24 caracteres), `size` (0.72–1.22, normal 1), colores `color` (ropa), `skin`, `hair`, `pants` (prenda inferior) en "#RRGGBB" y booleanos `earrings` (aros), `freckles` (pecas) — además de los retrocompatibles `cap` y `glasses`.
 
-**style** · `short` (Corto), `puffs` (Dos moños), `curls` (Rizos), `long` (Largo).
+**gender** · `neutral` (Neutro), `female` (Femenino), `male` (Masculino).
 
-**outfit** · `hoodie` (Sudadera), `jacket` (Chaqueta), `tee` (Camiseta).
+**age** · `adult` (Joven / Adulto), `kid` (Niño / Niña), `elder` (Mayor).
+
+**build** · `average` (Estándar), `slim` (Delgado/a), `athletic` (Atlético/a), `stocky` (Robusto/a).
+
+**style** · `short` (Corto), `puffs` (Dos moños), `curls` (Rizos), `long` (Largo), `bald` (Calvo), `buzz` (Fade / Rapado), `afro` (Afro), `bob` (Media melena), `ponytail` (Coleta), `bun` (Moño alto), `braids` (Trenzas / Dreads), `spiky` (De punta / Anime), `sidepart` (Raya al lado), `wavy` (Ondulado largo).
+
+**facialHair** · `none` (Sin barba), `stubble` (Barba de días), `mustache` (Bigote), `goatee` (Candado / Chiva), `beard` (Barba completa).
+
+**outfit** · `hoodie` (Sudadera), `jacket` (Chaqueta), `tee` (Camiseta), `shirt` (Camisa), `suit` (Traje / Saco), `dress` (Vestido), `tank` (Sin mangas), `sweater` (Suéter), `polo` (Polo), `crop` (Top corto), `coat` (Abrigo / Gabardina), `vest` (Chaleco), `jersey` (Deportiva), `uniform` (Uniforme / Policía), `doctor` (Bata médica).
+
+**bottom** · `pants` (Pantalón), `shorts` (Shorts), `skirt` (Falda), `longSkirt` (Falda larga), `joggers` (Deportivo / Joggers).
+
+**shoes** · `sneakers` (Tenis), `boots` (Botas), `formal` (Zapatos formales), `heels` (Tacones), `sandals` (Sandalias).
+
+**headwear** · `none` (Ninguno), `cap` (Gorra), `beanie` (Gorro tejido), `hat` (Sombrero / Fedora), `bandana` (Pañuelo), `headband` (Diadema), `hijab` (Hiyab), `crown` (Corona), `helmet` (Casco).
+
+**eyewear** · `none` (Sin lentes), `glasses` (Lentes clásicos), `sunglasses` (Gafas de sol), `round` (Lentes redondos).
+
+**accessory** · `none` (Ninguno), `chain` (Cadena / Collar), `scarf` (Bufanda), `tie` (Corbata), `bowtie` (Corbatín), `backpack` (Mochila), `watch` (Reloj).
 
 El objeto opcional `voice` acepta `uri` (deja "" si no conoces la voz instalada), `pitch` 0.6–1.6, `rate` 0.7–1.4 y `fx` entre none, phone, echo y robot.
 
@@ -196,8 +214,17 @@ El motor mantiene compatibilidad total con guiones v1 y añade capacidades narra
   - 14 arquetipos listos sin código: `hospital`, `school`, `police`, `office`, `abandoned`, `lab`, `highway`, `beach`, `forest`, `mountain`, `tunnel`, `castle`, `fantasy`, `custom`.
   - Escenarios 100 % personalizados mediante `worlds: [{ id, name, archetype, inside, floorColor, wallColor, accentColor, skyColor, props: [{ shape, x, y, z, w, h, d, color, rotY }] }]`, referenciables por su `id` en `captions[].world`.
 - **Nuevos climas (`weather`)**: `storm` (tormenta eléctrica con relámpagos), `snow` (nieve), `wind` (viento).
-- **Efectos visuales parametrizables (`captions[].fx`)**: Lista de `{ type, x, y, scale, intensity, color, start, end }`.
-  - Tipos disponibles: `fire`, `smoke`, `sparks`, `explosion`, `energy`, `portal`, `shockwave`, `glitch`, `magic`.
+- **Efectos visuales parametrizables (`captions[].fx`)**: Lista de `{ type, x, y, scale, intensity, color, direction, rate, start, end }`.
+  - Tipos disponibles: `fire`, `smoke`, `sparks`, `muzzleFlash`, `tracers`, `shellCasings`, `debris`, `dust`, `impactLines`, `speedLines`, `explosion`, `energy`, `portal`, `shockwave`, `glitch`, `magic`.
+- **Blur real y efectos de velocidad**: `blur` (`0`–`1`) con `blurMode`: `none`, `soft`, `radial` (velocidad/impacto), `motion` (motion blur direccional), `depth` (enfoque selectivo en bordes).
+- **Transiciones cinematográficas (`transition` + `transitionDur`)**: `cut`, `fade`, `flash` (destello blanco), `whipLeft`, `whipRight` (barrido rápido con blur), `wipeLeft`, `wipeRight`, `iris`, `glitchCut`.
+- **Tomas aéreas de dron sobre cualquier escenario 3D (`camera`)**: `aerialOrbit`, `aerialSweep`, `aerialTop`.
+- **Acciones de tiroteo y forcejeo (`actions` + `props`)**: `aim`, `shoot` (con retroceso y destello), `takeCover`, `grapple` (forcejeo cuerpo a cuerpo), `shove`, `block`, `hitReact`, y objeto `gun`. SFX añadidos: `gunshot`, `burst`, `ricochet`, `struggle`.
+- **Combate anime coreografiado (`captions[].combat`)**:
+  - Lista de intercambios sincronizados `{ start, end, attacker, defender, move, defense, knockback, behind, color }`.
+  - Movimientos coreografiados (`move`): `dash` (flash-step), `combo` (3 golpes fluidos con defensa automática), `kick` (patada alta con hitstop y knockback), `uppercut` (gancho ascendente con lanzamiento parabólico), `clash` (choque de fuerzas en el centro con chispas y ondas), `parry` (desvío y contraataque), `powerUp` (carga de aura).
+  - Acciones individuales también usables directo en `actions[]`: `dash`, `combo`, `kick`, `uppercut`, `clash`, `parry`, `knockback`, `powerUp`.
+  - Incluye **hitstop** automático (congelación de impacto de 60–90 ms), **smear arcs** en golpes, **auras** y SFX `animeClash`, `flashStep`, `powerAura`. Ver demo `demos/combate-anime-coreografiado.json`.
 
 
 ### Sonido CC0 integrado (M2)

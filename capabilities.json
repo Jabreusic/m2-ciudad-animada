@@ -5,7 +5,7 @@
     "1.0"
   ],
   "limits": {
-    "maxActors": 6,
+    "maxActors": 8,
     "minDuration": 5,
     "maxDuration": 300,
     "maxTextLength": 180
@@ -50,6 +50,13 @@
     "fire",
     "smoke",
     "sparks",
+    "muzzleFlash",
+    "tracers",
+    "shellCasings",
+    "debris",
+    "dust",
+    "impactLines",
+    "speedLines",
     "explosion",
     "energy",
     "portal",
@@ -137,16 +144,101 @@
     "kitchen",
     "bedroom"
   ],
+  "genders": [
+    "neutral",
+    "female",
+    "male"
+  ],
+  "builds": [
+    "average",
+    "slim",
+    "athletic",
+    "stocky"
+  ],
+  "ages": [
+    "adult",
+    "kid",
+    "elder"
+  ],
   "haircuts": [
     "short",
     "puffs",
     "curls",
-    "long"
+    "long",
+    "bald",
+    "buzz",
+    "afro",
+    "bob",
+    "ponytail",
+    "bun",
+    "braids",
+    "spiky",
+    "sidepart",
+    "wavy"
+  ],
+  "facialHairs": [
+    "none",
+    "stubble",
+    "mustache",
+    "goatee",
+    "beard"
   ],
   "outfits": [
     "hoodie",
     "jacket",
-    "tee"
+    "tee",
+    "shirt",
+    "suit",
+    "dress",
+    "tank",
+    "sweater",
+    "polo",
+    "crop",
+    "coat",
+    "vest",
+    "jersey",
+    "uniform",
+    "doctor"
+  ],
+  "bottoms": [
+    "pants",
+    "shorts",
+    "skirt",
+    "longSkirt",
+    "joggers"
+  ],
+  "shoeTypes": [
+    "sneakers",
+    "boots",
+    "formal",
+    "heels",
+    "sandals"
+  ],
+  "headwears": [
+    "none",
+    "cap",
+    "beanie",
+    "hat",
+    "bandana",
+    "headband",
+    "hijab",
+    "crown",
+    "helmet"
+  ],
+  "eyewears": [
+    "none",
+    "glasses",
+    "sunglasses",
+    "round"
+  ],
+  "accessories": [
+    "none",
+    "chain",
+    "scarf",
+    "tie",
+    "bowtie",
+    "backpack",
+    "watch"
   ],
   "actions": [
     "auto",
@@ -178,6 +270,21 @@
     "work",
     "punch",
     "dodge",
+    "aim",
+    "shoot",
+    "takeCover",
+    "grapple",
+    "shove",
+    "block",
+    "hitReact",
+    "dash",
+    "combo",
+    "kick",
+    "uppercut",
+    "clash",
+    "parry",
+    "knockback",
+    "powerUp",
     "phone"
   ],
   "angles": [
@@ -221,7 +328,8 @@
     "money",
     "keys",
     "box",
-    "bottle"
+    "bottle",
+    "gun"
   ],
   "emotes": [
     "none",
@@ -239,6 +347,9 @@
     "auto",
     "map",
     "fly",
+    "aerialOrbit",
+    "aerialSweep",
+    "aerialTop",
     "extremeWide",
     "establishing",
     "wide",
@@ -313,6 +424,24 @@
     "speed",
     "security"
   ],
+  "transitions": [
+    "cut",
+    "fade",
+    "flash",
+    "whipLeft",
+    "whipRight",
+    "wipeLeft",
+    "wipeRight",
+    "iris",
+    "glitchCut"
+  ],
+  "blurModes": [
+    "none",
+    "soft",
+    "radial",
+    "motion",
+    "depth"
+  ],
   "textStyles": [
     "subtitle",
     "bubble",
@@ -324,6 +453,13 @@
     "boing",
     "whoosh",
     "hit",
+    "gunshot",
+    "burst",
+    "ricochet",
+    "struggle",
+    "animeClash",
+    "flashStep",
+    "powerAura",
     "glass",
     "door",
     "footstep",
@@ -795,6 +931,20 @@
     "truck",
     "train"
   ],
+  "soundBank": {
+    "license": "CC0-1.0",
+    "samples": 424,
+    "manifest": "assets/sfx-library/manifest.json",
+    "sampleIdFormat": "sample:<manifest asset id>",
+    "sfxGain": [
+      0,
+      1.5
+    ],
+    "ambienceGain": [
+      0,
+      1.5
+    ]
+  },
   "voiceStyles": [
     "normal",
     "whisper",
@@ -837,6 +987,15 @@
     "show",
     "changeOutfit"
   ],
+  "combatMoves": [
+    "dash",
+    "combo",
+    "kick",
+    "uppercut",
+    "clash",
+    "parry",
+    "powerUp"
+  ],
   "eventTypes": [
     "actorLayer",
     "give",
@@ -857,19 +1016,5 @@
     "lookAt",
     "prop",
     "emote"
-  ],
-  "soundBank": {
-    "license": "CC0-1.0",
-    "samples": 424,
-    "manifest": "assets/sfx-library/manifest.json",
-    "sampleIdFormat": "sample:<manifest asset id>",
-    "sfxGain": [
-      0,
-      1.5
-    ],
-    "ambienceGain": [
-      0,
-      1.5
-    ]
-  }
+  ]
 }

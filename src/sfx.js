@@ -45,6 +45,13 @@ export function scheduleSfx(ac,dest,name,t0,{duration=Infinity,gain=1,seed=t0,of
  else if(name==='boing'){osc('sine',170,540,.14,.25,0);osc('sine',540,210,.26,.22,.12);}
  else if(name==='whoosh'){noise(ac,dest,.28,.22,1600,t0);osc('sine',420,120,.24,.12);}
  else if(name==='hit'){noise(ac,dest,.18,.35,900,t0);osc('triangle',150,42,.18,.32);}
+ else if(name==='gunshot'){noise(ac,dest,.24,.52,4200,t0);noise(ac,dest,.42,.22,680,t0+.02);osc('sawtooth',220,38,.12,.34);}
+ else if(name==='burst'){for(let k=0;k<3;k++){const tk=t0+k*.11;noise(ac,dest,.18,.46,4200,tk);noise(ac,dest,.28,.18,680,tk+.02);osc('sawtooth',210,42,.1,.28,k*.11);}}
+ else if(name==='ricochet'){osc('sine',1900,480,.28,.2);osc('triangle',2400,720,.22,.11,.03);}
+ else if(name==='struggle'){noise(ac,dest,.16,.28,720,t0);noise(ac,dest,.18,.3,580,t0+.22);osc('triangle',125,48,.14,.26,0);osc('triangle',110,44,.16,.28,.24);}
+ else if(name==='animeClash'){noise(ac,dest,.28,.45,2800,t0);osc('sawtooth',140,36,.32,.36,0);osc('sine',1280,620,.38,.18,0);}
+ else if(name==='flashStep'){noise(ac,dest,.16,.32,3600,t0);osc('sine',880,220,.14,.2,0);}
+ else if(name==='powerAura'){osc('sawtooth',82,164,.75,.18,0);osc('sine',164,328,.75,.14,0);noise(ac,dest,.7,.15,900,t0);}
  else if(name==='glass'){for(let k=0;k<5;k++)noise(ac,dest,.12,.22,3800+k*700,t0+k*.03);osc('triangle',2400,900,.14,.12);}
  else if(name==='door'){osc('sawtooth',140,95,.22,.11);noise(ac,dest,.11,.22,600,t0+.18);}
  else if(name==='footstep'){for(let k=0;k<4;k++)noise(ac,dest,.07,.16,520,t0+k*.28);}

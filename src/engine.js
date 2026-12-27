@@ -3,10 +3,12 @@ import {chooseAutoShot,resolveCinematicShot,clampInteriorCamera,lightingPresets}
 import {interior} from './interiors.js';
 import {neighborhood} from './neighborhood.js';
 import {direction,wrapAngle,cameraTarget} from './story.js';
-import {applyWeather,applyFilter,applyFx,drawIntertitle,drawSpeechBubble} from './vfx.js';
+import {applyWeather,applyFilter,applyFx,applyBlur,applyTransition,drawIntertitle,drawSpeechBubble} from './vfx.js';
 import {createWorld} from './world-builder.js';
 import * as THREE from '../vendor/three.module.js';
 import {createCity} from './city.js';
+import {createBarrio3D,BARRIO_SCALE} from './barrio-3d.js';
+import {zones,nearestZone} from './zones.js';
 import {character} from './characters.js';
 import {normalize} from './project.js';
 
@@ -21,7 +23,7 @@ export class CityEngine {
   this.canvas=canvas;this.ctx=canvas.getContext('2d');
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true, powerPreference:'high-performance'});
   this.renderer.setPixelRatio(1);this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.NoToneMapping;
-  this.camera=new THREE.PerspectiveCamera(48,1,.09,100);
+  this.camera=new THREE.PerspectiveCamera(48,1,.09,280);
   this.resize(540,960);this.setProject(raw);
  }
  resize(w,h){this.canvas.width=w;this.canvas.height=h;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
@@ -118,6 +120,18 @@ export class CityEngine {
   }
  }
  activate(set){
+  if(set.setting==='laia'&&!set.inside&&!set.world){
+   const key='laia-barrio-3d';
+   if(this.city&&this.city.group.name!==key)this.city.group.visible=false;
+   if(!this.sets.has(key)){
+    const built=createBarrio3D({...this.config,setting:'laia',place:set.place});
+    built.group.name=key;this.sets.set(key,built);this.scene.add(built.group);
+   }
+   this.city=this.sets.get(key);this.city.group.visible=true;
+   const anchor=this.city.resolveAnchor(set);
+   this.city.setAnchor(anchor.mx,anchor.mz,anchor.heading);
+   return;
+  }
   const pt=set.customPoint?set.mapPoint.join(','):'';
   const key=[set.setting,set.place,set.space,set.world||'',pt].join('/');
   if(this.city?.group.name===key)return;
@@ -129,6 +143,58 @@ export class CityEngine {
    built.group.name=key;this.sets.set(key,built);this.scene.add(built.group);
   }
   this.city=this.sets.get(key);this.city.group.visible=true;
+ }
+ ensureBarrio3D(){
+  const key='laia-barrio-3d';
+  if(!this.sets.has(key)){
+   const built=createBarrio3D({...this.config,setting:'laia',place:this.config.place});
+   built.group.name=key;this.sets.set(key,built);this.scene.add(built.group);
+  }
+  return this.sets.get(key);
+ }
+ getExploreAnchor(place=this.config.place,mapPoint=null,mapYaw=null){
+  const b=this.ensureBarrio3D();
+  if(Array.isArray(mapPoint)&&mapPoint.length===2){
+   const a=b.resolveAnchor({place,mapPoint,mapYaw,customPoint:true});
+   return {mx:a.mx,mz:a.mz,heading:a.heading,scale:BARRIO_SCALE};
+  }
+  const a=b.getZoneAnchor(place);
+  return {mx:a.mx,mz:a.mz,heading:Number.isFinite(mapYaw)?mapYaw*Math.PI/180:a.heading,scale:BARRIO_SCALE};
+ }
+ renderExplore(cam){
+  const b=this.ensureBarrio3D();
+  if(this.city&&this.city!==b)this.city.group.visible=false;
+  this.city=b;b.group.visible=true;b.setWorldMode();
+  for(const a of this.actors){a.sprite.visible=false;a.shadow.visible=false;}
+  if(this.propGroup)this.propGroup.visible=false;
+  this.flashGlow.visible=false;this.lamp.intensity=0;this.shopLight.intensity=0;
+  this.key.color.set('#ffe5b0');this.hemi.intensity=1.55;this.key.intensity=1.42;this.fill.intensity=.52;
+  this.scene.background.set(this.config.palette.sky);
+  this.fog.color.copy(this.scene.background);this.fog.near=45;this.fog.far=235;
+  this.camera.fov=56;this.camera.zoom=1;this.camera.near=.15;this.camera.far=320;
+  this.camera.updateProjectionMatrix();
+  this.camera.position.set(cam.x,cam.y,cam.z);
+  this.camera.rotation.order='YXZ';
+  this.camera.rotation.set(cam.pitch,cam.yaw,0);
+  b.update(cam.time||0,1,this.camera,null,true);
+  this.renderer.render(this.scene,this.camera);
+  this.ctx.drawImage(this.renderer.domElement,0,0,this.canvas.width,this.canvas.height);
+  if(this.propGroup)this.propGroup.visible=true;
+  // Minimal explorer HUD
+  const g=this.ctx,w=this.canvas.width,h=this.canvas.height,s=Math.min(w,h)/1080;
+  const mx=Math.round(cam.x/BARRIO_SCALE), mz=Math.round(cam.z/BARRIO_SCALE);
+  const nearIdx=nearestZone(mx,mz), nearName=zones[nearIdx]?.short??'Barrio';
+  g.save();
+  g.fillStyle='rgba(8,18,28,.78)';
+  g.beginPath();g.roundRect(24*s,24*s,460*s,86*s,14*s);g.fill();
+  g.font='700 '+Math.round(22*s)+'px Montserrat,Arial';g.fillStyle='#ffdc86';
+  g.textBaseline='top';g.fillText('🧭 EXPLORANDO BARRIO 3D',42*s,38*s);
+  g.font='400 '+Math.round(19*s)+'px Montserrat,Arial';g.fillStyle='#dff7ef';
+  g.fillText('Cerca de: '+nearName+'  •  ('+mx+', '+mz+')  •  Alt '+cam.y.toFixed(1)+'m',42*s,70*s);
+  // Subtle center crosshair
+  g.strokeStyle='rgba(255,220,134,.55)';g.lineWidth=2*s;
+  g.beginPath();g.moveTo(w/2-12*s,h/2);g.lineTo(w/2+12*s,h/2);g.moveTo(w/2,h/2-12*s);g.lineTo(w/2,h/2+12*s);g.stroke();
+  g.restore();
  }
  setImage(index,img){this.actors[index]?.setImage(img)}
  setMouthSampler(fn){this.mouthSampler=fn}
@@ -151,7 +217,8 @@ export class CityEngine {
   const portrait=this.camera.aspect<1;this.camera.fov=portrait?51:44;this.camera.updateProjectionMatrix();
   const scene=this.sceneState=direction(c,t);
   const {cue,set}=scene;
-  const animT=cue&&cue.timeScale!==1?cue.start+(t-cue.start)*cue.timeScale:t;
+  const rawAnimT=cue&&cue.timeScale!==1?cue.start+(t-cue.start)*cue.timeScale:t;
+  const animT=scene.hitstop&&Number.isFinite(scene.hitstopT)?scene.hitstopT:rawAnimT;
   const explicit=set.inside||cue?.zone>=0||cue?.blocking.some(a=>a.manual||!a.visible);
   const rawShot=cue?.camera??'auto';
   const shot=rawShot==='director'?chooseAutoShot(cue,scene,c.characters):rawShot;
@@ -178,7 +245,7 @@ export class CityEngine {
   const closeIdx=shot==='speaker'?(cue?.speaker>=0&&cue.speaker<c.characters.length?cue.speaker:0):cameraTarget(shot,c.characters.length);
   const byX=[...visibleActors].sort((a,b)=>a.x-b.x);
   const baseFov=portrait?51:44;
-  const cine=resolveCinematicShot({shot,cue,scene,characters:c.characters,portrait,radius,center,byX,visibleActors,baseFov});
+  const cine=resolveCinematicShot({shot,cue,scene,characters:c.characters,portrait,radius,center,byX,visibleActors,baseFov,tween});
   let extraRoll=shot==='dutch'?.19:0;
   if(cine){
    pos=cine.pos;look=cine.look;extraRoll=cine.roll;
@@ -227,7 +294,7 @@ export class CityEngine {
    look=[center,1.57,-.31];
    pos=[center,shot==='high'?5.8:shot==='low'?.61:2.24,radius*(shot==='wide'?1.48:1)];
   }
-  if(set.inside&&closeIdx<0&&shot!=='otsLeft'&&shot!=='otsRight'&&shot!=='ecu'&&shot!=='detail'&&shot!=='pov'&&shot!=='security'){
+  if(set.inside&&closeIdx<0&&shot!=='otsLeft'&&shot!=='otsRight'&&shot!=='ecu'&&shot!=='detail'&&shot!=='pov'&&shot!=='security'&&shot!=='aerialOrbit'&&shot!=='aerialSweep'&&shot!=='aerialTop'){
    if(shot==='back'){
     const depth=portrait?Math.max(7.8,radius):Math.max(5,radius);
     pos=[center,1.78,-depth];look=[center,1.56,0];
@@ -293,7 +360,8 @@ export class CityEngine {
   const scripted=c.demo&&light==='auto';
   const until=scripted?t-c.powerCut:-2, demoShock=until>=0&&until<.8?Math.exp(-until*6)*c.shake:0;
   const sceneShock=(cue?.sceneShake??0)*.28;
-  const shock=demoShock+sceneShock;
+  const actionShock=(scene.hitstop?.12:0)+(visibleActors.some(a=>a.action==='shoot')?.055:visibleActors.some(a=>a.action==='grapple'||a.action==='clash')?.04:0);
+  const shock=demoShock+sceneShock+actionShock;
   pos[0]+=shock*Math.sin(t*34);pos[1]+=shock*.35*Math.cos(t*43);
   if(set.inside)pos=clampInteriorCamera(pos,shot);
   this.camera.position.set(...pos);this.camera.lookAt(vec(look));this.camera.rotateZ(extraRoll+shock*.035*Math.sin(t*43));
@@ -377,10 +445,19 @@ export class CityEngine {
   this.city.update(animT,power,this.camera,cue);this.renderer.render(this.scene,this.camera);
   this.ctx.drawImage(this.renderer.domElement,0,0,this.canvas.width,this.canvas.height);
   applyWeather(this.ctx,this.canvas.width,this.canvas.height,animT,cue?.weather,set.inside);
-  applyFx(this.ctx,this.canvas.width,this.canvas.height,animT,cue?.fx,cue);
+  const projectedCombatFx=(scene.combatFx??[]).map(fx=>{
+   if(!Array.isArray(fx.worldPos))return fx;
+   const p=new THREE.Vector3(...fx.worldPos).project(this.camera);
+   if(p.z>=1)return {...fx,x:.5,y:.5};
+   return {...fx,x:clamp(p.x*.5+.5,.05,.95),y:clamp(-.5*p.y+.5,.05,.95)};
+  });
+  const allFx=projectedCombatFx.length?[...(cue?.fx??[]),...projectedCombatFx]:cue?.fx;
+  applyFx(this.ctx,this.canvas.width,this.canvas.height,animT,allFx,cue);
+  applyBlur(this.ctx,this.canvas.width,this.canvas.height,cue?.blur??0,cue?.blurMode);
   const activeFilter=cue?.filter&&cue.filter!=='none'?cue.filter:(shot==='security'?'security':'none');
   applyFilter(this.ctx,this.canvas.width,this.canvas.height,t,activeFilter,cue?.dof??0);
-  this.overlay(t,power);this.fade();
+  this.overlay(t,power);
+  applyTransition(this.ctx,this.canvas.width,this.canvas.height,t,cue,this.opacity);
  }
  fade(){
   if(this.opacity>=1)return;

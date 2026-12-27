@@ -93,11 +93,19 @@ export function normalizeInteraction(raw={},characters=[],defaultTime=0,defaultE
   endY:Number.isFinite(+raw.endY)?clamp(+raw.endY,0,4):null,
   endZ:Number.isFinite(+raw.endZ)?clamp(+raw.endZ,-3.5,4):null,
   outfit:typeof raw.outfit==='string'?raw.outfit:null,
+  bottom:typeof raw.bottom==='string'?raw.bottom:null,
+  shoes:typeof raw.shoes==='string'?raw.shoes:null,
+  headwear:typeof raw.headwear==='string'?raw.headwear:null,
+  eyewear:typeof raw.eyewear==='string'?raw.eyewear:null,
+  accessory:typeof raw.accessory==='string'?raw.accessory:null,
+  style:typeof raw.style==='string'?raw.style:null,
+  facialHair:typeof raw.facialHair==='string'?raw.facialHair:null,
   color:typeof raw.color==='string'&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color:null,
   pants:typeof raw.pants==='string'&&/^#[0-9a-f]{6}$/i.test(raw.pants)?raw.pants:null,
   cap:typeof raw.cap==='boolean'?raw.cap:null,
   glasses:typeof raw.glasses==='boolean'?raw.glasses:null,
-  earrings:typeof raw.earrings==='boolean'?raw.earrings:null
+  earrings:typeof raw.earrings==='boolean'?raw.earrings:null,
+  freckles:typeof raw.freckles==='boolean'?raw.freckles:null
  };
 }
 
@@ -130,7 +138,9 @@ export function evaluateWorldState(project,t){
   }
  }
  const outfits=project.characters.map(c=>({
-  outfit:c.outfit,color:c.color,pants:c.pants,cap:c.cap,glasses:c.glasses,earrings:c.earrings,changed:false
+  outfit:c.outfit,bottom:c.bottom,shoes:c.shoes,headwear:c.headwear,eyewear:c.eyewear,
+  accessory:c.accessory,style:c.style,facialHair:c.facialHair,
+  color:c.color,pants:c.pants,cap:c.cap,glasses:c.glasses,earrings:c.earrings,freckles:c.freckles,changed:false
  }));
 
  const interactions=collectInteractions(project);
@@ -141,11 +151,19 @@ export function evaluateWorldState(project,t){
    if(idx>=0&&idx<outfits.length){
     const o=outfits[idx];
     if(ev.outfit)o.outfit=ev.outfit;
+    if(ev.bottom)o.bottom=ev.bottom;
+    if(ev.shoes)o.shoes=ev.shoes;
+    if(ev.accessory)o.accessory=ev.accessory;
+    if(ev.style)o.style=ev.style;
+    if(ev.facialHair)o.facialHair=ev.facialHair;
     if(ev.color)o.color=ev.color;
     if(ev.pants)o.pants=ev.pants;
-    if(ev.cap!==null)o.cap=ev.cap;
-    if(ev.glasses!==null)o.glasses=ev.glasses;
+    if(ev.headwear){o.headwear=ev.headwear;o.cap=ev.headwear==='cap';}
+    else if(ev.cap!==null){o.cap=ev.cap;o.headwear=ev.cap?'cap':'none';}
+    if(ev.eyewear){o.eyewear=ev.eyewear;o.glasses=ev.eyewear!=='none';}
+    else if(ev.glasses!==null){o.glasses=ev.glasses;o.eyewear=ev.glasses?'glasses':'none';}
     if(ev.earrings!==null)o.earrings=ev.earrings;
+    if(ev.freckles!==null)o.freckles=ev.freckles;
     o.changed=true;
    }
    continue;

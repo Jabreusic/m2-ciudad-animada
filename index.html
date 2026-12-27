@@ -36,9 +36,9 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 #customPin{position:absolute;transform:translate(-50%,-50%);font-size:16px;pointer-events:none;filter:drop-shadow(0 2px 3px #000)}
 #board{height:139px;background:repeating-linear-gradient(0deg,#264955 0px,#264955 1px,transparent 1px,transparent 23px),repeating-linear-gradient(90deg,#264955 0px,#264955 1px,#142934 1px,#142934 23px)}
 #board line{stroke-width:1.4;stroke-dasharray:3 2}
-#route0{stroke:#f3bf72}#route1{stroke:#80e4d2}#route2{stroke:#ff8ea8}#route3{stroke:#99c8ff}#route4{stroke:#a7e37d}#route5{stroke:#f5a373}
+#route0{stroke:#f3bf72}#route1{stroke:#80e4d2}#route2{stroke:#ff8ea8}#route3{stroke:#99c8ff}#route4{stroke:#a7e37d}#route5{stroke:#f5a373}#route6{stroke:#c79bff}#route7{stroke:#ffcf70}
 .pin{touch-action:none;border-radius:50%;cursor:grab;color:#15212b;border:1px solid #fff;width:31px;height:31px}
-.pin:hover{color:#182233}.actor0{background:#f3bf72}.actor1{background:#80e4d2}.actor2{background:#ff8ea8}.actor3{background:#99c8ff}.actor4{background:#a7e37d}.actor5{background:#f5a373}
+.pin:hover{color:#182233}.actor0{background:#f3bf72}.actor1{background:#80e4d2}.actor2{background:#ff8ea8}.actor3{background:#99c8ff}.actor4{background:#a7e37d}.actor5{background:#f5a373}.actor6{background:#c79bff}.actor7{background:#ffcf70}
 .actor-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:700;font-size:11px;color:#15212b}
 .remove-actor{padding:4px 9px;font-size:11px;background:#3a2230;border-color:#78425c;color:#ffd0dc}
 .actor-pose{border-top:1px solid var(--border);margin-top:8px;padding-top:8px}
@@ -62,6 +62,12 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 #rigPanel input[type=range]{padding:0;accent-color:#7edec4;margin:4px 0 0}
 .stage.orbiting canvas{cursor:grab;touch-action:none;max-height:41vh}
 .stage.orbiting canvas:active{cursor:grabbing}
+.stage.exploring canvas{cursor:grab;touch-action:none}
+.stage.exploring canvas:active{cursor:grabbing}
+#exploreBar{border:1px solid #3c6e68;background:#0c1e27;border-radius:11px;padding:10px 12px;margin:8px 0}
+#exploreBar .row{margin:4px 0;align-items:center}
+#exploreBar select{width:auto;max-width:190px;margin:0;padding:6px 8px;font-size:12px}
+#exploreBar button{padding:6px 10px;font-size:12px}
 @media(max-width:990px){.rigFields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body><header><div><strong>M2 / Ciudad Animada</strong><br><span>MOTOR CINEMATOGRÁFICO UNIVERSAL · THREE.JS</span></div><div style="display:flex;gap:10px;align-items:center"><a href="lab.html" style="color:var(--gold);text-decoration:none;font-size:12px;font-weight:700;border:1px solid var(--border);padding:6px 10px;border-radius:8px">🧪 Laboratorio</a><span>EDITOR DE HISTORIAS</span></div></header>
 <main><section class="controls"><nav id="tabs"><button data-tab="story" class="active">Historia</button><button data-tab="cast">Personajes</button><button data-tab="world">Escenario</button></nav>
@@ -93,7 +99,11 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 <label>Música o audio global (opcional, baja automáticamente al hablar)<input id="audioFile" type="file" accept="audio/*"></label><p id="audioName" class="note">Demo silenciosa de fábrica.</p>
 <button type="button" id="exportWav" style="width:100%;margin-bottom:8px">Descargar mezcla de doblaje (WAV)</button>
 </div><div class="row"><button class="primary" id="apply">Aplicar</button><button id="save">Guardar JSON</button><button id="open">Abrir JSON</button><input type="file" id="file" accept=".json,application/json,.txt,text/plain" hidden></div><details id="pasteProject" style="margin:6px 0;border:1px solid var(--border);padding:8px;border-radius:9px"><summary>Pegar JSON (sin elegir archivo)</summary><label for="projectText">Copia y pega el proyecto completo</label><textarea id="projectText" spellcheck="false" autocapitalize="off" placeholder="{ &quot;title&quot;: &quot;Mi historia&quot;, ... }"></textarea><div class="row"><button class="primary" id="loadProjectText" type="button">Cargar JSON pegado</button></div><p class="note" id="pasteStatus" role="status" aria-live="polite"></p></details><p class="note">Los sprites y geometría se generan localmente; puedes adjuntar imágenes PNG/WebP transparentes propias para reemplazar cada personaje. El proyecto JSON guarda parámetros, no archivos multimedia.</p></section>
-<section class="output"><div class="head"><h2>VISTA PREVIA</h2><select id="format"><option value="vertical">9:16 · 1080×1920</option><option value="horizontal">16:9 · 1920×1080</option><option value="square">1:1 · 1080×1080</option><option value="cinema">2.39:1 · 1920×804</option></select></div><div class="stage"><canvas id="preview"></canvas></div>
+<section class="output"><div class="head"><h2>VISTA PREVIA</h2><div style="display:flex;gap:8px;align-items:center"><button type="button" id="exploreToggle" title="Recorrer el barrio 3D libremente y elegir dónde grabar la escena">🧭 Explorar 3D</button><select id="format"><option value="vertical">9:16 · 1080×1920</option><option value="horizontal">16:9 · 1920×1080</option><option value="square">1:1 · 1080×1080</option><option value="cinema">2.39:1 · 1920×804</option></select></div></div><div class="stage"><canvas id="preview"></canvas></div>
+<div id="exploreBar" hidden>
+ <div class="row"><strong style="font-size:12px;color:#8df1d6">🧭 Barrio 3D explorable</strong><select id="exploreJump" aria-label="Ir a un lugar del barrio"></select><button type="button" id="exploreStreet">🚶 Calle</button><button type="button" id="exploreDrone">🚁 Dron</button><button type="button" class="primary" id="explorePlaceHere">📍 Grabar escena aquí</button><button type="button" id="exploreExit">✕ Salir</button></div>
+ <p class="note" style="margin:3px 0 0">WASD o flechas: mover · Arrastrar en el visor: mirar · Rueda o Q/E: subir/bajar · Shift: más rápido</p>
+</div>
 <div id="timeline" aria-label="Escenas"></div>
 <div id="waveWrap" hidden><canvas id="waveform" width="680" height="58" title="Haz clic para saltar en el audio"></canvas>
 <div class="row tools" style="margin:6px 0 0;align-items:center"><button type="button" id="splitNow" title="Cortar la escena actual en este segundo (tecla C)">✂ Cortar aquí</button><button type="button" id="autoCut" title="Detectar pausas del audio y crear escenas automáticamente">⚡ Auto-cortar frases</button><label style="display:flex;align-items:center;gap:6px;margin:0 4px;font-size:11px"><input type="checkbox" id="viralMode" checked> Lip-sync desde audio</label></div></div>

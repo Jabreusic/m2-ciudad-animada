@@ -1,0 +1,161 @@
+{
+  "schemaVersion": "2.0",
+  "title": "Emboscada en la calle",
+  "duration": 20,
+  "demo": false,
+  "setting": "laia",
+  "place": 0,
+  "labels": false,
+  "crowd": 4,
+  "traffic": true,
+  "characters": [
+    {
+      "id": "tito",
+      "name": "Tito",
+      "style": "short",
+      "outfit": "jacket",
+      "color": "#2f445c",
+      "cap": false,
+      "size": 1.02
+    },
+    {
+      "id": "rival",
+      "name": "Rival",
+      "style": "short",
+      "outfit": "hoodie",
+      "color": "#69282c",
+      "cap": true,
+      "size": 1.04
+    }
+  ],
+  "captions": [
+    {
+      "id": "ac01",
+      "start": 0,
+      "end": 4,
+      "zone": 0,
+      "space": "outside",
+      "light": "dramatic",
+      "camera": "aerialSweep",
+      "transition": "fade",
+      "transitionDur": 0.45,
+      "speaker": -1,
+      "text": "Calle 1ª · Toma aérea antes del enfrentamiento.",
+      "actions": ["aim", "takeCover"],
+      "props": ["gun", "none"],
+      "fx": [{"type": "dust", "intensity": 0.9}],
+      "ambience": "tension"
+    },
+    {
+      "id": "ac02",
+      "start": 4,
+      "end": 8.5,
+      "zone": 0,
+      "space": "outside",
+      "light": "dramatic",
+      "camera": "american",
+      "move": "handheld",
+      "transition": "whipRight",
+      "transitionDur": 0.25,
+      "blur": 0.45,
+      "blurMode": "motion",
+      "speaker": "tito",
+      "voiceStyle": "shout",
+      "text": "¡Suelta eso ahora mismo!",
+      "actions": ["grapple", "grapple"],
+      "expressions": ["angry", "angry"],
+      "blocking": [
+        {"manual": true, "x": -0.55, "z": -0.3, "endX": -0.38, "endZ": -0.3},
+        {"manual": true, "x": 0.55, "z": -0.3, "endX": 0.38, "endZ": -0.3}
+      ],
+      "fx": [
+        {"type": "impactLines", "x": 0.5, "y": 0.52, "scale": 0.9, "intensity": 1.1},
+        {"type": "debris", "x": 0.5, "y": 0.62, "scale": 0.85}
+      ],
+      "sfx": "struggle",
+      "ambience": "tension"
+    },
+    {
+      "id": "ac03",
+      "start": 8.5,
+      "end": 11.5,
+      "zone": 0,
+      "space": "outside",
+      "light": "dramatic",
+      "camera": "dutch",
+      "move": "push",
+      "transition": "flash",
+      "transitionDur": 0.22,
+      "blur": 0.55,
+      "blurMode": "radial",
+      "timeScale": 0.55,
+      "speaker": -1,
+      "text": "",
+      "actions": ["shove", "hitReact"],
+      "expressions": ["angry", "shock"],
+      "fx": [
+        {"type": "speedLines", "direction": "radial", "intensity": 1.2},
+        {"type": "shockwave", "x": 0.55, "y": 0.5, "scale": 0.9}
+      ],
+      "sfx": "hit"
+    },
+    {
+      "id": "ac04",
+      "start": 11.5,
+      "end": 16,
+      "zone": 0,
+      "space": "outside",
+      "light": "night",
+      "lightTo": "emergency",
+      "camera": "diagLeft",
+      "move": "handheld",
+      "transition": "flash",
+      "transitionDur": 0.18,
+      "blur": 0.35,
+      "blurMode": "radial",
+      "timeScale": 0.5,
+      "sceneShake": 0.4,
+      "speaker": "rival",
+      "voiceStyle": "shout",
+      "text": "¡Cúbrete!",
+      "actions": ["shoot", "takeCover"],
+      "props": ["gun", "none"],
+      "expressions": ["angry", "fear"],
+      "blocking": [
+        {"manual": true, "x": -2.2, "z": -0.35, "endX": -2.2, "endZ": -0.35},
+        {"manual": true, "x": 2.1, "z": -0.3, "endX": 2.1, "endZ": -0.3}
+      ],
+      "fx": [
+        {"type": "muzzleFlash", "x": 0.34, "y": 0.54, "scale": 1.0, "intensity": 1.2, "direction": "right"},
+        {"type": "tracers", "x": 0.36, "y": 0.54, "scale": 1.0, "intensity": 1.3, "direction": "right"},
+        {"type": "shellCasings", "x": 0.3, "y": 0.52, "scale": 1.0, "direction": "right"},
+        {"type": "debris", "x": 0.72, "y": 0.56, "scale": 1.0, "intensity": 1.1},
+        {"type": "smoke", "x": 0.34, "y": 0.54, "scale": 0.8}
+      ],
+      "sfx": "burst",
+      "ambience": "tension"
+    },
+    {
+      "id": "ac05",
+      "start": 16,
+      "end": 20,
+      "zone": 0,
+      "space": "outside",
+      "light": "emergency",
+      "camera": "aerialOrbit",
+      "transition": "fade",
+      "transitionDur": 0.5,
+      "filter": "cinema",
+      "speaker": -1,
+      "text": "El humo se disipa mientras suenan las sirenas a lo lejos.",
+      "actions": ["aim", "takeCover"],
+      "props": ["gun", "none"],
+      "fx": [
+        {"type": "smoke", "x": 0.5, "y": 0.55, "scale": 1.3, "intensity": 1.0},
+        {"type": "dust", "intensity": 0.7}
+      ],
+      "sfx": "siren",
+      "ambience": "city"
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 // M2 Universal JSON v2 Validator & Dynamic Capabilities Manifest.
 // Guarantees backward compatibility with v1 projects while validating references,
 // time ranges, overlaps, and unknown enum values with clear diagnostics.
-import {actions,angles,expressions,props,emotes,cameras,haircuts,outfits,cameraTarget} from './story.js';
-import {zones,spaces,lights,moves,weathers,filters,textStyles,sfxList,ambiences,voiceStyles} from './zones.js';
+import {actions,angles,expressions,props,emotes,cameras,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories,cameraTarget} from './story.js';
+import {zones,spaces,lights,moves,weathers,filters,textStyles,sfxList,ambiences,voiceStyles,transitions,blurModes} from './zones.js';
 import {objectTypes,interactionTypes,resolveActorIndex} from './world-state.js';
 import {eventTypes} from './timeline.js';
 import {worldArchetypes} from './world-builder.js';
+import {combatMoves} from './combat.js';
 import {fxTypes} from './vfx.js';
 import {voiceEffects} from './dubbing.js';
 import {MAX_ACTORS} from './project.js';
@@ -23,8 +24,17 @@ export function buildCapabilitiesManifest(){
   fxTypes:Object.keys(fxTypes),
   zones:zones.map((z,i)=>({id:i,short:z.short,name:z.name,room:z.room})),
   spaces:Object.keys(spaces),
+  genders:Object.keys(genders),
+  builds:Object.keys(builds),
+  ages:Object.keys(ages),
   haircuts:Object.keys(haircuts),
+  facialHairs:Object.keys(facialHairs),
   outfits:Object.keys(outfits),
+  bottoms:Object.keys(bottoms),
+  shoeTypes:Object.keys(shoeTypes),
+  headwears:Object.keys(headwears),
+  eyewears:Object.keys(eyewears),
+  accessories:Object.keys(accessories),
   actions:Object.keys(actions),
   angles:Object.keys(angles),
   expressions:Object.keys(expressions),
@@ -35,6 +45,8 @@ export function buildCapabilitiesManifest(){
   lights:Object.keys(lights),
   weathers:Object.keys(weathers),
   filters:Object.keys(filters),
+  transitions:Object.keys(transitions),
+  blurModes:Object.keys(blurModes),
   textStyles:Object.keys(textStyles),
   sfx:Object.keys(sfxList),
   ambiences:Object.keys(ambiences),
@@ -43,6 +55,7 @@ export function buildCapabilitiesManifest(){
   voiceEffects:Object.keys(voiceEffects),
   objectTypes:Object.keys(objectTypes),
   interactionTypes:Object.keys(interactionTypes),
+  combatMoves:Object.keys(combatMoves),
   eventTypes:Object.keys(eventTypes),
   layers:['locomotion','upperAction','expression','lookAt','prop','emote']
  };
@@ -67,8 +80,17 @@ export function validateProject(raw){
   const id=typeof c?.id==='string'&&c.id.trim()?c.id.trim():'actor_'+i;
   if(seenCharIds.has(id))warnings.push(`Personaje con id duplicado: "${id}".`);
   seenCharIds.add(id);
+  if(c?.gender&&!Object.hasOwn(genders,c.gender))warnings.push(`Género desconocido en personaje #${i}: "${c.gender}".`);
+  if(c?.build&&!Object.hasOwn(builds,c.build))warnings.push(`Complexión desconocida en personaje #${i}: "${c.build}".`);
+  if(c?.age&&!Object.hasOwn(ages,c.age))warnings.push(`Edad desconocida en personaje #${i}: "${c.age}".`);
   if(c?.style&&!Object.hasOwn(haircuts,c.style))warnings.push(`Peinado desconocido en personaje #${i}: "${c.style}".`);
+  if(c?.facialHair&&!Object.hasOwn(facialHairs,c.facialHair))warnings.push(`Barba desconocida en personaje #${i}: "${c.facialHair}".`);
   if(c?.outfit&&!Object.hasOwn(outfits,c.outfit))warnings.push(`Vestuario desconocido en personaje #${i}: "${c.outfit}".`);
+  if(c?.bottom&&!Object.hasOwn(bottoms,c.bottom))warnings.push(`Prenda inferior desconocida en personaje #${i}: "${c.bottom}".`);
+  if(c?.shoes&&!Object.hasOwn(shoeTypes,c.shoes))warnings.push(`Calzado desconocido en personaje #${i}: "${c.shoes}".`);
+  if(c?.headwear&&!Object.hasOwn(headwears,c.headwear))warnings.push(`Accesorio de cabeza desconocido en personaje #${i}: "${c.headwear}".`);
+  if(c?.eyewear&&!Object.hasOwn(eyewears,c.eyewear))warnings.push(`Lentes desconocidos en personaje #${i}: "${c.eyewear}".`);
+  if(c?.accessory&&!Object.hasOwn(accessories,c.accessory))warnings.push(`Accesorio desconocido en personaje #${i}: "${c.accessory}".`);
   return {id,name:c?.name??''};
  });
 
@@ -118,6 +140,8 @@ export function validateProject(raw){
   if(q.lightTo&&!Object.hasOwn(lights,q.lightTo))warnings.push(`Escena #${idx+1} usa lightTo desconocido: "${q.lightTo}".`);
   if(q.weather&&!Object.hasOwn(weathers,q.weather))warnings.push(`Escena #${idx+1} usa clima desconocido: "${q.weather}".`);
   if(q.filter&&!Object.hasOwn(filters,q.filter))warnings.push(`Escena #${idx+1} usa filtro desconocido: "${q.filter}".`);
+  if(q.transition&&!Object.hasOwn(transitions,q.transition))warnings.push(`Escena #${idx+1} usa transición desconocida: "${q.transition}".`);
+  if(q.blurMode&&!Object.hasOwn(blurModes,q.blurMode))warnings.push(`Escena #${idx+1} usa blurMode desconocido: "${q.blurMode}".`);
   if(q.sfx&&!Object.hasOwn(sfxList,q.sfx))warnings.push(`Escena #${idx+1} usa SFX desconocido: "${q.sfx}".`);
   if(q.ambience&&!Object.hasOwn(ambiences,q.ambience))warnings.push(`Escena #${idx+1} usa ambiente desconocido: "${q.ambience}".`);
   if(q.voiceStyle&&!Object.hasOwn(voiceStyles,q.voiceStyle))warnings.push(`Escena #${idx+1} usa voiceStyle desconocido: "${q.voiceStyle}".`);
@@ -126,6 +150,13 @@ export function validateProject(raw){
   }
   if(Array.isArray(q.fx)){
    q.fx.forEach((f,fi)=>{if(!f?.type||!Object.hasOwn(fxTypes,f.type))warnings.push(`FX desconocido "${f?.type}" en escena #${idx+1} (#${fi+1}).`);});
+  }
+  if(Array.isArray(q.combat)){
+   q.combat.forEach((cb,ci)=>{
+    if(!cb?.move||!Object.hasOwn(combatMoves,cb.move))warnings.push(`Movimiento de combate desconocido "${cb?.move}" en escena #${idx+1} (#${ci+1}).`);
+    if(cb?.attacker!==undefined&&resolveActorIndex(normChars,cb.attacker)<0)warnings.push(`Atacante inexistente "${cb.attacker}" en combate de escena #${idx+1}.`);
+    if(cb?.defender!==undefined&&resolveActorIndex(normChars,cb.defender)<0)warnings.push(`Defensor inexistente "${cb.defender}" en combate de escena #${idx+1}.`);
+   });
   }
   if(Array.isArray(q.actions)){
    q.actions.forEach((a,ai)=>{if(a&&!Object.hasOwn(actions,a))warnings.push(`Acción desconocida "${a}" en escena #${idx+1}, actor ${ai}.`);});

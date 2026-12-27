@@ -53,6 +53,13 @@ export const sfxList={
  boing:'Boing / Rebote',
  whoosh:'Whoosh / Acción',
  hit:'Golpe / Impacto',
+ gunshot:'Disparo',
+ burst:'Ráfaga de disparos',
+ ricochet:'Rebote de bala',
+ struggle:'Forcejeo / Lucha',
+ animeClash:'Choque anime / Impacto',
+ flashStep:'Flash-step / Teletransporte',
+ powerAura:'Carga de aura anime',
  glass:'Cristal roto',
  door:'Puerta',
  footstep:'Pasos',
@@ -83,6 +90,24 @@ export const voiceStyles={
  offscreen:'Voz fuera de cámara',
  phone:'Llamada telefónica'
 };
+export const transitions={
+ cut:'Corte directo',
+ fade:'Fundido a negro',
+ flash:'Destello blanco (impacto)',
+ whipLeft:'Barrido rápido ← (whip pan)',
+ whipRight:'Barrido rápido → (whip pan)',
+ wipeLeft:'Cortinilla ←',
+ wipeRight:'Cortinilla →',
+ iris:'Cierre circular (iris)',
+ glitchCut:'Corte glitch'
+};
+export const blurModes={
+ none:'Sin desenfoque',
+ soft:'Desenfoque suave',
+ radial:'Blur radial (velocidad / impacto)',
+ motion:'Motion blur direccional',
+ depth:'Profundidad de campo (bordes)'
+};
 const num=(x,d,min,max)=>Number.isFinite(+x)?Math.min(max,Math.max(min,+x)):d;
 
 export function defaultSlot(i,count=2){
@@ -101,12 +126,19 @@ export function staging(raw,count=2){
  const mp=Array.isArray(raw.mapPoint)&&raw.mapPoint.length===2&&Number.isFinite(+raw.mapPoint[0])&&Number.isFinite(+raw.mapPoint[1])
   ?[Math.round(Math.max(10,Math.min(796,+raw.mapPoint[0]))),Math.round(Math.max(10,Math.min(581,+raw.mapPoint[1])))]
   :null;
- return {zone,space,mapPoint:mp,
+ const mapYaw=Number.isFinite(raw.mapYaw===null||raw.mapYaw===undefined||raw.mapYaw===''?NaN:+raw.mapYaw)
+  ?Math.round(Math.max(-180,Math.min(180,+raw.mapYaw)))
+  :null;
+ return {zone,space,mapPoint:mp,mapYaw,
   world:typeof raw.world==='string'&&raw.world.trim()?raw.world.trim().slice(0,40):'',
   light:Object.hasOwn(lights,raw.light)?raw.light:'auto',
   lightTo:Object.hasOwn(lights,raw.lightTo)?raw.lightTo:'auto',
   move:Object.hasOwn(moves,raw.move)?raw.move:'still',
   fade:num(raw.fade,0,0,1),zoom:num(raw.zoom,1,.7,1.6),
+  transition:Object.hasOwn(transitions,raw.transition)?raw.transition:'cut',
+  transitionDur:num(raw.transitionDur,.35,.08,1.2),
+  blur:num(raw.blur,0,0,1),
+  blurMode:Object.hasOwn(blurModes,raw.blurMode)?raw.blurMode:'none',
   timeScale:num(raw.timeScale,1,.2,2.5),
   dof:num(raw.dof,0,0,1),
   camYaw:num(raw.camYaw,0,-180,180),camPitch:num(raw.camPitch,0,-35,45),camRoll:num(raw.camRoll,0,-20,20),
@@ -150,7 +182,8 @@ export function location(c,q){
  const space=(rawSpace==='kitchen'||rawSpace==='bedroom')&&place!==5?'inside':rawSpace;
  const setting=local||hasPoint||space!=='outside'?'laia':c.setting;
  const mapPoint=hasPoint?q.mapPoint:zones[place]?.point??[468,336];
+ const mapYaw=Number.isFinite(q?.mapYaw)?q.mapYaw:null;
  const zoneLabel=zones[place]?.short??'Barrio';
  const name=setting==='laia'?(hasPoint&&!local?zoneLabel+' · Punto':zoneLabel):({barrio:'Ruta 12',downtown:'Centro',costero:'Costa'})[setting];
- return {place,space,setting,world:null,customWorld:null,inside:space!=='outside',mapPoint,customPoint:hasPoint&&!local,name};
+ return {place,space,setting,world:null,customWorld:null,inside:space!=='outside',mapPoint,mapYaw,customPoint:hasPoint&&!local,name};
 }

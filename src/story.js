@@ -1,6 +1,7 @@
 import {staging,location,defaultSlot} from './zones.js';
 import {evaluateWorldState,normalizeInteraction,resolveActorIndex} from './world-state.js';
 import {normalizeCueLayers,evaluateActorLayers} from './timeline.js';
+import {normalizeCombat,evaluateCombat} from './combat.js';
 export const actions={
  auto:'Automático',
  idle:'En reposo',
@@ -31,6 +32,21 @@ export const actions={
  work:'Trabajar / Teclear',
  punch:'Golpe / Acción',
  dodge:'Esquivar / Guardia',
+ aim:'Apuntar arma',
+ shoot:'Disparar',
+ takeCover:'Cubrirse',
+ grapple:'Forcejear',
+ shove:'Empujar',
+ block:'Bloquear golpe',
+ hitReact:'Recibir impacto',
+ dash:'Dash / Flash-step anime',
+ combo:'Combo de 3 golpes',
+ kick:'Patada alta / voladora',
+ uppercut:'Gancho ascendente',
+ clash:'Choque de fuerzas',
+ parry:'Desvío / Parry',
+ knockback:'Salir volando (knockback)',
+ powerUp:'Carga de aura anime',
  phone:'Mirar celular'
 };
 export const expressions={
@@ -63,7 +79,8 @@ export const props={
  money:'Dinero',
  keys:'Llaves',
  box:'Caja',
- bottle:'Botella / Vaso'
+ bottle:'Botella / Vaso',
+ gun:'Pistola / Arma'
 };
 export const emotes={
  none:'Sin ícono',
@@ -92,6 +109,9 @@ export const cameras={
  director:'Director automático',
  auto:'Recorrido original',
  map:'Vista aérea',fly:'Sobrevuelo',
+ aerialOrbit:'Dron aéreo · Órbita',
+ aerialSweep:'Dron aéreo · Barrido',
+ aerialTop:'Dron aéreo · Cenital',
  extremeWide:'Gran plano general',
  establishing:'Plano general abierto',
  wide:'General',
@@ -119,8 +139,102 @@ export const cameras={
  one:'Primer plano · 1',
  two:'Primer plano · 2'
 };
-export const haircuts={short:'Corto',puffs:'Dos moños',curls:'Rizos',long:'Largo'};
-export const outfits={hoodie:'Sudadera',jacket:'Chaqueta',tee:'Camiseta'};
+export const genders={
+ neutral:'Neutro',
+ female:'Femenino',
+ male:'Masculino'
+};
+export const builds={
+ average:'Estándar',
+ slim:'Delgado/a',
+ athletic:'Atlético/a',
+ stocky:'Robusto/a'
+};
+export const ages={
+ adult:'Joven / Adulto',
+ kid:'Niño / Niña',
+ elder:'Mayor'
+};
+export const haircuts={
+ short:'Corto',
+ puffs:'Dos moños',
+ curls:'Rizos',
+ long:'Largo',
+ bald:'Calvo / Rapado',
+ buzz:'Fade / Rapado',
+ afro:'Afro',
+ bob:'Media melena (Bob)',
+ ponytail:'Coleta',
+ bun:'Moño alto',
+ braids:'Trenzas / Dreads',
+ spiky:'De punta / Anime',
+ sidepart:'Raya al lado',
+ wavy:'Ondulado largo'
+};
+export const facialHairs={
+ none:'Sin barba',
+ stubble:'Barba de días',
+ mustache:'Bigote',
+ goatee:'Candado / Chiva',
+ beard:'Barba completa'
+};
+export const outfits={
+ hoodie:'Sudadera',
+ jacket:'Chaqueta',
+ tee:'Camiseta',
+ shirt:'Camisa',
+ suit:'Traje / Saco',
+ dress:'Vestido',
+ tank:'Sin mangas (Tank)',
+ sweater:'Suéter / Jersey',
+ polo:'Polo',
+ crop:'Top corto',
+ coat:'Abrigo / Gabardina',
+ vest:'Chaleco',
+ jersey:'Deportiva / Jersey',
+ uniform:'Uniforme / Policía',
+ doctor:'Bata médica'
+};
+export const bottoms={
+ pants:'Pantalón',
+ shorts:'Shorts / Corto',
+ skirt:'Falda',
+ longSkirt:'Falda larga',
+ joggers:'Deportivo / Joggers'
+};
+export const shoeTypes={
+ sneakers:'Tenis / Zapatillas',
+ boots:'Botas',
+ formal:'Zapatos formales',
+ heels:'Tacones',
+ sandals:'Sandalias'
+};
+export const headwears={
+ none:'Ninguno',
+ cap:'Gorra',
+ beanie:'Gorro tejido',
+ hat:'Sombrero / Fedora',
+ bandana:'Pañuelo / Bandana',
+ headband:'Diadema / Cinta',
+ hijab:'Hiyab / Pañoleta',
+ crown:'Corona',
+ helmet:'Casco'
+};
+export const eyewears={
+ none:'Sin lentes',
+ glasses:'Lentes clásicos',
+ sunglasses:'Gafas de sol',
+ round:'Lentes redondos'
+};
+export const accessories={
+ none:'Ninguno',
+ chain:'Cadena / Collar',
+ scarf:'Bufanda',
+ tie:'Corbata',
+ bowtie:'Corbatín',
+ backpack:'Mochila',
+ watch:'Reloj'
+};
 
 export function cameraKeyForActor(i){
  return i===0?'one':i===1?'two':'actor'+i;
@@ -171,7 +285,8 @@ export function scene(raw,count=2,characters=[]){
   props:Array.from({length:n},(_,i)=>pick(props,raw.props?.[i],'none')),
   emotes:Array.from({length:n},(_,i)=>pick(emotes,raw.emotes?.[i],'none')),
   layers:normalizeCueLayers(raw.layers,n),
-  interactions
+  interactions,
+  combat:normalizeCombat(raw.combat,characters,defaultAt,defaultEnd)
  };
 }
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -317,12 +432,37 @@ export function direction(c,t){
  const sameSetNext=!!(cue&&nextCue&&(nextCue.start-cue.end)<.35&&sameLocation(location(c,nextCue),set));
  const worldState=evaluateWorldState(c,t);
  const layerState=evaluateActorLayers(c,cue,t);
+ // Close-contact auto spacing for grapple/hug when not manually positioned
+ if(count===2&&cue&&!manualFlags[0]&&!manualFlags[1]){
+  const a0=cue.actions?.[0], a1=cue.actions?.[1];
+  const closeContact=(a0==='grapple'||a0==='hug'||a1==='grapple'||a1==='hug');
+  if(closeContact&&visibleFlags[0]&&visibleFlags[1]){
+   const mid=(finalX[0]+finalX[1])*.5, avgS=((c.characters[0]?.size??1)+(c.characters[1]?.size??1))*.5;
+   const targetGap=.78*avgS;
+   const curGap=Math.abs(finalX[1]-finalX[0]);
+   if(curGap>targetGap){
+    const s=Math.sign(finalX[1]-finalX[0])||1;
+    const pull=smooth((t-cue.start)/.22);
+    const gap=curGap+(targetGap-curGap)*pull;
+    finalX[0]=mid-s*gap*.5;finalX[1]=mid+s*gap*.5;
+    finalZ[0]=finalZ[1]=(finalZ[0]+finalZ[1])*.5;
+   }
+  }
+ }
+ const combatState=evaluateCombat(cue,t,finalX,finalZ,c.characters);
+ for(const [idx,ov] of combatState.overrides){
+  if(idx>=0&&idx<count){
+   finalX[idx]=clamp(finalX[idx]+ov.dx,...limits);
+   if(ov.dz)finalZ[idx]=clamp(finalZ[idx]+ov.dz,-1.22,2.96);
+  }
+ }
 
  const actors=c.characters.map((p,i)=>{
   const layer=layerState[i];
+  const cov=combatState.overrides.get(i);
   const baseAction=cue?.actions[i]??'auto';
-  const action=layer?.locomotion||baseAction;
-  const upperAction=layer?.upperAction||null;
+  const action=cov?.action||layer?.locomotion||baseAction;
+  const upperAction=cov?.action?null:(layer?.upperAction||null);
   const angle=cue?.angles[i]??'auto';
   const sign=layer?.locomotion?moveSign(layer.locomotion,inDemoWalk):signs[i];
   let walking=false;
@@ -372,6 +512,7 @@ export function direction(c,t){
   let worldYaw=resolveWorldYaw(angle,action,walking,running,sign,towards);
   if(manualYaw[i]!==null&&angle==='auto')worldYaw=manualYaw[i];
   if(explicitLookYaw!==null&&angle==='auto')worldYaw=explicitLookYaw;
+  if(cov?.lookDir&&angle==='auto')worldYaw=cov.lookDir*1.42;
 
   const elapsed=cue?t-cue.start:0;
   const remaining=cue?cue.end-t:0;
@@ -426,6 +567,7 @@ export function direction(c,t){
     jump=.48*Math.pow(Math.sin(Math.PI*air),1.15);
    }
   }
+  if(cov?.dy)jump=Math.max(jump,cov.dy);
   const absW=Math.abs(worldYaw);
   const back=absW>2.72;
   const turn=back?0:Math.sign(worldYaw)*clamp(absW/(Math.PI/2),0,1);
@@ -438,8 +580,9 @@ export function direction(c,t){
   return {
    visible:visibleFlags[i],z:finalZ[i],x:finalX[i],walking,running,walkWeight,
    worldYaw,lookCamera,turn,back,action,upperAction,prevAction,actionBlend,expression,prop,emote,
-   outfit,elapsed,jump,jumpPhase,speaking:cue?.speaker===i&&!!cue.text,distance:distance[i]
+   outfit,auraColor:cov?.auraColor??null,smearColor:cov?.smearColor??null,combatPhase:cov?.phase??-1,hitPulse:cov?.hitPulse??0,
+   elapsed,jump,jumpPhase,speaking:cue?.speaker===i&&!!cue.text,distance:distance[i]
   };
  });
- return {actors,cue,index,set,worldState};
+ return {actors,cue,index,set,worldState,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
 }

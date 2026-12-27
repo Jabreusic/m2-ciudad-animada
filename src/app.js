@@ -5,6 +5,9 @@ import {defaults,normalize} from './project.js';
 import {validateProject,buildCapabilitiesManifest} from './schema.js';
 import {evaluateWorldState} from './world-state.js';
 import {CityEngine} from './engine.js';
+import {zones} from './zones.js';
+import {BARRIO_SCALE,EXTRA_SPOTS} from './barrio-3d.js';
+import {wrapAngle} from './story.js';
 import {prepareLiveSoundMix,playSceneSounds,stopSceneSounds} from './sfx.js';
 import {createDubbing} from './dubbing.js';
 const $=id=>document.getElementById(id);
@@ -86,7 +89,7 @@ function drawWaveform(){
  const px=(current/dur)*w;
  g.fillStyle='#ffdd88';g.fillRect(px-1,0,2.5,h);
 }
-function draw(t){current=Math.max(0,Math.min(project.duration,t));engine.renderAt(current);const idx=engine.sceneState.index;if(playing&&idx!==lastSceneIdx&&idx>=0){const cue=engine.sceneState.cue;playSceneSounds(cue,Math.max(0,current-cue.start),Math.max(0,playEnd-current));dubbing.triggerScene(project,cue,Math.max(0,current-cue.start),project.dubTts);}lastSceneIdx=idx;ui.mark(idx);$('scrub').value=current;$('time').textContent=current.toFixed(2)+' / '+project.duration.toFixed(2)+' s';drawWaveform();}
+function draw(t){if(exploring)stopExplore(false);current=Math.max(0,Math.min(project.duration,t));engine.renderAt(current);const idx=engine.sceneState.index;if(playing&&idx!==lastSceneIdx&&idx>=0){const cue=engine.sceneState.cue;playSceneSounds(cue,Math.max(0,current-cue.start),Math.max(0,playEnd-current));dubbing.triggerScene(project,cue,Math.max(0,current-cue.start),project.dubTts);}lastSceneIdx=idx;ui.mark(idx);$('scrub').value=current;$('time').textContent=current.toFixed(2)+' / '+project.duration.toFixed(2)+' s';drawWaveform();}
 function pause(){playing=false;preparing=false;playGeneration++;stopSceneSounds();lastSceneIdx=-1;cancelAnimationFrame(raf);audio?.pause();dubbing.stopPlayback();$('play').textContent='▶ Reproducir'}
 async function play(end=project.duration){if(current>=project.duration)current=0;const gen=++playGeneration;preparing=true;stopSceneSounds();$('play').textContent='Cargando sonidos…';let report;try{report=await prepareLiveSoundMix(project)}catch(e){report={failures:[{error:e.message}]}}if(gen!==playGeneration)return;preparing=false;if(report?.failures?.length)status('Algunos sonidos no cargaron; se conservarán los efectos disponibles.');playing=true;playEnd=end;lastSceneIdx=-1;startTime=performance.now()-current*1000;$('play').textContent='Ⅱ Pausar';if(audio){audio.currentTime=Math.min(current,Number.isFinite(audio.duration)?audio.duration:current);audio.play().catch(()=>{})}
  const tick=()=>{if(!playing)return;const t=(performance.now()-startTime)/1000;draw(Math.min(t,end===project.duration?end:end-.001));if(t<end)raf=requestAnimationFrame(tick);else pause()};tick();}
@@ -163,7 +166,133 @@ $('exportWav').onclick=async()=>{
  }catch(e){status(e.message)}
 };
 await document.fonts.ready;
-try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+let exploring=false, exploreRaf=0, exploreLast=0;
+const exploreCam={x:468*BARRIO_SCALE,y:2.4,z:336*BARRIO_SCALE,yaw:0,pitch:-0.05,time:0};
+const exploreKeys=new Set();
+let exploreDrag=null;
+const stageEl=document.querySelector('.stage');
+const previewCv=$('preview');
+$('exploreJump').replaceChildren(
+ new Option('Ir a un lugar…',''),
+ ...zones.map((z,i)=>new Option(z.short,'z:'+i)),
+ ...EXTRA_SPOTS.map((s,i)=>new Option('★ '+s.short,'e:'+i))
+);
+
+function teleportExplorer(place,mapPoint=null,mapYaw=null){
+ const a=engine.getExploreAnchor(place,mapPoint,mapYaw);
+ // Start 5.5m back from the stage anchor so you immediately see the landmark in front
+ exploreCam.yaw=a.heading;
+ exploreCam.pitch=-0.04;
+ exploreCam.x=a.mx*a.scale+Math.sin(a.heading)*5.5;
+ exploreCam.z=a.mz*a.scale+Math.cos(a.heading)*5.5;
+ exploreCam.y=2.4;
+}
+function exploreTick(now){
+ if(!exploring)return;
+ const dt=Math.min(0.05,(now-exploreLast)/1000||0.016);
+ exploreLast=now;
+ exploreCam.time+=dt;
+ const speed=(exploreKeys.has('Shift')?36:14)*dt;
+ const fwdX=-Math.sin(exploreCam.yaw), fwdZ=-Math.cos(exploreCam.yaw);
+ const rightX=Math.cos(exploreCam.yaw), rightZ=-Math.sin(exploreCam.yaw);
+ if(exploreKeys.has('w')||exploreKeys.has('ArrowUp')){exploreCam.x+=fwdX*speed;exploreCam.z+=fwdZ*speed;}
+ if(exploreKeys.has('s')||exploreKeys.has('ArrowDown')){exploreCam.x-=fwdX*speed;exploreCam.z-=fwdZ*speed;}
+ if(exploreKeys.has('d')||exploreKeys.has('ArrowRight')){exploreCam.x+=rightX*speed;exploreCam.z+=rightZ*speed;}
+ if(exploreKeys.has('a')||exploreKeys.has('ArrowLeft')){exploreCam.x-=rightX*speed;exploreCam.z-=rightZ*speed;}
+ if(exploreKeys.has('e'))exploreCam.y=Math.min(95,exploreCam.y+speed*0.8);
+ if(exploreKeys.has('q'))exploreCam.y=Math.max(1.5,exploreCam.y-speed*0.8);
+ exploreCam.x=Math.max(-60,Math.min(540,exploreCam.x));
+ exploreCam.z=Math.max(-60,Math.min(440,exploreCam.z));
+ engine.renderExplore(exploreCam);
+ exploreRaf=requestAnimationFrame(exploreTick);
+}
+function startExplore(){
+ if(exporting||exploring)return;
+ pause();
+ exploring=true;
+ const sel=ui.getSelectedScene();
+ const place=sel?.zone>=0?sel.zone:project.place;
+ teleportExplorer(place,sel?.zone<0?sel?.mapPoint:null,sel?.mapYaw??null);
+ $('exploreBar').hidden=false;
+ $('exploreToggle').classList.add('active');
+ stageEl?.classList.add('exploring');
+ exploreLast=performance.now();
+ status('Explorando el barrio 3D. Muévete con WASD/flechas, arrastra para mirar y pulsa "📍 Grabar escena aquí".');
+ exploreTick(exploreLast);
+}
+function stopExplore(redraw=true){
+ if(!exploring)return;
+ exploring=false;
+ cancelAnimationFrame(exploreRaf);
+ exploreKeys.clear();exploreDrag=null;
+ $('exploreBar').hidden=true;
+ $('exploreToggle').classList.remove('active');
+ stageEl?.classList.remove('exploring');
+ if(redraw)draw(current);
+}
+$('exploreToggle').onclick=()=>exploring?stopExplore(true):startExplore();
+$('exploreFromMap')?.addEventListener('click',()=>startExplore());
+$('exploreExit').onclick=()=>stopExplore(true);
+$('exploreStreet').onclick=()=>{exploreCam.y=2.3;exploreCam.pitch=-0.04;};
+$('exploreDrone').onclick=()=>{exploreCam.y=34;exploreCam.pitch=-0.65;};
+$('exploreJump').onchange=()=>{
+ const v=$('exploreJump').value;
+ if(!v)return;
+ if(v.startsWith('e:')){
+  const sp=EXTRA_SPOTS[+v.slice(2)];
+  if(sp)teleportExplorer(0,sp.point,sp.yaw);
+ }else{
+  teleportExplorer(+v.slice(2));
+ }
+ $('exploreJump').value='';
+};
+$('explorePlaceHere').onclick=()=>{
+ if(!exploring)return;
+ const dist=exploreCam.y>10?Math.min(28,exploreCam.y*0.65):4.8;
+ const tx=exploreCam.x-Math.sin(exploreCam.yaw)*dist;
+ const tz=exploreCam.z-Math.cos(exploreCam.yaw)*dist;
+ const mx=Math.round(tx/BARRIO_SCALE), mz=Math.round(tz/BARRIO_SCALE);
+ const yawDeg=Math.round(wrapAngle(exploreCam.yaw)*180/Math.PI);
+ stopExplore(false);
+ if(ui.setExploreSpot(mx,mz,yawDeg)){
+  refresh(current);
+  status('Escena ubicada en el punto ('+mx+', '+mz+') del barrio 3D.');
+ }else{
+  draw(current);
+ }
+};
+window.addEventListener('keydown',e=>{
+ if(!exploring)return;
+ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||''))return;
+ if(e.key==='Escape'){e.preventDefault();stopExplore(true);return;}
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ if(['w','a','s','d','q','e','Shift','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k)){
+  e.preventDefault();exploreKeys.add(k);
+ }
+});
+window.addEventListener('keyup',e=>{
+ const k=e.key.length===1?e.key.toLowerCase():e.key;
+ exploreKeys.delete(k);
+});
+previewCv.addEventListener('pointerdown',e=>{
+ if(!exploring)return;
+ exploreDrag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:exploreCam.yaw,pitch:exploreCam.pitch};
+ previewCv.setPointerCapture(e.pointerId);
+});
+previewCv.addEventListener('pointermove',e=>{
+ if(!exploring||!exploreDrag||e.pointerId!==exploreDrag.id)return;
+ exploreCam.yaw=exploreDrag.yaw-(e.clientX-exploreDrag.x)*0.0055;
+ exploreCam.pitch=Math.max(-1.35,Math.min(0.85,exploreDrag.pitch-(e.clientY-exploreDrag.y)*0.0045));
+});
+previewCv.addEventListener('pointerup',e=>{if(exploreDrag?.id===e.pointerId)exploreDrag=null;});
+previewCv.addEventListener('pointercancel',()=>{exploreDrag=null;});
+previewCv.addEventListener('wheel',e=>{
+ if(!exploring)return;
+ e.preventDefault();
+ exploreCam.y=Math.max(1.5,Math.min(95,exploreCam.y+Math.sign(e.deltaY)*2.2));
+},{passive:false});
+
+try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
 if(location.hash.startsWith('#m2=')){
  try{const shared=await decodeProjectHash(location.hash);if(shared){setup(shared);status('Proyecto abierto desde el enlace.');}}
  catch(e){status('No se pudo abrir el enlace: '+e.message);$('pasteProject').open=true;$('pasteStatus').textContent=e.message;}

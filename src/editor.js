@@ -1,12 +1,44 @@
 import {cameraDesk} from './camera-rig.js';
 import {stageControls} from './stage-controls.js';
 import {zones,defaultSlot} from './zones.js';
-import {actions,angles,expressions,props,emotes,cameraOptions,cameraTarget,cameraKeyForActor,haircuts,outfits,scene,nextSceneId} from './story.js';
-import {MAX_ACTORS,makeActor} from './project.js';
+import {actions,angles,expressions,props,emotes,cameraOptions,cameraTarget,cameraKeyForActor,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories,scene,nextSceneId} from './story.js';
+import {MAX_ACTORS,makeActor,characterTemplates} from './project.js';
 import {model} from './characters.js';
 import {voiceEffects} from './dubbing.js';
 const $=id=>document.getElementById(id);
-const keys=['name','style','outfit','size','color','skin','hair','pants','cap','glasses','earrings'];
+const keys=['name','gender','age','build','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','size','color','skin','hair','pants','earrings','freckles'];
+const pickRandom=obj=>{const ks=Object.keys(obj);return ks[Math.floor(Math.random()*ks.length)];};
+const randomPalette={
+ color:['#f4ac41','#7e80ee','#28c6b5','#e36b88','#6cb85b','#e6884c','#3d6cb9','#c94c4c','#8f6ab8','#52997e','#2f3e56','#d14b6a'],
+ skin:['#e4a675','#d89b72','#cf8e66','#c2815c','#a96147','#8e553e','#754230'],
+ hair:['#261e2c','#352639','#4c2a24','#6b442a','#9c7244','#b8bec9','#201a24'],
+ pants:['#374363','#393357','#33445e','#2f364a','#463854','#3b3a44','#263347']
+};
+function randomActorStyle(baseName){
+ const gender=pickRandom(genders);
+ const age=Math.random()<.16?'kid':Math.random()<.16?'elder':'adult';
+ const build=pickRandom(builds);
+ const femaleHair=['puffs','long','bob','ponytail','bun','braids','wavy','curls'];
+ const maleHair=['short','buzz','curls','afro','spiky','sidepart','bald'];
+ const style=gender==='female'?femaleHair[Math.floor(Math.random()*femaleHair.length)]:gender==='male'?maleHair[Math.floor(Math.random()*maleHair.length)]:pickRandom(haircuts);
+ const facialHair=gender==='male'&&age!=='kid'&&Math.random()<.45?pickRandom(facialHairs):'none';
+ const outfit=pickRandom(outfits);
+ const bottom=outfit==='dress'?'skirt':gender==='female'&&Math.random()<.35?(Math.random()<.5?'skirt':'longSkirt'):pickRandom({pants:1,shorts:1,joggers:1});
+ const shoes=gender==='female'&&Math.random()<.3?'heels':pickRandom(shoeTypes);
+ const headwear=Math.random()<.38?pickRandom(headwears):'none';
+ const eyewear=Math.random()<.3?pickRandom(eyewears):'none';
+ const accessory=Math.random()<.45?pickRandom(accessories):'none';
+ const pickC=arr=>arr[Math.floor(Math.random()*arr.length)];
+ return {
+  name:baseName,gender,age,build,style,facialHair,outfit,bottom,shoes,headwear,eyewear,accessory,
+  cap:headwear==='cap',glasses:eyewear!=='none',
+  color:pickC(randomPalette.color),skin:pickC(randomPalette.skin),
+  hair:age==='elder'?'#c8cdd6':pickC(randomPalette.hair),pants:pickC(randomPalette.pants),
+  earrings:gender==='female'?Math.random()<.7:Math.random()<.15,
+  freckles:Math.random()<.2,
+  size:age==='kid'?+(.76+Math.random()*.08).toFixed(2):+(.92+Math.random()*.18).toFixed(2)
+ };
+}
 function menu(id,options){
  const el=$(id);el.replaceChildren();
  for(const [k,v] of Object.entries(options))el.add(new Option(v,k));
@@ -58,15 +90,20 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    <div class="grid"><label>Expresión<select id="expr${i}"></select></label><label>Objeto<select id="prop${i}"></select></label></div>
    <label>Ícono / Emote<select id="emote${i}"></select></label></div>`);
    menu('action'+i,actions);menu('angle'+i,angles);menu('expr'+i,expressions);menu('prop'+i,props);menu('emote'+i,emotes);
-   $('castList').insertAdjacentHTML('beforeend',`<article><div class="head" style="margin-bottom:6px"><small class="actor-badge actor${i%6}">#${i+1}</small><div style="display:flex;gap:4px"><button type="button" class="mini-lib" id="saveLib${i}" title="Guardar en biblioteca" style="padding:4px 7px;font-size:11px">💾</button><select id="loadLib${i}" aria-label="Cargar de biblioteca" style="width:auto;margin:0;padding:3px 6px;font-size:11px"><option value="">📚 Biblioteca</option></select><button type="button" class="remove-actor" id="removeActor${i}" ${count<=1?'hidden':''}>Quitar</button></div></div>
+   $('castList').insertAdjacentHTML('beforeend',`<article><div class="head" style="margin-bottom:6px"><small class="actor-badge actor${i%8}">#${i+1}</small><div style="display:flex;gap:4px;flex-wrap:wrap"><button type="button" class="mini-lib" id="randActor${i}" title="Generar apariencia aleatoria" style="padding:4px 7px;font-size:11px">🎲</button><select id="tplActor${i}" aria-label="Plantilla rápida" style="width:auto;margin:0;padding:3px 6px;font-size:11px"><option value="">✨ Plantilla</option></select><button type="button" class="mini-lib" id="saveLib${i}" title="Guardar en biblioteca" style="padding:4px 7px;font-size:11px">💾</button><select id="loadLib${i}" aria-label="Cargar de biblioteca" style="width:auto;margin:0;padding:3px 6px;font-size:11px"><option value="">📚</option></select><button type="button" class="remove-actor" id="removeActor${i}" ${count<=1?'hidden':''}>Quitar</button></div></div>
    <div class="grid">
    <div class="avatar-box"><canvas id="avatar${i}" width="320" height="512"></canvas><button type="button" class="mini-angle" id="turnView${i}" title="Rotar vista del personaje">Frente</button></div>
    <div><label>Nombre · ${i+1}<input id="name${i}" maxlength="24"></label>
-   <label>Peinado<select id="style${i}"></select></label>
-   <label>Vestuario<select id="outfit${i}"></select></label></div></div>
-   <div class="colors">${['Ropa','Piel','Cabello','Pantalón'].map((label,k)=>'<label>'+label+'<input type="color" id="'+keys[4+k]+i+'"></label>').join('')}</div>
-   <div class="checks"><label><input type="checkbox" id="cap${i}"> Gorra</label><label><input type="checkbox" id="glasses${i}"> Lentes</label><label><input type="checkbox" id="earrings${i}"> Aros</label></div>
-   <label>Estatura · <span id="height${i}"></span><input type="range" min=".75" max="1.18" step=".01" id="size${i}"></label>
+   <label>Género<select id="gender${i}"></select></label>
+   <label>Edad<select id="age${i}"></select></label>
+   <label>Complexión<select id="build${i}"></select></label></div></div>
+   <div class="grid"><label>Peinado<select id="style${i}"></select></label><label>Barba / Bigote<select id="facialHair${i}"></select></label></div>
+   <div class="grid"><label>Vestuario<select id="outfit${i}"></select></label><label>Prenda inferior<select id="bottom${i}"></select></label></div>
+   <div class="grid"><label>Calzado<select id="shoes${i}"></select></label><label>Cabeza<select id="headwear${i}"></select></label></div>
+   <div class="grid"><label>Lentes<select id="eyewear${i}"></select></label><label>Accesorio<select id="accessory${i}"></select></label></div>
+   <div class="colors">${[['Ropa','color'],['Piel','skin'],['Cabello','hair'],['Inferior','pants']].map(([label,k])=>'<label>'+label+'<input type="color" id="'+k+i+'"></label>').join('')}</div>
+   <div class="checks"><label><input type="checkbox" id="earrings${i}"> Aros</label><label><input type="checkbox" id="freckles${i}"> Pecas</label></div>
+   <label>Estatura · <span id="height${i}"></span><input type="range" min=".72" max="1.22" step=".01" id="size${i}"></label>
    <details class="voice-box"><summary>Voz / Doblaje</summary>
    <label>Voz TTS<select id="voiceUri${i}"></select></label>
    <div class="grid"><label>Tono <span id="voicePitchRead${i}"></span><input type="range" min=".6" max="1.6" step=".02" id="voicePitch${i}" value="1"></label>
@@ -75,7 +112,25 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    <label style="display:flex;align-items:flex-end"><button type="button" id="testVoice${i}" style="width:100%">▶ Probar voz</button></label></div>
    </details>
    <details><summary>Usar imagen estática</summary><input id="sprite${i}" type="file" accept="image/png,image/webp"><button type="button" id="restore${i}">Volver al personaje animado</button></details></article>`);
-   menu('style'+i,haircuts);menu('outfit'+i,outfits);menu('voiceFx'+i,voiceEffects);
+   menu('gender'+i,genders);menu('age'+i,ages);menu('build'+i,builds);
+   menu('style'+i,haircuts);menu('facialHair'+i,facialHairs);
+   menu('outfit'+i,outfits);menu('bottom'+i,bottoms);menu('shoes'+i,shoeTypes);
+   menu('headwear'+i,headwears);menu('eyewear'+i,eyewears);menu('accessory'+i,accessories);
+   menu('voiceFx'+i,voiceEffects);
+   const tplSel=$('tplActor'+i);
+   for(const [tk,tv] of Object.entries(characterTemplates))tplSel.add(new Option(tv.label,tk));
+   tplSel.onchange=()=>{
+    const tpl=characterTemplates[tplSel.value];tplSel.value='';if(!tpl)return;
+    const cur=readCastInputs();
+    cur[i]={...cur[i],...tpl,name:cur[i].name,cap:tpl.headwear==='cap',glasses:tpl.eyewear!=='none'};
+    fillCastInputs(cur);names();portraits(cur);refresh();
+    notify('Plantilla "'+tpl.label+'" aplicada a '+cur[i].name+'.');
+   };
+   $('randActor'+i).onclick=()=>{
+    const cur=readCastInputs();
+    cur[i]={...cur[i],...randomActorStyle(cur[i].name)};
+    fillCastInputs(cur);names();portraits(cur);refresh();
+   };
    populateVoiceMenu(i);
    $('turnView'+i).onclick=()=>{previewIndex[i]=(previewIndex[i]+1)%previewViews.length;if(lastPeople.length)portraits(lastPeople);};
    $('testVoice'+i).onclick=()=>{
@@ -125,7 +180,18 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
 
  function fillCastInputs(people){
   people.forEach((a,i)=>{
-   for(const k of keys)$(k+i)[typeof a[k]==='boolean'?'checked':'value']=a[k];
+   const normalized={
+    ...a,
+    headwear:a.headwear||(a.cap?'cap':'none'),
+    eyewear:a.eyewear||(a.glasses?'glasses':'none'),
+    gender:a.gender||'neutral',age:a.age||'adult',build:a.build||'average',
+    facialHair:a.facialHair||'none',bottom:a.bottom||'pants',shoes:a.shoes||'sneakers',
+    accessory:a.accessory||'none',freckles:!!a.freckles
+   };
+   for(const k of keys){
+    const el=$(k+i);if(!el)continue;
+    el[el.type==='checkbox'?'checked':'value']=normalized[k];
+   }
    const v=a.voice??{uri:'',pitch:1,rate:1,fx:'none'};
    populateVoiceMenu(i,v.uri);
    $('voicePitch'+i).value=v.pitch;$('voicePitchRead'+i).textContent=Math.round(v.pitch*100)+'%';
@@ -136,8 +202,13 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
  function readCastInputs(){
   return Array.from({length:actorCount},(_,i)=>{
    const a={};
-   for(const k of keys)a[k]=$(k+i)[typeof $(k+i).checked==='boolean'&&$(k+i).type==='checkbox'?'checked':'value'];
+   for(const k of keys){
+    const el=$(k+i);
+    a[k]=el.type==='checkbox'?el.checked:el.value;
+   }
    a.size=+a.size;
+   a.cap=a.headwear==='cap';
+   a.glasses=a.eyewear!=='none';
    const pitch=+$('voicePitch'+i).value, rate=+$('voiceRate'+i).value;
    $('voicePitchRead'+i).textContent=Math.round(pitch*100)+'%';
    $('voiceRateRead'+i).textContent=Math.round(rate*100)+'%';
@@ -385,7 +456,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   const q=copy?structuredClone(items[selected]):null;
   const end=Math.min(300,+(start+(q?q.end-q.start:3)).toFixed(3));
   const previous=items[selected];
-  const base=scene(previous?{zone:previous.zone,space:previous.space,light:previous.light,weather:previous.weather,filter:previous.filter,textStyle:previous.textStyle,blocking:previous.blocking.map(a=>({...a,x:a.endX,z:a.endZ}))}:{},actorCount);
+  const base=scene(previous?{zone:previous.zone,space:previous.space,mapPoint:previous.mapPoint,mapYaw:previous.mapYaw,light:previous.light,weather:previous.weather,filter:previous.filter,textStyle:previous.textStyle,blocking:previous.blocking.map(a=>({...a,x:a.endX,z:a.endZ}))}:{},actorCount);
   const created={...(q??{...base,text:''}),id:nextSceneId(),start,end};
   if(q&&dubbing)dubbing.copyClip(q.id,created.id);
   items.push(created);
@@ -487,7 +558,15 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   });
   notify('Audio dividido automáticamente en '+segs.length+' escenas listas para actuar.');
  }
- return {portraits,splitAt,autoCutFromAudio,show(p){
+ return {portraits,splitAt,autoCutFromAudio,
+  getSelectedScene(){return items[selected]??null;},
+  setExploreSpot(mx,mz,yawDeg){
+   if(!items[selected])return false;
+   $('setting').value='laia';
+   stage.setSpot(mx,mz,yawDeg);
+   return true;
+  },
+  show(p){
   items=structuredClone(p.captions);selected=0;undoStack.length=0;redoStack.length=0;syncHistoryUi();
   buildActors(p.characters.length);
   fillCastInputs(p.characters);
