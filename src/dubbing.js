@@ -1,7 +1,9 @@
 // Dubbing & Voice Engine: per-scene mic recording, clip upload, TTS profiles,
-// voice FX (phone/echo/robot), real-time RMS lip-sync, and offline stereo mixdown.
+// voice FX (phone/echo/robot), real-time RMS lip-sync, independent sitcom track buses
+// with automatic dialogue ducking, and offline stereo mixdown.
 import {direction} from './story.js';
-import {scheduleAction,scheduleSfx,scheduleAmbience,prepareSoundMix,collectSceneAudio,effectiveAmbience} from './sfx.js';
+import {getAudioMix} from './project.js';
+import {LAUGH_SOUNDS,scheduleAction,scheduleSfx,scheduleAmbience,prepareSoundMix,collectSceneAudio,effectiveAmbience} from './sfx.js';
 
 export const voiceEffects={
  none:'Normal',
@@ -9,6 +11,87 @@ export const voiceEffects={
  echo:'Eco / Megáfono',
  robot:'Robot / Cómic'
 };
+
+// Collect merged dialogue intervals [start, end] for smooth auto-ducking without pumping.
+export function collectDialogueWindows(project,clips,duration,rateFn=(clip,voice)=>clip?.generated?1:Math.max(.5,Math.min(2,voice?.pitch??1)),options={}){
+ const raw=[];
+ const mergeGap=Number.isFinite(+options.mergeGap)?Math.max(0,+options.mergeGap):.08;
+ const fallbackToCaptions=!!options.fallbackToCaptions;
+ for(const q of project?.captions??[]){
+  const clip=clips?.get?.(q.id);
+  if(clip){
+   const v=q.speaker>=0?project.characters?.[q.speaker]?.voice:{};
+   const dur=Math.min(Math.max(0,q.end-q.start),clip.duration/rateFn(clip,v));
+   const t0=Math.max(0,q.start), t1=Math.min(duration,t0+dur);
+   if(t1>t0+.01)raw.push({start:t0,end:t1});
+  }else if(fallbackToCaptions&&q.text&&q.text.trim()&&q.textStyle!=='card'&&q.speaker>=0){
+   const t0=Math.max(0,q.start), t1=Math.min(duration,q.end);
+   if(t1>t0+.01)raw.push({start:t0,end:t1});
+  }
+ }
+ for(const ev of project?.events??[]){
+  if(ev.type!=='interrupt')continue;
+  const clip=clips?.get?.(ev.id);
+  if(clip){
+   const v=ev.actor>=0?project.characters?.[ev.actor]?.voice:{};
+   const dur=Math.min(Math.max(0,ev.end-ev.start),clip.duration/rateFn(clip,v));
+   const t0=Math.max(0,ev.start), t1=Math.min(duration,t0+dur);
+   if(t1>t0+.01)raw.push({start:t0,end:t1});
+  }else if(fallbackToCaptions&&ev.text?.trim()){
+   const t0=Math.max(0,ev.start), t1=Math.min(duration,ev.end);
+   if(t1>t0+.01)raw.push({start:t0,end:t1});
+  }
+ }
+ if(!raw.length)return [];
+ raw.sort((a,b)=>a.start-b.start);
+ const merged=[{...raw[0]}];
+ for(let i=1;i<raw.length;i++){
+  const prev=merged[merged.length-1], cur=raw[i];
+  if(cur.start<=prev.end+mergeGap)prev.end=Math.max(prev.end,cur.end);
+  else merged.push({...cur});
+ }
+ return merged;
+}
+
+// Schedule smooth automatic ducking automation on any Web Audio GainNode.gain AudioParam.
+export function applyAutoDucking(gainParam,baseGain,windows,{duckTo=.3,duckAttack=.05,duckRelease=.18,duration=Infinity}={}){
+ gainParam.setValueAtTime(baseGain,0);
+ if(!windows?.length||duckTo>=.999||baseGain<=0)return;
+ const ducked=baseGain*Math.max(.05,Math.min(1,duckTo));
+ for(const w of windows){
+  const t0=Math.max(0,w.start), t1=Math.min(duration,w.end);
+  if(t1<=t0)continue;
+  const pre=Math.max(0,t0-duckAttack);
+  const holdIn=Math.min(t1,t0+Math.min(.03,duckAttack));
+  const releaseEnd=Math.min(duration,t1+duckRelease);
+  gainParam.setValueAtTime(baseGain,pre);
+  gainParam.linearRampToValueAtTime(ducked,holdIn);
+  gainParam.setValueAtTime(ducked,Math.max(holdIn,t1));
+  gainParam.linearRampToValueAtTime(baseGain,releaseEnd);
+ }
+}
+
+// Deterministic scalar gain lookup at time t for a track bus (matches applyAutoDucking).
+export function computeTrackGainAt(project,track,t,windows){
+ const mix=getAudioMix(project);
+ const cfg=mix[track]??{gain:1};
+ if(track==='dialogue'||!mix.autoDuck||!windows?.length||(cfg.duckTo??1)>=.999)return cfg.gain;
+ const base=cfg.gain, ducked=base*(cfg.duckTo??.3);
+ const atk=cfg.duckAttack??.05, rel=cfg.duckRelease??.18;
+ for(const w of windows){
+  const pre=Math.max(0,w.start-atk), holdIn=Math.min(w.end,w.start+Math.min(.03,atk)), relEnd=w.end+rel;
+  if(t>=holdIn&&t<=w.end)return ducked;
+  if(t>=pre&&t<holdIn){
+   const u=(t-pre)/Math.max(1e-6,holdIn-pre);
+   return base+(ducked-base)*u;
+  }
+  if(t>w.end&&t<=relEnd){
+   const u=(t-w.end)/Math.max(1e-6,relEnd-w.end);
+   return ducked+(base-ducked)*u;
+  }
+ }
+ return base;
+}
 
 const ENV_FPS=30;
 
@@ -214,6 +297,15 @@ export function createDubbing(){
   return entry;
  }
 
+ // Load precomputed RMS/ZCR lip-sync envelope directly (used by headless render.py --wav-dir).
+ function loadClipEnvelope(clipId,envelopeArray,duration,zcrArray=null){
+  const env=Float32Array.from(envelopeArray||[]);
+  if(zcrArray&&zcrArray.length)env.zcr=Float32Array.from(zcrArray);
+  const entry={buffer:null,envelope:env,duration:Number(duration)||env.length/ENV_FPS,name:clipId+'.wav',generated:true,envelopeOnly:true};
+  clips.set(clipId,entry);
+  return entry;
+ }
+
  async function loadClip(sceneId,file){
   const ac=getCtx();
   if(!ac)throw Error('Web Audio no disponible en este navegador.');
@@ -337,11 +429,12 @@ export function createDubbing(){
   }
  }
 
- // Returns {open, viseme} from scene clip OR master viral audio envelope
- function sampleMouth(cue,elapsed,voice={},absTime=null){
-  if(!cue)return null;
-  if(clips.has(cue.id)){
-   const clip=clips.get(cue.id);
+ // Returns {open, viseme} from scene/interrupt clip OR master viral audio envelope
+ function sampleMouth(cueOrId,elapsed,voice={},absTime=null){
+  const clipId=typeof cueOrId==='string'?cueOrId:cueOrId?.id;
+  if(!clipId&&!master)return null;
+  if(clipId&&clips.has(clipId)){
+   const clip=clips.get(clipId);
    const rate=clipRate(clip,voice);
    const idx=Math.floor(elapsed*rate*ENV_FPS);
    if(idx<0||idx>=clip.envelope.length)return {open:0,viseme:'closed'};
@@ -357,11 +450,13 @@ export function createDubbing(){
   return null;
  }
 
- // Render full stereo mix (all scene voice clips + voice FX + Foley + SFX + ambience + master/background audio)
+ // Render full stereo mix with independent sitcom track buses (dialogue, laughs, sfx,
+ // ambience, music) and automatic dialogue ducking.
  async function renderMix(project,duration,bgAudioFile=null){
-  const hasSfx=project.captions.some(q=>(q.sfx&&q.sfx!=='none')||(q.actionMode&&q.actionMode!=='off')||collectSceneAudio(project,q,null).length>0);
-  const hasAmb=project.captions.some(q=>effectiveAmbience(q).name!=='none');
-  const hasVoice=project.captions.some(q=>clips.has(q.id));
+  const hasEventAudio=(project.events??[]).some(ev=>ev.type==='audio'&&ev.sound&&ev.sound!=='none');
+  const hasSfx=hasEventAudio||project.captions.some(q=>(q.sfx&&q.sfx!=='none')||(q.actionMode&&q.actionMode!=='off')||collectSceneAudio(project,q,null).length>0);
+  const hasAmb=project.captions.some(q=>effectiveAmbience(q).name!=='none')||(project.events??[]).some(ev=>ev.type==='audio'&&ev.track==='ambience');
+  const hasVoice=project.captions.some(q=>clips.get(q.id)?.buffer)||(project.events??[]).some(ev=>ev.type==='interrupt'&&clips.get(ev.id)?.buffer);
   if(!bgAudioFile&&!master&&!hasVoice&&!hasSfx&&!hasAmb)return null;
   const rate=48000, n=Math.max(1,Math.round(duration*rate));
   const off=new OfflineAudioContext(2,n,rate);
@@ -374,50 +469,91 @@ export function createDubbing(){
   }
   await prepareSoundMix(off,project);
 
-  // 1. Master viral audio or background music (ducks only when per-scene voice clips exist)
+  const mix=getAudioMix(project);
+  const dialogueWindows=hasVoice?collectDialogueWindows(project,clips,duration,clipRate):[];
+  const makeBus=(trackKey,applyDuck=true)=>{
+   const g=off.createGain();
+   const cfg=mix[trackKey]??{gain:1};
+   if(applyDuck&&mix.autoDuck&&dialogueWindows.length&&trackKey!=='dialogue'){
+    applyAutoDucking(g.gain,cfg.gain,dialogueWindows,{
+     duckTo:cfg.duckTo,duckAttack:cfg.duckAttack,duckRelease:cfg.duckRelease,duration
+    });
+   }else{
+    g.gain.setValueAtTime(cfg.gain,0);
+   }
+   g.connect(dest);
+   return g;
+  };
+
+  const dialogueBus=makeBus('dialogue',false);
+  const laughsBus=makeBus('laughs',true);
+  const laughsDirectBus=makeBus('laughs',false);
+  const sfxBus=makeBus('sfx',true);
+  const sfxDirectBus=makeBus('sfx',false);
+  const ambienceBus=makeBus('ambience',true);
+  const ambienceDirectBus=makeBus('ambience',false);
+  const musicBus=makeBus('music',!(master?.isViral&&!hasVoice));
+  if(master?.isViral&&!hasVoice)musicBus.gain.setValueAtTime(1,0);
+
+  // 1. Master viral audio or background music
   if(bgAudioFile||master){
    const bgBuf=master?master.buffer:await off.decodeAudioData(await bgAudioFile.arrayBuffer());
    const bgSrc=off.createBufferSource();bgSrc.buffer=bgBuf;
-   const baseVol=master?.isViral&&!hasVoice?1:.85;
-   const bgGain=off.createGain();bgGain.gain.setValueAtTime(baseVol,0);
-   if(hasVoice){
-    for(const q of project.captions){
-     const clip=clips.get(q.id);if(!clip)continue;
-     const v=q.speaker>=0?project.characters[q.speaker]?.voice:{};
-     const dur=Math.min(q.end-q.start,clip.duration/clipRate(clip,v));
-     const t0=Math.max(0,q.start), t1=Math.min(duration,t0+dur);
-     bgGain.gain.setValueAtTime(baseVol,Math.max(0,t0-.08));
-     bgGain.gain.linearRampToValueAtTime(.28,t0+.04);
-     bgGain.gain.setValueAtTime(.28,Math.max(t0+.05,t1-.04));
-     bgGain.gain.linearRampToValueAtTime(baseVol,Math.min(duration,t1+.12));
-    }
-   }
-   bgSrc.connect(bgGain).connect(dest);
+   bgSrc.connect(musicBus);
    bgSrc.start(0);
   }
 
-  // 2. Per-scene dubbed voice clips with character pitch & voice FX
+  // 2. Per-scene dubbed voice clips, Foley, SFX & ambience routed to independent buses
   for(const q of project.captions){
    const clip=clips.get(q.id);
-   if(clip){
+   if(clip?.buffer){
     const voice=q.speaker>=0?project.characters[q.speaker]?.voice:{};
     const src=off.createBufferSource();src.buffer=clip.buffer;
     const pRate=clipRate(clip,voice);
     src.playbackRate.setValueAtTime(pRate,q.start);
-    connectWithFx(off,src,dest,voice?.fx||'none',q.voiceGain??1,q.start,pRate,null,q.voiceStyle||'normal');
+    connectWithFx(off,src,dialogueBus,voice?.fx||'none',q.voiceGain??1,q.start,pRate,null,q.voiceStyle||'normal');
     const maxDur=Math.max(.05,(q.end-q.start)*pRate);
     src.start(q.start,0,Math.min(clip.buffer.duration,maxDur));
    }
-   // 3. Per-scene contextual Foley, SFX & ambience
    const auto=q.actionMode&&q.actionMode!=='off'?direction(project,q.start).automatic:null;
    const foley=collectSceneAudio(project,q,auto);
-   if(foley.length)scheduleAction(off,dest,q,foley,q.start);
+   if(foley.length){
+    scheduleAction(off,sfxBus,q,foley,q.start,0,q.end-q.start,{skipTimeline:true,track:'sfx'});
+    scheduleAction(off,laughsBus,q,foley,q.start,0,q.end-q.start,{skipTimeline:true,track:'laughs'});
+   }
    if(q.sfx&&q.sfx!=='none'){
-    scheduleSfx(off,dest,q.sfx,q.start,{duration:Math.max(0,q.end-q.start),seed:q.start,gain:q.sfxGain??1});
+    const targetBus=LAUGH_SOUNDS.has(q.sfx)?laughsBus:sfxBus;
+    scheduleSfx(off,targetBus,q.sfx,q.start,{duration:Math.max(0,q.end-q.start),seed:q.start,gain:q.sfxGain??1});
    }
    const amb=effectiveAmbience(q);
    if(amb.name!=='none'){
-    scheduleAmbience(off,dest,amb.name,q.start,q.end,{gain:amb.gain});
+    scheduleAmbience(off,ambienceBus,amb.name,q.start,q.end,{gain:amb.gain});
+   }
+  }
+
+  // 3. Independent timeline audio events (laughs, SFX, ambience, music) & interrupt voice clips
+  for(const ev of project.events??[]){
+   if(ev.type==='interrupt'){
+    const iclip=clips.get(ev.id);
+    if(iclip?.buffer){
+     const voice=ev.actor>=0?project.characters[ev.actor]?.voice:{};
+     const src=off.createBufferSource();src.buffer=iclip.buffer;
+     const pRate=clipRate(iclip,voice);
+     src.playbackRate.setValueAtTime(pRate,ev.start);
+     connectWithFx(off,src,dialogueBus,voice?.fx||'none',1,ev.start,pRate,null,'normal');
+     const maxDur=Math.max(.05,(ev.end-ev.start)*pRate);
+     src.start(ev.start,0,Math.min(iclip.buffer.duration,maxDur));
+    }
+    continue;
+   }
+   if(ev.type!=='audio'||!ev.sound||ev.sound==='none')continue;
+   const dur=Math.max(.1,ev.end-ev.start);
+   const duck=ev.duck!==false;
+   if(ev.track==='ambience'){
+    scheduleAmbience(off,duck?ambienceBus:ambienceDirectBus,ev.sound,ev.start,ev.end,{gain:ev.gain??1});
+   }else{
+    const target=ev.track==='laughs'?(duck?laughsBus:laughsDirectBus):(duck?sfxBus:sfxDirectBus);
+    scheduleSfx(off,target,ev.sound,ev.start,{duration:dur,seed:ev.start,gain:ev.gain??1,pan:ev.pan??0});
    }
   }
 
@@ -429,7 +565,7 @@ export function createDubbing(){
  }
 
  return {
-  loadClip,copyClip,removeClip,clearClips,getClip,hasAnyClips,prepareGeneratedClips,commitGeneratedClips,clearGeneratedClips,pruneGenerated,clipRate,
+  loadClip,loadClipEnvelope,copyClip,removeClip,clearClips,getClip,hasAnyClips,prepareGeneratedClips,commitGeneratedClips,clearGeneratedClips,pruneGenerated,clipRate,
   loadMaster,clearMaster,getMaster,setMasterViral,detectSegments,
   startRecord,stopRecord,isRecording,
   playClip,stopPlayback,listTtsVoices,speakTts,triggerScene,

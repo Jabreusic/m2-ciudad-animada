@@ -1,5 +1,8 @@
-// Unified M2 Sound Engine: CC0 sample bank + procedural fallback + automatic Foley + dynamics limiter.
+// Unified M2 Sound Engine: CC0 sample bank + procedural fallback + automatic Foley + independent sitcom tracks + dynamics limiter.
 import {preloadSoundBank,scheduleBankSfx,scheduleBankAmbience,stopBankSounds} from './sample-bank.js';
+import {getObjectSpec} from './object-catalog.js';
+
+export const LAUGH_SOUNDS=new Set(['laugh','applause','crowdGasp','crowdMurmur','crowdPanic']);
 
 let ctx=null, masterBus=null, playToken=0;
 const fallbackNodes=new Set();
@@ -71,15 +74,20 @@ export function collectSceneAudio(project,cue,automatic=null){
  }
 
  // 3. Scene interactions & timed events inside this cue
+ const objById=new Map((project?.objects??[]).map(o=>[o.id,o]));
  const evList=[...(cue.interactions??[]),...(project?.events??[]).filter(e=>e.at>=cue.start&&e.at<cue.end)];
  for(const ev of evList){
   const t=Number.isFinite(+ev.at)?+ev.at:cue.start;
-  if(ev.type==='open')push(t,'doorOpen',.62,0);
-  else if(ev.type==='close')push(t,'door',.62,0);
-  else if(ev.type==='break')push(t,'glass',.75,0);
-  else if(ev.type==='drop')push(t,'woodHit',.58,0);
-  else if(ev.type==='turnOn'||ev.type==='turnOff')push(t,'metalLatch',.45,0);
-  else if(ev.type==='give'||ev.type==='pickup')push(t,'fabric',.42,0);
+  const obj=ev.objectId?objById.get(ev.objectId):null;
+  const mat=obj?getObjectSpec(obj.type).material:null;
+  if(ev.type==='open')push(t,mat==='paper'?'paper':mat==='metal'?'metalLatch':'doorOpen',.62,0);
+  else if(ev.type==='close')push(t,mat==='paper'?'paper':mat==='metal'?'metalLatch':'door',.62,0);
+  else if(ev.type==='break')push(t,mat==='metal'?'metalHit':mat==='wood'?'woodHit':'glass',.75,0);
+  else if(ev.type==='drop')push(t,mat==='metal'?'metalHit':mat==='paper'?'paper':mat==='fabric'?'fabric':'woodHit',.58,0);
+  else if(ev.type==='turnOn'||ev.type==='turnOff')push(t,mat==='electronic'?'digital':'metalLatch',.45,0);
+  else if(ev.type==='give'||ev.type==='pickup'||ev.type==='store'||ev.type==='retrieve'||ev.type==='switchHand')push(t,mat==='paper'?'paper':'fabric',.42,0);
+  else if(ev.type==='lock'||ev.type==='unlock')push(t,'metalLatch',.52,0);
+  else if(ev.type==='consume')push(t,'pop',.45,0);
  }
 
  // 4. Visual FX accents
@@ -90,6 +98,23 @@ export function collectSceneAudio(project,cue,automatic=null){
   else if(f.type==='laser')push(t,'laser',.65,0);
   else if(f.type==='slash')push(t,'slash',.7,0);
   else if(f.type==='confetti')push(t,'pop',.55,0);
+ }
+
+ // 5. Independent timeline audio events (laughs, SFX) overlapping this cue
+ for(const ev of project?.events??[]){
+  if(ev.type!=='audio'||ev.track==='ambience'||!ev.sound||ev.sound==='none')continue;
+  if(ev.start>=cue.start-.05&&ev.start<cue.end){
+   out.push({
+    at:ev.start,
+    name:ev.sound,
+    gain:ev.gain??1,
+    pan:clamp(ev.pan??0,-.85,.85),
+    track:ev.track||(LAUGH_SOUNDS.has(ev.sound)?'laughs':'sfx'),
+    duration:Math.max(.1,(ev.end??ev.start+1.4)-ev.start),
+    duck:ev.duck!==false,
+    fromTimeline:true
+   });
+  }
  }
 
  out.sort((a,b)=>a.at-b.at);
@@ -109,6 +134,11 @@ export async function prepareSoundMix(ac,project){
    for(const k of ['gunshot','woodHit','concreteHit','ricochet','reload','footstep'])sfxSet.add(k);
   }
   for(const item of collectSceneAudio(project,c,null))sfxSet.add(item.name);
+ }
+ for(const ev of project.events??[]){
+  if(ev.type!=='audio'||!ev.sound||ev.sound==='none')continue;
+  if(ev.track==='ambience')ambSet.add(ev.sound);
+  else sfxSet.add(ev.sound);
  }
  return preloadSoundBank(ac,[...sfxSet],[...ambSet]);
 }
@@ -233,24 +263,62 @@ export async function previewAmbience(name,gain=1){
  const ac=audio();if(!ac)return;await preloadSoundBank(ac,[],[name]);if(token!==playToken)return;
  scheduleAmbience(ac,liveDest(),name,ac.currentTime,ac.currentTime+4,{gain});
 }
-export function scheduleAction(ac,dest,cue,sounds,start,offset=0,duration=cue.end-cue.start){
+export function scheduleAction(ac,dest,cue,sounds,start,offset=0,duration=cue.end-cue.start,options={}){
  const baseGain=cue.sfxGain??1;
- if(baseGain<=0)return;
- for(const {name,at,gain=.64,pan=0} of sounds??[]){
+ const skipTimeline=!!options.skipTimeline;
+ const trackFilter=options.track||null;
+ for(const item of sounds??[]){
+  if(skipTimeline&&item.fromTimeline)continue;
+  const itemTrack=item.track||(LAUGH_SOUNDS.has(item.name)?'laughs':'sfx');
+  if(trackFilter&&itemTrack!==trackFilter)continue;
+  const {name,at,gain=.64,pan=0}=item;
+  const effectiveGain=item.fromTimeline?gain:baseGain*gain;
+  if(effectiveGain<=0)continue;
   const delay=at-cue.start-offset;
   if(delay<-.12||delay>=duration)continue;
   const wait=Math.max(0,delay);
-  scheduleSfx(ac,dest,name,start+wait,{offset:wait-delay,duration:duration-wait,seed:at,gain:baseGain*gain,pan});
+  const clipDur=item.duration?Math.min(duration-wait,item.duration):duration-wait;
+  scheduleSfx(ac,dest,name,start+wait,{offset:wait-delay,duration:clipDur,seed:at,gain:effectiveGain,pan});
  }
 }
-export function playSceneSounds(cue,offset=0,maxDuration=Infinity,sounds,project=null){
+export function playSceneSounds(cue,offset=0,maxDuration=Infinity,sounds,project=null,options={}){
  stopSceneSounds();if(!cue)return;const ac=audio();if(!ac)return;
  const remaining=Math.min(maxDuration,Math.max(0,cue.end-cue.start-offset));
  if(!remaining)return;
  const t=ac.currentTime, dest=liveDest();
+ const mix=project?.audioMix;
+ const hasDialogue=Boolean(options.dialogueActive??(cue.text&&cue.text.trim()&&cue.textStyle!=='card'&&cue.speaker>=0));
+ const duckMult=(trackKey,duck=true)=>{
+  const cfg=mix?.[trackKey];
+  const base=cfg?.gain??1;
+  if(!duck||!hasDialogue||mix?.autoDuck===false)return base;
+  const duckTo=cfg?.duckTo??(trackKey==='ambience'?.25:trackKey==='laughs'?.35:.55);
+  return base*duckTo;
+ };
  const foley=collectSceneAudio(project,cue,sounds?{sounds}:null);
- scheduleAction(ac,dest,cue,foley,t,offset,remaining);
- scheduleSfx(ac,dest,cue.sfx,t,{duration:remaining,seed:cue.start,gain:cue.sfxGain??1,offset});
+ for(const item of foley){
+  const tr=item.track||(LAUGH_SOUNDS.has(item.name)?'laughs':'sfx');
+  const mult=duckMult(tr,item.duck!==false);
+  scheduleAction(ac,dest,cue,[{...item,gain:(item.gain??.64)*mult}],t,offset,remaining);
+ }
+ if(cue.sfx&&cue.sfx!=='none'){
+  const sfxTrack=LAUGH_SOUNDS.has(cue.sfx)?'laughs':'sfx';
+  scheduleSfx(ac,dest,cue.sfx,t,{duration:remaining,seed:cue.start,gain:(cue.sfxGain??1)*duckMult(sfxTrack,true),offset});
+ }
  const amb=effectiveAmbience(cue);
- scheduleAmbience(ac,dest,amb.name,t,t+remaining,{gain:amb.gain,offset});
+ if(amb.name!=='none'){
+  scheduleAmbience(ac,dest,amb.name,t,t+remaining,{gain:amb.gain*duckMult('ambience',true),offset});
+ }
+ // Independent timeline ambience events overlapping this cue
+ for(const ev of project?.events??[]){
+  if(ev.type!=='audio'||ev.track!=='ambience'||!ev.sound||ev.sound==='none')continue;
+  const segStart=Math.max(cue.start+offset,ev.start);
+  const segEnd=Math.min(cue.start+offset+remaining,ev.end);
+  if(segEnd<=segStart)continue;
+  const wait=segStart-(cue.start+offset);
+  scheduleAmbience(ac,dest,ev.sound,t+wait,t+wait+(segEnd-segStart),{
+   gain:(ev.gain??1)*duckMult('ambience',ev.duck!==false),
+   offset:Math.max(0,segStart-ev.start)
+  });
+ }
 }

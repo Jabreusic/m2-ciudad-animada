@@ -6,6 +6,118 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 // Auto-director selects an intentional shot based on action, dialogue, emotion, and cast count.
 import {home,isHome} from './home-catalog.js';
 import {getActorWorldScale,getActorWidthFactor} from './character-v3.js';
+const WORLD_ACTION_EVENTS=new Set(['open','close','useDoor','pickup','drop','give','moveObject','break','boardVehicle','exitVehicle']);
+
+function sameShotPlace(a,b){
+ if(!a||!b)return false;
+ return (a.zone??-1)===(b.zone??-1)&&(a.space||'outside')===(b.space||'outside')&&(a.world||'')===(b.world||'')&&(a.setting||'')===(b.setting||'');
+}
+
+// Deterministic sitcom conversation director:
+// 1. Opens new locations or simultaneous physical actions (walks, doors, pickups) in wide/two-shot.
+// 2. Alternates shot/reverse-shot (OTS respecting 180° axis, or speaker close-up for 3+ cast).
+// 3. Cuts to listener reaction on reaction/silence events or the closing third of long lines.
+// Never uses mutable frame state so forward/backward scrubbing is 100% identical.
+export function chooseConversationShot({project,cue,scene,t,characters}){
+ const visible=scene.actors.map((a,i)=>({a,i})).filter(({a})=>a.visible);
+ if(!visible.length)return {shot:'wide',targetActor:-1};
+
+ // 1. Explicit silence or interrupt events take immediate priority
+ if(scene.narrative?.silence){
+  const tgt=scene.narrative.silence.target;
+  return {shot:tgt>=0?'reaction':'twoShotTight',targetActor:tgt>=0?tgt:-1};
+ }
+ if(scene.narrative?.interrupt){
+  return {shot:'speaker',targetActor:scene.narrative.interrupt.actor};
+ }
+
+ const activeSp=scene.activeSpeaker>=0&&scene.activeSpeaker<scene.actors.length&&scene.actors[scene.activeSpeaker]?.visible
+  ?scene.activeSpeaker:-1;
+
+ // 2. Active reaction event on a visible non-speaking actor -> cut straight to reaction
+ if(Array.isArray(project?.events)){
+  const reactEv=project.events.find(ev=>ev.type==='reaction'&&t>=ev.start&&t<ev.end&&ev.actor>=0&&ev.actor!==activeSp&&scene.actors[ev.actor]?.visible);
+  if(reactEv)return {shot:'reaction',targetActor:reactEv.actor};
+ }
+
+ const dur=cue?Math.max(.1,cue.end-cue.start):2;
+ const elapsed=cue?Math.max(0,t-cue.start):0;
+ const u=clamp(elapsed/dur,0,1);
+
+ // 3. Simultaneous physical action by a listener/actor (walking, door crossing, handover, pickup/open)
+ const nonSpeakerMoving=visible.some(({a,i})=>i!==activeSp&&(a.walking||a.running||a.handover||a.combatPhase>=0));
+ const doorActive=scene.worldState?.doorWalks&&[...scene.worldState.doorWalks.values()].some(dw=>dw.active);
+ const nearWorldEvent=Array.isArray(project?.events)&&project.events.some(ev=>{
+  if(!WORLD_ACTION_EVENTS.has(ev.type))return false;
+  const s=Number.isFinite(+ev.start)?+ev.start:(Number.isFinite(+ev.at)?+ev.at:-99);
+  const e=Number.isFinite(+ev.end)&&+ev.end>s?+ev.end:s+.6;
+  return t>=s-.25&&t<=e+.35;
+ });
+ if(doorActive||nonSpeakerMoving||nearWorldEvent){
+  return {shot:visible.length<=2?'twoShotTight':'wide',targetActor:-1};
+ }
+
+ // 4. New location establishing beat at the start of a new set
+ const idx=scene.index;
+ const prevCue=idx>0?project?.captions?.[idx-1]:null;
+ const isNewSet=idx===0||(cue&&prevCue&&!sameShotPlace(cue,prevCue));
+ if(isNewSet&&dur>=1.8&&elapsed<Math.min(1.15,dur*.35)){
+  return {shot:visible.length<=2?'twoShotTight':'wide',targetActor:-1};
+ }
+
+ // 5. Conversation shot/reverse-shot & reaction cut
+ if(activeSp>=0){
+  const spActor=scene.actors[activeSp];
+  // Find primary listener (prefer nearest visible non-speaker)
+  let listenerIdx=-1, bestDist=Infinity;
+  for(const {a,i} of visible){
+   if(i===activeSp)continue;
+   const d=Math.hypot(a.x-spActor.x,a.z-spActor.z);
+   if(d<bestDist){bestDist=d;listenerIdx=i;}
+  }
+
+  // Cut to listener reaction in the punchline/closing window of longer lines (>= 3.2s)
+  if(dur>=3.2&&listenerIdx>=0){
+   const reactStart=.64, reactEnd=dur>=5.2?.88:1.01;
+   if(u>=reactStart&&u<reactEnd&&(reactEnd-reactStart)*dur>=.65){
+    return {shot:'reaction',targetActor:listenerIdx};
+   }
+   if(dur>=5.2&&u>=.88){
+    return {shot:visible.length<=2?'twoShotTight':'duo',targetActor:-1};
+   }
+  }
+
+  // High-intensity emotion -> tight ECU on speaker
+  if(['shock','jawDrop','eyePop','angry','terrified','battleCry'].includes(spActor.expression)){
+   return {shot:'ecu',targetActor:activeSp};
+  }
+  if(spActor.running||spActor.walking)return {shot:'follow',targetActor:activeSp};
+
+  // Count consecutive cues by the same speaker to avoid stale repeated angle
+  let streak=0;
+  for(let k=idx-1;k>=0;k--){
+   if(project?.captions?.[k]?.speaker===activeSp)streak++;
+   else break;
+  }
+
+  if(visible.length===2){
+   const byX=[...visible].sort((p,q)=>p.a.x-q.a.x);
+   const isLeft=byX[0].i===activeSp;
+   // Respect 180° line: otsRight frames left actor; otsLeft frames right actor.
+   if(streak%3===1)return {shot:'speaker',targetActor:activeSp};
+   if(streak%3===2)return {shot:'twoShotTight',targetActor:-1};
+   return {shot:isLeft?'otsRight':'otsLeft',targetActor:activeSp};
+  }
+  if(streak%3===2)return {shot:'duo',targetActor:-1};
+  return {shot:'speaker',targetActor:activeSp};
+ }
+
+ // 6. Silent / non-dialogue beat: frame reacting actor or two-shot
+ const reactor=visible.find(({a})=>!['auto','neutral'].includes(a.expression)||a.upperAction||a.emote!=='none');
+ if(reactor&&visible.length>1)return {shot:'reaction',targetActor:reactor.i};
+ return {shot:visible.length>=2?'twoShotTight':'medium',targetActor:-1};
+}
+
 export function chooseAutoShot(cue,scene,characters){
  const visible=scene.actors.filter(a=>a.visible);
  if(!visible.length)return 'wide';
@@ -16,7 +128,10 @@ export function chooseAutoShot(cue,scene,characters){
   if(a.action==='shock'||expr==='shock'||expr==='fear'||expr==='angry')return 'ecu';
   if(a.action==='phone'||a.action==='drink'||a.action==='eat'||a.prop==='money'||a.prop==='keys')return 'american';
   if(a.running||a.walking)return 'follow';
-  if(visible.length===2)return sp===0?'otsRight':'otsLeft';
+  if(visible.length===2){
+   const byX=scene.actors.map((act,i)=>({act,i})).filter(x=>x.act.visible).sort((p,q)=>p.act.x-q.act.x);
+   return byX[0]?.i===sp?'otsRight':'otsLeft';
+  }
   return 'speaker';
  }
  if(visible.some(a=>a.running))return 'follow';
@@ -68,8 +183,9 @@ export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,
   };
  }
  if(shot==='dialogueCycle'){
-  // Deterministically alternates speaker -> reaction -> tight two-shot across long conversations
-  const beat=Math.floor(tween*3.6)%3;
+  // Deterministically alternates speaker -> reaction -> tight two-shot respecting minimum hold time
+  const dur=cue?Math.max(.1,cue.end-cue.start):3;
+  const beat=dur<2.2?0:(dur<4.2?(tween>=.64?1:0):(tween>=.82?2:(tween>=.54?1:0)));
   if(beat===1)return resolveCinematicShot({shot:'reaction',cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov,tween,targetActor:-1});
   if(beat===2)return resolveCinematicShot({shot:'twoShotTight',cue,scene,characters,portrait,radius,center,byX,visibleActors,baseFov,tween,targetActor:-1});
   const a=subject??{x:center,y:0,z:-.3,jump:0};

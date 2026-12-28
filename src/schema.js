@@ -4,13 +4,15 @@
 import {actions,angles,expressions,props,emotes,cameras,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories,cameraTarget} from './story.js';
 import {zones,spaces,lights,moves,weathers,filters,crowdModes,crowdTypes,textStyles,sfxList,ambiences,voiceStyles,transitions,blurModes} from './zones.js';
 import {objectTypes,interactionTypes,resolveActorIndex} from './world-state.js';
-import {eventTypes} from './timeline.js';
+import {objectCategories,canPerformAction,isContainerObject,isHandheldObject} from './object-catalog.js';
+import {eventTypes,audioTracks} from './timeline.js';
 import {worldArchetypes,worldCategories} from './world-builder.js';
+import {UNIVERSE_LOCATIONS} from './universe-locations.js';
 import {actionModes} from './action.js';
 import {combatMoves} from './combat.js';
 import {fxTypes} from './vfx.js';
 import {voiceEffects} from './dubbing.js';
-import {MAX_ACTORS} from './project.js';
+import {MAX_ACTORS,defaultAudioMix} from './project.js';
 import {vehicleTypes} from './vehicles.js';
 import {anchorModes,modularFurniture} from './anchors.js';
 
@@ -19,9 +21,9 @@ import {idleModes} from './idle.js';
 import {headShapes,jawShapes,chinShapes,noseShapes,eyeShapes,browShapes,lipShapes,earShapes,complexions,hairFrontStyles,hairSideStyles,hairBackStyles,hairlines,tailStyles,v3CastPresets} from './character-v3.js';
 export const SCHEMA_VERSION='3.0';
 
-const KNOWN_ROOT_KEYS=new Set(['idleMode','schemaVersion','metadata','title','duration','demo','crowd','traffic','seed','setting','labels','showHud','place','palette','characters','worlds','objects','vehicles','events','audioMarkers','lipSyncOffset','cameraSpeed','shake','powerCut','lightReturn','dubTts','captions']);
+const KNOWN_ROOT_KEYS=new Set(['idleMode','schemaVersion','metadata','title','duration','demo','crowd','traffic','seed','setting','labels','showHud','place','palette','characters','worlds','objects','vehicles','events','audioMix','audioMarkers','lipSyncOffset','cameraSpeed','shake','powerCut','lightReturn','dubTts','captions']);
 const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly']);
-const KNOWN_CUE_KEYS=new Set(['actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
+const KNOWN_CUE_KEYS=new Set(['actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','pauseAfter','autoReact','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
 
 export function buildCapabilitiesManifest(){
  return {
@@ -33,8 +35,21 @@ export function buildCapabilitiesManifest(){
   settings:['laia','barrio','downtown','costero',...Object.keys(worldArchetypes)],
   worldCategories:Object.keys(worldCategories),
   worldArchetypes:Object.keys(worldArchetypes),
+  universeLocations:UNIVERSE_LOCATIONS.map(loc=>({
+   id:loc.id,
+   name:loc.name,
+   status:loc.status,
+   priority:loc.priority,
+   identity:loc.identity,
+   spaces:loc.spaces.map(s=>({id:s.id,label:s.label,world:s.world,inside:s.inside})),
+   doors:loc.doors.map(d=>d.id),
+   props:loc.props.map(p=>p.id),
+   anchors:loc.anchors
+  })),
   customWorldFields:['id','name','archetype','inside','dimensions','material','roomLight','floorColor','wallColor','accentColor','skyColor','doors','furniture','props'],
-  customObjectFields:['id','type','label','color','owner','x','y','z','yaw','scale','powered','locked','zone','space','world','setting','state','parts','sprite','anchor','collider'],
+  customObjectFields:['id','type','label','color','owner','hand','containerId','x','y','z','yaw','scale','powered','locked','zone','space','world','setting','state','parts','sprite','anchor','collider'],
+  objectCategories:Object.keys(objectCategories),
+  handSlots:['auto','left','right'],
   fxTypes:Object.keys(fxTypes),
   zones:zones.map((z,i)=>({id:i,short:z.short,name:z.name,room:z.room})),
   spaces:Object.keys(spaces),
@@ -82,6 +97,8 @@ export function buildCapabilitiesManifest(){
   combatMoves:Object.keys(combatMoves),
   actionModes:Object.keys(actionModes),
   eventTypes:Object.keys(eventTypes),
+  audioTracks:Object.keys(audioTracks),
+  audioMix:defaultAudioMix,
   layers:['locomotion','upperAction','headAction','torsoAction','expression','intensity','lookAt','prop','emote'],
   characterV3:{
    anatomyFields:['height','weight','shoulders','belly','waist','neckWidth','neckLength','legLength','armLength','muscle','tail'],
@@ -132,6 +149,7 @@ export function validateProject(raw){
   if(seenCharIds.has(id))warnings.push(`Personaje con id duplicado: "${id}".`);
   seenCharIds.add(id);
   if(c?.voice?.profile!==undefined&&(typeof c.voice.profile!=='string'||!/^[a-z0-9][a-z0-9_-]{0,47}$/.test(c.voice.profile)))warnings.push('Perfil de voz invalido en personaje #'+i);
+  if(c?.voice?.pauseAfter!==undefined&&(!Number.isFinite(+c.voice.pauseAfter)||+c.voice.pauseAfter<-.35||+c.voice.pauseAfter>3))warnings.push(`voice.pauseAfter fuera de rango (-0.35..3) en personaje #${i}.`);
     if(c?.gender&&!Object.hasOwn(genders,c.gender))warnings.push(`Género desconocido en personaje #${i}: "${c.gender}".`);
   if(c?.build&&!Object.hasOwn(builds,c.build))warnings.push(`Complexión desconocida en personaje #${i}: "${c.build}".`);
   if(c?.age&&!Object.hasOwn(ages,c.age))warnings.push(`Edad desconocida en personaje #${i}: "${c.age}".`);
@@ -147,16 +165,28 @@ export function validateProject(raw){
  });
 
  const objIds=new Set();
+ const objTypesById=new Map();
  if(Array.isArray(raw.objects)){
   raw.objects.forEach((o,i)=>{
    if(!o||typeof o!=='object')return;
    const id=typeof o.id==='string'&&o.id.trim()?o.id.trim():'obj_'+(i+1);
    if(objIds.has(id))warnings.push(`Objeto con id duplicado: "${id}".`);
    objIds.add(id);
+   const type=o.type&&Object.hasOwn(objectTypes,o.type)?o.type:'custom';
+   objTypesById.set(id,type);
    if(o.type&&!Object.hasOwn(objectTypes,o.type))warnings.push(`Tipo de objeto desconocido "${o.type}" en "${id}".`);
-   if(o.owner!==undefined&&o.owner!==null&&o.owner!==-1&&resolveActorIndex(normChars,o.owner)<0){
-    warnings.push(`Propietario inexistente "${o.owner}" en objeto "${id}".`);
+   if(o.hand!==undefined&&!['auto','left','right'].includes(o.hand))warnings.push(`Mano inválida "${o.hand}" en objeto "${id}" (usa auto, left o right).`);
+   if(o.owner!==undefined&&o.owner!==null&&o.owner!==-1){
+    if(resolveActorIndex(normChars,o.owner)<0)warnings.push(`Propietario inexistente "${o.owner}" en objeto "${id}".`);
+    else if(!isHandheldObject(type))warnings.push(`El objeto "${id}" (tipo "${type}") no se lleva en la mano; permanecerá en el escenario.`);
    }
+  });
+  raw.objects.forEach((o,i)=>{
+   if(!o||typeof o!=='object'||!o.containerId)return;
+   const id=typeof o.id==='string'&&o.id.trim()?o.id.trim():'obj_'+(i+1);
+   const cid=String(o.containerId).trim();
+   if(!objIds.has(cid))warnings.push(`Contenedor inexistente "${cid}" en objeto "${id}".`);
+   else if(!isContainerObject(objTypesById.get(cid)))warnings.push(`El objeto "${cid}" no funciona como contenedor para "${id}".`);
   });
  }
 
@@ -277,24 +307,59 @@ export function validateProject(raw){
     }else if(['vehicleMove','boardVehicle','exitVehicle','vehicleLights'].includes(it.type)){
      const vid=it.vehicleId||it.objectId;
      if(vid&&!vehIds.has(vid))warnings.push(`Interacción en escena #${idx+1} referencia vehículo inexistente "${vid}".`);
-    }else if(!['changeOutfit','anchor','releaseAnchor'].includes(it.type)&&it.objectId&&!objIds.has(it.objectId)){
-     warnings.push(`Interacción en escena #${idx+1} referencia objeto inexistente "${it.objectId}".`);
+    }else if(!['changeOutfit','ageCharacter','anchor','releaseAnchor'].includes(it.type)&&it.objectId){
+     if(!objIds.has(it.objectId)){
+      warnings.push(`Interacción en escena #${idx+1} referencia objeto inexistente "${it.objectId}".`);
+     }else if(!canPerformAction(objTypesById.get(it.objectId),it.type)){
+      warnings.push(`Acción incoherente "${it.type}" para el objeto "${it.objectId}" (tipo "${objTypesById.get(it.objectId)}") en escena #${idx+1}.`);
+     }
+     if(it.hand!==undefined&&!['left','right'].includes(it.hand)){
+      warnings.push(`Mano inválida "${it.hand}" en interacción #${ii+1} de escena #${idx+1}.`);
+     }
+     const cid=it.containerId||it.container||it.in;
+     if(cid&&(!objIds.has(cid)||!isContainerObject(objTypesById.get(cid)))){
+      warnings.push(`Contenedor inválido "${cid}" en interacción #${ii+1} de escena #${idx+1}.`);
+     }
     }
    });
   }
  }
 
+ const cueIds=new Set(caps.map(q=>q?.id).filter(id=>typeof id==='string'&&id.trim()));
  if(Array.isArray(raw.events)){
   raw.events.forEach((ev,i)=>{
    if(!ev?.type||!Object.hasOwn(eventTypes,ev.type)){
     warnings.push(`Evento #${i+1} tiene tipo desconocido: "${ev?.type}".`);
-   }else if(ev.type==='crowd'){
-    if(ev.mode&&!Object.hasOwn(crowdModes,ev.mode))warnings.push(`Evento #${i+1} usa crowd mode desconocido: "${ev.mode}".`);
-   }else if(['vehicleMove','boardVehicle','exitVehicle','vehicleLights'].includes(ev.type)){
-    const vid=ev.vehicleId||ev.objectId;
-    if(vid&&!vehIds.has(vid))warnings.push(`Evento #${i+1} referencia vehículo inexistente "${vid}".`);
-   }else if(!['actorLayer','reaction','interrupt','silence','cameraCut','changeOutfit','anchor','releaseAnchor'].includes(ev.type)&&ev.objectId&&!objIds.has(ev.objectId)){
-    warnings.push(`Evento #${i+1} referencia objeto inexistente "${ev.objectId}".`);
+   }else{
+    const cueRef=typeof (ev.cue??ev.cueId)==='string'?(ev.cue??ev.cueId).trim():'';
+    const afterCueRef=typeof ev.afterCue==='string'?ev.afterCue.trim():'';
+    if(cueRef&&!cueIds.has(cueRef))warnings.push(`Evento #${i+1} referencia escena inexistente cue="${cueRef}".`);
+    if(afterCueRef&&!cueIds.has(afterCueRef))warnings.push(`Evento #${i+1} referencia escena inexistente afterCue="${afterCueRef}".`);
+    if(ev.type==='crowd'){
+     if(ev.mode&&!Object.hasOwn(crowdModes,ev.mode))warnings.push(`Evento #${i+1} usa crowd mode desconocido: "${ev.mode}".`);
+    }else if(ev.type==='audio'){
+     if(ev.track&&!Object.hasOwn(audioTracks,ev.track))warnings.push(`Evento #${i+1} usa pista de audio desconocida: "${ev.track}".`);
+     const snd=ev.sound||ev.sfx||ev.ambience;
+     if(!snd)warnings.push(`Evento de audio #${i+1} requiere sound.`);
+     else if(ev.track==='ambience'&&!Object.hasOwn(ambiences,snd))warnings.push(`Evento #${i+1} usa ambiente desconocido: "${snd}".`);
+     else if(ev.track!=='ambience'&&!Object.hasOwn(sfxList,snd))warnings.push(`Evento #${i+1} usa sonido desconocido: "${snd}".`);
+    }else if(['vehicleMove','boardVehicle','exitVehicle','vehicleLights'].includes(ev.type)){
+     const vid=ev.vehicleId||ev.objectId;
+     if(vid&&!vehIds.has(vid))warnings.push(`Evento #${i+1} referencia vehículo inexistente "${vid}".`);
+    }else if(!['actorLayer','reaction','interrupt','silence','cameraCut','changeOutfit','ageCharacter','anchor','releaseAnchor'].includes(ev.type)&&ev.objectId){
+     if(!objIds.has(ev.objectId)){
+      warnings.push(`Evento #${i+1} referencia objeto inexistente "${ev.objectId}".`);
+     }else if(!canPerformAction(objTypesById.get(ev.objectId),ev.type)){
+      warnings.push(`Acción incoherente "${ev.type}" para el objeto "${ev.objectId}" (tipo "${objTypesById.get(ev.objectId)}") en evento #${i+1}.`);
+     }
+     if(ev.hand!==undefined&&!['left','right'].includes(ev.hand)){
+      warnings.push(`Mano inválida "${ev.hand}" en evento #${i+1}.`);
+     }
+     const cid=ev.containerId||ev.container||ev.in;
+     if(cid&&(!objIds.has(cid)||!isContainerObject(objTypesById.get(cid)))){
+      warnings.push(`Contenedor inválido "${cid}" en evento #${i+1}.`);
+     }
+    }
    }
   });
  }

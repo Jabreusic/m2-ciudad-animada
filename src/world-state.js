@@ -1,116 +1,26 @@
 // M2 World State & Narrative Continuity Engine (100% deterministic at any time t).
-// Tracks persistent object ownership, world placement, open/closed/broken states,
-// and persistent character outfit/appearance changes across scenes.
+// Tracks persistent object ownership, dual-hand placement (left/right), containers & inventory,
+// coherent per-object actions, open/closed/powered/broken states, and persistent character changes.
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u)};
 
-import {home,isHome,hasDoor,hasPower} from './home-catalog.js';
-export const objectTypes={
- ...Object.fromEntries(Object.entries(home).map(([key,[name]])=>[key,name])),
- phone:'Celular',
- cup:'Taza / Café',
- bag:'Bolsa',
- torch:'Linterna',
- paper:'Carta / Papel',
- umbrella:'Paraguas',
- mic:'Micrófono',
- money:'Dinero',
- keys:'Llaves',
- box:'Caja',
- bottle:'Botella / Vaso',
- chair:'Silla',
- door:'Puerta',
- ball:'Pelota',
- teddy:'Osito de peluche',
- balloon:'Globo',
- kite:'Cometa / Chichigua',
- gift:'Regalo',
- wand:'Varita mágica',
- book:'Libro / Cuento',
- crayon:'Crayón / Pincel',
- magnifying:'Lupa',
- map:'Mapa del tesoro',
- guitar:'Guitarra / Ukelele',
- icecream:'Helado',
- lollipop:'Paleta',
- apple:'Manzana',
- cake:'Pastel / Cupcake',
- flower:'Flor',
- star:'Estrella mágica',
- chest:'Cofre del tesoro',
- table:'Mesa',
- lantern:'Farol antiguo',
- candle:'Vela encendida',
- knife:'Cuchillo',
- axe:'Hacha',
- skull:'Calavera',
- cross:'Crucifijo / Amuleto',
- grimoire:'Grimorio maldito',
- radio:'Walkie-talkie / Radio',
- tombstone:'Lápida',
- pumpkin:'Calabaza de terror',
- cauldron:'Caldero embrujado',
- rifle:'Rifle táctico',
- katana:'Katana / Espada',
- shield:'Escudo táctico',
- grenade:'Granada',
- bat:'Bate / Bastón',
- briefcase:'Maletín metálico',
- detonator:'Detonador',
- medkit:'Botiquín táctico',
- barrel:'Barril explosivo',
- crate:'Caja militar',
- barricade:'Barricada táctica',
- rose:'Rosa roja',
- ring:'Anillo de compromiso',
- letter:'Carta sellada',
- photo:'Foto / Recuerdo',
- tissue:'Pañuelo',
- wine:'Copa de vino',
- suitcase:'Maleta de viaje',
- bouquet:'Ramo de flores',
- vase:'Florero con rosas',
- bench:'Banca de parque',
- wallet:'Cartera / Billetera',
- watchProp:'Reloj de pulsera',
- chainProp:'Cadena / Prenda',
- clothes:'Ropa / Prenda doblada',
- laptop:'Laptop / Portátil',
- cameraProp:'Cámara fotográfica',
- plate:'Plato de comida',
- pan:'Sartén de cocina',
- broom:'Escoba',
- wrench:'Llave inglesa / Herramienta',
- dumbbell:'Mancuerna / Pesa',
- trophy:'Trofeo dorado',
- clipboard:'Carpeta / Portapapeles',
- headphones:'Audífonos / Cascos',
- cigarette:'Cigarrillo',
- cigar:'Habano / Puro',
- cigarBox:'Caja de habanos',
- lighter:'Encendedor',
- glass:'Vaso / Copa',
- food:'Alimento / Comida',
- medicine:'Medicamento / Pastillas',
- toy:'Juguete infantil',
- document:'Documento / Expediente',
- windowObj:'Ventana modular',
- lock:'Cerradura / Candado',
- stairs:'Escalera modular',
- elevator:'Ascensor / Puerta elevador',
- wardrobe:'Armario / Clóset',
- bed:'Cama modular',
- sofa:'Sofá modular',
- desk:'Escritorio modular',
- counter:'Mostrador modular',
- workbench:'Banco de taller',
- stool:'Taburete modular',
- custom:'Objeto genérico'
-};
+import {home,isHome,hasDoor} from './home-catalog.js';
+import {
+ getObjectSpec,
+ getObjectTypesMap,
+ isHandheldObject,
+ isContainerObject,
+ hasHingeObject,
+ hasPowerObject,
+ canPerformAction
+} from './object-catalog.js';
+
+export const objectTypes=getObjectTypesMap();
 
 export const interactionTypes={
- turnOn:'Encender aparato',turnOff:'Apagar aparato',
+ turnOn:'Encender aparato',
+ turnOff:'Apagar aparato',
  give:'Entregar objeto a otro personaje',
  pickup:'Recoger objeto del escenario',
  drop:'Dejar objeto en el escenario',
@@ -122,7 +32,9 @@ export const interactionTypes={
  show:'Mostrar objeto',
  occupy:'Marcar mueble como ocupado',
  vacate:'Marcar mueble como libre',
- store:'Guardar objeto en inventario',
+ store:'Guardar objeto (bolsillo o contenedor)',
+ retrieve:'Sacar objeto guardado (bolsillo o contenedor)',
+ switchHand:'Cambiar objeto de mano (izquierda / derecha)',
  consume:'Consumir alimento, bebida o cigarro',
  lock:'Bloquear con cerradura',
  unlock:'Desbloquear cerradura',
@@ -153,14 +65,16 @@ export function resolveActorIndex(characters,ref){
  return -1;
 }
 
-const HINGE_TYPES=new Set(['door','cigarBox','wardrobe','elevator','windowObj','chest']);
-const POWER_TYPES=new Set(['lighter','candle','lantern','torch','cigarette','cigar']);
-
 export function normalizeObject(raw={},index=0,characters=[]){
  const type=Object.hasOwn(objectTypes,raw.type)?raw.type:'custom';
+ const spec=getObjectSpec(type);
  const id=typeof raw.id==='string'&&raw.id.trim()?raw.id.trim().slice(0,40):'obj_'+(index+1);
- const owner=raw.owner===null||raw.owner===undefined||raw.owner===-1?-1:resolveActorIndex(characters,raw.owner);
- const state=['intact','open','closed','broken','hidden','occupied','stored','consumed'].includes(raw.state)?raw.state:(type==='door'||type==='elevator'||type==='wardrobe'?'closed':'intact');
+ const rawOwner=raw.owner===null||raw.owner===undefined||raw.owner===-1?-1:resolveActorIndex(characters,raw.owner);
+ const owner=(isHome(type)||!isHandheldObject(type))?-1:rawOwner;
+ const hand=raw.hand==='left'||raw.hand==='right'?raw.hand:'auto';
+ const containerId=typeof raw.containerId==='string'?raw.containerId.trim().slice(0,40):'';
+ const defaultState=containerId?'stored':(type==='door'||type==='elevator'||type==='wardrobe'?'closed':'intact');
+ const state=['intact','open','closed','broken','hidden','occupied','stored','consumed'].includes(raw.state)?raw.state:defaultState;
  const parts=Array.isArray(raw.parts)?raw.parts.slice(0,32).filter(p=>p&&typeof p==='object').map(p=>({
   shape:['box','cylinder','cone','sphere'].includes(p.shape)?p.shape:'box',
   x:Number.isFinite(+p.x)?+p.x:0,y:Number.isFinite(+p.y)?+p.y:0,z:Number.isFinite(+p.z)?+p.z:0,
@@ -172,11 +86,13 @@ export function normalizeObject(raw={},index=0,characters=[]){
   id,
   type,
   label:String(raw.label??objectTypes[type]).slice(0,36),
-  color:typeof raw.color==='string'&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color:(home[type]?.[1]??'#e8b85a'),
-  owner:isHome(type)?-1:owner,
+  color:typeof raw.color==='string'&&/^#[0-9a-f]{6}$/i.test(raw.color)?raw.color:(home[type]?.[1]??spec.color??'#e8b85a'),
+  owner:containerId?-1:owner,
+  ...(hand!=='auto'?{hand}:{}),
+  ...(containerId?{containerId}:{}),
   yaw:Number.isFinite(+raw.yaw)?clamp(+raw.yaw,-180,180):0,
   scale:Number.isFinite(+raw.scale)?clamp(+raw.scale,.3,2.5):1,
-  powered:(hasPower(type)||POWER_TYPES.has(type))&&raw.powered===true,
+  powered:hasPowerObject(type)&&raw.powered===true,
   locked:raw.locked===true,
   setting:typeof raw.setting==='string'?raw.setting:'',
   world:typeof raw.world==='string'?raw.world.trim():'',
@@ -203,6 +119,11 @@ export function normalizeInteraction(raw={},characters=[],defaultTime=0,defaultE
  const targetActor=resolveActorIndex(characters,raw.to??raw.targetActor);
  const num=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(+v)?+v:null;
  const nx=num(raw.x), ny=num(raw.y), nz=num(raw.z), nex=num(raw.endX), ney=num(raw.endY), nez=num(raw.endZ), nyaw=num(raw.yaw);
+ const hand=raw.hand==='left'||raw.hand==='right'?raw.hand:null;
+ const containerId=typeof raw.containerId==='string'?raw.containerId.trim()
+  :typeof raw.container==='string'?raw.container.trim()
+  :typeof raw.in==='string'?raw.in.trim()
+  :typeof raw.fromContainer==='string'?raw.fromContainer.trim():'';
  return {
   type,
   at,
@@ -210,6 +131,8 @@ export function normalizeInteraction(raw={},characters=[],defaultTime=0,defaultE
   objectId:typeof raw.objectId==='string'?raw.objectId.trim():typeof raw.object==='string'?raw.object.trim():'',
   actor,
   to:targetActor,
+  ...(hand?{hand}:{}),
+  ...(containerId?{containerId}:{}),
   x:nx!==null?clamp(nx,-24,24):null,
   y:ny!==null?clamp(ny,0,4):null,
   z:nz!==null?clamp(nz,-4,5):null,
@@ -265,13 +188,63 @@ function collectInteractions(project){
 }
 
 export function evaluateWorldState(project,t){
+ const count=project.characters.length;
  const objects=new Map();
- if(Array.isArray(project.objects)){
-  for(const obj of project.objects){
-   const hasH=isHome(obj.type)||HINGE_TYPES.has(obj.type);
-   objects.set(obj.id,{...obj,...(hasH?{opening:obj.state==='open'?1:0}:{})});
+ const handsByActor=Array.from({length:count},()=>({left:null,right:null}));
+
+ function clearFromHands(obj){
+  for(let a=0;a<count;a++){
+   if(handsByActor[a].left===obj)handsByActor[a].left=null;
+   if(handsByActor[a].right===obj)handsByActor[a].right=null;
   }
  }
+
+ function resolveSlot(actorIdx,obj,preferred){
+  if(preferred==='left'||preferred==='right')return preferred;
+  if(obj.hand==='left'||obj.hand==='right')return obj.hand;
+  const def=getObjectSpec(obj.type).defaultHand;
+  const other=def==='left'?'right':'left';
+  const slots=handsByActor[actorIdx];
+  if(!slots)return def;
+  if(!slots[def]||slots[def]===obj)return def;
+  if(!slots[other]||slots[other]===obj)return other;
+  return def;
+ }
+
+ function assignHand(actorIdx,obj,preferred=null){
+  clearFromHands(obj);
+  if(actorIdx<0||actorIdx>=count)return;
+  const slot=resolveSlot(actorIdx,obj,preferred);
+  const existing=handsByActor[actorIdx][slot];
+  if(existing&&existing!==obj&&existing.owner===actorIdx){
+   const other=slot==='left'?'right':'left';
+   if(!handsByActor[actorIdx][other]){
+    handsByActor[actorIdx][other]=existing;
+    existing.hand=other;
+   }
+  }
+  handsByActor[actorIdx][slot]=obj;
+  obj.hand=slot;
+ }
+
+ if(Array.isArray(project.objects)){
+  for(const rawObj of project.objects){
+   const hasH=isHome(rawObj.type)||hasHingeObject(rawObj.type);
+   const clone={
+    ...rawObj,
+    hand:rawObj.hand||'auto',
+    containerId:rawObj.containerId||'',
+    originalOwner:rawObj.owner,
+    lastOwner:rawObj.owner,
+    ...(hasH?{opening:rawObj.state==='open'?1:0}:{})
+   };
+   objects.set(clone.id,clone);
+   if(clone.owner>=0&&clone.owner<count&&!['hidden','broken','stored','consumed'].includes(clone.state)){
+    assignHand(clone.owner,clone,rawObj.hand==='left'||rawObj.hand==='right'?rawObj.hand:null);
+   }
+  }
+ }
+
  const outfits=project.characters.map(c=>({
   outfit:c.outfit,bottom:c.bottom,shoes:c.shoes,headwear:c.headwear,eyewear:c.eyewear,
   accessory:c.accessory,style:c.style,facialHair:c.facialHair,age:c.age,hair:c.hair,size:c.size,
@@ -279,16 +252,17 @@ export function evaluateWorldState(project,t){
  }));
 
  const interactions=collectInteractions(project);
- const handovers=new Map(); // actorIdx -> {role:'give'|'receive', partner, prop, u, contact}
+ const handovers=new Map(); // actorIdx -> {role:'give'|'receive', partner, prop, hand, u, contact, color}
  const doorWalks=new Map(); // actorIdx -> {doorId, direction, u, x, z, startX, startZ, endX, endZ, visible}
  const HANDOVER_HALF=.85;
  const released=project.characters.map(()=>new Set());
  const recent=new Map();
  const transfers=[];
+
  for(const ev of interactions){
   if(ev.type==='useDoor'){
    const door=objects.get(ev.objectId);
-   if(door&&ev.actor>=0&&!door.locked){
+   if(door&&ev.actor>=0&&!door.locked&&canPerformAction(door.type,'useDoor')){
     const dur=Math.max(.6,(ev.end??ev.at)-ev.at);
     const endT=ev.at+dur;
     const rad=(door.yaw||0)*Math.PI/180;
@@ -317,11 +291,13 @@ export function evaluateWorldState(project,t){
   if(ev.at>t+HANDOVER_HALF)break;
   if(ev.type==='give'){
    const obj=objects.get(ev.objectId);
-   if(!obj||ev.actor<0||ev.to<0||ev.actor===ev.to||obj.owner!==ev.actor||
-      obj.state==='hidden'||obj.state==='broken')continue;
+   if(!obj||!canPerformAction(obj.type,'give')||ev.actor<0||ev.to<0||ev.actor===ev.to||obj.owner!==ev.actor||
+      obj.state==='hidden'||obj.state==='broken'||obj.state==='consumed')continue;
    const age=Math.abs(t-ev.at);
    if(age<=HANDOVER_HALF){
-    transfers.push({ev,age,u:smooth((.55-age)/.47),approach:smooth((HANDOVER_HALF-age)/.68),contact:age<.1});
+    const giveHand=obj.hand==='left'||obj.hand==='right'?obj.hand:getObjectSpec(obj.type).defaultHand;
+    const receiveHand=ev.hand||resolveSlot(ev.to,obj,null);
+    transfers.push({ev,age,giveHand,receiveHand,u:smooth((.55-age)/.47),approach:smooth((HANDOVER_HALF-age)/.68),contact:age<.1});
    }
   }
   if(ev.at>t)continue;
@@ -350,53 +326,133 @@ export function evaluateWorldState(project,t){
    }
    continue;
   }
+
   const obj=objects.get(ev.objectId);
   if(!obj)continue;
-  if(ev.type==='lock'){obj.locked=true;if(obj.state==='open')obj.state='closed';continue;}
-  if(ev.type==='unlock'){obj.locked=false;continue;}
-  if(ev.type==='turnOn'||ev.type==='turnOff'){
-   if(hasPower(obj.type)||POWER_TYPES.has(obj.type))obj.powered=ev.type==='turnOn';
+
+  if(['vehicleMove','boardVehicle','exitVehicle','vehicleLights','anchor','releaseAnchor'].includes(ev.type))continue;
+  if(!canPerformAction(obj.type,ev.type))continue;
+
+  if(ev.type==='lock'){
+   if(obj.state==='broken')continue;
+   obj.locked=true;
+   if(obj.state==='open'){
+    if(isHome(obj.type)||hasHingeObject(obj.type))obj.hinge={at:ev.at,from:doorAt(obj,ev.at),to:0};
+    obj.state='closed';
+   }
    continue;
   }
-  if(isHome(obj.type)){
-   if(['pickup','give','drop','store','consume'].includes(ev.type))continue;
-   if(ev.type==='open'||ev.type==='close'){
-    if(!hasDoor(obj.type)||obj.state==='broken'||obj.locked)continue;
+  if(ev.type==='unlock'){
+   if(obj.state==='broken')continue;
+   obj.locked=false;
+   continue;
+  }
+  if(ev.type==='turnOn'||ev.type==='turnOff'){
+   if(obj.state==='broken'||obj.state==='consumed')continue;
+   if(hasPowerObject(obj.type))obj.powered=ev.type==='turnOn';
+   continue;
+  }
+  if(ev.type==='open'||ev.type==='close'){
+   if(obj.state==='broken'||obj.state==='consumed'||(ev.type==='open'&&obj.locked))continue;
+   if(isHome(obj.type)&&!hasDoor(obj.type))continue;
+   if(isHome(obj.type)||hasHingeObject(obj.type)){
     const from=doorAt(obj,ev.at);
     obj.hinge={at:ev.at,from,to:ev.type==='open'?1:0};
-    if(obj.state==='hidden')continue;
    }
-  }else if(HINGE_TYPES.has(obj.type)&&(ev.type==='open'||ev.type==='close')){
-   if(obj.state==='broken'||(ev.type==='open'&&obj.locked))continue;
-   const from=doorAt(obj,ev.at);
-   obj.hinge={at:ev.at,from,to:ev.type==='open'?1:0};
+   if(obj.state==='hidden'||obj.state==='stored')continue;
+   obj.state=ev.type==='open'?'open':'closed';
+   continue;
   }
+
   const previous=obj.owner;
   if(ev.type==='give'){
+   if(ev.actor<0||ev.to<0||ev.actor===ev.to||obj.owner!==ev.actor||obj.state==='hidden'||obj.state==='broken'||obj.state==='consumed')continue;
+   obj.lastOwner=ev.actor;
    obj.owner=ev.to;
+   obj.containerId='';
    if(obj.state==='stored')obj.state='intact';
+   assignHand(ev.to,obj,ev.hand||null);
   }else if(ev.type==='pickup'){
-   if(ev.actor<0||obj.state==='broken'||(previous>=0&&previous!==ev.actor))continue;
+   if(ev.actor<0||obj.state==='broken'||obj.state==='consumed')continue;
+   if(obj.state==='stored'){
+    // Legacy compatibility: allow actor to pick up from own pocket, otherwise require retrieve
+    if(obj.containerId||previous!==ev.actor)continue;
+   }else if(previous>=0&&previous!==ev.actor){
+    continue;
+   }
    obj.owner=ev.actor;
+   obj.lastOwner=ev.actor;
+   obj.containerId='';
    obj.state=obj.state==='hidden'||obj.state==='stored'?'intact':obj.state;
+   assignHand(ev.actor,obj,ev.hand||null);
   }else if(ev.type==='drop'){
    if(ev.actor>=0&&previous!==ev.actor)continue;
-   if(previous>=0)obj.release={at:ev.at,actor:previous,x:ev.x,y:ev.y,z:ev.z};
+   if(previous<0&&ev.actor>=0)continue;
+   clearFromHands(obj);
+   if(previous>=0){
+    obj.lastOwner=previous;
+    obj.release={at:ev.at,actor:previous,x:ev.x,y:ev.y,z:ev.z};
+   }
    obj.owner=-1;
+   obj.containerId='';
+   obj.hand='auto';
    if(ev.x!==null)obj.x=ev.x;
    if(ev.y!==null)obj.y=ev.y;
    if(ev.z!==null)obj.z=ev.z;
    obj.state=obj.state==='hidden'||obj.state==='stored'?'intact':obj.state;
   }else if(ev.type==='store'){
+   if(obj.state==='broken'||obj.state==='consumed')continue;
    if(ev.actor>=0&&previous>=0&&previous!==ev.actor)continue;
-   if(ev.actor>=0)obj.owner=ev.actor;
-   obj.state='stored';
+   if(ev.containerId){
+    const container=objects.get(ev.containerId);
+    if(!container||container.id===obj.id||!isContainerObject(container.type)||container.locked||container.state==='broken')continue;
+    if(ev.actor>=0&&container.owner>=0&&container.owner!==ev.actor)continue;
+    clearFromHands(obj);
+    obj.lastOwner=previous>=0?previous:(ev.actor>=0?ev.actor:obj.lastOwner);
+    obj.owner=-1;
+    obj.containerId=container.id;
+    obj.hand='auto';
+    obj.state='stored';
+   }else{
+    clearFromHands(obj);
+    const holder=ev.actor>=0?ev.actor:previous;
+    if(holder>=0){obj.owner=holder;obj.lastOwner=holder;}
+    obj.containerId='';
+    obj.hand='auto';
+    obj.state='stored';
+   }
+  }else if(ev.type==='retrieve'){
+   if(ev.actor<0||obj.state!=='stored')continue;
+   if(obj.containerId){
+    const container=objects.get(obj.containerId);
+    if(container&&(container.locked||container.state==='broken'||(container.owner>=0&&container.owner!==ev.actor)))continue;
+   }else if(previous>=0&&previous!==ev.actor){
+    continue;
+   }
+   obj.owner=ev.actor;
+   obj.lastOwner=ev.actor;
+   obj.containerId='';
+   obj.state='intact';
+   assignHand(ev.actor,obj,ev.hand||null);
+  }else if(ev.type==='switchHand'){
+   if(ev.actor<0||obj.owner!==ev.actor||['hidden','broken','stored','consumed'].includes(obj.state))continue;
+   const nextHand=ev.hand||(obj.hand==='left'?'right':'left');
+   assignHand(ev.actor,obj,nextHand);
   }else if(ev.type==='consume'){
+   if(obj.state==='broken'||obj.state==='consumed')continue;
    if(ev.actor>=0&&previous>=0&&previous!==ev.actor)continue;
+   clearFromHands(obj);
+   if(previous>=0)obj.lastOwner=previous;
    obj.owner=-1;
+   obj.containerId='';
+   obj.hand='auto';
+   obj.powered=false;
    obj.state='consumed';
   }else if(ev.type==='moveObject'){
+   clearFromHands(obj);
    obj.owner=-1;
+   obj.containerId='';
+   obj.hand='auto';
    const sx=ev.x!==null?ev.x:obj.x, sy=ev.y!==null?ev.y:obj.y, sz=ev.z!==null?ev.z:obj.z;
    const ex=ev.endX!==null?ev.endX:sx, ey=ev.endY!==null?ev.endY:sy, ez=ev.endZ!==null?ev.endZ:sz;
    const u=ev.end>ev.at?smooth((t-ev.at)/(ev.end-ev.at)):1;
@@ -404,27 +460,41 @@ export function evaluateWorldState(project,t){
    obj.y=sy+(ey-sy)*u;
    obj.z=sz+(ez-sz)*u;
   }else if(ev.type==='break'){
+   if(obj.state==='consumed')continue;
+   clearFromHands(obj);
+   if(previous>=0)obj.lastOwner=previous;
    obj.owner=-1;
+   obj.containerId='';
+   obj.hand='auto';
+   obj.powered=false;
    obj.state='broken';
-   if(ev.x!==null)obj.x=ev.x;
-   if(ev.y!==null)obj.y=ev.y;
-   if(ev.z!==null)obj.z=ev.z;
-  }else if(ev.type==='open'){
-   if(!obj.locked)obj.state='open';
-  }else if(ev.type==='close'){
-   obj.state='closed';
+   if(ev.x!==null||ev.y!==null||ev.z!==null){
+    if(ev.x!==null)obj.x=ev.x;
+    if(ev.y!==null)obj.y=ev.y;
+    if(ev.z!==null)obj.z=ev.z;
+    delete obj.release;
+   }else if(obj.release){
+    obj.release={...obj.release,settled:true};
+   }
   }else if(ev.type==='hide'){
+   clearFromHands(obj);
    obj.state='hidden';
   }else if(ev.type==='show'){
    obj.state='intact';
+   if(obj.owner>=0&&!obj.containerId)assignHand(obj.owner,obj,ev.hand||null);
   }else if(ev.type==='occupy'){
+   if(obj.state==='broken')continue;
    obj.state='occupied';
   }else if(ev.type==='vacate'){
+   if(obj.state==='broken')continue;
    obj.state='intact';
   }
-  if(obj.owner>=0||ev.type==='moveObject'||ev.type==='break')delete obj.release;
-  if(previous>=0&&(previous!==obj.owner||obj.state==='hidden'||obj.state==='stored'||obj.state==='consumed'))released[previous].add(obj.type);
-  if(obj.owner>=0&&['give','pickup','show'].includes(ev.type)){
+
+  if(obj.owner>=0||ev.type==='moveObject'||ev.type==='store'||ev.type==='consume')delete obj.release;
+  if(previous>=0&&(previous!==obj.owner||obj.state==='hidden'||obj.state==='stored'||obj.state==='consumed'||obj.state==='broken')){
+   released[previous].add(obj.type);
+  }
+  if(obj.owner>=0&&['give','pickup','retrieve','switchHand','show'].includes(ev.type)){
    released[obj.owner].delete(obj.type);
    recent.set(obj.owner,obj);
   }
@@ -435,22 +505,39 @@ export function evaluateWorldState(project,t){
   return h?h.from+(h.to-h.from)*smooth((now-h.at)/.55):(o.opening??0);
  }
  for(const o of objects.values())if(o.hinge)o.opening=doorAt(o,t);
- // Map actor index -> primary held object (if any)
- const heldByActor=new Array(project.characters.length).fill(null);
+
+ // Map actor index -> primary held object (backward-compatible) + inventory + container contents
+ const heldByActor=new Array(count).fill(null);
+ const inventoryByActor=Array.from({length:count},()=>[]);
+ const containedByObject=new Map();
+
+ for(let i=0;i<count;i++){
+  const rec=recent.get(i);
+  const {left,right}=handsByActor[i];
+  if(rec&&(rec===left||rec===right))heldByActor[i]=rec;
+  else heldByActor[i]=right||left||null;
+ }
+
  for(const obj of objects.values()){
-  if(obj.owner>=0&&obj.owner<heldByActor.length&&obj.state!=='hidden'&&obj.state!=='broken'&&obj.state!=='stored'&&obj.state!=='consumed'){
-   if(!heldByActor[obj.owner]||recent.get(obj.owner)===obj)heldByActor[obj.owner]=obj;
+  if(obj.state==='stored'){
+   if(obj.containerId){
+    if(!containedByObject.has(obj.containerId))containedByObject.set(obj.containerId,[]);
+    containedByObject.get(obj.containerId).push(obj);
+   }else if(obj.owner>=0&&obj.owner<count){
+    inventoryByActor[obj.owner].push(obj);
+   }
   }
  }
 
  // Resolve overlapping gesture windows by proximity to contact, never half a pair.
- for(const {ev,age,...motion} of transfers.sort((a,b)=>a.age-b.age)){
+ for(const {ev,age,giveHand,receiveHand,...motion} of transfers.sort((a,b)=>a.age-b.age)){
   const obj=objects.get(ev.objectId);
   motion.color=obj.color;
-  if(handovers.has(ev.actor)||handovers.has(ev.to)||obj.state==='hidden'||obj.state==='broken'||
+  if(handovers.has(ev.actor)||handovers.has(ev.to)||obj.state==='hidden'||obj.state==='broken'||obj.state==='consumed'||
      obj.owner!==(t<ev.at?ev.actor:ev.to))continue;
-  handovers.set(ev.actor,{...motion,role:'give',partner:ev.to,prop:t<ev.at?obj.type:null});
-  handovers.set(ev.to,{...motion,role:'receive',partner:ev.actor,prop:t>=ev.at?obj.type:null});
+  handovers.set(ev.actor,{...motion,role:'give',partner:ev.to,hand:giveHand,prop:t<ev.at?obj.type:null});
+  handovers.set(ev.to,{...motion,role:'receive',partner:ev.actor,hand:receiveHand,prop:t>=ev.at?obj.type:null});
  }
- return {objects,outfits,heldByActor,handovers,released,doorWalks};
+
+ return {objects,outfits,heldByActor,handsByActor,inventoryByActor,containedByObject,handovers,released,doorWalks};
 }

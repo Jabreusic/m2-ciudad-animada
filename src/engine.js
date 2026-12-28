@@ -1,6 +1,6 @@
 import {createActionStage,drawShots} from './action-stage.js';
 import {evaluateRig} from './camera-rig.js';
-import {chooseAutoShot,resolveCinematicShot,computeSafeAutoFrame,clampInteriorCamera,lightingPresets} from './director.js';
+import {chooseAutoShot,chooseConversationShot,resolveCinematicShot,computeSafeAutoFrame,clampInteriorCamera,lightingPresets} from './director.js';
 import {createVehicleMesh} from './vehicles.js';
 import {interior} from './interiors.js';
 import {neighborhood} from './neighborhood.js';
@@ -41,6 +41,7 @@ import {character,SPRITE_W,SPRITE_H} from './characters.js';
 import {getActorWorldScale} from './character-v3.js';
 import {isHome} from './home-catalog.js';
 import {homeModel} from './home-models.js';
+import {buildExtendedPropModel} from './prop-models.js';
 import {normalize} from './project.js';
 
 const smooth=x=>x*x*(3-2*x);
@@ -441,6 +442,17 @@ export class CityEngine {
      const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.52,.1,.26),new THREE.MeshLambertMaterial({color:'#f4b942'}));stripe.position.y=.62;g.add(stripe);
     }else if(obj.type==='briefcase'||obj.type==='medkit'){
      const c=new THREE.Mesh(new THREE.BoxGeometry(.42,.3,.14),new THREE.MeshLambertMaterial({color:obj.type==='medkit'?'#f2f6fa':(obj.color||'#394452')}));c.position.y=.15;g.add(c);
+     if(obj.type==='medkit'){
+      const red=new THREE.MeshLambertMaterial({color:'#d94141'});
+      const hBar=new THREE.Mesh(new THREE.BoxGeometry(.16,.045,.02),red);hBar.position.set(0,.15,.075);g.add(hBar);
+      const vBar=new THREE.Mesh(new THREE.BoxGeometry(.045,.16,.02),red);vBar.position.set(0,.15,.075);g.add(vBar);
+     }
+    }else if(obj.type==='keys'){
+     const gold=new THREE.MeshLambertMaterial({color:obj.color||'#f2c94c'});
+     const ring=new THREE.Mesh(new THREE.TorusGeometry(.055,.012,8,14),new THREE.MeshLambertMaterial({color:'#cfd8e3'}));
+     ring.rotation.x=Math.PI/2;ring.position.set(-.05,.02,0);g.add(ring);
+     const k1=new THREE.Mesh(new THREE.BoxGeometry(.14,.02,.03),gold);k1.position.set(.05,.02,.015);k1.rotation.y=.22;g.add(k1);
+     const k2=new THREE.Mesh(new THREE.BoxGeometry(.12,.02,.028),gold);k2.position.set(.04,.02,-.025);k2.rotation.y=-.34;g.add(k2);
     }else if(obj.type==='shield'){
      const sh=new THREE.Mesh(new THREE.BoxGeometry(.52,.98,.08),new THREE.MeshLambertMaterial({color:obj.color||'#2a3644'}));sh.position.y=.49;g.add(sh);
     }else if(obj.type==='suitcase'){
@@ -522,7 +534,13 @@ export class CityEngine {
       pad.rotation.z=Math.PI/2;pad.position.set(sx,.08,0);g.add(pad);
      }
     }else{
-     const m=new THREE.Mesh(new THREE.BoxGeometry(.26,.22,.22),mat);m.position.y=.11;g.add(m);
+     const ext=buildExtendedPropModel(obj,mat);
+     if(ext){
+      g.add(ext);
+      Object.assign(g.userData,ext.userData);
+     }else{
+      const m=new THREE.Mesh(new THREE.BoxGeometry(.26,.22,.22),mat);m.position.y=.11;g.add(m);
+     }
     }
     }
     this.propGroup.add(g);
@@ -540,6 +558,8 @@ export class CityEngine {
     const op=obj.opening??(obj.state==='open'?1:0);
     if(entry.mesh.userData.doorPivot)entry.mesh.userData.doorPivot.rotation.y=op*-1.42;
     if(entry.mesh.userData.lidPivot)entry.mesh.userData.lidPivot.rotation.x=op*-1.35;
+    if(entry.mesh.userData.bookPivot)entry.mesh.userData.bookPivot.rotation.z=op*2.1;
+    if(entry.mesh.userData.drawerMesh)entry.mesh.userData.drawerMesh.position.z=op*.28;
     if(entry.mesh.userData.elevDoors){
      entry.mesh.userData.elevDoors[0].position.x=-.4-op*.46;
      entry.mesh.userData.elevDoors[1].position.x=.4+op*.46;
@@ -661,9 +681,16 @@ export class CityEngine {
   const animT=scene.hitstop&&Number.isFinite(scene.hitstopT)?scene.hitstopT:rawAnimT;
   const explicit=!!scene.automatic||!!set.world||set.inside||cue?.zone>=0||cue?.blocking.some(a=>a.manual||!a.visible);
   const narCam=scene.narrative?.cameraCut?.camera||(scene.narrative?.interrupt?.camera)||(scene.narrative?.silence?.camera)||'';
-  const narTarget=scene.narrative?.cameraCut?.actor>=0?scene.narrative.cameraCut.actor:(scene.narrative?.interrupt?.actor>=0?scene.narrative.interrupt.actor:(scene.narrative?.silence?.target>=0?scene.narrative.silence.target:-1));
+  let narTarget=scene.narrative?.cameraCut?.actor>=0?scene.narrative.cameraCut.actor:(scene.narrative?.interrupt?.actor>=0?scene.narrative.interrupt.actor:(scene.narrative?.silence?.target>=0?scene.narrative.silence.target:-1));
   const rawShot=narCam||cue?.camera||'auto';
-  const shot=rawShot==='director'?chooseAutoShot(cue,scene,c.characters):rawShot;
+  let shot=rawShot;
+  if(rawShot==='sitcom'){
+   const pick=chooseConversationShot({project:c,cue,scene,t,characters:c.characters});
+   shot=pick.shot;
+   if(narTarget<0&&pick.targetActor>=0)narTarget=pick.targetActor;
+  }else if(rawShot==='director'){
+   shot=chooseAutoShot(cue,scene,c.characters);
+  }
   const visibleActors=scene.actors.filter(a=>a.visible);
   const xs=visibleActors.map(a=>a.x);
   const minX=xs.length?Math.min(...xs):0, maxX=xs.length?Math.max(...xs):0;
@@ -685,7 +712,7 @@ export class CityEngine {
   this.actionStage.update(scene.automatic);
   const gap=xs.length>1?maxX-minX:0;
   const radius=Math.max(portrait?8.5:5.4,(gap+2)/(this.camera.aspect*2*Math.tan(this.camera.fov*Math.PI/360)));
-  const closeIdx=shot==='speaker'?(scene.activeSpeaker>=0&&scene.activeSpeaker<c.characters.length?scene.activeSpeaker:0):cameraTarget(shot,c.characters.length);
+  const closeIdx=shot==='speaker'?(narTarget>=0&&narTarget<c.characters.length?narTarget:(scene.activeSpeaker>=0&&scene.activeSpeaker<c.characters.length?scene.activeSpeaker:0)):cameraTarget(shot,c.characters.length);
   const byX=[...visibleActors].sort((a,b)=>a.x-b.x);
   const baseFov=portrait?51:44;
   const cineCue=scene.narrative?.cameraCut?.focusObject?{...cue,focusObject:scene.narrative.cameraCut.focusObject}:cue;
@@ -902,7 +929,8 @@ export class CityEngine {
    p.shadow.visible=pose.visible&&!pose.vehicleId&&elev<.35;
    const wF=p.widthFactor??1;
    p.shadow.position.set(pose.x,set.world?.length?.147:.14,z);p.shadow.scale.set(scale*liftScale*Math.max(.85,wF*.95),.55*scale*liftScale*Math.max(.85,wF*.85),1);
-   const mouthSample=cue&&scene.activeSpeaker===k&&this.mouthSampler?this.mouthSampler(cue,pose.elapsed,c.characters[k]?.voice,t+(c.lipSyncOffset||0)):null;
+   const mouthTarget=pose.clipId?{id:pose.clipId}:(scene.activeSpeaker===k&&scene.activeClipId?{id:scene.activeClipId}:null);
+   const mouthSample=pose.speaking&&mouthTarget&&this.mouthSampler?this.mouthSampler(mouthTarget,pose.cueElapsed,c.characters[k]?.voice,t+(c.lipSyncOffset||0)):null;
    const mouth=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.open:mouthSample;
    const viseme=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.viseme:null;
    p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit});

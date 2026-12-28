@@ -6,6 +6,15 @@ import {crowdModes} from './zones.js';
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
+export const audioTracks={
+ laughs:'Risas / Público',
+ sfx:'Efectos (SFX)',
+ ambience:'Ambiente',
+ music:'Música'
+};
+
+const LAUGH_TRACK_SOUNDS=new Set(['laugh','applause','crowdGasp','crowdMurmur','crowdPanic']);
+
 export const eventTypes={
  turnOn:interactionTypes.turnOn,turnOff:interactionTypes.turnOff,
  actorLayer:'Capa de actuación independiente (caminar + brazos + cabeza + torso + mirar + emoción)',
@@ -14,6 +23,7 @@ export const eventTypes={
  silence:'Silencio dramático o pausa cómica con tensión y control de cámara',
  cameraCut:'Cambio de cámara dentro de un plano (alternar diálogo, reacción y detalle)',
  crowd:'Control de multitud (chismear, correr, pánico, curiosear, celebrar, etc.)',
+ audio:'Evento de audio en pista independiente (risas, SFX, ambiente o música) con volumen y ducking automático',
  give:'Entregar objeto',
  pickup:'Recoger objeto',
  drop:'Dejar objeto en escena',
@@ -25,7 +35,9 @@ export const eventTypes={
  show:'Mostrar objeto',
  occupy:'Marcar mueble ocupado',
  vacate:'Marcar mueble libre',
- store:'Guardar objeto en contenedor',
+ store:'Guardar objeto (bolsillo o contenedor)',
+ retrieve:'Sacar objeto guardado (bolsillo o contenedor)',
+ switchHand:'Cambiar objeto de mano (izquierda / derecha)',
  consume:'Consumir objeto',
  lock:'Cerrar con llave',
  unlock:'Abrir con llave',
@@ -40,9 +52,10 @@ export const eventTypes={
  releaseAnchor:'Soltar anclaje de mueble (levantarse)'
 };
 
-// Resolve `after` dependencies between events deterministically (multi-pass topological cap).
-export function normalizeEvents(rawEvents,characters,duration){
+// Resolve `after`, `cue`, and `afterCue` dependencies between events deterministically (multi-pass topological cap).
+export function normalizeEvents(rawEvents,characters,duration,captions=[]){
  if(!Array.isArray(rawEvents)||!rawEvents.length)return [];
+ const cueMap=new Map((Array.isArray(captions)?captions:[]).filter(q=>q&&typeof q.id==='string').map(q=>[q.id,q]));
  const resolved=new Map();
  const pending=rawEvents.filter(e=>e&&typeof e==='object').map((e,i)=>({
   raw:e,
@@ -56,12 +69,30 @@ export function normalizeEvents(rawEvents,characters,duration){
    const item=pending[i], e=item.raw;
    const afterId=typeof e.after==='string'?e.after.trim():'';
    if(afterId&&!resolved.has(afterId)&&pass<5)continue;
-   const baseStart=afterId&&resolved.has(afterId)?resolved.get(afterId).end:0;
+   const cueRef=typeof (e.cue??e.cueId)==='string'?(e.cue??e.cueId).trim():'';
+   const afterCueRef=typeof e.afterCue==='string'?e.afterCue.trim():'';
    const delay=Number.isFinite(+e.delay)?Math.max(0,+e.delay):0;
-   const start=clamp(Number.isFinite(+e.start)?+e.start:Number.isFinite(+e.at)?+e.at:baseStart+delay,0,duration);
+   const offset=Number.isFinite(+e.offset)?+e.offset:0;
+   const atPercent=Number.isFinite(+e.atPercent)?clamp(+e.atPercent,0,1):null;
+   let start;
+   let anchorMeta=null;
+   if(cueRef&&cueMap.has(cueRef)){
+    const ac=cueMap.get(cueRef);
+    const pct=atPercent??0;
+    start=clamp(ac.start+(ac.end-ac.start)*pct+offset,0,duration);
+    anchorMeta={cue:cueRef,...(atPercent!==null?{atPercent:pct}:{}),...(offset?{offset}:{})};
+   }else if(afterCueRef&&cueMap.has(afterCueRef)){
+    const ac=cueMap.get(afterCueRef);
+    start=clamp(ac.end+delay+offset,0,duration);
+    anchorMeta={afterCue:afterCueRef,...(delay?{delay}:{}),...(offset?{offset}:{})};
+   }else{
+    const baseStart=afterId&&resolved.has(afterId)?resolved.get(afterId).end:0;
+    start=clamp(Number.isFinite(+e.start)?+e.start:Number.isFinite(+e.at)?+e.at:baseStart+delay,0,duration);
+   }
    const dur=Number.isFinite(+e.duration)?Math.max(0,+e.duration):null;
-   const defaultDur=e.type==='reaction'?1.2:e.type==='interrupt'?1.6:e.type==='silence'?1.4:e.type==='cameraCut'?2.0:0;
-   const end=clamp(Number.isFinite(+e.end)?+e.end:(dur!==null?start+dur:start+defaultDur),start,duration);
+   const defaultDur=e.type==='reaction'?1.2:e.type==='interrupt'?1.6:e.type==='silence'?1.4:e.type==='cameraCut'?2.0:e.type==='audio'?(e.track==='ambience'?4.0:(e.track==='laughs'||LAUGH_TRACK_SOUNDS.has(e.sound)?2.4:1.4)):(e.type==='actorLayer'&&Array.isArray(e.moveTo)?1.8:0);
+   const explicitEnd=!anchorMeta&&Number.isFinite(+e.end)?+e.end:null;
+   const end=clamp(explicitEnd!==null?explicitEnd:(dur!==null?start+dur:start+defaultDur),start,duration);
 
    let norm=null;
    if(Object.hasOwn(interactionTypes,e.type)){
@@ -70,6 +101,10 @@ export function normalizeEvents(rawEvents,characters,duration){
    }else if(e.type==='actorLayer'){
     const actor=resolveActorIndex(characters,e.actor);
     if(actor>=0){
+     const toPt=Array.isArray(e.moveTo)&&e.moveTo.length>=2&&Number.isFinite(+e.moveTo[0])&&Number.isFinite(+e.moveTo[1])
+      ?[+clamp(+e.moveTo[0],-6,5.6).toFixed(3),+clamp(+e.moveTo[1],-1.22,2.96).toFixed(3)]:null;
+     const fromPt=Array.isArray(e.moveFrom)&&e.moveFrom.length>=2&&Number.isFinite(+e.moveFrom[0])&&Number.isFinite(+e.moveFrom[1])
+      ?[+clamp(+e.moveFrom[0],-6,5.6).toFixed(3),+clamp(+e.moveFrom[1],-1.22,2.96).toFixed(3)]:null;
      norm={
       id:item.id,
       type:'actorLayer',
@@ -83,7 +118,9 @@ export function normalizeEvents(rawEvents,characters,duration){
       intensity:e.intensity!=null&&Number.isFinite(+e.intensity)?clamp(+e.intensity,.2,2):null,
       prop:typeof e.prop==='string'?e.prop:null,
       emote:typeof e.emote==='string'?e.emote:null,
-      lookAt:e.lookAt??null
+      lookAt:e.lookAt??null,
+      ...(toPt?{moveTo:toPt}:{}),
+      ...(fromPt?{moveFrom:fromPt}:{})
      };
     }
    }else if(e.type==='reaction'){
@@ -155,8 +192,28 @@ export function normalizeEvents(rawEvents,characters,duration){
      density:e.density!=null&&Number.isFinite(+e.density)?clamp(+e.density,0,1):null,
      focus:e.focus==='actors'||e.focus===undefined||e.focus===null?null:(Number.isFinite(+e.focus)?clamp(+e.focus,-10,10):null)
     };
+   }else if(e.type==='audio'){
+    const sound=typeof (e.sound||e.sfx||e.ambience)==='string'?(e.sound||e.sfx||e.ambience).trim():'';
+    if(sound&&sound!=='none'){
+     const rawTrack=typeof e.track==='string'?e.track.trim():'';
+     const track=Object.hasOwn(audioTracks,rawTrack)?rawTrack:(LAUGH_TRACK_SOUNDS.has(sound)?'laughs':(e.ambience?'ambience':'sfx'));
+     norm={
+      id:item.id,
+      type:'audio',
+      track,
+      sound,
+      start,end:Math.max(start+.1,end),
+      gain:e.gain!=null&&Number.isFinite(+e.gain)?clamp(+e.gain,0,1.5):1,
+      pan:e.pan!=null&&Number.isFinite(+e.pan)?clamp(+e.pan,-1,1):0,
+      duck:e.duck!==false
+     };
+    }
    }
    if(norm){
+    if(anchorMeta){
+     Object.assign(norm,anchorMeta);
+     if(dur!==null)norm.duration=dur;
+    }
     resolved.set(item.id,{start,end:norm.end??end});
     out.push(norm);
    }

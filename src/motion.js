@@ -14,11 +14,11 @@ export function settleDrops(world,t,sample){
   const x=p.x+.38*Math.sin(p.worldYaw),z=p.z+.38*Math.cos(p.worldYaw);
   const floor=r.y??.15, height=Math.max(0,1.45+p.y+p.jump-floor);
   const duration=Math.sqrt(2*height/9.81),age=Math.max(0,t-r.at);
-  const u=duration?Math.min(1,age/duration):1;
+  const u=r.settled?1:(duration?Math.min(1,age/duration):1);
   obj.x=x+((r.x??x)-x)*u;
   obj.z=z+((r.z??z)-z)*u;
   obj.y=floor+height*(1-u*u);
-  if(obj.type==='ball'&&age>duration){
+  if(!r.settled&&obj.type==='ball'&&age>duration){
    let dt=age-duration;
    for(let v=9.81*duration*.52;v>.35;v*=.52){
     const span=2*v/9.81;
@@ -29,6 +29,7 @@ export function settleDrops(world,t,sample){
   obj.zone=set.place;
   obj.space=set.space;
   obj.setting=set.setting;
+  obj.world=set.world||'';
  }
 }
 

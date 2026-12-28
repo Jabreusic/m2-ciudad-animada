@@ -20,7 +20,10 @@ export const modularFurniture={
  table:{label:'Mesa',w:1.4,h:.78,d:.85,anchor:{mode:'lean',dx:0,y:0,dz:.68,yaw:Math.PI}},
  desk:{label:'Escritorio',w:1.8,h:.78,d:.9,anchor:{mode:'sit',dx:0,y:.02,dz:.65,yaw:Math.PI}},
  counter:{label:'Mostrador',w:2.4,h:1.12,d:.8,anchor:{mode:'lean',dx:0,y:0,dz:.65,yaw:Math.PI}},
- workbench:{label:'Banco de taller',w:2.2,h:.92,d:.85,anchor:{mode:'lean',dx:0,y:0,dz:.68,yaw:Math.PI}}
+ workbench:{label:'Banco de taller',w:2.2,h:.92,d:.85,anchor:{mode:'lean',dx:0,y:0,dz:.68,yaw:Math.PI}},
+ stretcher:{label:'Camilla médica',w:2.1,h:.78,d:.88,anchor:{mode:'lie',dx:0,y:.56,dz:.04,yaw:0}},
+ wheelchair:{label:'Silla de ruedas',w:.72,h:1.05,d:.64,anchor:{mode:'sit',dx:0,y:.06,dz:.18,yaw:0}},
+ weightBench:{label:'Banco de ejercicio',w:1.55,h:.56,d:.5,anchor:{mode:'lie',dx:0,y:.44,dz:.04,yaw:0}}
 };
 
 // Built-in physical anchors matching exact coordinates in interiors.js & world-builder.js.
@@ -28,7 +31,45 @@ export function getSetAnchors(set,worldState){
  const list=[];
  if(set?.world){
   const w=set.world;
-  if(w==='hospital'){
+  if(w==='casaCrisExt'){
+   list.push({id:'cris_porch',label:'Porche Casa de Cris',mode:'stand',x:0,y:0,z:-1.8,yaw:0});
+   list.push({id:'cris_sidewalk',label:'Acera Casa de Cris',mode:'stand',x:-2.2,y:0,z:-.2,yaw:0});
+  }else if(w==='casaCrisInt'){
+   list.push({id:'cris_sofa_left',label:'Sofá Cris izq.',mode:'sit',x:-1.5,y:.06,z:-2.0,yaw:0});
+   list.push({id:'cris_sofa_center',label:'Sofá Cris centro',mode:'sit',x:-.4,y:.06,z:-2.0,yaw:0});
+   list.push({id:'cris_sofa_right',label:'Sofá Cris der.',mode:'sit',x:.7,y:.06,z:-2.0,yaw:0});
+   list.push({id:'cris_sofa_lie',label:'Acostado en sofá Cris',mode:'lie',x:-.4,y:.44,z:-2.55,yaw:0});
+   list.push({id:'cris_meds_cabinet',label:'Gabinete medicamentos',mode:'stand',x:-3.4,y:0,z:-2.6,yaw:Math.PI});
+   list.push({id:'cris_gym_bench',label:'Banco de pesas Cris',mode:'lie',x:4.6,y:.44,z:-2.35,yaw:0});
+   list.push({id:'cris_weights_rack',label:'Rack de pesas',mode:'stand',x:3.0,y:0,z:-2.45,yaw:Math.PI});
+  }else if(w==='casaCiwaExt'){
+   list.push({id:'ciwa_porch',label:'Porche Casa de Ciwa',mode:'stand',x:0,y:0,z:-1.8,yaw:0});
+   list.push({id:'ciwa_mailbox',label:'Buzón de cuentas',mode:'stand',x:2.3,y:0,z:-1.3,yaw:Math.PI});
+  }else if(w==='casaCiwaInt'){
+   list.push({id:'ciwa_sofa_left',label:'Sofá Ciwa izq.',mode:'sit',x:-2.2,y:.06,z:-2.0,yaw:0});
+   list.push({id:'ciwa_sofa_center',label:'Sofá Ciwa centro',mode:'sit',x:-1.2,y:.06,z:-2.0,yaw:0});
+   list.push({id:'ciwa_sofa_right',label:'Sofá Ciwa der.',mode:'sit',x:-.2,y:.06,z:-2.0,yaw:0});
+   list.push({id:'ciwa_sofa_lie',label:'Acostado en sofá Ciwa',mode:'lie',x:-1.2,y:.44,z:-2.55,yaw:0});
+   list.push({id:'ciwa_bills_table',label:'Mesa cuentas pendientes',mode:'lean',x:2.5,y:0,z:-1.2,yaw:Math.PI});
+   list.push({id:'ciwa_shelf',label:'Estantería desordenada',mode:'stand',x:4.1,y:0,z:-2.6,yaw:Math.PI});
+  }else if(w==='restauranteExt'){
+   list.push({id:'rest_ext_door',label:'Entrada Restaurante',mode:'stand',x:0,y:0,z:-2.1,yaw:0});
+   list.push({id:'rest_ext_table',label:'Mesa exterior',mode:'sit',x:2.5,y:.04,z:-2.0,yaw:Math.PI/2});
+  }else if(w==='restauranteComedor'){
+   list.push({id:'rest_mesa1_izq',label:'Mesa 1 izq.',mode:'sit',x:-4.58,y:.04,z:-1.7,yaw:Math.PI/2});
+   list.push({id:'rest_mesa1_der',label:'Mesa 1 der.',mode:'sit',x:-2.62,y:.04,z:-1.7,yaw:-Math.PI/2});
+   list.push({id:'rest_mesa2_izq',label:'Mesa 2 izq.',mode:'sit',x:-.88,y:.04,z:-1.4,yaw:Math.PI/2});
+   list.push({id:'rest_mesa2_der',label:'Mesa 2 der.',mode:'sit',x:1.08,y:.04,z:-1.4,yaw:-Math.PI/2});
+   list.push({id:'rest_caja_staff',label:'Detrás de la caja',mode:'stand',x:3.8,y:0,z:-3.25,yaw:0});
+   list.push({id:'rest_caja_cliente',label:'Frente a la caja',mode:'lean',x:3.8,y:0,z:-1.65,yaw:Math.PI});
+  }else if(w==='restauranteCocina'){
+   list.push({id:'rest_cocina_isla',label:'Isla de cocina',mode:'lean',x:0,y:0,z:-.65,yaw:Math.PI});
+   list.push({id:'rest_cocina_estufa',label:'Frente a la estufa',mode:'stand',x:2.2,y:0,z:-2.4,yaw:Math.PI});
+   list.push({id:'rest_cocina_pase',label:'Ventana de pase',mode:'lean',x:-.3,y:0,z:-2.5,yaw:Math.PI});
+  }else if(w==='restauranteAlmacen'){
+   list.push({id:'rest_almacen_mesa',label:'Mesa de inventario',mode:'lean',x:1.0,y:0,z:-1.65,yaw:Math.PI});
+   list.push({id:'rest_almacen_estante',label:'Estantes almacén',mode:'stand',x:-2.4,y:0,z:-2.65,yaw:Math.PI});
+  }else if(w==='hospital'){
    list.push({id:'hospital_bed',label:'Cama de hospital',mode:'lie',x:.2,y:.60,z:-2.55,yaw:0});
    list.push({id:'hospital_bedside',label:'Junto a la cama',mode:'stand',x:-1.9,y:0,z:-1.9,yaw:.8});
   }else if(w==='school'){

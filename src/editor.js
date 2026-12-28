@@ -113,6 +113,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    <label>Perfil voz IA local<select id="voiceProfile${i}"></select></label><button type="button" id="testNatural${i}">Probar voz IA</button><label>Voz TTS del navegador<select id="voiceUri${i}"></select></label>
    <div class="grid"><label>Tono <span id="voicePitchRead${i}"></span><input type="range" min=".6" max="1.6" step=".01" id="voicePitch${i}" value="1"></label>
    <label>Velocidad <span id="voiceRateRead${i}"></span><input type="range" min=".7" max="1.4" step=".01" id="voiceRate${i}" value="1"></label></div>
+   <label>Pausa tras hablar <span id="voicePauseRead${i}">0.18 s</span><input type="range" min="-.25" max="1.5" step=".02" id="voicePause${i}" value=".18"></label>
    <div class="grid"><label>Efecto de voz<select id="voiceFx${i}"></select></label>
    <label style="display:flex;align-items:flex-end"><button type="button" id="testVoice${i}" style="width:100%">▶ Probar voz</button></label></div>
    </details>
@@ -211,6 +212,8 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    populateVoiceMenu(i,v.uri);populateNaturalMenu(i,v.profile||'auto');
    $('voicePitch'+i).value=v.pitch;$('voicePitchRead'+i).textContent=Math.round(v.pitch*100)+'%';
    $('voiceRate'+i).value=v.rate;$('voiceRateRead'+i).textContent=Math.round(v.rate*100)+'%';
+   const vp=Number.isFinite(+v.pauseAfter)?+v.pauseAfter:.18;
+   if($('voicePause'+i)){$('voicePause'+i).value=vp;$('voicePauseRead'+i).textContent=vp.toFixed(2)+' s';}
    $('voiceFx'+i).value=v.fx;
   });
  }
@@ -225,9 +228,11 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    a.cap=a.headwear==='cap';
    a.glasses=a.eyewear!=='none';
    const pitch=+$('voicePitch'+i).value, rate=+$('voiceRate'+i).value;
+   const pauseEl=$('voicePause'+i), pause=pauseEl?+pauseEl.value:.18;
    $('voicePitchRead'+i).textContent=Math.round(pitch*100)+'%';
    $('voiceRateRead'+i).textContent=Math.round(rate*100)+'%';
-   a.voice={uri:$('voiceUri'+i).value,profile:$('voiceProfile'+i).value||'auto',pitch,rate,fx:$('voiceFx'+i).value};
+   if(pauseEl)$('voicePauseRead'+i).textContent=pause.toFixed(2)+' s';
+   a.voice={uri:$('voiceUri'+i).value,profile:$('voiceProfile'+i).value||'auto',pitch,rate,fx:$('voiceFx'+i).value,...(Math.abs(pause-.18)>1e-4?{pauseAfter:+pause.toFixed(3)}:{})};
    return a;
   });
  }
@@ -380,16 +385,17 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   if(!clip)return;
   const sp=+$('speaker').value;
   const pitch=clip.generated?1:sp>=0?(+$('voicePitch'+sp).value||1):1;
-  const dur=+(clip.duration/pitch+.18).toFixed(2);
+  const pause=sp>=0&&$('voicePause'+sp)?+$('voicePause'+sp).value:.18;
+  const dur=+Math.max(.35,clip.duration/pitch+pause).toFixed(2);
   const delta=dur-(q.end-q.start);
-  if(q.start+dur>300){notify('Excede 300 s.');return;}
+  if(q.start+dur>600){notify('Excede 600 s.');return;}
   q.end=+(q.start+dur).toFixed(2);
   for(const next of items.slice(selected+1)){
    next.start=+(next.start+delta).toFixed(2);
    next.end=+(next.end+delta).toFixed(2);
   }
   const total=items.at(-1)?.end??q.end;
-  $('duration').value=Math.min(300,Math.max(5,+total.toFixed(2)));
+  $('duration').value=Math.min(600,Math.max(5,+total.toFixed(2)));
   display();refresh(q.start);notify('Duración ajustada al clip ('+dur+' s).');
  };
  $('dubClear').onclick=()=>{

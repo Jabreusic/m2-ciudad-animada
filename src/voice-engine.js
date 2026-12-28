@@ -54,6 +54,202 @@ export async function registerVoice(file,label,consent){
  const r=await request('register',{method:'POST',headers:{'Content-Type':'application/json','X-M2-Voice':'1'},body:JSON.stringify({label,consent:true,wav:btoa(str)})});
  return r.json();
 }
+// Parse exact duration (seconds) from a RIFF/WAVE binary buffer without external deps.
+export function parseWavDuration(bufferLike){
+ const bytes=bufferLike instanceof Uint8Array?bufferLike:new Uint8Array(bufferLike);
+ if(bytes.byteLength<44)throw Error('Archivo WAV demasiado corto.');
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const tag=off=>String.fromCharCode(bytes[off],bytes[off+1],bytes[off+2],bytes[off+3]);
+ if(tag(0)!=='RIFF'||tag(8)!=='WAVE')throw Error('Encabezado RIFF/WAVE inválido.');
+ let byteRate=0, dataSize=0, off=12;
+ while(off+8<=bytes.byteLength){
+  const id=tag(off);
+  const size=view.getUint32(off+4,true);
+  const body=off+8;
+  if(id==='fmt '&&body+16<=bytes.byteLength){
+   const channels=view.getUint16(body+2,true);
+   const sampleRate=view.getUint32(body+4,true);
+   const hdrByteRate=view.getUint32(body+8,true);
+   const bitsPerSample=view.getUint16(body+14,true);
+   byteRate=hdrByteRate||(sampleRate*channels*(bitsPerSample/8));
+  }else if(id==='data'){
+   dataSize=Math.min(size,Math.max(0,bytes.byteLength-body));
+  }
+  off=body+size+(size%2);
+ }
+ if(!byteRate||!dataSize)throw Error('WAV sin chunks fmt/data válidos.');
+ return dataSize/byteRate;
+}
+
+function toDurationMap(input){
+ const map=new Map();
+ if(!input)return map;
+ if(input instanceof Map){
+  for(const [k,v] of input){const n=Number(v);if(typeof k==='string'&&Number.isFinite(n)&&n>0)map.set(k,n);}
+  return map;
+ }
+ if(Array.isArray(input)){
+  for(const item of input){
+   if(!item||typeof item!=='object')continue;
+   const id=typeof item.id==='string'?item.id:(typeof item.cueId==='string'?item.cueId:'');
+   const n=Number(item.seconds??item.duration);
+   if(id&&Number.isFinite(n)&&n>0)map.set(id,n);
+  }
+  return map;
+ }
+ if(typeof input==='object'){
+  for(const [k,v] of Object.entries(input)){const n=Number(v);if(Number.isFinite(n)&&n>0)map.set(k,n);}
+ }
+ return map;
+}
+
+export function resolveCuePause(project,cue,defaultPause=.18){
+ if(Number.isFinite(+cue?.pauseAfter))return +cue.pauseAfter;
+ const actor=cue?.speaker>=0?project?.characters?.[cue.speaker]:null;
+ if(Number.isFinite(+actor?.voice?.pauseAfter))return +actor.voice.pauseAfter;
+ return defaultPause;
+}
+
+// Rebuild timeline from real WAV durations with per-character / per-scene pauses.
+// mode='pack' shrinks oversized slots and stretches short slots; mode='extend' only stretches.
+export function packVoiceTimeline(project,voiceDurations,options={}){
+ const p=structuredClone(project);
+ const original=p.captions||[];
+ const wavMap=toDurationMap(voiceDurations);
+ const mode=options.mode==='extend'?'extend':'pack';
+ const defaultPause=Number.isFinite(+options.defaultPause)?+options.defaultPause:.18;
+ const compactGaps=options.compactGaps!==false&&mode==='pack';
+ const preserveSilentScenes=options.preserveSilentScenes!==false;
+ const minSceneDuration=Math.max(.15,Number(options.minSceneDuration)||.35);
+ const maxDuration=Math.max(30,Number(options.maxDuration)||600);
+ const round4=x=>+x.toFixed(4);
+
+ let previous=-Infinity;
+ for(const q of original){
+  if(q.start<previous-1e-5)throw Error('Corrige escenas superpuestas antes de ajustar voces.');
+  previous=q.end;
+ }
+ if(!original.length)return p;
+
+ // Detect intentional events living inside inter-cue gaps so compacting never crushes them.
+ const gapBeats=(gStart,gEnd)=>{
+  if(gEnd<=gStart+1e-5||!Array.isArray(p.events))return 0;
+  let need=0;
+  for(const ev of p.events){
+   const s=Number.isFinite(+ev.start)?+ev.start:(Number.isFinite(+ev.at)?+ev.at:-1);
+   const e=Number.isFinite(+ev.end)&&+ev.end>s?+ev.end:s;
+   if(s>=gStart-1e-5&&s<gEnd-1e-5&&['silence','audio','reaction','cameraCut'].includes(ev.type)){
+    need=Math.max(need,Math.min(gEnd,Math.max(e,s+.4))-gStart);
+   }
+  }
+  return need;
+ };
+
+ const mapSegments=[];
+ let cursor=compactGaps?Math.min(original[0].start,gapBeats(0,original[0].start)):original[0].start;
+ const oldEndOfLast=original.at(-1).end;
+
+ for(let i=0;i<original.length;i++){
+  const q=original[i];
+  const oldStart=q.start, oldEnd=q.end, oldSlot=Math.max(.05,oldEnd-oldStart);
+  if(i>0){
+   const prevOldEnd=original[i-1].end;
+   const origGap=Math.max(0,oldStart-prevOldEnd);
+   const keptGap=compactGaps?Math.min(origGap,gapBeats(prevOldEnd,oldStart)):origGap;
+   cursor=round4(cursor+keptGap);
+  }
+  const wav=wavMap.get(q.id);
+  const pause=resolveCuePause(p,q,defaultPause);
+  let newSlot=oldSlot;
+  if(wav){
+   const target=Math.max(minSceneDuration,wav+pause);
+   newSlot=mode==='extend'?Math.max(oldSlot,target):target;
+  }else if(!preserveSilentScenes){
+   newSlot=Math.max(minSceneDuration,Math.min(oldSlot,Math.max(minSceneDuration,pause)));
+  }
+  const newStart=round4(cursor);
+  const newEnd=round4(cursor+newSlot);
+  mapSegments.push({oldStart,oldEnd,newStart,newEnd,oldSlot,newSlot});
+  cursor=newEnd;
+ }
+
+ const tailAfterLast=Math.max(0,(p.duration??oldEndOfLast)-oldEndOfLast);
+ const keptTail=compactGaps?Math.min(tailAfterLast,gapBeats(oldEndOfLast,p.duration??oldEndOfLast)):tailAfterLast;
+ const newDuration=round4(Math.max(5,cursor+keptTail));
+ if(newDuration>maxDuration)throw Error(`El ajuste de voces (${newDuration.toFixed(1)} s) excede los ${maxDuration} s del motor. Reduce el guion.`);
+
+ // Piecewise-linear time remap that preserves relative timing inside cues and gaps cleanly.
+ const remapTime=t=>{
+  if(typeof t!=='number'||!Number.isFinite(t))return t;
+  if(t<=mapSegments[0].oldStart){
+   const ratio=mapSegments[0].oldStart>1e-6?mapSegments[0].newStart/mapSegments[0].oldStart:1;
+   return round4(Math.max(0,t*ratio));
+  }
+  for(let i=0;i<mapSegments.length;i++){
+   const seg=mapSegments[i];
+   if(t>=seg.oldStart-1e-7&&t<=seg.oldEnd+1e-7){
+    const rel=Math.max(0,t-seg.oldStart);
+    if(seg.newSlot>=seg.oldSlot-1e-6)return round4(seg.newStart+rel);
+    const u=seg.oldSlot>1e-6?Math.min(1,rel/seg.oldSlot):0;
+    return round4(seg.newStart+u*seg.newSlot);
+   }
+   const next=mapSegments[i+1];
+   if(next&&t>seg.oldEnd&&t<next.oldStart){
+    const oldGap=Math.max(1e-6,next.oldStart-seg.oldEnd);
+    const newGap=Math.max(0,next.newStart-seg.newEnd);
+    const u=(t-seg.oldEnd)/oldGap;
+    return round4(seg.newEnd+u*newGap);
+   }
+  }
+  const last=mapSegments.at(-1);
+  return round4(Math.min(newDuration,last.newEnd+(t-last.oldEnd)));
+ };
+
+ const remapRange=o=>{
+  if(!o||typeof o!=='object')return;
+  if(typeof o.start==='number')o.start=remapTime(o.start);
+  if(typeof o.end==='number')o.end=Math.max(typeof o.start==='number'?o.start:0,remapTime(o.end));
+  if(typeof o.at==='number')o.at=remapTime(o.at);
+ };
+
+ for(let i=0;i<original.length;i++){
+  const q=original[i], seg=mapSegments[i];
+  q.start=seg.newStart;q.end=seg.newEnd;
+  for(const k of ['fx','combat','interactions','subDialogue'])for(const o of q[k]||[])remapRange(o);
+ }
+ const newCueMap=new Map(original.map(q=>[q.id,q]));
+ for(const ev of p.events||[]){
+  const cueRef=typeof (ev.cue??ev.cueId)==='string'?(ev.cue??ev.cueId).trim():'';
+  const afterCueRef=typeof ev.afterCue==='string'?ev.afterCue.trim():'';
+  if(cueRef&&newCueMap.has(cueRef)){
+   const ac=newCueMap.get(cueRef);
+   const pct=Number.isFinite(+ev.atPercent)?Math.max(0,Math.min(1,+ev.atPercent)):0;
+   const off=Number.isFinite(+ev.offset)?+ev.offset:0;
+   const oldDur=Number.isFinite(+ev.duration)?+ev.duration:(typeof ev.end==='number'&&typeof ev.start==='number'?Math.max(0,ev.end-ev.start):0);
+   const ns=round4(Math.max(0,Math.min(newDuration,ac.start+(ac.end-ac.start)*pct+off)));
+   if(typeof ev.start==='number')ev.start=ns;
+   if(typeof ev.at==='number')ev.at=ns;
+   if(typeof ev.end==='number')ev.end=round4(Math.min(newDuration,ns+oldDur));
+  }else if(afterCueRef&&newCueMap.has(afterCueRef)){
+   const ac=newCueMap.get(afterCueRef);
+   const delay=Number.isFinite(+ev.delay)?Math.max(0,+ev.delay):0;
+   const off=Number.isFinite(+ev.offset)?+ev.offset:0;
+   const oldDur=Number.isFinite(+ev.duration)?+ev.duration:(typeof ev.end==='number'&&typeof ev.start==='number'?Math.max(0,ev.end-ev.start):0);
+   const ns=round4(Math.max(0,Math.min(newDuration,ac.end+delay+off)));
+   if(typeof ev.start==='number')ev.start=ns;
+   if(typeof ev.at==='number')ev.at=ns;
+   if(typeof ev.end==='number')ev.end=round4(Math.min(newDuration,ns+oldDur));
+  }else{
+   remapRange(ev);
+  }
+ }
+ for(const mk of p.audioMarkers||[])if(typeof mk.time==='number')mk.time=remapTime(mk.time);
+ if(typeof p.powerCut==='number')p.powerCut=remapTime(p.powerCut);
+ if(typeof p.lightReturn==='number')p.lightReturn=Math.max(p.powerCut??0,remapTime(p.lightReturn));
+ p.duration=newDuration;
+ return p;
+}
+
 // Extend only scenes whose real audio exceeds their slots. Keep gaps and shift later
 // absolute events without compressing old action timing.
 export function fitVoiceTimeline(project,voiceDurations,gap=.16){

@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "3.0",
+  "title": "El celular de Ciwa",
+  "duration": 24,
+  "demo": false,
+  "seed": 42,
+  "setting": "laia",
+  "place": 0,
+  "idleMode": "natural",
+  "characters": [
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "gender": "male",
+      "build": "short",
+      "age": "adult",
+      "style": "fade",
+      "outfit": "hoodie",
+      "bottom": "joggers",
+      "shoes": "sneakers",
+      "headwear": "cap",
+      "color": "#f4ac41",
+      "skin": "#c88760",
+      "hair": "#27202d",
+      "pants": "#343f56",
+      "size": 0.86
+    },
+    {
+      "id": "japosai",
+      "name": "Japosai",
+      "gender": "male",
+      "build": "obese",
+      "age": "adult",
+      "style": "buzz",
+      "facialHair": "goatee",
+      "outfit": "tee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "color": "#28c6b5",
+      "skin": "#b77456",
+      "hair": "#261e2c",
+      "pants": "#39424f",
+      "size": 1.04
+    },
+    {
+      "id": "chris",
+      "name": "Chris",
+      "gender": "male",
+      "build": "tall",
+      "age": "adult",
+      "style": "curls",
+      "outfit": "jacket",
+      "bottom": "pants",
+      "shoes": "boots",
+      "eyewear": "glasses",
+      "color": "#7e80ee",
+      "skin": "#a96147",
+      "hair": "#2f2233",
+      "pants": "#2d3548",
+      "size": 1.15
+    }
+  ],
+  "objects": [
+    {
+      "id": "cel_ciwa",
+      "type": "phone",
+      "label": "Celular de Ciwa",
+      "color": "#1d2738",
+      "owner": "ciwa",
+      "hand": "right",
+      "powered": true
+    },
+    {
+      "id": "libreta_colmado",
+      "type": "creditBook",
+      "label": "Libreta de fiado",
+      "color": "#2d6a8e",
+      "owner": "ciwa",
+      "hand": "left",
+      "state": "open"
+    },
+    {
+      "id": "mochila_japosai",
+      "type": "backpack",
+      "label": "Mochila de Japosai",
+      "color": "#3b5b8a",
+      "owner": "japosai",
+      "hand": "left"
+    },
+    {
+      "id": "caja_colmado",
+      "type": "cashRegister",
+      "label": "Caja registradora",
+      "x": -1.8,
+      "y": 0.15,
+      "z": -1.6,
+      "zone": 0,
+      "space": "inside",
+      "powered": true
+    },
+    {
+      "id": "botellon_laia",
+      "type": "waterJug",
+      "label": "Botellón",
+      "x": 2.4,
+      "y": 0.15,
+      "z": -1.2,
+      "zone": 0,
+      "space": "inside"
+    }
+  ],
+  "events": [
+    {
+      "id": "prestar_cel",
+      "type": "give",
+      "objectId": "cel_ciwa",
+      "actor": "ciwa",
+      "to": "japosai",
+      "hand": "right",
+      "at": 3.5
+    },
+    {
+      "id": "guardar_mochila",
+      "type": "store",
+      "objectId": "cel_ciwa",
+      "actor": "japosai",
+      "containerId": "mochila_japosai",
+      "at": 6.0
+    },
+    {
+      "id": "sacar_mochila",
+      "type": "retrieve",
+      "objectId": "cel_ciwa",
+      "actor": "japosai",
+      "hand": "right",
+      "at": 8.0
+    },
+    {
+      "id": "perder_cel",
+      "type": "drop",
+      "objectId": "cel_ciwa",
+      "actor": "japosai",
+      "x": 0.4,
+      "z": -0.25,
+      "at": 9.2
+    },
+    {
+      "id": "encontrar_cel",
+      "type": "pickup",
+      "objectId": "cel_ciwa",
+      "actor": "chris",
+      "hand": "left",
+      "at": 16.5
+    },
+    {
+      "id": "cambiar_mano",
+      "type": "switchHand",
+      "objectId": "cel_ciwa",
+      "actor": "chris",
+      "hand": "right",
+      "at": 18.0
+    },
+    {
+      "id": "devolver_cel",
+      "type": "give",
+      "objectId": "cel_ciwa",
+      "actor": "chris",
+      "to": "ciwa",
+      "hand": "right",
+      "at": 21.5
+    }
+  ],
+  "captions": [
+    {
+      "id": "prestamo",
+      "start": 0,
+      "end": 5,
+      "zone": 0,
+      "space": "inside",
+      "camera": "duo",
+      "speaker": "ciwa",
+      "text": "Toma mi celular para que llames, pero no lo sueltes que estoy anotando el fiado.",
+      "actions": ["talk", "idle", "idle"],
+      "expressions": ["neutral", "happy", "neutral"],
+      "blocking": [
+        {"manual": true, "x": -0.8, "z": 0, "endX": -0.8, "endZ": 0},
+        {"manual": true, "x": 0.9, "z": 0, "endX": 0.9, "endZ": 0},
+        {"visible": false}
+      ]
+    },
+    {
+      "id": "extravio",
+      "start": 5,
+      "end": 10,
+      "zone": 0,
+      "space": "inside",
+      "camera": "medium",
+      "speaker": "japosai",
+      "text": "Tranquilo, lo guardo en la mochila... espera, déjame revisar una cosa antes de salir.",
+      "actions": ["idle", "talk", "idle"],
+      "expressions": ["suspicious", "nervous", "neutral"],
+      "blocking": [
+        {"manual": true, "x": -1.4, "z": 0.1, "endX": -1.4, "endZ": 0.1},
+        {"manual": true, "x": 0.5, "z": -0.1, "endX": 0.8, "endZ": 0.2},
+        {"visible": false}
+      ]
+    },
+    {
+      "id": "en_casa",
+      "start": 10,
+      "end": 14,
+      "zone": 5,
+      "space": "inside",
+      "camera": "twoShotTight",
+      "speaker": "ciwa",
+      "text": "Japosai... ¿dónde está mi celular?!",
+      "actions": ["shock", "panic", "idle"],
+      "expressions": ["angry", "terrified", "neutral"],
+      "blocking": [
+        {"manual": true, "x": -0.9, "z": 0.1, "endX": -0.9, "endZ": 0.1},
+        {"manual": true, "x": 0.9, "z": 0.1, "endX": 0.9, "endZ": 0.1},
+        {"visible": false}
+      ]
+    },
+    {
+      "id": "hallazgo",
+      "start": 14,
+      "end": 19,
+      "zone": 0,
+      "space": "inside",
+      "camera": "medium",
+      "speaker": "chris",
+      "text": "¿Y este celular tirado aquí en el colmado? ¡Este es el de Ciwa!",
+      "actions": ["idle", "idle", "talk"],
+      "expressions": ["neutral", "neutral", "shock"],
+      "blocking": [
+        {"visible": false},
+        {"visible": false},
+        {"manual": true, "x": -0.5, "z": 0, "endX": 0.2, "endZ": -0.1}
+      ]
+    },
+    {
+      "id": "devolucion",
+      "start": 19,
+      "end": 24,
+      "zone": 0,
+      "space": "inside",
+      "camera": "duo",
+      "speaker": "chris",
+      "text": "Toma, Ciwa, lo dejaste en buenas manos... por suerte pasé por aquí.",
+      "actions": ["celebrate", "facepalm", "talk"],
+      "expressions": ["happy", "cringe", "smirk"],
+      "blocking": [
+        {"manual": true, "x": -0.9, "z": 0, "endX": -0.7, "endZ": 0},
+        {"manual": true, "x": -2.2, "z": 0.2, "endX": -2.2, "endZ": 0.2},
+        {"manual": true, "x": 0.8, "z": 0, "endX": 0.7, "endZ": 0}
+      ]
+    }
+  ]
+}

@@ -126,6 +126,17 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 </div>
 <label><input type="checkbox" id="dubTts"> Voz automática TTS al reproducir (escenas sin clip)</label>
 <label>Música, audio viral o video autorizado (MP3, WAV, MP4/WebM)<input id="audioFile" type="file" accept="audio/*,video/mp4,video/webm"></label><p id="audioName" class="note">Demo silenciosa de fábrica.</p>
+<button type="button" id="packTimeline" style="width:100%;margin-bottom:8px" title="Ajustar inicio y fin de cada escena según la duración real de los WAV y la pausa de cada personaje">⏱ Empaquetar timeline desde WAVs</button>
+<details id="audioMixPanel" style="margin:6px 0 10px;border:1px solid var(--border);padding:8px;border-radius:9px"><summary>Mezcla por pistas y auto-ducking (Sitcom)</summary>
+<label><input type="checkbox" id="mixAutoDuck" checked> Bajar risas, SFX, ambiente y música durante el diálogo</label>
+<div class="grid">
+ <label>Diálogo <span id="mixDialogueRead">100%</span><input type="range" id="mixDialogue" min="0" max="1.5" step=".05" value="1"></label>
+ <label>Risas / Público <span id="mixLaughsRead">90%</span><input type="range" id="mixLaughs" min="0" max="1.5" step=".05" value=".9"></label>
+ <label>Efectos (SFX) <span id="mixSfxRead">95%</span><input type="range" id="mixSfx" min="0" max="1.5" step=".05" value=".95"></label>
+ <label>Ambiente <span id="mixAmbienceRead">85%</span><input type="range" id="mixAmbience" min="0" max="1.5" step=".05" value=".85"></label>
+</div>
+<label>Música <span id="mixMusicRead">85%</span><input type="range" id="mixMusic" min="0" max="1.5" step=".05" value=".85"></label>
+</details>
 <button type="button" id="exportWav" style="width:100%;margin-bottom:8px">Descargar mezcla de doblaje (WAV)</button>
 </div><div class="row"><button class="primary" id="apply">Aplicar</button><input type="file" id="file" accept=".json,application/json,.txt,text/plain" hidden></div><details id="pasteProject" style="margin:6px 0;border:1px solid var(--border);padding:8px;border-radius:9px"><summary>Pegar JSON (sin elegir archivo)</summary><label for="projectText">Copia y pega el proyecto completo</label><textarea id="projectText" spellcheck="false" autocapitalize="off" placeholder="{ &quot;title&quot;: &quot;Mi historia&quot;, ... }"></textarea><div class="row"><button class="primary" id="loadProjectText" type="button">Cargar JSON pegado</button></div><p class="note" id="pasteStatus" role="status" aria-live="polite"></p></details><p class="note">Los sprites y geometría se generan localmente; puedes adjuntar imágenes PNG/WebP transparentes propias para reemplazar cada personaje. El proyecto JSON guarda parámetros, no archivos multimedia.</p></section>
 <section class="output"><div class="head"><h2>Vista previa</h2><div style="display:flex;gap:8px;align-items:center"><button type="button" id="exploreToggle" title="Recorrer el barrio 3D libremente y elegir dónde grabar la escena"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10"/></svg>Explorar 3D</button><select id="format" aria-label="Formato de video"><option value="vertical">9:16 · 1080×1920</option><option value="horizontal">16:9 · 1920×1080</option><option value="square">1:1 · 1080×1080</option><option value="cinema">2.39:1 · 1920×804</option></select>
@@ -137,7 +148,8 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 </div>
 <div class="transport"><button id="play">▶ Reproducir</button><button id="stop" aria-label="Detener" title="Detener">■</button>
 <input aria-label="Posición del video" id="scrub" type="range" min="0" value="0" step=".01" max="15"><output id="time">0.00 / 15.00 s</output></div>
-<div class="sequence"><h2>Línea de tiempo</h2><span>24 fps</span><button id="frame">Exportar PNG</button><button id="exportSrt">Exportar SRT</button></div>
+<div class="sequence"><h2>Línea de tiempo</h2><span>24 fps</span><button id="auditPacing" title="Detectar tramos sin diálogo ni movimiento antes de renderizar">📊 Auditar ritmo</button><button id="frame">Exportar PNG</button><button id="exportSrt">Exportar SRT</button></div>
+<div id="pacingReport" hidden style="margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px;background:#0c1722;font-size:11px;line-height:1.5"></div>
 <div id="timeline" aria-label="Escenas"></div>
 <div id="waveWrap" hidden><canvas id="waveform" width="680" height="58" title="Haz clic para saltar en el audio"></canvas>
 <div class="row tools" style="margin:6px 0 0;align-items:center"><button type="button" id="splitNow" title="Cortar la escena actual en este segundo (tecla C)">✂ Cortar aquí</button><button type="button" id="autoCut" title="Detectar pausas del audio y crear escenas automáticamente">⚡ Auto-cortar frases</button><button type="button" id="addMarker" title="Agregar marcador editable en el cursor (tecla M)">⚑ Marcador</button><span id="bpmRead" style="font-size:11px;color:#8df1d6"></span><label style="display:flex;align-items:center;gap:6px;margin:0 4px;font-size:11px"><input type="checkbox" id="viralMode" checked> Lip-sync fonemas</label></div></div>

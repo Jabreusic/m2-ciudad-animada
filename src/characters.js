@@ -14,6 +14,7 @@ import {eyeMotion,mouthMotion} from './face-motion.js';
 import {computeSkeleton,sampleTextViseme,getActorWidthFactor} from './character-v3.js';
 import {buildHeadMetrics,buildFrontFacePath,buildProfileFacePath,drawEarShape,drawDoubleChin,drawNose,drawFaceDetails,drawExpandedFacialHair,drawStyledLips,drawHairBackLayer,drawHairSidesLayer,drawHairFrontLayer} from './character-face.js';
 import {buildSculptedFrontTorsoPath,buildSculptedProfileTorsoPath,drawAnatomyShading,drawDevilTail,resolveHandGesture,drawArticulatedHand} from './character-body.js';
+import {drawExtendedProp} from './prop-art.js';
 
 export function model(c,spec,index,onMuzzle){
  const {
@@ -1420,8 +1421,8 @@ export function model(c,spec,index,onMuzzle){
   }
   if(opts.prop==='phone'){
    c.save();c.translate(hand[0],hand[1]);c.rotate(-.25);
-   path('M-12 -28 H14 V10 H-12Z','#1d2738',ink,4);
-   path('M-8 -22 H10 V4 H-8Z','#8ce8ff',null);
+   path('M-12 -28 H14 V10 H-12Z',opts.color||'#1d2738',ink,4);
+   path('M-8 -22 H10 V4 H-8Z',opts.powered===false?'#2b3544':'#8ce8ff',null);
    c.restore();
   }else if(opts.prop==='cup'){
    c.save();c.translate(hand[0]+8,hand[1]-6);
@@ -1450,9 +1451,14 @@ export function model(c,spec,index,onMuzzle){
    c.restore();
   }else if(opts.prop==='umbrella'){
    c.save();c.translate(hand[0],hand[1]);
-   line([0,12],[0,-148],7,ink);line([0,12],[0,-148],3.5,'#c7cdd6');
-   path('M-104 -138 Q0 -196 104 -138 Q52 -152 0 -138 Q-52 -152 -104 -138Z',color,ink,5);
-   path('M-42 -166 Q0 -182 42 -166',null,light,4);
+   if(opts.state==='closed'){
+    line([0,18],[0,-76],7,ink);line([0,18],[0,-76],3.5,'#c7cdd6');
+    path('M-9 -64 L0 -80 L9 -64 L5 4 H-5Z',opts.color||color,ink,3.5);
+   }else{
+    line([0,12],[0,-148],7,ink);line([0,12],[0,-148],3.5,'#c7cdd6');
+    path('M-104 -138 Q0 -196 104 -138 Q52 -152 0 -138 Q-52 -152 -104 -138Z',opts.color||color,ink,5);
+    path('M-42 -166 Q0 -182 42 -166',null,light,4);
+   }
    c.restore();
   }else if(opts.prop==='money'){
    c.save();c.translate(hand[0]+6,hand[1]-6);c.rotate(-.18);
@@ -1909,6 +1915,8 @@ export function model(c,spec,index,onMuzzle){
    line([-10,-10],[10,-10],2.2,ink);line([-10,-2],[10,-2],2.2,ink);line([-10,6],[6,6],2.2,ink);
    oval(6,13,4,4,'#d93636',ink,1.5);
    c.restore();
+  }else if(opts.prop&&opts.prop!=='none'&&opts.prop!=='torch'){
+   drawExtendedProp(drawH,opts.prop,hand,opts);
   }
   const handScale=clamp(foreW/27,.82,1.28);
   drawArticulatedHand(drawH,hand,elbow,side,handCol,ink,opts.gesture||'relaxed',opts,handScale);
@@ -1924,8 +1932,12 @@ export function model(c,spec,index,onMuzzle){
  // Explosive martial-arts snap curve (fast strike with slight overshoot settle)
  const snapStrike=x=>{const u=clamp(x,0,1);return 1-Math.pow(1-u,4);};
  const elasticPulse=x=>{const u=clamp(x,0,1);return Math.sin(Math.PI*Math.pow(u,.65));};
+ function handSlotForSide(side,isBack,mirror){
+  if(isBack)return side===1?'right':'left';
+  return mirror?(side===-1?'left':'right'):(side===-1?'right':'left');
+ }
  function evalArm(side,ctx,act){
-  const {t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,speaking,alarm,torch,prop,jumpPhase,elapsed}=ctx;
+  const {t,yaw,yawFull,isProfile,isBack,mirror,walking,running,walkWeight,step,speaking,alarm,torch,prop,heldHands,jumpPhase,elapsed}=ctx;
   const turned=isProfile||yaw>.2;
   const shBase=clamp(skel.shoulderHalf*.95,28,78);
   const shX=isBack?side*shBase:side*lerp(shBase,6,yawFull*yawFull);
@@ -1934,18 +1946,23 @@ export function model(c,spec,index,onMuzzle){
   // In 3/4 and profile views, side===-1 is the near arm drawn in front of the torso/head.
   const primary=turned?side===-1:side===1;
   const dirX=turned?1:side;
-  const activeProp=primary?prop:'none';
-  const propOpts=activeProp&&activeProp!=='none'&&activeProp!=='torch'?{prop:activeProp,t}:{};
+  const myHand=handSlotForSide(side,isBack,mirror);
+  const slotObj=heldHands?.[myHand]??null;
+  const hasAnyWorldHand=!!(heldHands?.left||heldHands?.right);
+  const activeProp=slotObj?slotObj.type:(!hasAnyWorldHand&&primary?prop:'none');
+  const propOpts=activeProp&&activeProp!=='none'&&activeProp!=='torch'
+   ?{prop:activeProp,t,...(slotObj?{color:slotObj.color,state:slotObj.state,powered:slotObj.powered}:{})}
+   :{};
 
   const breath=Math.sin(t*2.2+index)*2.5;
   const bellyClear=Math.max(0,(skel.bellyHalf-shBase)*.65);
   const idleEl=[shX+side*(lerp(20,6,yawFull)+bellyClear*.65),skel.shoulderY+48*rSc+breath*.4];
   const idleHa=[shX+side*(lerp(24,10,yawFull)+bellyClear*.5),skel.shoulderY+93*rSc+breath];
 
-  if((torch||activeProp==='torch')&&primary){
+  if((torch&&primary)||activeProp==='torch'){
    return {sh,el:[shX+dirX*36,48],ha:[shX+dirX*54,34],opts:{torch:true}};
   }
-  if(activeProp==='umbrella'&&primary){
+  if(activeProp==='umbrella'){
    return {sh,el:[shX+dirX*30,50],ha:[shX+dirX*40,12],opts:propOpts};
   }
   if(act==='phone'&&primary&&!ctx.handover){
@@ -2430,17 +2447,20 @@ export function model(c,spec,index,onMuzzle){
   }
   // Interpolate from the actual pose, including a held prop or a wave.
   const h=ctx.handover;
-  if(h&&h.u>0&&side===(ctx.isProfile||ctx.yaw>.2?-1:1)){
+  const myHand=handSlotForSide(side,ctx.isBack,ctx.mirror);
+  const handoverArm=h&&h.u>0&&(h.hand?myHand===h.hand:side===(ctx.isProfile||ctx.yaw>.2?-1:1));
+  if(handoverArm){
    const u=h.u, sx=res.sh[0];
    const reach=ctx.isProfile?104:sx+88;
    res.el=[lerp(res.el[0],sx+48,u),lerp(res.el[1],52,u)];
    res.ha=[lerp(res.ha[0],reach,u),lerp(res.ha[1],h.role==='give'?36:39,u)];
-   res.opts={prop:h.prop||'none',torch:h.prop==='torch',t:ctx.t,handoverContact:h.contact&&h.role==='give'};
+   res.opts={prop:h.prop||'none',torch:h.prop==='torch',color:h.color,t:ctx.t,handoverContact:h.contact&&h.role==='give'};
   }
-  if(res.opts.prop&&res.opts.prop!==ctx.prop&&(ctx.handover||ctx.released?.has(res.opts.prop))){
+  const slotObj=ctx.heldHands?.[myHand]??null;
+  if(!slotObj&&res.opts.prop&&res.opts.prop!==ctx.prop&&(ctx.handover||ctx.released?.has(res.opts.prop))){
    res.opts={...res.opts,prop:ctx.prop,firing:0};
   }
-  if(res.opts.prop===ctx.prop)res.opts.color=ctx.propColor;
+  if(!res.opts.color&&res.opts.prop===ctx.prop)res.opts.color=ctx.propColor;
   const turned=ctx.isProfile||ctx.yaw>.2;
   const primary=turned?side===-1:side===1;
   if(!res.opts.gesture)res.opts.gesture=resolveHandGesture(targetAct,primary,res.opts);
@@ -2971,7 +2991,7 @@ export function model(c,spec,index,onMuzzle){
 
   // Compute arms (upperAction runs independently from locomotion when specified!)
   const torchFlag=(flash&&luna&&action==='auto'||prop==='torch')&&!isBack&&!isBack34;
-  const armCtx={peek:pose.peek,shotAge:pose.shotAge,previous:pose.previousPose,released:pose.released,propColor:pose.propColor,t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,handover:pose.handover??null,jumpPhase,elapsed,idle};
+  const armCtx={peek:pose.peek,shotAge:pose.shotAge,previous:pose.previousPose,released:pose.released,propColor:pose.propColor,heldHands:pose.heldHands??null,mirror,t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,handover:pose.handover??null,jumpPhase,elapsed,idle};
   const armLeft=computeArm(-1,armCtx);
   const armRight=computeArm(1,armCtx);
 
@@ -3043,7 +3063,8 @@ export function model(c,spec,index,onMuzzle){
 
   // In front/back view, draw non-crossed arms behind torso unless overlay gestures or props
   const idleArmFront=idle.armEnv>.01&&!['lookAround','nod','stretch'].includes(idle.armQuirk);
-  const frontOverlay=!isBack&&((prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie','bellyLaugh','dramaticGasp','interrupt','whisper','flex','slowClap'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='bellyLaugh'||action==='dramaticGasp'||action==='doubleTake'||action==='interrupt'||action==='whisper'||action==='flex'||action==='slowClap'||action==='eyebrowRaise'||action==='faint'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||prop!=='none');
+  const hasAnyProp=prop!=='none'||!!(pose.heldHands?.left||pose.heldHands?.right);
+  const frontOverlay=!isBack&&((prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie','bellyLaugh','dramaticGasp','interrupt','whisper','flex','slowClap'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='bellyLaugh'||action==='dramaticGasp'||action==='doubleTake'||action==='interrupt'||action==='whisper'||action==='flex'||action==='slowClap'||action==='eyebrowRaise'||action==='faint'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||hasAnyProp);
   if(!turned&&!frontOverlay){
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
    arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);

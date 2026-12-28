@@ -2,7 +2,7 @@ import {homeEditor} from './home-editor.js';
 import {editor} from './editor.js';
 import {parseProjectText,decodeProjectHash} from './project-import.js';
 import {exportDeterministic,exportSrt} from './export.js';
-import {defaults,normalize} from './project.js';
+import {defaults,normalize,getAudioMix,defaultAudioMix} from './project.js';
 import {validateProject,buildCapabilitiesManifest} from './schema.js';
 import {evaluateWorldState} from './world-state.js';
 import {mountLibraryUI} from './library-ui.js';
@@ -12,7 +12,8 @@ import {BARRIO_SCALE,EXTRA_SPOTS} from './barrio-3d.js';
 import {wrapAngle} from './story.js';
 import {prepareLiveSoundMix,playSceneSounds,stopSceneSounds} from './sfx.js';
 import {createDubbing} from './dubbing.js';
-import {localVoiceOrigin,voiceStatus,voiceLine,voiceSignature,resolveVoiceProfile,generateVoice,registerVoice,releaseVoiceModel,fitVoiceTimeline} from './voice-engine.js';
+import {localVoiceOrigin,voiceStatus,voiceLine,voiceSignature,resolveVoiceProfile,generateVoice,registerVoice,releaseVoiceModel,fitVoiceTimeline,packVoiceTimeline} from './voice-engine.js';
+import {analyzePacing,formatPacingReport} from './pacing.js';
 const $=id=>document.getElementById(id);
 const dubbing=createDubbing();
 let voiceConnected=false,voiceBusy=false,voiceAbort=null,voicePreview=null,voicePreviewUrl=null;
@@ -63,6 +64,11 @@ function show(){
  for(const key of fields)$(key).value=project[key];
  for(const key of ['traffic','demo','labels','dubTts','showHud'])$(key).checked=project[key];
  for(const k of Object.keys(project.palette))$('color-'+k).value=project.palette[k];
+ const mix=getAudioMix(project);
+ if($('mixAutoDuck'))$('mixAutoDuck').checked=mix.autoDuck;
+ for(const [id,key] of [['mixDialogue','dialogue'],['mixLaughs','laughs'],['mixSfx','sfx'],['mixAmbience','ambience'],['mixMusic','music']]){
+  if($(id)){$(id).value=mix[key].gain;$(id+'Read').textContent=Math.round(mix[key].gain*100)+'%';}
+ }
  $('scrub').max=project.duration;ui.show(project);
 }
 function read(){
@@ -71,6 +77,16 @@ function read(){
  for(const key of fields)raw[key]=$(key).value;
  for(const key of ['traffic','demo','labels','dubTts','showHud'])raw[key]=$(key).checked;
  for(const k of Object.keys(raw.palette))raw.palette[k]=$('color-'+k).value;
+ if($('mixAutoDuck')){
+  const nextMix=getAudioMix(raw);
+  nextMix.autoDuck=$('mixAutoDuck').checked;
+  for(const [id,key] of [['mixDialogue','dialogue'],['mixLaughs','laughs'],['mixSfx','sfx'],['mixAmbience','ambience'],['mixMusic','music']]){
+   if($(id)){const g=+$($(id).id).value;nextMix[key].gain=g;$(id+'Read').textContent=Math.round(g*100)+'%';}
+  }
+  const changed=raw.audioMix||nextMix.autoDuck!==defaultAudioMix.autoDuck||
+   ['dialogue','laughs','sfx','ambience','music'].some(k=>Math.abs(nextMix[k].gain-defaultAudioMix[k].gain)>1e-4);
+  if(changed)raw.audioMix=nextMix;
+ }
  return normalize(raw);
 }
 function refresh(t=current){
@@ -289,6 +305,79 @@ $('exportWav').onclick=async()=>{
   status('Mezcla de doblaje WAV descargada.');
  }catch(e){status(e.message)}
 };
+function collectLoadedVoiceDurations(proj){
+ const durations=new Map();
+ for(const q of proj.captions){
+  const clip=dubbing.getClip(q.id);
+  if(!clip)continue;
+  const voice=q.speaker>=0?proj.characters[q.speaker]?.voice:{};
+  durations.set(q.id,+(clip.duration/dubbing.clipRate(clip,voice)).toFixed(4));
+ }
+ return durations;
+}
+for(const id of ['mixDialogue','mixLaughs','mixSfx','mixAmbience','mixMusic']){
+ $(id)?.addEventListener('input',()=>{$(id+'Read').textContent=Math.round(+$(id).value*100)+'%';});
+}
+$('packTimeline')?.addEventListener('click',()=>{
+ if(exporting)return;
+ try{
+  const cur=read();
+  const durations=collectLoadedVoiceDurations(cur);
+  if(!durations.size){status('Carga o genera al menos un clip WAV de diálogo para empaquetar el timeline.');return;}
+  const packed=packVoiceTimeline(cur,durations);
+  const diff=+(packed.duration-cur.duration).toFixed(2);
+  setup(packed);
+  status(`Timeline ajustado a ${durations.size} WAV(s): ${packed.duration.toFixed(2)} s (${diff>=0?'+':''}${diff} s).`);
+ }catch(e){status(e.message);}
+});
+$('auditPacing')?.addEventListener('click',()=>{
+ if(exporting)return;
+ try{
+  const cur=read();
+  const durations=collectLoadedVoiceDurations(cur);
+  const report=analyzePacing(cur,{voiceDurations:durations.size?durations:null});
+  const box=$('pacingReport');
+  box.hidden=false;
+  box.replaceChildren();
+  const head=document.createElement('div');
+  head.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px';
+  const title=document.createElement('strong');
+  title.style.color=report.paceScore>=80?'#8df1d6':report.paceScore>=60?'var(--gold)':'#ff8ea8';
+  title.textContent=`Ritmo ${report.paceScore}/100 · Voz ${report.voiceSeconds}s / ${report.duration}s · Tramo muerto ${report.deadSeconds}s`;
+  const closeBtn=document.createElement('button');
+  closeBtn.type='button';closeBtn.textContent='✕';closeBtn.style.cssText='padding:2px 7px;font-size:11px';
+  closeBtn.onclick=()=>{box.hidden=true;};
+  head.append(title,closeBtn);
+  box.append(head);
+
+  const summary=document.createElement('p');
+  summary.className='note';summary.style.margin='0 0 6px';
+  summary.textContent=`Fuera de voz: ${report.outsideVoiceSeconds}s (acción visual ${report.activeOutsideVoiceSeconds}s · pausas/risas ${report.beatOutsideVoiceSeconds}s · sin actividad ${report.deadSeconds}s).`;
+  box.append(summary);
+
+  if(report.voiceOverruns.length){
+   const warn=document.createElement('p');warn.style.cssText='margin:4px 0;color:#ff8ea8';
+   warn.textContent=`⚠ ${report.voiceOverruns.length} escena(s) más cortas que su WAV (usa "Empaquetar timeline desde WAVs").`;
+   box.append(warn);
+  }
+  if(report.deadSpans.length){
+   const list=document.createElement('div');list.style.cssText='display:flex;flex-direction:column;gap:4px;margin-top:4px';
+   for(const span of report.deadSpans.slice(0,10)){
+    const btn=document.createElement('button');
+    btn.type='button';btn.style.cssText='text-align:left;padding:5px 8px;font-size:11px;background:#162734';
+    btn.textContent=`⏱ ${span.start}s–${span.end}s (${span.duration}s · ${span.reason==='gap'?'hueco':span.reason==='voiceTail'?'cola WAV':'estático'}) — ${span.suggestion}`;
+    btn.onclick=()=>{pause();draw(span.start);};
+    list.append(btn);
+   }
+   box.append(list);
+  }else{
+   const ok=document.createElement('p');ok.style.cssText='margin:4px 0;color:#8df1d6';
+   ok.textContent='✓ Sin tramos muertos relevantes detectados.';
+   box.append(ok);
+  }
+  status(formatPacingReport(report).split('\n')[0]);
+ }catch(e){status(e.message);}
+});
 await document.fonts.ready;
 let exploring=false, exploreRaf=0, exploreLast=0;
 const exploreCam={x:468*BARRIO_SCALE,y:2.4,z:336*BARRIO_SCALE,yaw:0,pitch:-0.05,time:0};
@@ -416,15 +505,25 @@ previewCv.addEventListener('wheel',e=>{
  exploreCam.y=Math.max(1.5,Math.min(95,exploreCam.y+Math.sign(e.deltaY)*2.2));
 },{passive:false});
 
-try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,analyzePacing,formatPacingReport,packVoiceTimeline,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
 mountLibraryUI($('v3Library'),{
  getProject:()=>project,
- applyWorld:id=>{
+ applyWorld:(id,opts={})=>{
+  if(opts.light&&$('light'))$('light').value=opts.light;
   if($('worldPick')){$('worldPick').value=id;$('worldPick').dispatchEvent(new Event('input',{bubbles:true}));}
   else{project.setting=id;refresh(current);}
  },
+ applyLight:light=>{
+  if($('light')){$('light').value=light;$('light').dispatchEvent(new Event('input',{bubbles:true}));}
+ },
+ loadUniverseLocation:(worldId,light)=>{
+  if(light&&$('light'))$('light').value=light;
+  if($('worldPick')){$('worldPick').value=worldId;$('worldPick').dispatchEvent(new Event('input',{bubbles:true}));}
+  else{project.setting=worldId;refresh(current);}
+ },
  addObject:obj=>{project.objects=[...(project.objects||[]),obj];refresh(current);},
- removeObject:idx=>{project.objects=(project.objects||[]).filter((_,i)=>i!==idx);refresh(current);}
+ removeObject:idx=>{project.objects=(project.objects||[]).filter((_,i)=>i!==idx);refresh(current);},
+ addVehicle:veh=>{project.vehicles=[...(project.vehicles||[]),veh];refresh(current);}
 });
 if(location.hash.startsWith('#m2=')){
  try{const shared=await decodeProjectHash(location.hash);if(shared){dubbing.clearGeneratedClips();setup(shared);status('Proyecto abierto desde el enlace.');void autoNaturalVoices();}}

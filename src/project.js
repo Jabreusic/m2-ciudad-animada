@@ -7,6 +7,39 @@ import {normalizeVehicle} from './vehicles.js';
 import {normalizeAnatomy,normalizeFace,normalizeHairConfig,v3CastPresets} from './character-v3.js';
 
 export const MAX_ACTORS=8;
+export const defaultAudioMix=Object.freeze({
+ autoDuck:true,
+ dialogue:Object.freeze({gain:1}),
+ laughs:Object.freeze({gain:.9,duckTo:.35,duckAttack:.05,duckRelease:.18}),
+ sfx:Object.freeze({gain:.95,duckTo:.55,duckAttack:.04,duckRelease:.15}),
+ ambience:Object.freeze({gain:.85,duckTo:.25,duckAttack:.08,duckRelease:.25}),
+ music:Object.freeze({gain:.85,duckTo:.26,duckAttack:.06,duckRelease:.2})
+});
+export function normalizeAudioMix(raw={}){
+ const c=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const n=(x,f)=>Number.isFinite(Number(x))?Number(x):f;
+ const track=(key)=>{
+  const base=defaultAudioMix[key], src=raw?.[key]||{};
+  if(key==='dialogue')return {gain:+c(n(src.gain,base.gain),0,2).toFixed(3)};
+  return {
+   gain:+c(n(src.gain,base.gain),0,2).toFixed(3),
+   duckTo:+c(n(src.duckTo,base.duckTo),.05,1).toFixed(3),
+   duckAttack:+c(n(src.duckAttack,base.duckAttack),.01,.5).toFixed(3),
+   duckRelease:+c(n(src.duckRelease,base.duckRelease),.02,1).toFixed(3)
+  };
+ };
+ return {
+  autoDuck:raw?.autoDuck!==false,
+  dialogue:track('dialogue'),
+  laughs:track('laughs'),
+  sfx:track('sfx'),
+  ambience:track('ambience'),
+  music:track('music')
+ };
+}
+export function getAudioMix(project){
+ return normalizeAudioMix(project?.audioMix);
+}
 export const actorPresets=[
   { id:'tito', name: 'Tito', gender:'male', build:'average', age:'adult', color: '#f4ac41', skin: '#cf8e66', cap: true, headwear:'cap', hair:'#352639',style:'short',facialHair:'none',outfit:'hoodie',bottom:'pants',shoes:'sneakers',pants:'#374363',glasses:false,eyewear:'none',earrings:false,freckles:false,accessory:'none',size:1,voice:{uri:'',pitch:.96,rate:1,fx:'none'} },
   { id:'luna', name: 'Luna', gender:'female', build:'slim', age:'adult', color: '#7e80ee', skin: '#a96147', cap: false, headwear:'none', hair:'#352639',style:'puffs',facialHair:'none',outfit:'jacket',bottom:'pants',shoes:'sneakers',pants:'#393357',glasses:false,eyewear:'none',earrings:true,freckles:false,accessory:'none',size:1,voice:{uri:'',pitch:1.12,rate:1.02,fx:'none'} },
@@ -185,19 +218,26 @@ export function normalize(raw={}){
     if(typeof a.role==='string')p.role=a.role.slice(0,40);
     if(typeof a.personality==='string')p.personality=a.personality.slice(0,80);
     const v=a.voice??{};
+    const voicePause=v.pauseAfter!==undefined&&v.pauseAfter!==null&&v.pauseAfter!==''&&Number.isFinite(+v.pauseAfter)
+      ?+clamp(+v.pauseAfter,-.35,3).toFixed(3):undefined;
     p.voice={
       uri:typeof v.uri==='string'?v.uri.slice(0,120):p.voice.uri,
       profile:typeof v.profile==='string'&&/^[a-z0-9][a-z0-9_-]{0,47}$/.test(v.profile)?v.profile:'auto',
       pitch:clamp(finite(v.pitch,p.voice.pitch),.6,1.6),
       rate:clamp(finite(v.rate,p.voice.rate),.7,1.4),
-      fx:['none','phone','echo','robot'].includes(v.fx)?v.fx:'none'
+      fx:['none','phone','echo','robot'].includes(v.fx)?v.fx:'none',
+      ...(voicePause!==undefined?{pauseAfter:voicePause}:{})
     };
     return p;
   });
   const count=d.characters.length;
   d.objects=Array.isArray(raw.objects)?raw.objects.map((o,i)=>normalizeObject(o,i,d.characters)):[];
   d.vehicles=Array.isArray(raw.vehicles)?raw.vehicles.map((v,i)=>normalizeVehicle(v,i,d.characters)):[];
-  d.events=normalizeEvents(raw.events,d.characters,duration);
+  d.captions=(Array.isArray(raw.captions)?raw.captions:d.captions).filter(x=>x&&Number.isFinite(+x.start)&&Number.isFinite(+x.end)&&+x.end>+x.start).map(x=>({...scene(x,count,d.characters),start:clamp(+x.start,0,duration),end:clamp(+x.end,0,duration),text:String(x.text??'').slice(0,320)})).filter(x=>x.end>x.start).sort((a,b)=>a.start-b.start);
+  d.events=normalizeEvents(raw.events,d.characters,duration,d.captions);
+  if(raw.audioMix&&typeof raw.audioMix==='object'&&!Array.isArray(raw.audioMix)){
+    d.audioMix=normalizeAudioMix(raw.audioMix);
+  }
   d.audioMarkers=Array.isArray(raw.audioMarkers)?raw.audioMarkers.filter(m=>m&&Number.isFinite(+m.time)).map((m,i)=>({
     id:typeof m.id==='string'&&m.id.trim()?m.id.trim().slice(0,32):'mk_'+(i+1),
     time:clamp(+m.time,0,duration),
@@ -211,6 +251,5 @@ export function normalize(raw={}){
   d.shake=clamp(finite(raw.shake,.35),0,1);
   d.powerCut=clamp(finite(raw.powerCut,6.1),0,duration);
   d.lightReturn=clamp(finite(raw.lightReturn,11.2),d.powerCut,duration);
-  d.captions=(Array.isArray(raw.captions)?raw.captions:d.captions).filter(x=>x&&Number.isFinite(+x.start)&&Number.isFinite(+x.end)&&+x.end>+x.start).map(x=>({...scene(x,count,d.characters),start:clamp(+x.start,0,duration),end:clamp(+x.end,0,duration),text:String(x.text??'').slice(0,320)})).filter(x=>x.end>x.start).sort((a,b)=>a.start-b.start);
   return d;
 }

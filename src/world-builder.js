@@ -6,6 +6,7 @@ import {createOcclusionManager} from './camera-occlusion.js';
 
 export const worldCategories={
  all:'Todos',
+ series:'Universo M2',
  home:'Hogar',
  city:'Ciudad',
  nature:'Naturaleza',
@@ -14,6 +15,14 @@ export const worldCategories={
 };
 
 export const worldArchetypes={
+ casaCrisExt:{name:'Casa de Cris · Exterior',cat:'series',inside:false,floor:'#5b646d',wall:'#dfe8df',accent:'#2d6d66',sky:'#7ab3d8'},
+ casaCrisInt:{name:'Casa de Cris · Sala y Pesas',cat:'series',inside:true,floor:'#a87d56',wall:'#e8eee6',accent:'#2b6760',sky:'#7ab3d8'},
+ casaCiwaExt:{name:'Casa de Ciwa · Exterior',cat:'series',inside:false,floor:'#5e6166',wall:'#d18958',accent:'#d8a842',sky:'#7ea6c8'},
+ casaCiwaInt:{name:'Casa de Ciwa · Sala Desordenada',cat:'series',inside:true,floor:'#b3936b',wall:'#ecd4a8',accent:'#a6533c',sky:'#7ea6c8'},
+ restauranteExt:{name:'Restaurante Joan y Alex · Exterior',cat:'series',inside:false,floor:'#545c66',wall:'#f0dfca',accent:'#9c2f34',sky:'#78a8cf'},
+ restauranteComedor:{name:'Restaurante Joan y Alex · Comedor y Caja',cat:'series',inside:true,floor:'#8c5b3e',wall:'#f5e4ca',accent:'#9c2f34',sky:'#78a8cf'},
+ restauranteCocina:{name:'Restaurante Joan y Alex · Cocina',cat:'series',inside:true,floor:'#c8d2d6',wall:'#eaf2ef',accent:'#2e7b7a',sky:'#78a8cf'},
+ restauranteAlmacen:{name:'Restaurante Joan y Alex · Almacén',cat:'series',inside:true,floor:'#6a7076',wall:'#9ea4aa',accent:'#b87638',sky:'#4c5661'},
  fightClub:{name:'Club Laia · Gimnasio',cat:'city',inside:true,floor:'#634438',wall:'#4a3234',accent:'#ef9836',sky:'#403541'},
  rooftop:{name:'Azotea · Cancha urbana',cat:'home',inside:false,floor:'#29394b',wall:'#3a5768',accent:'#ff9d46',sky:'#d68865'},
  warehouse:{name:'Almacén · Combate táctico',cat:'city',inside:true,floor:'#3b424a',wall:'#444d56',accent:'#efb43c',sky:'#26303c'},
@@ -107,6 +116,83 @@ export function createWorld(archetype,config={},customSpec=null){
  const cone=(col,x,y,z,r,h,target='root')=>cones.push([col,x,y,z,r*2,h,r*2,0,target]);
  const sph=(col,x,y,z,rx,ry,rz,target='root')=>spheres.push([col,x,y,z,rx,ry,rz,0,target]);
 
+ // Day / Night reactive helpers (windows, porch/street lamps, neon signs)
+ const computeNightFactor=(power,cue)=>{
+  const l=cue?.light??'auto';
+  if(l==='night'||l==='neon'||l==='horror')return 1;
+  if(l==='off')return .95;
+  if(l==='dramatic'||l==='emergency'||l==='backlight')return .72;
+  if(l==='warm'||l==='dawn')return .42;
+  if(l==='day'||l==='overcast')return 0;
+  return power<.35?1:0;
+ };
+ const dayNightPane=(x,y,z,w,h,dayHex,nightHex,parent=root)=>{
+  const cDay=new T.Color(dayHex), cNight=new T.Color(nightHex);
+  const mat=new T.MeshBasicMaterial({color:cDay.clone()});
+  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);
+  mesh.position.set(x,y,z);
+  parent.add(mesh);
+  animated.push((t,power,cue,nf)=>{
+   const lit=power>.08?nf:0;
+   mat.color.copy(cDay).lerp(cNight,lit);
+  });
+  return mesh;
+ };
+ const nightLamp=(x,y,z,{color='#ffd68a',offColor='#d6dce2',intensity=7,distance=12,radius=.16,flicker=false,alwaysOnInside=false,parent=root}={})=>{
+  const cOff=new T.Color(offColor), cOn=new T.Color(color);
+  const bulbMat=new T.MeshBasicMaterial({color:cOff.clone()});
+  const bulb=new T.Mesh(new T.SphereGeometry(radius,10,8),bulbMat);
+  bulb.position.set(x,y,z);
+  parent.add(bulb);
+  const light=new T.PointLight(color,0,distance,1.5);
+  light.position.set(x,y-.1,z+.15);
+  parent.add(light);
+  animated.push((t,power,cue,nf)=>{
+   const hasPower=power>.08;
+   const level=hasPower?(alwaysOnInside?Math.max(.28,nf):nf):0;
+   const fl=flicker&&level>.5?(Math.sin(t*19+x)>.86?.45:1):1;
+   bulbMat.color.copy(cOff).lerp(cOn,level*fl);
+   light.intensity=intensity*level*fl;
+  });
+ };
+ const signboard=(x,y,z,w,h,{bg='#1c2630',border='#f2c94c',textColor='#fff5dc',title='',subtitle='',nightGlow=false,parent=root}={})=>{
+  const board=new T.Mesh(new T.BoxGeometry(w+.12,h+.12,.14),new T.MeshLambertMaterial({color:border}));
+  board.position.set(x,y,z-.04);
+  parent.add(board);
+  let mat;
+  if(typeof document!=='undefined'){
+   const cv=document.createElement('canvas');cv.width=768;cv.height=Math.max(128,Math.round(768*h/w));
+   const g=cv.getContext('2d');
+   g.fillStyle=bg;g.fillRect(0,0,cv.width,cv.height);
+   g.strokeStyle=border;g.lineWidth=10;g.strokeRect(12,12,cv.width-24,cv.height-24);
+   g.fillStyle=textColor;g.textAlign='center';g.textBaseline='middle';
+   g.font='bold '+Math.round(cv.height*(subtitle?.38:.48))+'px Montserrat,Arial';
+   g.fillText(title,cv.width/2,subtitle?cv.height*.38:cv.height*.52,cv.width-44);
+   if(subtitle){
+    g.fillStyle=border;g.font='bold '+Math.round(cv.height*.22)+'px Montserrat,Arial';
+    g.fillText(subtitle,cv.width/2,cv.height*.74,cv.width-44);
+   }
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+   mat=nightGlow?new T.MeshBasicMaterial({map,color:'#d8d8d8'}):new T.MeshLambertMaterial({map});
+  }else{
+   mat=new T.MeshLambertMaterial({color:bg});
+  }
+  const face=new T.Mesh(new T.PlaneGeometry(w,h),mat);
+  face.position.set(x,y,z+.04);
+  parent.add(face);
+  if(nightGlow&&mat.isMeshBasicMaterial){
+   const cDay=new T.Color('#d4d4d4'), cNight=new T.Color('#ffffff');
+   const glow=new T.PointLight('#ffcf78',0,11,1.6);
+   glow.position.set(x,y-.2,z+.65);
+   parent.add(glow);
+   animated.push((t,power,cue,nf)=>{
+    const on=power>.08?nf:0;
+    mat.color.copy(cDay).lerp(cNight,on);
+    glow.intensity=7.5*on;
+   });
+  }
+ };
+
  // Ground / floor
  box(spec.floor,0,0,0,spec.inside?roomW:90,.28,spec.inside?roomD:70,0,'floor');
 
@@ -121,7 +207,260 @@ export function createWorld(archetype,config={},customSpec=null){
  }
 
  // --- ARCHETYPE DETAILS ---
- if(archetype==='fightClub'||archetype==='rooftop'||archetype==='warehouse'){
+ if(archetype==='casaCrisExt'){
+  // Casa de Cris · Exterior: ordenada, tonos salvia y crema, macetas simétricas, farol nocturno
+  box('#c7c2b6',0,.15,-2.5,24,.08,3.8); // acera limpia
+  box('#d9d4c8',0,.18,-3.1,4.6,.12,2.0); // escalón/porche
+  for(let lx=-18;lx<=18;lx+=4.2)box('#f2d06b',lx,.15,2.4,2.0,.03,.15); // línea de calle
+  // Fachada principal (salvia/crema impecable)
+  box('#dfe8df',0,2.75,-5.3,12.6,5.2,3.4);
+  box('#2d6d66',0,.7,-3.56,12.6,1.15,.12); // zócalo inferior limpio
+  box('#f6f3ea',0,5.35,-5.2,13.0,.26,3.8); // cornisa blanca
+  box('#2d6d66',0,3.3,-3.25,4.2,.18,1.2); // marquesina del porche
+  for(const px of [-1.85,1.85])box('#f6f3ea',px,1.72,-2.72,.14,3.1,.14);
+  // Casas vecinas en segundo plano
+  box('#d4a782',-10.2,2.4,-6.1,6.8,4.6,3.6);
+  box('#9ab4be',10.2,2.6,-6.1,6.8,5.0,3.6);
+  // Ventanas simétricas con reactividad día/noche
+  for(const wx of [-3.4,3.4]){
+   box('#2d6d66',wx,2.45,-3.6,2.1,1.85,.14);
+   box('#f6f3ea',wx,1.5,-3.5,2.3,.12,.26);
+   dayNightPane(wx,2.45,-3.51,1.86,1.62,'#7cb6d4','#ffd78a');
+   box('#f6f3ea',wx,2.45,-3.48,.07,1.62,.06);
+   box('#f6f3ea',wx,2.45,-3.48,1.86,.07,.06);
+  }
+  // Macetas simétricas + buzón limpio
+  for(const mx of [-2.2,2.2]){
+   cyl('#b56242',mx,.42,-2.55,.28,.56);
+   sph('#3d7f55',mx,.88,-2.55,.38,.42,.38);
+  }
+  cyl('#2d3942',3.4,.58,-1.85,.06,.92);
+  box('#2d6d66',3.4,1.08,-1.85,.42,.26,.54);
+  // Letrero ordenado y luces nocturnas (porche + poste)
+  signboard(0,3.68,-3.54,2.8,.48,{bg:'#23524d',border:'#f2e6c9',title:'CASA DE CRIS · #4'});
+  nightLamp(1.18,2.62,-3.44,{color:'#ffe09c',intensity:6.5,distance:10,radius:.14});
+  cyl('#3a4652',-5.8,2.6,-1.25,.1,5.2);
+  box('#3a4652',-5.4,5.15,-1.25,.9,.12,.14);
+  nightLamp(-5.0,4.98,-1.25,{color:'#ffd98a',intensity:10,distance:18,radius:.22});
+ }else if(archetype==='casaCrisInt'){
+  // Casa de Cris · Interior: sala ordenada, zona de pesas y gabinete de medicamentos
+  box('#356d65',-.4,.15,-1.45,4.4,.03,2.7); // alfombra limpia centrada
+  // Sofá impecable (centro)
+  box('#2b6760',-.4,.5,-2.72,3.8,.64,1.12);
+  box('#23544e',-.4,1.02,-3.18,3.8,.74,.24);
+  for(const cx of [-1.5,-.4,.7])box('#4b8c82',cx,.84,-2.65,1.16,.14,.92);
+  for(const ax of [-2.2,1.4])box('#23544e',ax,.74,-2.72,.28,.64,1.12);
+  // Mesa de centro limpia (top y = 0.56)
+  box('#8f5d38',-.4,.52,-1.15,1.8,.08,.85);
+  for(const lx of [-1.18,.38])for(const lz of [-1.48,-.82])box('#5c3a22',lx,.26,lz,.08,.52,.08);
+  // Ventanal trasero día/noche
+  box('#2b6760',-.4,2.85,-4.16,3.4,2.15,.14,0,'back');
+  dayNightPane(-.4,2.85,-4.06,3.12,1.9,'#86c7eb','#14223d',backWall);
+  box('#f6f3ea',-.4,2.85,-4.03,.07,1.9,.05,0,'back');
+  box('#f6f3ea',-.4,2.85,-4.03,3.12,.07,.05,0,'back');
+  // Gabinete y estante de medicamentos (izquierda-centro, top y = 1.08)
+  box('#f2f6f5',-3.4,.58,-3.5,1.6,.92,.72);
+  box('#2b6760',-3.4,1.06,-3.5,1.68,.06,.78);
+  box('#ffffff',-3.4,2.45,-4.08,1.35,1.1,.28,0,'back');
+  box('#d94141',-3.4,2.45,-3.92,.46,.12,.04,0,'back');
+  box('#d94141',-3.4,2.45,-3.92,.12,.46,.04,0,'back');
+  // Rincón de pesas ordenado (derecha)
+  box('#2c323a',4.2,.15,-2.2,3.6,.04,2.6); // alfombra de goma gym
+  box('#2b3440',4.6,2.45,-4.14,2.4,2.55,.08,0,'back');
+  box('#9bc0cf',4.6,2.45,-4.09,2.22,2.36,.04,0,'back'); // espejo gym
+  // Banco de pesas (x=4.6, z=-2.45)
+  box('#222830',4.6,.48,-2.45,1.85,.2,.66);
+  box('#2b6760',4.6,.62,-2.45,1.72,.1,.58);
+  for(const sx of [3.95,5.25])box('#444d59',sx,.24,-2.45,.12,.48,.52);
+  // Rack de mancuernas (x=3.0, z=-3.4, top y = 0.92)
+  box('#2c333d',3.0,.52,-3.4,1.5,.76,.56);
+  box('#47525e',3.0,.91,-3.4,1.56,.04,.6);
+  // Planta ordenada + lámpara de pie cálida
+  cyl('#c47452',1.95,.4,-3.45,.25,.52);
+  sph('#3d8559',1.95,.9,-3.45,.36,.48,.36);
+  cyl('#2b3640',-2.25,1.15,-3.4,.05,2.0);
+  cone('#f5e6c8',-2.25,2.25,-3.4,.34,.42);
+  nightLamp(-2.25,2.1,-3.4,{color:'#ffd996',intensity:6,distance:11,radius:.13,alwaysOnInside:true});
+  nightLamp(0,4.6,-1.6,{color:'#ffe8b8',intensity:5.5,distance:14,radius:.18,alwaysOnInside:true,parent:roof});
+ }else if(archetype==='casaCiwaExt'){
+  // Casa de Ciwa · Exterior: cálida pero descuidada, buzón lleno de cuentas, farol parpadeante
+  box('#bdb6aa',0,.15,-2.5,24,.08,3.8);
+  box('#a89b8a',0,.18,-3.1,4.4,.12,2.0);
+  for(let lx=-18;lx<=18;lx+=4.2)box('#e0bd5a',lx,.15,2.4,1.9,.03,.14);
+  // Fachada terracota/ocre desgastada
+  box('#d18958',0,2.65,-5.3,12.2,5.0,3.4);
+  box('#a6533c',0,.68,-3.56,12.2,1.1,.12);
+  box('#d8a842',0,5.2,-5.2,12.6,.22,3.6);
+  box('#8f452e',0,3.15,-3.22,3.9,.16,1.15);
+  for(const px of [-1.75,1.75])box('#8f452e',px,1.65,-2.72,.14,2.95,.14);
+  // Casas vecinas
+  box('#789c94',-10.0,2.5,-6.1,6.6,4.8,3.6);
+  box('#c7a86b',10.0,2.3,-6.1,6.6,4.4,3.6);
+  // Ventanas con persianas torcidas y día/noche
+  for(const wx of [-3.2,3.2]){
+   box('#6e3a28',wx,2.4,-3.6,2.0,1.75,.14);
+   dayNightPane(wx,2.4,-3.51,1.78,1.52,'#7aa4be','#ffbe63');
+   box('#c9b28d',wx,2.85,-3.46,1.72,.26,.05,wx<0?.08:-.09);
+  }
+  // Buzón desbordado de sobres/cuentas (x=2.3, z=-2.05)
+  cyl('#4a5058',2.3,.54,-2.05,.06,.86);
+  box('#b83c32',2.3,1.02,-2.05,.46,.28,.56,.12);
+  box('#fff3d9',2.28,1.06,-1.74,.34,.04,.22,.18);
+  box('#ffcbc2',2.34,1.1,-1.72,.32,.04,.2,-.14);
+  // Letrero y farol parpadeante nocturno + poste callejero
+  signboard(.12,3.62,-3.54,2.7,.48,{bg:'#7d3826',border:'#f2c94c',title:'CASA DE CIWA'});
+  nightLamp(-1.15,2.58,-3.44,{color:'#ffcb75',intensity:6.5,distance:10,radius:.14,flicker:true});
+  cyl('#3d434a',5.6,2.6,-1.2,.1,5.2);
+  box('#3d434a',5.2,5.15,-1.2,.9,.12,.14);
+  nightLamp(4.8,4.98,-1.2,{color:'#ffd178',intensity:9.5,distance:17,radius:.22});
+ }else if(archetype==='casaCiwaInt'){
+  // Casa de Ciwa · Interior: desordenada, muebles chuecos, tablón de cuentas pendientes y trastos
+  box('#9e4e38',-1.0,.15,-1.35,4.1,.03,2.5,.09); // alfombra algo chueca
+  // Sofá desacomodado (izquierda-centro)
+  box('#b86239',-1.2,.48,-2.72,3.6,.62,1.1,.06);
+  box('#964b2a',-1.2,.98,-3.18,3.6,.72,.24,.06);
+  box('#f0b94a',-2.2,.92,-2.52,.58,.46,.22,.35); // cojín caído/torcido
+  box('#46828a',-.1,.88,-2.58,.54,.44,.22,-.28);
+  // Mesa de cuentas pendientes (derecha-centro, x=2.5, z=-2.0, top y=0.80)
+  box('#784c30',2.5,.76,-2.0,2.2,.08,1.1,-.04);
+  for(const lx of [1.55,3.45])for(const lz of [-2.42,-1.58])box('#4d301e',lx,.38,lz,.09,.76,.09);
+  // Tablón de corcho con recibos vencidos en pared trasera
+  box('#b58958',2.5,2.65,-4.12,2.7,1.65,.1,0,'back');
+  for(let k=0;k<7;k++){
+   const px=1.55+(k%4)*.62, py=2.95-Math.floor(k/4)*.58;
+   box(k%2?'#ffd4c4':'#fff4cf',px,py,-4.04,.38,.44,.04,(k%3-1)*.15,'back');
+  }
+  signboard(2.5,3.72,-4.08,2.5,.42,{bg:'#8c2d23',border:'#f5d061',title:'CUENTAS PENDIENTES',parent:backWall});
+  // Estantería desordenada (derecha-fondo)
+  box('#6e462d',4.1,1.6,-3.7,1.9,2.9,.55);
+  for(let s=0;s<4;s++){
+   box('#8f5d38',4.1,.5+s*.68,-3.55,1.8,.07,.54);
+   box(['#c94c38','#e6b84c','#3d7a8a','#6a8f4e'][s],3.65+s*.22,.72+s*.68,-3.52,.42,.34,.36,(s-.5)*.22);
+  }
+  // Ventana trasera día/noche
+  box('#784c30',-1.2,2.8,-4.16,2.9,1.95,.14,0,'back');
+  dayNightPane(-1.2,2.8,-4.06,2.64,1.72,'#8cc4e3','#171e33',backWall);
+  // Bombilla colgante + lámpara de mesa
+  cyl('#2b3038',0,5.2,-1.6,.02,1.5,'roof');
+  nightLamp(0,4.45,-1.6,{color:'#ffd180',intensity:6.5,distance:13,radius:.16,alwaysOnInside:true,flicker:true,parent:roof});
+  nightLamp(3.35,1.15,-2.3,{color:'#ffcb70',intensity:4.5,distance:8,radius:.12,alwaysOnInside:true});
+ }else if(archetype==='restauranteExt'){
+  // Restaurante de Joan y Alex · Exterior: fachada comercial, toldo a rayas, letrero luminoso nocturno
+  box('#c9c0b1',0,.15,-2.4,26,.08,4.0); // acera
+  for(let lx=-18;lx<=18;lx+=4.2)box('#f2c94c',lx,.15,2.5,2.0,.03,.16);
+  // Fachada del restaurante
+  box('#f0dfca',0,2.85,-5.3,13.6,5.4,3.4);
+  box('#9c2f34',0,.75,-3.56,13.6,1.25,.14); // zócalo rojo vino
+  box('#593824',0,5.48,-5.2,14.0,.26,3.8);
+  // Edificios vecinos
+  box('#7a9e9f',-10.6,2.7,-6.1,6.8,5.2,3.6);
+  box('#d9a66c',10.6,2.5,-6.1,6.8,4.8,3.6);
+  // Toldo a rayas rojo y crema sobre vitrinas y entrada
+  for(let k=0;k<12;k++){
+   const ax=-5.5+k*1.0;
+   box(k%2?'#9c2f34':'#fff2d6',ax,3.18,-3.12,.98,.14,1.35);
+   box(k%2?'#9c2f34':'#fff2d6',ax,2.98,-2.48,.98,.26,.1);
+  }
+  // Vitrinas amplias día/noche
+  for(const vx of [-3.6,3.6]){
+   box('#593824',vx,1.98,-3.6,3.4,1.9,.14);
+   dayNightPane(vx,1.98,-3.51,3.16,1.66,'#7eb6d4','#ffcf78');
+  }
+  // Pizarra caballete menú exterior (izquierda) + mesita exterior (derecha)
+  box('#593824',-2.25,.66,-2.15,.85,1.02,.12,.18);
+  box('#1e3632',-2.25,.68,-2.08,.74,.86,.04,.18);
+  cyl('#ffffff',3.4,.86,-2.0,.62,.1);
+  cyl('#4d301e',3.4,.44,-2.0,.1,.82);
+  for(const cx of [2.5,4.3])box('#9c2f34',cx,.48,-2.0,.46,.1,.46);
+  // Letrero principal luminoso "JOAN & ALEX" (brilla fuerte de noche!)
+  signboard(0,4.28,-3.5,6.8,1.1,{bg:'#6e1d24',border:'#f5c85b',title:'JOAN & ALEX',subtitle:'RESTAURANTE · COMIDA CRIOLLA',nightGlow:true});
+  // Apliques exteriores + postes callejeros nocturnos
+  for(const lx of [-1.45,1.45])nightLamp(lx,2.62,-3.48,{color:'#ffd885',intensity:5.5,distance:9,radius:.13});
+  for(const sx of [-6.4,6.4]){
+   cyl('#343e48',sx,2.6,-1.15,.1,5.2);
+   nightLamp(sx,5.15,-1.15,{color:'#ffda8a',intensity:9.5,distance:17,radius:.22});
+  }
+ }else if(archetype==='restauranteComedor'){
+  // Restaurante Joan y Alex · Interior Comedor y Caja
+  // 2 mesas vestidas (izquierda x=-3.6 z=-1.7, centro x=0.1 z=-1.4; top y=0.88)
+  for(const [tx,tz] of [[-3.6,-1.7],[.1,-1.4]]){
+   cyl('#fff4e0',tx,.83,tz,.82,.1);
+   cyl('#593824',tx,.44,tz,.14,.8);
+   for(const cx of [-.98,.98]){
+    box('#8f2932',tx+cx,.48,tz,.48,.1,.48);
+    box('#8f2932',tx+cx,.82,tz-.22,.48,.64,.08);
+    box('#472c1c',tx+cx,.24,tz,.4,.48,.4);
+   }
+  }
+  // Mostrador de Caja Registradora (derecha, x=3.8, z=-2.45, top y=1.16)
+  box('#593824',3.8,.58,-2.45,2.8,1.08,.92);
+  box('#f5ebd6',3.8,1.14,-2.45,2.92,.08,1.02);
+  // Terminal POS / Caja registradora
+  box('#262e38',3.8,1.32,-2.52,.64,.28,.46);
+  box('#262e38',3.8,1.6,-2.65,.54,.36,.08);
+  box('#6ee7c8',3.8,1.6,-2.6,.46,.26,.02);
+  signboard(3.8,3.15,-4.08,2.2,.52,{bg:'#6e1d24',border:'#f5c85b',title:'CAJA',parent:backWall});
+  // Pizarra menú del día en pared trasera (izquierda-centro)
+  signboard(-3.65,3.0,-4.08,2.8,1.35,{bg:'#1e3632',border:'#8c5a34',title:'MENÚ DEL DÍA',subtitle:'BANDERA · MOFONGO · JUGOS',parent:backWall});
+  // Ventanal hacia la calle (derecha-fondo) con día/noche
+  box('#593824',5.8,2.75,-4.14,2.4,2.0,.14,0,'back');
+  dayNightPane(5.8,2.75,-4.04,2.16,1.76,'#86c7eb','#142038',backWall);
+  // Lámparas colgantes cálidas sobre comedor y caja
+  for(const lx of [-3.6,.1,3.8]){
+   cyl('#2c333d',lx,5.1,-1.8,.02,1.6,'roof');
+   cone('#9c2f34',lx,4.3,-1.8,.36,.24,'roof');
+   nightLamp(lx,4.15,-1.8,{color:'#ffd991',intensity:5.5,distance:11,radius:.14,alwaysOnInside:true,parent:roof});
+  }
+ }else if(archetype==='restauranteCocina'){
+  // Restaurante Joan y Alex · Cocina (mesones acero, campana extractora, ventana de pase)
+  for(let tx=-7;tx<=7;tx+=2)box('#c5d8d3',tx,2.2,-4.15,.04,4.2,.04,0,'back');
+  // Mesones traseros de acero inoxidable (top y=1.18)
+  box('#7c8a94',-1.2,.6,-3.45,3.2,1.08,.95);
+  box('#dce4ea',-1.2,1.16,-3.45,3.3,.08,1.02);
+  // Campana extractora industrial sobre zona de estufa (x=2.2)
+  box('#aeb8c2',2.2,3.3,-3.45,2.4,.68,1.15);
+  box('#8f99a3',2.2,4.6,-3.65,.7,2.0,.7);
+  // Ventana de pase / servicio hacia el comedor (centro-fondo)
+  box('#6e7c85',-.3,2.35,-4.12,2.5,1.25,.16,0,'back');
+  dayNightPane(-.3,2.35,-4.03,2.28,1.02,'#ffdf9e','#ffbe59',backWall);
+  signboard(-.3,3.35,-4.08,2.3,.42,{bg:'#2e7b7a',border:'#f5f0e0',title:'PASE · ÓRDENES',parent:backWall});
+  // Isla central de preparación (x=0, z=-1.4, top y=1.18)
+  box('#7c8a94',0,.6,-1.4,3.0,1.08,1.0);
+  box('#e4ecf0',0,1.16,-1.4,3.1,.08,1.08);
+  // Estante superior de platos/especias
+  box('#aeb8c2',-2.2,2.5,-3.9,2.2,.08,.45,0,'back');
+  for(let k=0;k<5;k++)cyl(['#d94e3b','#f2c94c','#3da36e','#d9843b','#ffffff'][k],-3.0+k*.4,2.7,-3.85,.12,.32,'back');
+  // Tubos de luz blanca/cálida de cocina
+  for(const lx of [-2.4,2.4]){
+   box('#e8f0f5',lx,5.4,-1.8,2.2,.1,.26,0,'roof');
+   nightLamp(lx,5.15,-1.8,{color:'#fff5e0',intensity:6.5,distance:13,radius:.14,alwaysOnInside:true,parent:roof});
+  }
+ }else if(archetype==='restauranteAlmacen'){
+  // Restaurante Joan y Alex · Almacén (estanterías metálicas, palets, pizarra de inventario)
+  // Estanterías industriales traseras y laterales
+  for(const sx of [-2.4,3.2]){
+   box('#4d5660',sx,1.9,-3.75,3.4,3.6,.72);
+   for(let r=0;r<4;r++){
+    box('#78828c',sx,.55+r*.82,-3.55,3.3,.08,.74);
+    for(let k=0;k<4;k++){
+     box(['#b8864b','#8c5a34','#c94c38','#3d7a5e'][(r+k)%4],sx-1.15+k*.76,.85+r*.82,-3.52,.52,.44,.46);
+    }
+   }
+  }
+  // Mesa/cajón de control de inventario (x=1.0, z=-2.45, top y=0.92)
+  box('#7a5130',1.0,.46,-2.45,1.5,.88,.85);
+  box('#9c6e44',1.0,.91,-2.45,1.58,.06,.92);
+  // Palets de madera en el piso
+  box('#9c6e44',-1.4,.19,-1.65,2.2,.1,1.3);
+  box('#9c6e44',2.4,.19,-2.0,1.4,.1,1.2);
+  // Ventanita alta de almacén día/noche + cartel INVENTARIO
+  box('#444c54',.4,3.85,-4.14,1.9,.85,.14,0,'back');
+  dayNightPane(.4,3.85,-4.05,1.7,.66,'#8cbcd6','#111a2e',backWall);
+  signboard(.4,2.85,-4.08,2.4,.5,{bg:'#3a434d',border:'#e6a84a',title:'ALMACÉN · INVENTARIO',parent:backWall});
+  // Bombilla colgante industrial
+  cyl('#2b3038',0,5.2,-1.6,.02,1.6,'roof');
+  nightLamp(0,4.35,-1.6,{color:'#ffd68a',intensity:7,distance:13,radius:.17,alwaysOnInside:true,parent:roof});
+ }else if(archetype==='fightClub'||archetype==='rooftop'||archetype==='warehouse'){
   if(archetype==='rooftop')root.add(skyline.north,skyline.south);
   buildArena({root,backWall,archetype,box,cyl,sph,rand,spec,skyline});
  }else if(archetype==='hospital'){
@@ -693,7 +1032,7 @@ export function createWorld(archetype,config={},customSpec=null){
  return {
   group:root,
   skyColor:spec.sky,
-  update(t,power,camera){
+  update(t,power,camera,cue){
    if(archetype==='rooftop'&&camera){
     skyline.north.visible=camera.position.z>-4;
     skyline.south.visible=camera.position.z<4;
@@ -705,7 +1044,8 @@ export function createWorld(archetype,config={},customSpec=null){
     roof.visible=camera.position.y<4.3;
    }
    occlusion.update(camera);
-   for(const fn of animated)fn(t,power);
+   const nf=computeNightFactor(power,cue);
+   for(const fn of animated)fn(t,power,cue,nf);
   }
  };
 }
