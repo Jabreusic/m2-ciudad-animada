@@ -475,6 +475,7 @@ function resolveWorldYaw(angle,action,walking,running,sign,towards){
 
 import {blendPerformance,blendSettings} from './performance.js';
 import {idleDirection,idleModes} from './idle.js';
+import {stageSolids,seatSolid,walkRoute,clearMark,actorRadius} from './stage-solids.js';
 import {stageContacts,settleDrops} from './motion.js';
 export function direction(c,t,sampleDrops=true,blend=true){
  const count=Math.max(1,c.characters.length);
@@ -486,6 +487,17 @@ export function direction(c,t,sampleDrops=true,blend=true){
  const nextCue=index>=0&&index+1<c.captions.length?c.captions[index+1]:null;
  const endWalk=c.demo?3.4*c.duration/15:0;
  const limits=[-6,5.6];
+ const worldState=evaluateWorldState(c,t);
+ if(sampleDrops)settleDrops(worldState,t,at=>direction(c,at,false,false));
+ const setAnchors=getSetAnchors(set,worldState);
+ const solids=stageSolids(set,worldState);
+ const seats=setAnchors.filter(a=>a.mode==='sit');
+ const support=[],radii=c.characters.map(actorRadius);
+ function route(i,x,z,endX,endZ,u){
+  const point=walkRoute({x,z},{x:endX,z:endZ},u,solids,radii[i],seats);
+  support[i]=point.support;
+  return point;
+ }
  const spacing=count<=2?1.55:Math.max(.92,7.8/count);
  const slots=Array.from({length:count},(_,i)=>defaultSlot(i,count));
  // Integrate all actor paths together, including completed scenes when seeking.
@@ -532,9 +544,25 @@ export function direction(c,t,sampleDrops=true,blend=true){
   if(!q?.layers&&!locomotionEvents.length)return q?.actions;
   return evaluateActorLayers(c,q,at).map((l,i)=>l.locomotion||q?.actions[i]||'auto');
  }
+ const detours=[];
  function segment(start,end,commands,blocking){
   const next=stepMove(x,start,end,commands,t,blocking);
-  for(let i=0;i<count;i++){distance[i]+=Math.abs(next[i]-x[i]);x[i]=next[i]}
+  const goal=solids.length?stepMove(x,start,end,commands,end,blocking):next;
+  for(let i=0;i<count;i++){
+   const delta=goal[i]-x[i];
+   detours[i]=null;
+   if(solids.length&&!blocking?.[i]?.manual&&Math.abs(delta)>.001){
+    const u=clamp((next[i]-x[i])/delta,0,1);
+    const p=route(i,x[i],depths[i],goal[i],depths[i],u);
+    if(Math.abs(p.z-depths[i])>1e-6||Math.abs(p.x-next[i])>1e-6||p.dz){
+     distance[i]+=p.total*u;
+     x[i]=p.x;depths[i]=p.z;
+     detours[i]=p;
+     continue;
+    }
+   }
+   distance[i]+=Math.abs(next[i]-x[i]);x[i]=next[i];
+  }
  }
  function move(start,end,q){
   if(end<=start||t<=start)return;
@@ -557,7 +585,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   move(last,q.start);
   const here=location(c,q);
   if(!sameLocation(prevLoc,here)){
-   slots.forEach((s,i)=>{x[i]=s.x;depths[i]=s.z});distance.fill(0);
+   slots.forEach((s,i)=>{x[i]=s.x;depths[i]=s.z});distance.fill(0);support.fill(null);detours.fill(null);
   }
   prevLoc=here;
   move(Math.max(last,q.start),q.end,q);
@@ -579,13 +607,17 @@ export function direction(c,t,sampleDrops=true,blend=true){
  for(let i=0;i<count;i++){
   const a=selected?.blocking?.[i];
   visibleFlags[i]=a?.visible!==false;
+  if(!a?.manual&&detours[i]&&signs[i]){
+   const p=detours[i];
+   if(p.total>.01)manualYaw[i]=Math.atan2(p.dx,p.dz);
+  }
   if(a?.manual){
    manualFlags[i]=true;
    const span=Math.max(.001,selected.end-selected.start);
    const u=clamp((t-selected.start)/span,0,1);
    const eu=easePath(u);
-   const dx=a.endX-a.x,dz=a.endZ-a.z,dist=Math.hypot(dx,dz);
-   finalX[i]=a.x+dx*eu;finalZ[i]=a.z+dz*eu;distance[i]=dist*eu;
+   const {dx,dz,total:dist,x:px,z:pz}=route(i,a.x,a.z,a.endX,a.endZ,eu);
+   finalX[i]=px;finalZ[i]=pz;distance[i]=dist*eu;
    manualWalk[i]=u<1&&dist>.01;
    manualProgress[i]=u;
    signs[i]=Math.sign(dx);
@@ -595,8 +627,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
 
  const sameSetPrev=!!(cue&&prevCue&&(cue.start-prevCue.end)<.35&&sameLocation(location(c,prevCue),set));
  const sameSetNext=!!(cue&&nextCue&&(nextCue.start-cue.end)<.35&&sameLocation(location(c,nextCue),set));
- const worldState=evaluateWorldState(c,t);
- if(sampleDrops)settleDrops(worldState,t,at=>direction(c,at,false,false));
+
  // Apply simultaneous actorLayer walk trajectories (`moveTo`) without splitting dialogue cues
  if(Array.isArray(c.events)){
   let locStart=0;
@@ -612,18 +643,16 @@ export function direction(c,t,sampleDrops=true,blend=true){
    const sx=Array.isArray(ev.moveFrom)?ev.moveFrom[0]:finalX[idx];
    const sz=Array.isArray(ev.moveFrom)?ev.moveFrom[1]:finalZ[idx];
    const ex=ev.moveTo[0], ez=ev.moveTo[1];
-   const dx=ex-sx, dz=ez-sz, dist=Math.hypot(dx,dz);
+   const u=t>=ev.end?1:clamp((t-ev.start)/Math.max(.05,ev.end-ev.start),0,1);
+   const eu=easePath(u);
+   const {x:px,z:pz,dx,dz,total:dist}=route(idx,sx,sz,ex,ez,eu);
+   finalX[idx]=px;finalZ[idx]=pz;
    if(t<ev.end){
-    const span=Math.max(.05,ev.end-ev.start);
-    const u=clamp((t-ev.start)/span,0,1);
-    const eu=easePath(u);
-    finalX[idx]=sx+dx*eu;finalZ[idx]=sz+dz*eu;
     distance[idx]+=dist*eu;
     manualFlags[idx]=true;manualWalk[idx]=u<1&&dist>.01;manualProgress[idx]=u;
     signs[idx]=Math.sign(dx)||1;
     if(dist>.01)manualYaw[idx]=Math.atan2(dx,dz);
    }else{
-    finalX[idx]=ex;finalZ[idx]=ez;
     distance[idx]+=dist;
    }
   }
@@ -647,7 +676,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   }
  }
  const vehicleState=evaluateVehicles(c,t);
- const setAnchors=getSetAnchors(set,worldState);
+
  const layerState=evaluateActorLayers(c,cue,t);
  const narrative=evaluateNarrativeState(c,t);
  const activeSpeaker=narrative.silence?-1:(narrative.interrupt?narrative.interrupt.actor:(cue?.speaker??-1));
@@ -718,6 +747,12 @@ export function direction(c,t,sampleDrops=true,blend=true){
   return {vehBind,vehObj,seatPose,anchorPose,actorY};
  });
  const approach=stageContacts(c.characters,cue,worldState,bindings,combatState,visibleFlags,finalX,finalZ);
+ for(let i=0;i<count&&solids.length;i++){
+  if(!visibleFlags[i]||bindings[i].anchorPose||bindings[i].seatPose)continue;
+  const boxes=support[i]?solids.filter(o=>o!==support[i]):solids;
+  const mark=clearMark({x:finalX[i],z:finalZ[i]},boxes,radii[i]);
+  finalX[i]=mark.x;finalZ[i]=mark.z;
+ }
  const actors=c.characters.map((p,i)=>{
   const layer=layerState[i],cov=combatState.overrides.get(i);
   const {vehBind,vehObj,seatPose,anchorPose,actorY}=bindings[i];
@@ -736,7 +771,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   }else if(manualFlags[i]){
    walking=manualWalk[i];
   }else{
-   walking=sign!==0&&Math.abs(probePos[i]-x[i])>.002;
+   walking=sign!==0&&(detours[i]?detours[i].total>.01:Math.abs(probePos[i]-x[i])>.002);
   }
   if(approach[i].weight>0){
    walking=true;
@@ -931,6 +966,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   }
 
   return {
+   chair:(anchorPose?seatSolid(solids,anchorPose):support[i])||null,
    peek:cov?.peek,shotAge:cov?.shotAge,visible:visibleFlags[i],z:finalZ[i],x:finalX[i],y:actorY,walking,running,walkWeight,
    worldYaw,lookCamera,lookAway,directedLook:layer?.lookAt!=null,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
    leftProp,rightProp,
@@ -950,5 +986,5 @@ export function direction(c,t,sampleDrops=true,blend=true){
  idleDirection(c,cue,index,t,actors);
  if(blend)blendPerformance(c,{cue,actors},t,sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001,
   at=>direction(c,at,false,false).actors);
- return {actors,cue,screen:screenAt(c,cue,t),index,set,worldState,vehicleState,setAnchors,automatic,narrative,activeSpeaker,activeText,activeClipId,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
+ return {actors,solids,cue,screen:screenAt(c,cue,t),index,set,worldState,vehicleState,setAnchors,automatic,narrative,activeSpeaker,activeText,activeClipId,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
 }

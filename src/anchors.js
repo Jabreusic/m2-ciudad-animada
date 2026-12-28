@@ -2,6 +2,12 @@
 // Provides exact non-clipping anchor points (sit, lie, lean, stand) for beds,
 // sofas, chairs, stools, benches, tables, counters, and vehicles across all sets.
 
+function furniturePose(def,x,y,z,yaw,scale=1){
+ const {dx,dz}=def.anchor,c=Math.cos(yaw),s=Math.sin(yaw);
+ return {x:x+(dx*c+dz*s)*scale,z:z+(dz*c-dx*s)*scale,
+  y:y+def.anchor.y*scale,yaw:yaw+def.anchor.yaw};
+}
+
 export const anchorModes={
  sit:'Sentarse (ajuste de altura y rodillas)',
  lie:'Acostarse (sobre cama o sofá)',
@@ -172,10 +178,7 @@ export function getSetAnchors(set,worldState){
      id:f.id||('furn_'+(i+1)),
      label:f.label||def.label,
      mode:def.anchor.mode,
-     x:(+f.x||0)+def.anchor.dx,
-     y:(+f.y||0)+def.anchor.y,
-     z:(+f.z||-2.2)+def.anchor.dz,
-     yaw:Number.isFinite(+f.yaw)?+f.yaw:def.anchor.yaw
+     ...furniturePose(def,+f.x||0,+f.y||0,Number.isFinite(+f.z)?+f.z:-2.2,+f.yaw||0)
     });
    });
   }
@@ -243,10 +246,7 @@ export function getSetAnchors(set,worldState){
     id:obj.id,
     label:obj.label||def.label,
     mode:def.anchor.mode,
-    x:obj.x+def.anchor.dx,
-    y:obj.y+def.anchor.y,
-    z:obj.z+def.anchor.dz,
-    yaw:def.anchor.yaw,
+    ...furniturePose(def,obj.x,def.anchor.mode==='sit'?Math.max(0,obj.y-.15):obj.y,obj.z,(obj.yaw||0)*Math.PI/180,obj.scale??1),
     objectId:obj.id
    });
   }

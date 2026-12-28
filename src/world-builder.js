@@ -981,13 +981,13 @@ export function createWorld(archetype,config={},customSpec=null){
   }
  }
  for(const f of spec.furniture){
-  const fx=+f.x||0, fz=+f.z||-2.2, fry=+f.yaw||0;
+  const fx=+f.x||0, fz=Number.isFinite(+f.z)?+f.z:-2.2, fry=+f.yaw||0;
   const fcol=typeof f.color==='string'&&/^#[0-9a-f]{6}$/i.test(f.color)?f.color:spec.accent;
   if(f.type==='bed'){box('#6b4428',fx,.42,fz,2.2,.44,1.6,fry);box(fcol,fx,.7,fz,2.1,.22,1.5,fry);}
-  else if(f.type==='sofa'){box(fcol,fx,.46,fz,2.6,.56,1.0,fry);box(fcol,fx,.88,fz-.38,2.6,.58,.22,fry);}
+  else if(f.type==='sofa'){box(fcol,fx,.46,fz,2.6,.56,1.0,fry);box(fcol,fx-.38*Math.sin(fry),.88,fz-.38*Math.cos(fry),2.6,.58,.22,fry);}
   else if(f.type==='table'||f.type==='desk'||f.type==='workbench'){box(fcol,fx,.76,fz,1.8,.1,.9,fry);box('#3b3f47',fx-.7,.38,fz,.1,.76,.75,fry);box('#3b3f47',fx+.7,.38,fz,.1,.76,.75,fry);}
   else if(f.type==='counter'){box(fcol,fx,.58,fz,2.4,1.05,.8,fry);box('#f2ece0',fx,1.12,fz,2.5,.08,.9,fry);}
-  else if(f.type==='chair'||f.type==='stool'){box(fcol,fx,.48,fz,.56,.08,.56,fry);if(f.type==='chair')box(fcol,fx,.76,fz-.24,.56,.54,.08,fry);}
+  else if(f.type==='chair'||f.type==='stool'){box(fcol,fx,.48,fz,.56,.08,.56,fry);if(f.type==='chair')box(fcol,fx-.24*Math.sin(fry),.76,fz-.24*Math.cos(fry),.56,.54,.08,fry);}
   else if(f.type==='bench'){box(fcol,fx,.48,fz,1.5,.1,.52,fry);}
  }
 

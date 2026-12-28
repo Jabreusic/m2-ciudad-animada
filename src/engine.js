@@ -39,6 +39,7 @@ import {createBarrio3D,BARRIO_SCALE} from './barrio-3d.js';
 import {zones,nearestZone} from './zones.js';
 import {evaluateCrowdEvent} from './timeline.js';
 import {character,SPRITE_W,SPRITE_H} from './characters.js';
+import {armClearance} from './stage-solids.js';
 import {getActorWorldScale} from './character-v3.js';
 import {isHome} from './home-catalog.js';
 import {homeModel} from './home-models.js';
@@ -911,7 +912,7 @@ export class CityEngine {
    const relYaw=pose.lookCamera?0:pose.lookAway?Math.PI:wrapAngle(pose.worldYaw-camYaw);
    const pitch=Math.atan2(this.camera.position.y-(1.45*scale+pose.jump),Math.hypot(dx,dz)||1);
    if(pose.prop==='torch'||(k===1&&flash&&pose.action==='auto')){torchHolder=k;torchRelYaw=relYaw;}
-   return {pose,scale,z,relYaw,pitch};
+   return {pose,scale,z,relYaw,pitch,camYaw};
   });
   const lit=torchHolder>=0&&Math.abs(torchRelYaw)<2.15;
   actorViews.forEach((v,k)=>{
@@ -930,6 +931,13 @@ export class CityEngine {
     sx+=cdx/clen*offset;
     sz+=cdz/clen*offset;
    }
+   // A flat sprite has no knee depth. Keep its legs in front of the seat lip.
+   const chair=pose.chair;
+   if(chair){
+    const depth=(sx-chair.x)*chair.s+(sz-chair.z)*chair.c;
+    const offset=Math.max(0,chair.d+.07-depth);
+    sx+=chair.s*offset;sz+=chair.c*offset;
+   }
    p.sprite.position.set(sx,.15+elev+pose.jump,sz);
    p.shadow.visible=pose.visible&&!pose.vehicleId&&elev<.35;
    const wF=p.widthFactor??1;
@@ -938,7 +946,8 @@ export class CityEngine {
    const mouthSample=pose.speaking&&mouthTarget&&this.mouthSampler?this.mouthSampler(mouthTarget,pose.cueElapsed,c.characters[k]?.voice,t+(c.lipSyncOffset||0)):null;
    const mouth=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.open:mouthSample;
    const viseme=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.viseme:null;
-   p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit});
+   p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,
+    clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)});
   });
   if(lit){
    const scale=c.characters[torchHolder].size;

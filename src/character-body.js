@@ -121,7 +121,12 @@ export function drawDevilTail(h,view,t,index,skel,fill,ink){
  h.c.restore();
 }
 
-// Articulated cartoon hand gestures (replaces static circle hand with expressive poses!)
+// "side" is a rig slot before the canvas mirror, never a screen-space hand.
+export function handSlotForSide(side,isBack,mirror){
+ const right=isBack?side===1:side===(mirror?1:-1);
+ return right?'right':'left';
+}
+
 export function resolveHandGesture(act,primary,opts){
  if(opts.prop&&opts.prop!=='none')return 'grip';
  if(opts.torch)return 'grip';
@@ -137,69 +142,49 @@ export function resolveHandGesture(act,primary,opts){
 }
 
 export function drawArticulatedHand(h,hand,elbow,side,handCol,ink,gesture,opts={},handScale=1){
- const {c,oval,path,line}=h;
- const dx=hand[0]-elbow[0], dy=hand[1]-elbow[1];
- const ang=Math.atan2(dy,dx);
+ const {c,oval,line}=h;
+ const angle=Math.atan2(hand[1]-elbow[1],hand[0]-elbow[0]);
  const s=clamp(handScale,.78,1.38);
-
+ const palmSide=opts.hand?(opts.hand==='right'?-1:1)*(opts.mirror?-1:1):side;
  c.save();
- c.translate(hand[0],hand[1]);
- if(gesture==='fist'){
-  c.rotate(ang);
-  oval(2*s,0,15*s,14*s,handCol,ink,4.2);
-  // Knuckle ridge & tucked thumb
-  path(`M${6*s} ${-8*s} V${8*s} M${11*s} ${-6*s} V${6*s}`,null,ink,2.4);
-  oval(-2*s,-9*s*Math.sign(side||1),7.5*s,5.5*s,handCol,ink,3);
- }else if(gesture==='point'){
-  const dir=opts.pointDir??1;
-  oval(0,0,13.5*s,13.5*s,handCol,ink,4.2);
-  // Extended index finger
-  line([4*dir*s,-3*s],[25*dir*s,-5*s],13*s,ink);
-  line([4*dir*s,-3*s],[25*dir*s,-5*s],8*s,handCol);
-  // Curled lower fingers + thumb
-  oval(3*dir*s,6*s,6*s,5*s,handCol,ink,2.8);
-  oval(-5*dir*s,-8*s,5.5*s,6.5*s,handCol,ink,3);
- }else if(gesture==='interrupt'){
-  // Open palm held forward ("Alto ahí / Espera!")
-  oval(0,0,15*s,15*s,handCol,ink,4.2);
-  for(const [fx,fy] of [[-8,-16],[-2,-19],[5,-18],[11,-14]]){
-   line([fx*.45*s,-4*s],[fx*s,fy*s],8.5*s,ink);
-   line([fx*.45*s,-4*s],[fx*s,fy*s],4.8*s,handCol);
+ c.translate(...hand);
+ c.scale(s,s);
+ // Draw the outlines together, then fill the digits into the palm.
+ function palm(digits,thumb,rx=12,ry=11){
+  const strokes=opts.hideThumb||!thumb?digits:[...digits,thumb];
+  oval(0,0,rx,ry,handCol,ink,3.6);
+  for(const edge of [true,false]){
+   for(const [x,y,tx,ty,w=5] of strokes)line([x,y],[tx,ty],w+(edge?3:0),edge?ink:handCol);
   }
-  line([-10*s,2*s],[-18*s,-4*s],9*s,ink);
-  line([-10*s,2*s],[-18*s,-4*s],5*s,handCol);
- }else if(gesture==='open'){
-  c.rotate(ang+Math.PI/2);
-  oval(0,0,14*s,13.5*s,handCol,ink,4);
-  for(const [fx,fy] of [[-9,-15],[-3,-18],[4,-17],[10,-13]]){
-   line([fx*.45*s,-4*s],[fx*s,fy*s],7.8*s,ink);
-   line([fx*.45*s,-4*s],[fx*s,fy*s],4.2*s,handCol);
-  }
-  if(!opts.hideThumb){
-   line([-9*s,1*s],[-16*s,-5*s],8.2*s,ink);
-   line([-9*s,1*s],[-16*s,-5*s],4.5*s,handCol);
-  }
- }else if(gesture==='talk'){
-  // Expressive open/gesturing hand with thumb & index accent
-  c.rotate(ang*.35);
-  oval(0,0,14*s,14*s,handCol,ink,4.2);
-  const fDir=side>=0?1:-1;
-  line([4*fDir*s,-4*s],[17*fDir*s,-12*s],8.2*s,ink);
-  line([4*fDir*s,-4*s],[17*fDir*s,-12*s],4.5*s,handCol);
-  line([6*fDir*s,2*s],[16*fDir*s,-2*s],7.6*s,ink);
-  line([6*fDir*s,2*s],[16*fDir*s,-2*s],4*s,handCol);
-  if(!opts.hideThumb)oval(-8*fDir*s,-6*s,5.8*s,7.2*s,handCol,ink,3);
+  oval(0,0,rx-1.6,ry-1.6,handCol);
+ }
+ if(gesture==='open'||gesture==='talk'||gesture==='interrupt'){
+  if(gesture!=='interrupt')c.rotate(angle+Math.PI/2);
+  c.scale(palmSide,1);
+  const spread=gesture==='talk'?.68:1;
+  palm([[-7,-5,-10*spread,-18],[-2,-6,-2*spread,-22],[3,-6,6*spread,-20],[7,-4,13*spread,-14,4.5]],
+   [-8,2,-17,-6,6]);
  }else if(gesture==='peace'){
-  oval(0,0,13.5*s,13.5*s,handCol,ink,4);
-  line([-3*s,-6*s],[-9*s,-22*s],8*s,ink);line([-3*s,-6*s],[-9*s,-22*s],4.4*s,handCol);
-  line([3*s,-6*s],[9*s,-22*s],8*s,ink);line([3*s,-6*s],[9*s,-22*s],4.4*s,handCol);
- }else if(gesture==='pinch'){
-  oval(0,0,13*s,13.5*s,handCol,ink,4);
-  oval(7*s,-5*s,6*s,5*s,handCol,ink,3);
+  c.scale(palmSide,1);
+  palm([[-5,-6,-9,-22,6],[2,-6,7,-21,6]],[-8,0,-3,-6,6]);
+  line([4,-6],[8,-3],2,ink);
+ }else if(gesture==='point'){
+  const dir=opts.pointDir??Math.sign(hand[0]-elbow[0]);
+  c.scale(dir||1,1);
+  palm([[6,-5,25,-5,6]],[-5,-5,2,-12,6],12,12);
+  for(const y of [1,6])line([6,y],[10,y],1.8,ink);
+ }else if(gesture==='relaxed'){
+  c.rotate(angle-Math.PI/2);
+  c.scale(palmSide,1);
+  palm([[-7,4,-8,13],[-2,5,-2,16],[3,5,4,15],[7,3,9,11,4]],[-7,0,-13,7,6],11,11);
  }else{
-  // relaxed / grip
-  oval(0,0,14*s,15*s,handCol,ink,4.5);
-  if(!opts.hideThumb)oval(-side*8.8*s,-4.5*s,5.6*s,7.4*s,handCol,ink,3);
+  // Folded fingers wrap around the handle. Leave the upper part of the prop visible.
+  if(gesture==='fist')c.rotate(angle+Math.PI/2);
+  c.scale(palmSide,1);
+  if(gesture==='grip')c.translate(0,4);
+  oval(0,0,13,11,handCol,ink,3.6);
+  for(const x of [-6,0,6])line([x,-8],[x,-3],1.8,ink);
+  if(!opts.hideThumb)oval(-7,gesture==='pinch'?-6:1,6,5,handCol,ink,2.6);
  }
  c.restore();
 }

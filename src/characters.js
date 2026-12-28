@@ -13,7 +13,8 @@ function mix(a,b,f){
 import {eyeMotion,mouthMotion} from './face-motion.js';
 import {computeSkeleton,sampleTextViseme,getActorWidthFactor} from './character-v3.js';
 import {buildHeadMetrics,buildFrontFacePath,buildProfileFacePath,drawEarShape,drawDoubleChin,drawNose,drawFaceDetails,drawExpandedFacialHair,drawStyledLips,drawHairBackLayer,drawHairSidesLayer,drawHairFrontLayer} from './character-face.js';
-import {buildSculptedFrontTorsoPath,buildSculptedProfileTorsoPath,drawAnatomyShading,drawDevilTail,resolveHandGesture,drawArticulatedHand} from './character-body.js';
+import {getObjectSpec} from './object-catalog.js';
+import {handSlotForSide,buildSculptedFrontTorsoPath,buildSculptedProfileTorsoPath,drawAnatomyShading,drawDevilTail,resolveHandGesture,drawArticulatedHand} from './character-body.js';
 import {drawExtendedProp} from './prop-art.js';
 
 export function model(c,spec,index,onMuzzle){
@@ -1403,7 +1404,7 @@ export function model(c,spec,index,onMuzzle){
    line(cuff,hand,foreW+6,ink);
    line(cuff,hand,foreW-2,cuffCol);
   }
-  if(!silMode&&accessory==='watch'&&!isFar&&side===-1){
+  if(!silMode&&accessory==='watch'&&opts.hand==='left'){
    const wr=[lerp(elbow[0],hand[0],.82),lerp(elbow[1],hand[1],.82)];
    oval(wr[0],wr[1],8,11,gold,ink,3);
   }
@@ -1932,21 +1933,22 @@ export function model(c,spec,index,onMuzzle){
  // Explosive martial-arts snap curve (fast strike with slight overshoot settle)
  const snapStrike=x=>{const u=clamp(x,0,1);return 1-Math.pow(1-u,4);};
  const elasticPulse=x=>{const u=clamp(x,0,1);return Math.sin(Math.PI*Math.pow(u,.65));};
- function handSlotForSide(side,isBack,mirror){
-  if(isBack)return side===1?'right':'left';
-  return mirror?(side===-1?'left':'right'):(side===-1?'right':'left');
+ function primaryHand(ctx,act){
+  const types=({phone:['phone'],typePhone:['phone'],readPhone:['phone'],drink:['cup','glass','bottle'],eat:['food','plate'],shoot:['gun'],aim:['gun']})[act]||[ctx.prop];
+  const desired=types[0];
+  for(const slot of ['right','left'])if(types.includes(ctx.heldHands?.[slot]?.type))return slot;
+  return getObjectSpec(desired).defaultHand;
  }
  function evalArm(side,ctx,act){
   const {t,yaw,yawFull,isProfile,isBack,mirror,walking,running,walkWeight,step,speaking,alarm,torch,prop,heldHands,jumpPhase,elapsed}=ctx;
   const turned=isProfile||yaw>.2;
   const shBase=clamp(skel.shoulderHalf*.95,28,78);
-  const shX=isBack?side*shBase:side*lerp(shBase,6,yawFull*yawFull);
+  const shX=isBack?side*shBase:side*(ctx.isBack34?-1:1)*lerp(shBase,6,yawFull*yawFull);
   const sh=[shX,skel.shoulderY];
   const rSc=skel.armReach;
-  // In 3/4 and profile views, side===-1 is the near arm drawn in front of the torso/head.
-  const primary=turned?side===-1:side===1;
-  const dirX=turned?1:side;
   const myHand=handSlotForSide(side,isBack,mirror);
+  const primary=myHand===primaryHand(ctx,act);
+  const dirX=turned?1:side;
   const slotObj=heldHands?.[myHand]??null;
   const hasAnyWorldHand=!!(heldHands?.left||heldHands?.right);
   const activeProp=slotObj?slotObj.type:(!hasAnyWorldHand&&primary?prop:'none');
@@ -1956,10 +1958,11 @@ export function model(c,spec,index,onMuzzle){
 
   const breath=Math.sin(t*2.2+index)*2.5;
   const bellyClear=Math.max(0,(skel.bellyHalf-shBase)*.65);
-  const idleEl=[shX+side*(lerp(20,6,yawFull)+bellyClear*.65),skel.shoulderY+48*rSc+breath*.4];
-  const idleHa=[shX+side*(lerp(24,10,yawFull)+bellyClear*.5),skel.shoulderY+93*rSc+breath];
+  const outward=ctx.isBack34?-side:side;
+  const idleEl=[shX+outward*(lerp(20,6,yawFull)+bellyClear*.65),skel.shoulderY+48*rSc+breath*.4];
+  const idleHa=[shX+outward*(lerp(24,10,yawFull)+bellyClear*.5),skel.shoulderY+93*rSc+breath];
 
-  if((torch&&primary)||activeProp==='torch'){
+  if((torch&&primary&&!hasAnyWorldHand)||activeProp==='torch'){
    return {sh,el:[shX+dirX*36,48],ha:[shX+dirX*54,34],opts:{torch:true}};
   }
   if(activeProp==='umbrella'){
@@ -1968,9 +1971,10 @@ export function model(c,spec,index,onMuzzle){
   if(act==='typePhone'||act==='readPhone'){
    const typing=act==='typePhone',tap=typing?Math.sin(elapsed*19):0;
    const holds=hasAnyWorldHand?activeProp==='phone':primary;
-   const x=turned?76:10;
+   const phoneSide=holds?side:-side;
+   const x=turned?66:phoneSide*13;
    if(holds)return {sh,el:[shX+side*18,75],ha:[x,43+tap],opts:{...propOpts,prop:'phone',powered:true,hideThumb:true}};
-   if(typing)return {sh,el:[shX+side*14,76],ha:[x-8+tap*5,35+tap*6],opts:{gesture:'point'}};
+   if(typing&&!slotObj)return {sh,el:[shX+side*14,76],ha:[x-24*phoneSide+tap*2,34+tap*5],opts:{gesture:'point',pointDir:phoneSide}};
    return {sh,el:idleEl,ha:idleHa,opts:propOpts};
   }
   if(act==='searchPocket'&&primary){
@@ -1987,11 +1991,11 @@ export function model(c,spec,index,onMuzzle){
    return {sh,el:[shX+28,63],ha:[52+52*reach+side*16,52+reach*38],opts:{...propOpts,hideThumb:true}};
   }
   if(act==='playGuitar'){
-   const fret=side===1;
-   return {sh,el:[shX+side*25,66],ha:fret?[85+9*Math.sin(elapsed*3),47]:[-22+6*Math.cos(elapsed*14),75+16*Math.sin(elapsed*14)],opts:{hideThumb:true}};
+   const fret=myHand==='left', neck=mirror||isBack?-1:1;
+   return {sh,el:[shX+side*25,66],ha:fret?[neck*(85+9*Math.sin(elapsed*3)),47]:[neck*(-22+6*Math.cos(elapsed*14)),75+16*Math.sin(elapsed*14)],opts:{gesture:fret?'grip':'pinch',hideThumb:fret}};
   }
-  if(act==='phone'&&primary&&!ctx.handover){
-   return {sh,el:[shX+side*24,64],ha:[isProfile?38:16+yaw*16,22],opts:{prop:'phone',t,hideThumb:true}};
+  if(act==='phone'&&primary&&!ctx.handover&&(!slotObj||activeProp==='phone')){
+   return {sh,el:[shX+side*24,64],ha:[isProfile?38:side*30+yaw*16,12],opts:{prop:'phone',t,hideThumb:true}};
   }
   if(act==='punch'){
    // Chamber coil -> explosive snap punch -> guard retraction
@@ -2135,7 +2139,7 @@ export function model(c,spec,index,onMuzzle){
    };
   }
   if(act==='sit'){
-   return {sh,el:[shX+side*18,64],ha:[shX+side*24,106],opts:propOpts};
+   return {sh,el:[shX+side*18,64],ha:[isProfile?59:shX-side*10,106],opts:propOpts};
   }
   if(act==='lie'){
    const br=Math.sin(t*1.6+index)*2;
@@ -2167,14 +2171,15 @@ export function model(c,spec,index,onMuzzle){
   }
   if(act==='wave'&&primary){
    const w=Math.sin(t*11);
-   return {sh,el:[shX+dirX*36,22],ha:[shX+dirX*56+14*w,-34+4*Math.cos(t*11)],opts:propOpts};
+   const waveDir=isProfile||ctx.isBack34?1:outward;
+   return {sh,el:[shX+waveDir*36,22],ha:[shX+waveDir*(isProfile?87:60)+12*w,-34+4*Math.cos(t*11)],opts:propOpts};
   }
   if(act==='wave'&&!primary){
-   return {sh,el:[shX+side*18,70],ha:[shX+side*12,110],opts:{}};
+   return {sh,el:[shX+side*18,70],ha:[shX+side*12,110],opts:{gesture:'relaxed'}};
   }
   if(act==='point'&&primary){
-   const reach=turned?(isProfile?108:shX+104):shX+92;
-   return {sh,el:[shX+dirX*46,38],ha:[reach,28+2*Math.sin(t*5)],opts:{...propOpts,point:true,pointDir:1}};
+   const reach=turned?(isProfile?108:shX+104):shX+dirX*92;
+   return {sh,el:[shX+dirX*46,38],ha:[reach,28+2*Math.sin(t*5)],opts:{...propOpts,point:true,pointDir:dirX}};
   }
   if(act==='point'&&!primary){
    return {sh,el:[shX+side*18,70],ha:[shX+side*12,108],opts:{}};
@@ -2473,7 +2478,7 @@ export function model(c,spec,index,onMuzzle){
   // Interpolate from the actual pose, including a held prop or a wave.
   const h=ctx.handover;
   const myHand=handSlotForSide(side,ctx.isBack,ctx.mirror);
-  const handoverArm=h&&h.u>0&&(h.hand?myHand===h.hand:side===(ctx.isProfile||ctx.yaw>.2?-1:1));
+  const handoverArm=h&&h.u>0&&(myHand===(h.hand||primaryHand(ctx,targetAct)));
   if(handoverArm){
    const u=h.u, sx=res.sh[0];
    const reach=ctx.isProfile?104:sx+88;
@@ -2486,9 +2491,24 @@ export function model(c,spec,index,onMuzzle){
    res.opts={...res.opts,prop:ctx.prop,firing:0};
   }
   if(!res.opts.color&&res.opts.prop===ctx.prop)res.opts.color=ctx.propColor;
-  const turned=ctx.isProfile||ctx.yaw>.2;
-  const primary=turned?side===-1:side===1;
+  const primary=myHand===primaryHand(ctx,targetAct);
+  res.opts.hand=myHand;
+  res.opts.mirror=ctx.mirror;
+  if(slotObj&&!handoverArm&&targetAct!=='playGuitar'){
+   Object.assign(res.opts,{prop:slotObj.type,color:slotObj.color,state:slotObj.state,powered:slotObj.powered,t:ctx.t,torch:slotObj.type==='torch',gesture:'grip'});
+  }
   if(!res.opts.gesture)res.opts.gesture=resolveHandGesture(targetAct,primary,res.opts);
+  // Keep the elbow and fingertips on the free side of nearby furniture.
+  if(ctx.clearance&&!handoverArm&&!['serveFood','openDrawer','playGuitar','lie','ride'].includes(targetAct)){
+   const [l,r]=ctx.mirror?[...ctx.clearance].reverse():ctx.clearance;
+   const unit=1.74/320*(ctx.scale||1);
+   for(const joint of [res.el,res.ha]){
+    const margin=res.opts.gesture==='point'?16:4;
+    const lo=Math.min(0,-l/unit+margin-ctx.hipShiftX);
+    const hi=Math.max(0,r/unit-margin-ctx.hipShiftX);
+    joint[0]=clamp(joint[0],lo,hi);
+   }
+  }
   // Enforce smooth anatomical arm reach scaled to character's real armLength
   const cl=constrainLimb(res.sh,res.el,res.ha,skel.upperArmLen,skel.lowerArmLen);
   return {sh:res.sh,el:cl.mid,ha:cl.end,opts:res.opts};
@@ -2652,7 +2672,8 @@ export function model(c,spec,index,onMuzzle){
     bob=4+Math.sin(t*1.6+index)*2;
     lean=.06;headTilt+=.14;
    }else if(act==='sit'){
-    bob=Math.round(skel.legSpan*.31)+Math.sin(t*1.8+index)*1.5;
+    const height=(pose.chair?.seatHeight??.665)-.15-(pose.y||0);
+    bob=clamp(512-skel.hipY-18-height/(.00545*(pose.scale||1)),0,skel.legSpan*.68)+Math.sin(t*1.8+index)*1.5;
     lean=.03;
    }else if(act==='ride'){
     bob=48+Math.sin(t*14)*2;
@@ -3018,7 +3039,7 @@ export function model(c,spec,index,onMuzzle){
 
   // Compute arms (upperAction runs independently from locomotion when specified!)
   const torchFlag=(flash&&luna&&action==='auto'||prop==='torch')&&!isBack&&!isBack34;
-  const armCtx={peek:pose.peek,shotAge:pose.shotAge,previous:pose.previousPose,released:pose.released,propColor:pose.propColor,heldHands:pose.heldHands??null,mirror,t,yaw,yawFull,isProfile,isBack,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,handover:pose.handover??null,jumpPhase,elapsed,idle};
+  const armCtx={clearance:pose.clearance,scale:pose.scale,hipShiftX,peek:pose.peek,shotAge:pose.shotAge,previous:pose.previousPose,released:pose.released,propColor:pose.propColor,heldHands:pose.heldHands??null,mirror,t,yaw,yawFull,isProfile,isBack,isBack34,walking,running,walkWeight,step,action,upperAction,prevAction,actionBlend,combatPhase,hitPulse,speaking,alarm,torch:torchFlag,prop,handover:pose.handover??null,jumpPhase,elapsed,idle};
   const armLeft=computeArm(-1,armCtx);
   const armRight=computeArm(1,armCtx);
 
@@ -3054,7 +3075,7 @@ export function model(c,spec,index,onMuzzle){
   // Draw far arm BEHIND torso when turned (3/4, profile, or back-3/4):
   // side===1 is the far shoulder behind the chest, side===-1 is the near shoulder in front.
   const turned=isProfile||isBack34||yaw>.2;
-  const keepFarFront=!isBack34&&!isProfile&&(action==='crossed'||action==='clap'||action==='shrug'||action==='stretch'||action==='panic');
+  const keepFarFront=!isBack&&!isBack34&&(['playGuitar','typePhone','readPhone','serveFood','carry','eat','drink'].includes(upperAction||action)||!isProfile&&(action==='crossed'||action==='clap'||action==='shrug'||action==='stretch'||action==='panic'));
   if(turned&&!keepFarFront){
    c.save();applyTorsoTransform();
    arm(armRight.sh,armRight.el,armRight.ha,1,true,armRight.opts);
@@ -3091,15 +3112,14 @@ export function model(c,spec,index,onMuzzle){
   // In front/back view, draw non-crossed arms behind torso unless overlay gestures or props
   const idleArmFront=idle.armEnv>.01&&!['lookAround','nod','stretch'].includes(idle.armQuirk);
   const hasAnyProp=prop!=='none'||!!(pose.heldHands?.left||pose.heldHands?.right);
-  const frontOverlay=!isBack&&(['typePhone','readPhone','openDrawer','serveFood','searchPocket','playGuitar'].includes(upperAction||action)||(prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie','bellyLaugh','dramaticGasp','interrupt','whisper','flex','slowClap'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='bellyLaugh'||action==='dramaticGasp'||action==='doubleTake'||action==='interrupt'||action==='whisper'||action==='flex'||action==='slowClap'||action==='eyebrowRaise'||action==='faint'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||hasAnyProp);
+  const frontOverlay=!isBack&&(['sit','typePhone','readPhone','openDrawer','serveFood','searchPocket','playGuitar'].includes(upperAction||action)||(prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie','bellyLaugh','dramaticGasp','interrupt','whisper','flex','slowClap'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='bellyLaugh'||action==='dramaticGasp'||action==='doubleTake'||action==='interrupt'||action==='whisper'||action==='flex'||action==='slowClap'||action==='eyebrowRaise'||action==='faint'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||hasAnyProp);
   if(!turned&&!frontOverlay){
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
    arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);
   }
 
-  torso(yaw,isProfile,isBack,isBack34,t,backYaw);
-  if((upperAction||action)==='playGuitar'){
-   c.save();c.translate(-22,76);c.rotate(-.27);
+  function drawGuitar(){
+   c.save();c.scale(mirror||isBack?-1:1,1);c.translate(-22,76);c.rotate(-.27);
    line([0,0],[146,0],19,ink);line([0,0],[146,0],13,'#845335');
    oval(143,0,18,12,'#b66a34',ink,4);
    oval(-13,0,44,42,'#a65327',ink,4);oval(23,0,30,32,'#e79a43',ink,4);
@@ -3109,12 +3129,17 @@ export function model(c,spec,index,onMuzzle){
    c.restore();
   }
 
+  const guitar=(upperAction||action)==='playGuitar';
+  if(guitar&&(isBack||isBack34))drawGuitar();
+  torso(yaw,isProfile,isBack,isBack34,t,backYaw);
+  if(guitar&&!isBack&&!isBack34)drawGuitar();
+
   // Head
   c.save();
   const headX=isProfile?4:isBack34?lerp(0,-4,backYaw):yaw*8;
   const talking=+(speaking||action==='talk');
   const talkWeight=prior?lerp(+(prior.speaking||prevAction==='talk'),talking,actionBlend):talking;
-  const headBob=bob*.32+talkWeight*2.2*Math.sin(t*11+index)+pitch*7;
+  const headBob=(action==='sit'?0:bob*.32)+talkWeight*2.2*Math.sin(t*11+index)+pitch*7;
   c.translate(headX,skel.headY+headBob);
   c.rotate(headTilt);
   if(headScale!==1)c.scale(headScale,headScale/kidTorsoY);
@@ -3126,7 +3151,12 @@ export function model(c,spec,index,onMuzzle){
   c.restore();
 
   // Foreground arms (near arm in 3/4, profile & back-3/4, plus foreground gestures)
-  if(turned){
+  if((upperAction||action)==='typePhone'&&(!turned&&frontOverlay||keepFarFront)){
+   // Draw the tapping index on top of the screen, whichever hand holds it.
+   const pair=[[armLeft,-1],[armRight,1]];
+   if(armLeft.opts.gesture==='point')pair.reverse();
+   for(const [a,side] of pair)arm(a.sh,a.el,a.ha,side,false,a.opts);
+  }else if(turned){
    if(keepFarFront)arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
   }else if(frontOverlay){
