@@ -330,7 +330,7 @@ export function createDubbing(){
   const map=new Map(project.captions.map(q=>[q.id,q]));
   for(const [id,entry] of clips)if(entry.generated&&(!map.has(id)||entry.signature!==signature(project,map.get(id))))clips.delete(id);
  }
- const clipRate=(clip,voice)=>clip?.generated?1:Math.max(.5,Math.min(2,voice?.pitch??1));
+ const clipRate=(clip,voice)=>clip?.generated||clip?.originalSpeed?1:Math.max(.5,Math.min(2,voice?.pitch??1));
  function copyClip(fromId,toId){
   const c=clips.get(fromId);
   if(c)clips.set(toId,{...c});
@@ -376,7 +376,7 @@ export function createDubbing(){
   if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
  }
 
- function playClip(sceneId,voice={},gainVal=1,offset=0,voiceStyle='normal'){
+ function playClip(sceneId,voice={},gainVal=1,offset=0,voiceStyle='normal',delay=0){
   const clip=clips.get(sceneId);
   if(!clip)return false;
   const ac=getCtx();if(!ac)return false;
@@ -387,7 +387,7 @@ export function createDubbing(){
   connectWithFx(ac,src,ac.destination,voice.fx||'none',gainVal,ac.currentTime,rate,activeNodes,voiceStyle);
   const startAt=Math.max(0,offset*rate);
   if(startAt<clip.buffer.duration){
-   src.start(ac.currentTime,startAt);
+   src.start(ac.currentTime+delay,startAt);
    activeNodes.push(src);
    return true;
   }
@@ -421,6 +421,11 @@ export function createDubbing(){
  // Trigger dubbed voice (recorded/uploaded clip, or TTS fallback ONLY when no viral master is active)
  function triggerScene(project,cue,elapsed=0,useTts=true){
   if(!cue)return;
+  for(const ev of project.events??[]){
+   if(ev.type!=='interrupt'||!clips.has(ev.id)||ev.start<cue.start||ev.start>=cue.end)continue;
+   const dt=ev.start-cue.start-elapsed;
+   if(ev.end>cue.start+elapsed)playClip(ev.id,project.characters[ev.actor]?.voice,1,Math.max(0,-dt),'normal',Math.max(0,dt));
+  }
   const actorVoice=cue.speaker>=0?project.characters[cue.speaker]?.voice:{};
   if(clips.has(cue.id)){
    playClip(cue.id,actorVoice,cue.voiceGain??1,elapsed,cue.voiceStyle||'normal');

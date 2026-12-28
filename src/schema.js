@@ -8,6 +8,7 @@ import {objectCategories,canPerformAction,isContainerObject,isHandheldObject} fr
 import {eventTypes,audioTracks} from './timeline.js';
 import {worldArchetypes,worldCategories} from './world-builder.js';
 import {UNIVERSE_LOCATIONS} from './universe-locations.js';
+import {screenTypes} from './sitcom.js';
 import {actionModes} from './action.js';
 import {combatMoves} from './combat.js';
 import {fxTypes} from './vfx.js';
@@ -23,7 +24,7 @@ export const SCHEMA_VERSION='3.0';
 
 const KNOWN_ROOT_KEYS=new Set(['idleMode','schemaVersion','metadata','title','duration','demo','crowd','traffic','seed','setting','labels','showHud','place','palette','characters','worlds','objects','vehicles','events','audioMix','audioMarkers','lipSyncOffset','cameraSpeed','shake','powerCut','lightReturn','dubTts','captions']);
 const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly']);
-const KNOWN_CUE_KEYS=new Set(['actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','pauseAfter','autoReact','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
+const KNOWN_CUE_KEYS=new Set(['screen','actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','pauseAfter','autoReact','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
 
 export function buildCapabilitiesManifest(){
  return {
@@ -96,6 +97,7 @@ export function buildCapabilitiesManifest(){
   interactionTypes:Object.keys(interactionTypes),
   combatMoves:Object.keys(combatMoves),
   actionModes:Object.keys(actionModes),
+  sitcom:{name:'M2 Sitcom Director V4',screenTypes,continuity:'metadata.continuity',intro:{after:'voz01',duration:3.6,title:'ASTRA'},screen:{type:'chat',viewer:'Ciwa',thread:'fiesta',messages:[{from:'Ciwa',text:'Es su fiesta sorpresa.',at:.65}]},examples:['demos/astra-v4.json','demos/episodio-v4.json'],voiceZip:'<id>.wav'},
   eventTypes:Object.keys(eventTypes),
   audioTracks:Object.keys(audioTracks),
   audioMix:defaultAudioMix,
@@ -279,6 +281,7 @@ export function validateProject(raw){
   if(Array.isArray(q.fx)){
    q.fx.forEach((f,fi)=>{if(!f?.type||!Object.hasOwn(fxTypes,f.type))warnings.push(`FX desconocido "${f?.type}" en escena #${idx+1} (#${fi+1}).`);});
   }
+  if(q.screen&&!screenTypes.includes(q.screen.type))warnings.push('Pantalla desconocida en escena '+(idx+1));
   if(q.actionMode&&!Object.hasOwn(actionModes,q.actionMode))warnings.push(`Acción dirigida desconocida "${q.actionMode}" en escena #${idx+1}.`);
   if(Object.hasOwn(actionModes,q.actionMode)&&q.actionMode!=='off'){
    if(normChars.filter((_,i)=>q.blocking?.[i]?.visible!==false&&!q.anchors?.[i]).length<2)warnings.push(`La acción dirigida necesita dos actores visibles y libres en escena #${idx+1}.`);

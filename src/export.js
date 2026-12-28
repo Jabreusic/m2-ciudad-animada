@@ -98,11 +98,25 @@ function srtTime(sec){
 export function exportSrt(project){
  const lines=[];
  let idx=1;
+ const overlays=(project.events??[]).filter(e=>['interrupt','silence'].includes(e.type));
+ const entries=[];
  for(const q of project.captions??[]){
-  const txt=String(q.text??'').trim();
-  if(!txt)continue;
-  const sp=q.speaker>=0&&project.characters?.[q.speaker]?.name?project.characters[q.speaker].name+': ':'';
-  lines.push(`${idx++}\n${srtTime(q.start)} --> ${srtTime(q.end)}\n${sp}${txt}\n`);
+  const active=overlays.filter(e=>e.start<q.end&&e.end>q.start);
+  const times=[q.start,...new Set(active.flatMap(e=>[e.start,e.end]).filter(t=>t>q.start&&t<q.end)),q.end].sort((a,b)=>a-b);
+  for(let i=1;i<times.length;i++){
+   const start=times[i-1],end=times[i];
+   const now=active.filter(e=>e.start<=start&&start<e.end);
+   if(now.some(e=>e.type==='silence'))continue;
+   const interrupt=now.at(-1);
+   entries.push({start,end,speaker:interrupt?.actor??q.speaker,text:interrupt?.text||q.text});
+  }
+  entries.push(...(q.subDialogue??[]));
+ }
+ for(const {text,speaker,start,end} of entries.sort((a,b)=>a.start-b.start)){
+  const txt=String(text??'').trim();
+  if(!txt||start>=end)continue;
+  const name=project.characters?.[speaker]?.name;
+  lines.push(`${idx++}\n${srtTime(start)} --> ${srtTime(end)}\n${name?name+': ':''}${txt}\n`);
  }
  return lines.join('\n');
 }

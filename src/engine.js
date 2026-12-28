@@ -1,3 +1,4 @@
+import {drawScreen} from './sitcom.js';
 import {createActionStage,drawShots} from './action-stage.js';
 import {evaluateRig} from './camera-rig.js';
 import {chooseAutoShot,chooseConversationShot,resolveCinematicShot,computeSafeAutoFrame,clampInteriorCamera,lightingPresets} from './director.js';
@@ -330,6 +331,10 @@ export class CityEngine {
      cup.position.y=.08;g.add(cup);
     }else if(obj.type==='food'){
      const pl=new THREE.Mesh(new THREE.CylinderGeometry(.2,.16,.03,14),new THREE.MeshLambertMaterial({color:'#ffffff'}));pl.position.y=.015;g.add(pl);
+     for(const [x,z,color] of [[-.05,0,'#db8135'],[.06,.03,'#59a455'],[.04,-.065,'#ffd880']]){
+      const meal=new THREE.Mesh(new THREE.SphereGeometry(.059,10,6),new THREE.MeshLambertMaterial({color}));
+      meal.position.set(x,.05,z);meal.scale.y=.68;g.add(meal);
+     }
      const meal=new THREE.Mesh(new THREE.SphereGeometry(.11,10,8),mat);meal.scale.set(1,.5,1);meal.position.y=.06;g.add(meal);
     }else if(obj.type==='medicine'){
      const btl=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.16,10),new THREE.MeshLambertMaterial({color:'#f2f6fa'}));btl.position.y=.08;g.add(btl);
@@ -765,7 +770,7 @@ export class CityEngine {
    look=[center,1.57,-.31];
    pos=[center,shot==='high'?5.8:shot==='low'?.61:2.24,radius*(shot==='wide'?1.48:1)];
   }
-  if(set.inside&&closeIdx<0&&shot!=='otsLeft'&&shot!=='otsRight'&&shot!=='ecu'&&shot!=='detail'&&shot!=='pov'&&shot!=='security'&&shot!=='aerialOrbit'&&shot!=='aerialSweep'&&shot!=='aerialTop'){
+  if(set.inside&&closeIdx<0&&!['reaction','handDetail','faceDetail'].includes(shot)&&shot!=='otsLeft'&&shot!=='otsRight'&&shot!=='ecu'&&shot!=='detail'&&shot!=='pov'&&shot!=='security'&&shot!=='aerialOrbit'&&shot!=='aerialSweep'&&shot!=='aerialTop'){
    if(shot==='back'){
     const depth=portrait?Math.max(7.8,radius):Math.max(5,radius);
     pos=[center,1.78,-depth];look=[center,1.56,0];
@@ -992,6 +997,7 @@ export class CityEngine {
   const fade=clamp((2.4-t)/.7,0,1);
   if(t<2.4&&this.config.title){g.globalAlpha=fade;if(aerial||!showHud){g.shadowColor='#111';g.shadowBlur=7*s;}g.fillStyle='#fff2d0';g.font='700 '+Math.round(43*s)+'px Montserrat,Arial';g.fillText(this.config.title.toUpperCase().slice(0,28),margin,showHud?top+77*s:top, w-2*margin);g.globalAlpha=1;g.shadowBlur=0;}
   const cue=this.sceneState.cue;
+  drawScreen(g,this.sceneState.screen);
   // Render overlapping sub-dialogues / comic interjections as secondary speech bubbles
   if(cue?.subDialogue?.length){
    for(const sd of cue.subDialogue){

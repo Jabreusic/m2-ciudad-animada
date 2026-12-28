@@ -1,6 +1,7 @@
 import {staging,location,defaultSlot} from './zones.js';
 import {evaluateWorldState,normalizeInteraction,resolveActorIndex} from './world-state.js';
 import {normalizeCueLayers,evaluateActorLayers,evaluateNarrativeState} from './timeline.js';
+import {screenSpec,screenAt} from './sitcom.js';
 import {actionModes,directAction} from './action.js';
 import {normalizeCombat,evaluateCombat} from './combat.js';
 import {evaluateVehicles,getSeatWorldPose} from './vehicles.js';
@@ -8,6 +9,8 @@ import {getSetAnchors,resolveAnchorTarget} from './anchors.js';
 import {getActorWorldScale} from './character-v3.js';
 import {getHandheldPropsMap} from './object-catalog.js';
 export const actions={
+ typePhone:'Escribir y enviar',readPhone:'Leer mensaje',searchPocket:'Buscar en bolsillo',
+ openDrawer:'Abrir gaveta',serveFood:'Servir comida',playGuitar:'Tocar guitarra',
  auto:'Automático',
  idle:'En reposo',
  right:'Caminar →',
@@ -394,7 +397,7 @@ export function scene(raw,count=2,characters=[]){
   :[];
  return {
   id:typeof raw.id==='string'&&raw.id?raw.id:nextSceneId(),
-  voiceGain:vg,
+  voiceGain:vg,screen:screenSpec(raw.screen),
   ...(raw.pauseAfter!==undefined&&raw.pauseAfter!==null&&raw.pauseAfter!==''&&Number.isFinite(+raw.pauseAfter)?{pauseAfter:+Math.max(-.35,Math.min(5,+raw.pauseAfter)).toFixed(3)}:{}),
   ...(typeof raw.autoReact==='boolean'?{autoReact:raw.autoReact}:{}),
   ...(idleModes.includes(raw.idleMode)?{idleMode:raw.idleMode}:{}),
@@ -546,16 +549,21 @@ export function direction(c,t,sampleDrops=true,blend=true){
  }
  let last=0;
  let prevLoc=location(c,null);
+ const keepMarks=c.metadata?.continuity===true;
+ const depths=slots.map(s=>s.z);
  for(let ci=0;ci<c.captions.length;ci++){
   const q=c.captions[ci];
   if(q.start>t)break;
   move(last,q.start);
   const here=location(c,q);
   if(!sameLocation(prevLoc,here)){
-   slots.forEach((s,i)=>{x[i]=s.x});distance.fill(0);
+   slots.forEach((s,i)=>{x[i]=s.x;depths[i]=s.z});distance.fill(0);
   }
   prevLoc=here;
   move(Math.max(last,q.start),q.end,q);
+  if(keepMarks&&q.end<=t)q.blocking.forEach((b,i)=>{
+   if(b.manual&&b.visible){x[i]=b.endX;depths[i]=b.endZ}
+  });
   last=Math.max(last,q.end);
  }
  move(last,t);
@@ -563,7 +571,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
  const probePos=stepMove(x,t,t+.02,commandsAt(cue,t),t+.02,cue?.blocking);
  const inDemoWalk=t<endWalk;
  const signs=Array.from({length:count},(_,i)=>moveSign(cue?.actions[i]??'auto',inDemoWalk));
- const finalX=[...x], finalZ=slots.map(s=>s.z), visibleFlags=new Array(count).fill(true);
+ const finalX=[...x], finalZ=depths, visibleFlags=new Array(count).fill(true);
  const manualFlags=new Array(count).fill(false), manualWalk=new Array(count).fill(false), manualYaw=new Array(count).fill(null);
  const manualProgress=new Array(count).fill(0);
 
@@ -870,7 +878,8 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const rightObj=actorHands.right&&Object.hasOwn(props,actorHands.right.type)?actorHands.right:null;
   const explicitProp=layer?.prop||(cue?.props?.[i]&&cue.props[i]!=='none'?cue.props[i]:null);
   const listed=explicitProp&&!worldState.released[i].has(explicitProp)?explicitProp:null;
-  const prop=cov?.directed?cov.prop:handover?(handover.prop||'none'):(listed||(heldObj&&Object.hasOwn(props,heldObj.type)?heldObj.type:'none'));
+  const impliedProp=({typePhone:'phone',readPhone:'phone',playGuitar:'guitar'})[finalUpperAction||action];
+  const prop=cov?.directed?cov.prop:handover?(handover.prop||'none'):(listed||(heldObj&&Object.hasOwn(props,heldObj.type)?heldObj.type:impliedProp||'none'));
   const leftProp=cov?.directed?'none':(leftObj?leftObj.type:'none');
   const rightProp=cov?.directed?'none':(rightObj?rightObj.type:'none');
   const emote=layer?.emote||cue?.emotes?.[i]||'none';
@@ -884,10 +893,21 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const speakDur=isPrimarySpeaker?activeSpeakDur:(activeSub?Math.max(.2,activeSub.end-activeSub.start):activeSpeakDur);
   const clipId=isPrimarySpeaker?activeClipId:null;
 
+  const business=finalUpperAction||action;
+  if(['typePhone','readPhone','searchPocket','openDrawer'].includes(business)&&layer?.lookAt==null)gazeY=4;
+  if(narrative.interrupt&&cue.autoReact&&i!==activeSpeaker&&i!==narrative.interrupt.target&&
+     !finalUpperAction&&expression==='auto'&&business==='auto'){
+   const listeners=visibleFlags.map((v,k)=>v&&k!==activeSpeaker&&k!==narrative.interrupt.target?k:-1).filter(k=>k>=0);
+   const rank=listeners.indexOf(i);
+   if(rank>=0&&t-activeSpeakStart>=.06+rank*.065){
+    finalUpperAction=['doubleTake','facepalm','shrug','eyebrowRaise','dramaticGasp','think','crossed','slowClap'][(rank+index)%8];
+    expression=['suspicious','deadpan','confused','shock'][(rank+index)%4];
+   }
+  }
   // Automatic subtle sitcom listener reactions (only when camera==='sitcom' or cue.autoReact===true)
   const autoReactOn=cue&&(cue.autoReact===true||(cue.camera==='sitcom'&&cue.autoReact!==false));
   if(autoReactOn&&!isSpeakingNow&&activeSpeaker>=0&&activeSpeaker!==i&&visibleFlags[i]&&
-     expression==='auto'&&!finalUpperAction&&!finalHeadAction&&!walking&&!running&&!handover&&cov?.phase===undefined){
+     ['auto','idle'].includes(action)&&expression==='auto'&&!finalUpperAction&&!finalHeadAction&&!walking&&!running&&!handover&&cov?.phase===undefined){
    const uSpeak=clamp((t-activeSpeakStart)/Math.max(.2,activeSpeakDur),0,1);
    if(uSpeak>=.58){
     const spExpr=layerState[activeSpeaker]?.expression||cue?.expressions?.[activeSpeaker]||'auto';
@@ -930,5 +950,5 @@ export function direction(c,t,sampleDrops=true,blend=true){
  idleDirection(c,cue,index,t,actors);
  if(blend)blendPerformance(c,{cue,actors},t,sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001,
   at=>direction(c,at,false,false).actors);
- return {actors,cue,index,set,worldState,vehicleState,setAnchors,automatic,narrative,activeSpeaker,activeText,activeClipId,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
+ return {actors,cue,screen:screenAt(c,cue,t),index,set,worldState,vehicleState,setAnchors,automatic,narrative,activeSpeaker,activeText,activeClipId,hitstop:combatState.hitstop,hitstopT:combatState.hitstopT,combatFx:combatState.combatFx};
 }

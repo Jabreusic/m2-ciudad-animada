@@ -194,7 +194,7 @@ export function createWorld(archetype,config={},customSpec=null){
  };
 
  // Ground / floor
- box(spec.floor,0,0,0,spec.inside?roomW:90,.28,spec.inside?roomD:70,0,'floor');
+ box(spec.floor,0,0,0,spec.inside?roomW:90,.28,spec.inside?Math.max(60,roomD):70,0,'floor');
 
  // Interior enclosure shell (back wall + side walls + ceiling with camera cutaway)
  if(spec.inside){
@@ -203,7 +203,7 @@ export function createWorld(archetype,config={},customSpec=null){
   box(spec.accent,0,.7,backZ+.16,roomW,1.2,.08,0,'back');
   box(spec.wall,-halfW+.2,roomH/2,0,.3,roomH,roomD,0,'left');
   box(spec.wall,halfW-.2,roomH/2,0,.3,roomH,roomD,0,'right');
-  box('#d8dee3',0,roomH-.1,0,roomW,.18,roomD,0,'roof');
+  box('#d8dee3',0,roomH-.1,0,roomW,.18,Math.max(60,roomD),0,'roof');
  }
 
  // --- ARCHETYPE DETAILS ---

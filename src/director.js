@@ -389,6 +389,7 @@ export function resolveCinematicShot({shot,cue,scene,characters,portrait,radius,
 // accidentally clipped (especially in 9:16 portrait), while respecting intentional close-ups.
 export function computeSafeAutoFrame({camera,actors,characters,vehicles,shot,frameMode='auto',portrait=false,THREE}){
  if(!camera||!actors?.length)return 0;
+ if(['reaction','handDetail','faceDetail'].includes(shot)&&frameMode==='auto')return 0;
  if(shot==='pov'||shot==='detail'||shot==='security'||shot==='map'||shot==='fly'||shot==='aerialOrbit'||shot==='aerialSweep'||shot==='aerialTop'||shot==='free')return 0;
  const isClose=frameMode==='face'||shot==='ecu'||shot==='speaker'||shot==='one'||shot==='two'||/^actor\d+$/.test(shot||'');
  const isGroup=frameMode==='group'||frameMode==='fullBody'||!isClose;
@@ -437,7 +438,7 @@ export function computeSafeAutoFrame({camera,actors,characters,vehicles,shot,fra
    if(need>retreat)retreat=need;
   }
  }
- return clamp(retreat,0,9.5);
+ return clamp(retreat,0,portrait&&isGroup?36:9.5);
 }
 
 // Keep camera safely inside interior room bounds (unless cutaway back shot intentionally pulls behind).

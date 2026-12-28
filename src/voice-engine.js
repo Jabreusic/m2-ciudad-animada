@@ -215,6 +215,9 @@ export function packVoiceTimeline(project,voiceDurations,options={}){
  for(let i=0;i<original.length;i++){
   const q=original[i], seg=mapSegments[i];
   q.start=seg.newStart;q.end=seg.newEnd;
+  if(seg.newSlot<seg.oldSlot)for(const message of q.screen?.messages??[]){
+   message.at=round4(message.at*seg.newSlot/seg.oldSlot);
+  }
   for(const k of ['fx','combat','interactions','subDialogue'])for(const o of q[k]||[])remapRange(o);
  }
  const newCueMap=new Map(original.map(q=>[q.id,q]));

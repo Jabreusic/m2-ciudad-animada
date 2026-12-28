@@ -1,3 +1,4 @@
+import {prepareEpisode,insertIntro,nextChapter} from './series.js';
 import {homeEditor} from './home-editor.js';
 import {editor} from './editor.js';
 import {parseProjectText,decodeProjectHash} from './project-import.js';
@@ -318,6 +319,26 @@ function collectLoadedVoiceDurations(proj){
 for(const id of ['mixDialogue','mixLaughs','mixSfx','mixAmbience','mixMusic']){
  $(id)?.addEventListener('input',()=>{$(id+'Read').textContent=Math.round(+$(id).value*100)+'%';});
 }
+function episodeResult(s){$('episodeResult').textContent=s;status(s)}
+$('episodeZip').onchange=async e=>{
+ const file=e.target.files[0];if(!file||exporting||voiceBusy)return;
+ pause();const before=project;e.target.disabled=true;
+ try{
+  episodeResult('Leyendo y ajustando voces…');
+  const result=await prepareEpisode(read(),file,dubbing);
+  if(before!==project||exporting||voiceBusy)throw Error('El proyecto cambió. Vuelve a cargar el ZIP.');
+  setup(result.project);dubbing.commitGeneratedClips(result.pending);show();draw(0);
+  episodeResult(result.pending.size+' WAV sincronizados · '+project.duration.toFixed(2)+' s. Listo para exportar MP4.');
+ }catch(err){episodeResult(err.message)}
+ finally{e.target.value='';e.target.disabled=false}
+};
+$('episodeIntro').onclick=()=>{
+ try{const p=read();if(!p.metadata?.intro)throw Error('Define metadata.intro en el JSON.');
+ setup(insertIntro(p));episodeResult('Intro colocada después del hook.')}catch(err){episodeResult(err.message)}
+};
+$('episodeNext').onclick=()=>{
+ try{download(new Blob([JSON.stringify(nextChapter(read()),null,2)],{type:'application/json'}),'m2-continuacion.json');episodeResult('Continuación guardada.')}catch(err){episodeResult(err.message)}
+};
 $('packTimeline')?.addEventListener('click',()=>{
  if(exporting)return;
  try{

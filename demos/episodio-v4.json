@@ -1,0 +1,820 @@
+{
+  "schemaVersion": "2.1",
+  "title": "Astra · El administrador",
+  "duration": 296.4,
+  "metadata": {
+    "intro": {
+      "after": "voz01",
+      "duration": 3.6,
+      "title": "ASTRA"
+    }
+  },
+  "demo": false,
+  "setting": "laia",
+  "crowd": 0,
+  "traffic": false,
+  "characters": [
+    {
+      "id": "joan",
+      "name": "Joan",
+      "gender": "male"
+    },
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "gender": "female"
+    }
+  ],
+  "events": [
+    {
+      "type": "audio",
+      "track": "laughs",
+      "sound": "laugh",
+      "cue": "voz06",
+      "atPercent": 0.8,
+      "duration": 1.5
+    }
+  ],
+  "captions": [
+    {
+      "id": "voz01",
+      "start": 0,
+      "end": 3.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Por qué el grupo del restaurante se llama «Sorpresa»?"
+    },
+    {
+      "id": "voz02",
+      "start": 3.8,
+      "end": 7.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Porque nadie sabe cuánto va a costar la cuenta."
+    },
+    {
+      "id": "voz03",
+      "start": 7.6,
+      "end": 11.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Acaba de llegar un mensaje de Ciwa."
+    },
+    {
+      "id": "voz04",
+      "start": 11.4,
+      "end": 15.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Dice que escondamos el pastel antes de que llegue Joan."
+    },
+    {
+      "id": "voz05",
+      "start": 15.2,
+      "end": 19,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Joan, ¿tú estás en ese grupo?"
+    },
+    {
+      "id": "voz06",
+      "start": 19,
+      "end": 22.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Soy el administrador."
+    },
+    {
+      "id": "voz07",
+      "start": 22.8,
+      "end": 26.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Bueno, finge que no leíste nada."
+    },
+    {
+      "id": "voz08",
+      "start": 26.6,
+      "end": 30.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Y esos tres puntitos que siguen apareciendo?"
+    },
+    {
+      "id": "voz09",
+      "start": 30.4,
+      "end": 34.2,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ciwa está borrando las pruebas."
+    },
+    {
+      "id": "voz10",
+      "start": 34.2,
+      "end": 38,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ahora dice que el pastel es para un cliente."
+    },
+    {
+      "id": "voz11",
+      "start": 38,
+      "end": 41.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Un cliente que también se llama Joan?"
+    },
+    {
+      "id": "voz12",
+      "start": 41.8,
+      "end": 45.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Hay mucha gente con buen gusto."
+    },
+    {
+      "id": "voz13",
+      "start": 45.6,
+      "end": 49.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Vamos a pedir algo mientras tanto."
+    },
+    {
+      "id": "voz14",
+      "start": 49.4,
+      "end": 53.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "El menú de hoy viene con una condición."
+    },
+    {
+      "id": "voz15",
+      "start": 53.2,
+      "end": 57,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Hay que dejar el teléfono en la entrada?"
+    },
+    {
+      "id": "voz16",
+      "start": 57,
+      "end": 60.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Peor. Hay que elegir entre dos sopas."
+    },
+    {
+      "id": "voz17",
+      "start": 60.8,
+      "end": 64.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Y qué tienen de diferente?"
+    },
+    {
+      "id": "voz18",
+      "start": 64.6,
+      "end": 68.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Una ya está lista."
+    },
+    {
+      "id": "voz19",
+      "start": 68.4,
+      "end": 72.2,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Voy a pedir esa. Tengo hambre."
+    },
+    {
+      "id": "voz20",
+      "start": 72.2,
+      "end": 76,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Perfecto, la otra es para mañana."
+    },
+    {
+      "id": "voz21",
+      "start": 76,
+      "end": 79.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Y si pedimos algo para compartir?"
+    },
+    {
+      "id": "voz22",
+      "start": 79.8,
+      "end": 83.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Hay una picadera para cuatro."
+    },
+    {
+      "id": "voz23",
+      "start": 83.6,
+      "end": 87.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Quiénes son los otros dos?"
+    },
+    {
+      "id": "voz24",
+      "start": 87.4,
+      "end": 91.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Los que siempre llegan cuando uno pide."
+    },
+    {
+      "id": "voz25",
+      "start": 91.2,
+      "end": 95,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Mira quién acaba de entrar con una guitarra."
+    },
+    {
+      "id": "voz26",
+      "start": 95,
+      "end": 98.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Le dije que viniera sin hacer ruido."
+    },
+    {
+      "id": "voz27",
+      "start": 98.8,
+      "end": 102.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Por eso trae la guitarra en una funda?"
+    },
+    {
+      "id": "voz28",
+      "start": 102.6,
+      "end": 106.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "No. Trae las cucharas ahí dentro."
+    },
+    {
+      "id": "voz29",
+      "start": 106.4,
+      "end": 110.2,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Y dónde metió la guitarra?"
+    },
+    {
+      "id": "voz30",
+      "start": 110.2,
+      "end": 114,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "En el carro. No cabía la comida."
+    },
+    {
+      "id": "voz31",
+      "start": 114,
+      "end": 117.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Acaba de escribir Ciwa otra vez."
+    },
+    {
+      "id": "voz32",
+      "start": 117.8,
+      "end": 121.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ni se te ocurra enseñarme el mensaje."
+    },
+    {
+      "id": "voz33",
+      "start": 121.6,
+      "end": 125.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Quiere saber si ya llegaste."
+    },
+    {
+      "id": "voz34",
+      "start": 125.4,
+      "end": 129.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Dile que todavía estoy buscando parqueo."
+    },
+    {
+      "id": "voz35",
+      "start": 129.2,
+      "end": 133,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Pero si viniste a pie."
+    },
+    {
+      "id": "voz36",
+      "start": 133,
+      "end": 136.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Por eso estoy tardando tanto."
+    },
+    {
+      "id": "voz37",
+      "start": 136.8,
+      "end": 140.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Alex viene para acá con una bandeja."
+    },
+    {
+      "id": "voz38",
+      "start": 140.6,
+      "end": 144.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Haz como si estuviéramos hablando de trabajo."
+    },
+    {
+      "id": "voz39",
+      "start": 144.4,
+      "end": 148.2,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Terminaste el informe del viernes?"
+    },
+    {
+      "id": "voz40",
+      "start": 148.2,
+      "end": 152,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Se lo mandé a todo el grupo."
+    },
+    {
+      "id": "voz41",
+      "start": 152,
+      "end": 155.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Al mismo grupo de la sorpresa?"
+    },
+    {
+      "id": "voz42",
+      "start": 155.8,
+      "end": 159.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Tenemos que hablar de tus permisos."
+    },
+    {
+      "id": "voz43",
+      "start": 159.6,
+      "end": 163.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Aquí está la cuenta de la mesa siete."
+    },
+    {
+      "id": "voz44",
+      "start": 163.4,
+      "end": 167.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Nosotros somos la mesa tres."
+    },
+    {
+      "id": "voz45",
+      "start": 167.2,
+      "end": 171,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Entonces esto es mucho más grave."
+    },
+    {
+      "id": "voz46",
+      "start": 171,
+      "end": 174.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Por qué tiene mi firma abajo?"
+    },
+    {
+      "id": "voz47",
+      "start": 174.8,
+      "end": 178.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Porque pagaste la reserva ayer."
+    },
+    {
+      "id": "voz48",
+      "start": 178.6,
+      "end": 182.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Creí que era una encuesta."
+    },
+    {
+      "id": "voz49",
+      "start": 182.4,
+      "end": 186.2,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Vamos a revisar la primera foto."
+    },
+    {
+      "id": "voz50",
+      "start": 186.2,
+      "end": 190,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ahí está Ciwa al lado de la nevera."
+    },
+    {
+      "id": "voz51",
+      "start": 190,
+      "end": 193.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Y esa caja azul detrás de ella?"
+    },
+    {
+      "id": "voz52",
+      "start": 193.8,
+      "end": 197.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Dice que no se puede abrir."
+    },
+    {
+      "id": "voz53",
+      "start": 197.6,
+      "end": 201.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Eso es exactamente lo que diría un pastel."
+    },
+    {
+      "id": "voz54",
+      "start": 201.4,
+      "end": 205.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Desde cuándo los pasteles dan instrucciones."
+    },
+    {
+      "id": "voz55",
+      "start": 205.2,
+      "end": 209,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ya entiendo lo del grupo."
+    },
+    {
+      "id": "voz56",
+      "start": 209,
+      "end": 212.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Por fin descubriste la sorpresa?"
+    },
+    {
+      "id": "voz57",
+      "start": 212.8,
+      "end": 216.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ciwa quería que todos llegáramos temprano."
+    },
+    {
+      "id": "voz58",
+      "start": 216.6,
+      "end": 220.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Pues funcionó. Son las cinco."
+    },
+    {
+      "id": "voz59",
+      "start": 220.4,
+      "end": 224.2,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "La reserva era a las cuatro."
+    },
+    {
+      "id": "voz60",
+      "start": 224.2,
+      "end": 228,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Eso también explica la sopa fría."
+    },
+    {
+      "id": "voz61",
+      "start": 228,
+      "end": 231.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Apaga la luz. Ya viene."
+    },
+    {
+      "id": "voz62",
+      "start": 231.8,
+      "end": 235.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "No veo el interruptor."
+    },
+    {
+      "id": "voz63",
+      "start": 235.6,
+      "end": 239.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Acabas de prender el letrero de abierto."
+    },
+    {
+      "id": "voz64",
+      "start": 239.4,
+      "end": 243.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Por eso entraron seis personas."
+    },
+    {
+      "id": "voz65",
+      "start": 243.2,
+      "end": 247,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Las invitamos a la fiesta?"
+    },
+    {
+      "id": "voz66",
+      "start": 247,
+      "end": 250.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Solo si trajeron platos."
+    },
+    {
+      "id": "voz67",
+      "start": 250.8,
+      "end": 254.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ciwa pregunta quién tiene las velas."
+    },
+    {
+      "id": "voz68",
+      "start": 254.6,
+      "end": 258.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Estaban al lado de las cucharas."
+    },
+    {
+      "id": "voz69",
+      "start": 258.4,
+      "end": 262.2,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Entonces están dentro de la funda."
+    },
+    {
+      "id": "voz70",
+      "start": 262.2,
+      "end": 266,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "¿Por qué está vacía la funda?"
+    },
+    {
+      "id": "voz71",
+      "start": 266,
+      "end": 269.8,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Japosai fue a buscar la guitarra."
+    },
+    {
+      "id": "voz72",
+      "start": 269.8,
+      "end": 273.6,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Tenemos todos los instrumentos menos el que toca."
+    },
+    {
+      "id": "voz73",
+      "start": 273.6,
+      "end": 277.4,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Llegó el pastel. Cierra los ojos."
+    },
+    {
+      "id": "voz74",
+      "start": 277.4,
+      "end": 281.2,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Llevo toda la tarde esperando esto."
+    },
+    {
+      "id": "voz75",
+      "start": 281.2,
+      "end": 285,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Ahora pide un deseo."
+    },
+    {
+      "id": "voz76",
+      "start": 285,
+      "end": 288.8,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Quiero salir del grupo del restaurante."
+    },
+    {
+      "id": "voz77",
+      "start": 288.8,
+      "end": 292.6,
+      "world": "restauranteComedor",
+      "speaker": 0,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "No puedes. Eres el administrador."
+    },
+    {
+      "id": "voz78",
+      "start": 292.6,
+      "end": 296.4,
+      "world": "restauranteComedor",
+      "speaker": 1,
+      "camera": "sitcom",
+      "pauseAfter": 0.2,
+      "text": "Bueno, por lo menos déjame cortar el pastel."
+    }
+  ]
+}

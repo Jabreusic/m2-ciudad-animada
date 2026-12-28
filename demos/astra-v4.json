@@ -1,0 +1,756 @@
+{
+  "schemaVersion": "2.1",
+  "title": "Astra · El grupo equivocado",
+  "duration": 33,
+  "demo": false,
+  "setting": "laia",
+  "crowd": 0,
+  "traffic": false,
+  "characters": [
+    {
+      "name": "Ciwa",
+      "id": "ciwa",
+      "gender": "female",
+      "style": "ponytail",
+      "outfit": "jacket",
+      "color": "#e55757",
+      "headwear": "none",
+      "earrings": true,
+      "glasses": false,
+      "cap": false
+    },
+    {
+      "name": "Joan",
+      "id": "joan",
+      "gender": "male",
+      "style": "short",
+      "outfit": "tee",
+      "color": "#28aba3",
+      "headwear": "none",
+      "earrings": false,
+      "glasses": false,
+      "cap": false
+    },
+    {
+      "name": "Alex",
+      "id": "alex",
+      "gender": "male",
+      "style": "curls",
+      "outfit": "polo",
+      "color": "#eee3cb",
+      "headwear": "none",
+      "earrings": false,
+      "glasses": false,
+      "cap": false
+    },
+    {
+      "name": "Japosai",
+      "id": "japosai",
+      "gender": "male",
+      "style": "afro",
+      "outfit": "hoodie",
+      "color": "#e38e39",
+      "headwear": "none",
+      "earrings": false,
+      "glasses": false,
+      "cap": false,
+      "bottom": "pants"
+    }
+  ],
+  "objects": [
+    {
+      "id": "mesa",
+      "type": "table",
+      "x": 0,
+      "z": 0.42,
+      "world": "restauranteComedor"
+    },
+    {
+      "id": "joanSeat",
+      "type": "chair",
+      "x": 1,
+      "z": -0.18,
+      "world": "restauranteComedor"
+    },
+    {
+      "id": "alexSeat",
+      "type": "chair",
+      "x": -0.98,
+      "z": -0.18,
+      "world": "restauranteComedor"
+    },
+    {
+      "id": "cena",
+      "type": "plate",
+      "owner": 2,
+      "hand": "right"
+    },
+    {
+      "id": "caja",
+      "type": "cashRegister",
+      "x": 2.7,
+      "y": 0.89,
+      "z": 0.2,
+      "world": "restauranteComedor"
+    },
+    {
+      "id": "mostrador",
+      "type": "table",
+      "x": 2.7,
+      "z": 0.2,
+      "world": "restauranteComedor"
+    },
+    {
+      "id": "movil",
+      "type": "phone",
+      "owner": 1,
+      "state": "stored",
+      "powered": true
+    }
+  ],
+  "events": [
+    {
+      "id": "plato",
+      "type": "drop",
+      "actor": "alex",
+      "objectId": "cena",
+      "at": 13.94,
+      "x": -0.22,
+      "y": 0.92,
+      "z": 0.37
+    },
+    {
+      "id": "abre",
+      "type": "open",
+      "actor": "alex",
+      "objectId": "caja",
+      "at": 18.9,
+      "end": 19.45
+    },
+    {
+      "id": "corte",
+      "type": "interrupt",
+      "actor": "joan",
+      "target": "ciwa",
+      "text": "¡Estoy en el grupo!",
+      "start": 25.4,
+      "end": 27.4,
+      "camera": "duo"
+    },
+    {
+      "id": "risas",
+      "type": "audio",
+      "track": "laughs",
+      "sound": "laugh",
+      "start": 26.45,
+      "end": 28
+    },
+    {
+      "type": "retrieve",
+      "actor": 1,
+      "objectId": "movil",
+      "at": 7.36
+    },
+    {
+      "type": "store",
+      "actor": 1,
+      "objectId": "movil",
+      "at": 10
+    }
+  ],
+  "captions": [
+    {
+      "id": "escribe",
+      "start": 0,
+      "end": 2.5,
+      "world": "casaCiwaInt",
+      "camera": "one",
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "typePhone"
+      ],
+      "expressions": [
+        "smirk"
+      ]
+    },
+    {
+      "id": "envia",
+      "start": 2.5,
+      "end": 6,
+      "world": "casaCiwaInt",
+      "camera": "duo",
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "readPhone"
+      ],
+      "screen": {
+        "type": "chat",
+        "title": "Equipo del restaurante",
+        "viewer": "Ciwa",
+        "thread": "fiesta",
+        "messages": [
+          {
+            "from": "Alex",
+            "text": "¿Ya se lo dijiste a Joan?"
+          },
+          {
+            "from": "Ciwa",
+            "at": 0.65,
+            "text": "¡Ni se les ocurra invitar a Joan al grupo! Es su fiesta sorpresa."
+          }
+        ]
+      }
+    },
+    {
+      "id": "recibe",
+      "start": 6,
+      "end": 7.6,
+      "world": "casaCiwaInt",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "searchPocket"
+      ],
+      "screen": {
+        "type": "notification",
+        "thread": "fiesta",
+        "title": "Ciwa · Equipo del restaurante"
+      }
+    },
+    {
+      "id": "lee",
+      "start": 7.6,
+      "end": 9,
+      "world": "casaCiwaInt",
+      "camera": "two",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "readPhone"
+      ]
+    },
+    {
+      "id": "silencio",
+      "start": 9,
+      "end": 10,
+      "world": "casaCiwaInt",
+      "camera": "reaction",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "doubleTake"
+      ],
+      "expressions": [
+        "auto",
+        "shock"
+      ],
+      "props": [
+        "none",
+        "phone"
+      ]
+    },
+    {
+      "id": "llegan",
+      "start": 10,
+      "end": 13,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 2.3,
+          "z": 0,
+          "endX": 1,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -3.3,
+          "z": 0,
+          "endX": -0.98,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "talk",
+        "carry"
+      ],
+      "speaker": 1,
+      "text": "Alex, ¿para quién es esa fiesta?"
+    },
+    {
+      "id": "sirve",
+      "start": 13,
+      "end": 15,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 1,
+          "z": 0,
+          "endX": 1,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.98,
+          "z": 0,
+          "endX": -0.98,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "auto",
+        "serveFood"
+      ],
+      "speaker": 1,
+      "text": "¿Y por qué hay una sola silla libre?",
+      "anchors": [
+        null,
+        "joanSeat"
+      ]
+    },
+    {
+      "id": "sentados",
+      "start": 15,
+      "end": 16,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 1,
+          "z": 0,
+          "endX": 1,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.98,
+          "z": 0,
+          "endX": -0.98,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [],
+      "anchors": [
+        null,
+        "joanSeat",
+        "alexSeat",
+        null
+      ]
+    },
+    {
+      "id": "camina",
+      "start": 16,
+      "end": 16.8,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 1,
+          "z": 0,
+          "endX": 1,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.98,
+          "z": 0,
+          "endX": -0.98,
+          "endZ": 1.2
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "auto",
+        "talk"
+      ],
+      "anchors": [
+        null,
+        "joanSeat"
+      ],
+      "speaker": 2,
+      "text": "Déjame ver…"
+    },
+    {
+      "id": "rodear",
+      "start": 16.8,
+      "end": 18.5,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 1,
+          "z": 0,
+          "endX": 1,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.98,
+          "z": 1.2,
+          "endX": 2.03,
+          "endZ": 1.2
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "auto",
+        "talk"
+      ],
+      "anchors": [
+        null,
+        "joanSeat"
+      ],
+      "speaker": 2,
+      "text": "Voy a buscar tu invitación."
+    },
+    {
+      "id": "gaveta",
+      "start": 18.5,
+      "end": 20,
+      "world": "restauranteComedor",
+      "camera": "detail",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 2.03,
+          "z": 1.2,
+          "endX": 2.03,
+          "endZ": 1.2
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [
+        "auto",
+        "auto",
+        "openDrawer"
+      ],
+      "focusObject": "caja",
+      "angles": [
+        "auto",
+        "auto",
+        "right"
+      ]
+    },
+    {
+      "id": "guitarra",
+      "start": 20,
+      "end": 24,
+      "world": "casaCiwaInt",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 1.5,
+          "z": 0,
+          "endX": 1.5,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": -0.8,
+          "z": 0,
+          "endX": -0.8,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "auto",
+        "idle",
+        "auto",
+        "playGuitar"
+      ],
+      "speaker": 3,
+      "text": "¿Entonces tampoco canto cumpleaños feliz?",
+      "layers": [
+        null,
+        null,
+        null,
+        {
+          "lookAt": "joan",
+          "headAction": "nod"
+        }
+      ],
+      "angles": [
+        "auto",
+        "auto",
+        "auto",
+        "front"
+      ]
+    },
+    {
+      "id": "interrumpen",
+      "start": 24,
+      "end": 28,
+      "world": "casaCiwaInt",
+      "camera": "duo",
+      "blocking": [
+        {
+          "manual": true,
+          "x": -1,
+          "z": 0,
+          "endX": -1,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 1,
+          "z": 0,
+          "endX": 1,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -2.6,
+          "z": 0,
+          "endX": -2.6,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 2.5,
+          "z": 0,
+          "endX": 2.5,
+          "endZ": 0
+        }
+      ],
+      "actions": [],
+      "speaker": 0,
+      "autoReact": true,
+      "text": "Joan no tiene por qué enterarse de…"
+    },
+    {
+      "id": "llamada",
+      "start": 28,
+      "end": 29.5,
+      "world": "casaCiwaInt",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [],
+      "screen": {
+        "type": "call",
+        "title": "Ciwa",
+        "text": "Ciwa"
+      }
+    },
+    {
+      "id": "publica",
+      "start": 29.5,
+      "end": 31,
+      "world": "casaCiwaInt",
+      "camera": "duo",
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [],
+      "screen": {
+        "type": "post",
+        "title": "Ciwa",
+        "text": "Se busca nuevo administrador para el grupo del restaurante."
+      }
+    },
+    {
+      "id": "tele",
+      "start": 31,
+      "end": 33,
+      "world": "casaCiwaInt",
+      "camera": "duo",
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        }
+      ],
+      "actions": [],
+      "screen": {
+        "type": "tv",
+        "title": "ASTRA NOTICIAS",
+        "text": "Última hora. Joan abandona el grupo."
+      }
+    }
+  ],
+  "metadata": {
+    "continuity": true
+  }
+}

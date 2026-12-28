@@ -1,0 +1,31 @@
+1
+00:00:10,000 --> 00:00:13,000
+Joan: Alex, ¿para quién es esa fiesta?
+
+2
+00:00:13,000 --> 00:00:15,000
+Joan: ¿Y por qué hay una sola silla libre?
+
+3
+00:00:16,000 --> 00:00:16,800
+Alex: Déjame ver…
+
+4
+00:00:16,800 --> 00:00:18,500
+Alex: Voy a buscar tu invitación.
+
+5
+00:00:20,000 --> 00:00:24,000
+Japosai: ¿Entonces tampoco canto cumpleaños feliz?
+
+6
+00:00:24,000 --> 00:00:25,400
+Ciwa: Joan no tiene por qué enterarse de…
+
+7
+00:00:25,400 --> 00:00:27,400
+Joan: ¡Estoy en el grupo!
+
+8
+00:00:27,400 --> 00:00:28,000
+Ciwa: Joan no tiene por qué enterarse de…

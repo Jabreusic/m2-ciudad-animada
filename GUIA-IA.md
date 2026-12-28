@@ -2,6 +2,42 @@
 
 **Versión local 3.0** · Incluye **M2 Character Engine V3** (anatomía paramétrica independiente, rostros con formas de cabeza/mandíbula/nariz/labios/ojos/cejas/orejas, ojeras, arrugas y papada, peinados en 3 capas frontal/lateral/posterior + línea de nacimiento, gestos de manos, reacciones cómicas, narrativa con `reaction`, `interrupt`, `silence`, `cameraCut` y [Laboratorio de Personajes V3](character-lab.html)) y **M2 World & Props Engine V3** (escenarios modulares por categoría, habitaciones personalizadas por dimensiones/materiales/luces/puertas, objetos compuestos con geometrías `parts` o `sprite`, acciones `useDoor`, `store`, `consume`, `lock`, `unlock`, `ageCharacter`, diálogos superpuestos `subDialogue`, cámara `followObject` y biblioteca visual con presets JSON). Conserva compatibilidad total con proyectos 1.0, 2.0 y 2.1. Para otro entorno, usa los códigos de su propio [capabilities.json](capabilities.json).
 
+## M2 Sitcom Director V4 · Astra
+
+La expansión conserva el esquema del proyecto. Abre [El grupo equivocado](demos/astra-v4.json) para ver la actuación con cuatro actores o [El administrador](demos/episodio-v4.json) para probar la producción con 78 WAV. Las historias anteriores pueden omitir los campos nuevos.
+
+### Que se vea el mensaje
+
+En una escena usa `actions:["typePhone"]`. En la siguiente pon este campo dentro de la escena. Los tiempos `at` de mensajes son segundos **desde el inicio del plano**.
+
+    "screen": {
+      "type": "chat", "title": "Equipo del restaurante", "viewer": "Ciwa", "thread": "fiesta",
+      "messages": [
+        {"from":"Alex","text":"¿Ya se lo dijiste a Joan?"},
+        {"from":"Ciwa","at":0.65,"text":"¡Ni se les ocurra invitar a Joan al grupo! Es su fiesta sorpresa."}
+      ]
+    }
+
+En el plano del receptor usa `"screen":{"type":"notification","thread":"fiesta","title":"Ciwa · Equipo del restaurante"}`. El hilo recupera el último mensaje visible. Luego usa `readPhone` y un plano silencioso con `camera:"reaction"`, `speaker:-1` y `text:""`. Para escoger a un actor concreto sirve un evento `cameraCut` con `actor`. También se admiten `call`, `post` y `tv` con `title`, `text` y `status`. Son inserciones de pantalla para la película. La televisión enmarca la toma actual con el rótulo editable.
+
+### Interpretación y continuidad
+
+Las acciones nuevas son `typePhone`, `readPhone`, `searchPocket`, `openDrawer`, `serveFood` y `playGuitar`.
+
+- Usa `searchPocket` con `retrieve` para sacar una pertenencia guardada. Combina `openDrawer` con un evento `open` sobre `cashRegister`. Encuadra la apertura con `camera:"detail"` y `focusObject` igual al ID de la caja.
+- En `serveFood`, usa un objeto `plate` con dueño y un `drop` al extender el brazo hacia la mesa. El ejemplo deja el plato en el tablero a 0.92 m. Para caminar y hablar combina un recorrido manual con `speaker` y `talk`. Termina el recorrido en la posición de la silla antes de aplicar su anclaje.
+- Usa `playGuitar` como acción o `layers[].upperAction`. Las manos mantienen el instrumento mientras `lookAt`, `headAction` y el diálogo dirigen la mirada, la cabeza y la boca. La actuación de guitarra es visual.
+- Con `autoReact:true`, un evento `interrupt` reparte gestos escalonados entre los oyentes disponibles. Usa `frameMode:"group"` para proteger los cuerpos en vertical. El detalle y los primeros planos permiten recortes intencionales.
+- Activa `metadata.continuity:true` para heredar las posiciones finales manuales en la misma ubicación. **Guardar próximo capítulo** descarga un JSON de cinco segundos que conserva el reparto, vestuario, pertenencias, vehículos, ubicación, expresiones y posturas de reposo del último plano. Las voces se vuelven a vincular por separado.
+
+### Preparar un episodio
+
+1. Nombra cada WAV con el ID de su escena o interrupción, por ejemplo `voz01.wav`. Usa un ZIP sin contraseña, almacenado o Deflate, de hasta 256 MB descomprimidos y 64 MB por archivo. Evita ID duplicados. Si ya tienes las voces, desmarca la generación automática antes de importar el JSON.
+2. Para una cabecera después del hook añade `"metadata":{"intro":{"after":"voz01","duration":3.6,"title":"ASTRA"}}`. Puedes incluir `m2_intro.wav`. **Importar voces ZIP** coloca el intertítulo una sola vez, mide los WAV y ajusta las tomas según `pauseAfter`. **Insertar intro** también funciona sin ZIP.
+3. Para sincronizar risas, usa eventos `audio` con `track:"laughs"`, `sound:"laugh"`, `cue:"voz06"`, `atPercent:0.8` y `duration:1.5`. Exporta MP4 para mezclar las pistas y grabar los subtítulos visibles. El botón SRT permite guardar texto aparte.
+
+En la prueba de duración, 78 WAV de 3.6 s más 0.2 s de pausa por línea y 3.6 s de intro suman 300 s. El ejemplo incluye el guion, sin voces grabadas.
+
 ## Cómo usar esta guía
 
 Adjunta esta guía a la IA y, si puedes, también el catálogo de la instalación. Para modificar una historia adjunta además su archivo de **Guardar JSON**. Prueba con este pedido.

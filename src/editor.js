@@ -1,5 +1,6 @@
 import {cameraDesk} from './camera-rig.js';
 import {stageControls} from './stage-controls.js';
+import {screenSpec} from './sitcom.js';
 import {zones,defaultSlot} from './zones.js';
 import {actions,angles,expressions,props,emotes,cameraOptions,cameraTarget,cameraKeyForActor,genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,headwears,eyewears,accessories,scene,nextSceneId} from './story.js';
 import {MAX_ACTORS,makeActor,characterTemplates} from './project.js';
@@ -413,6 +414,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
     $(key).value=q[key];$(key+'Read').textContent=+q[key]?q[key]+' s':'Corte';
    }
    stage.show(q);$('dialogue').value=q.text;
+   $('screenJSON').value=q.screen?JSON.stringify(q.screen,null,2):'';
    for(let i=0;i<actorCount;i++){
     $('action'+i).value=q.actions[i]??'auto';
     $('angle'+i).value=q.angles[i]??'auto';
@@ -431,6 +433,10 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   if(!$('start').value||!(b>a&&a>=0&&b<=600))throw Error('Usa un intervalo válido entre 0 y 600 segundos.');
   if(a<items[selected-1]?.end||b>items[selected+1]?.start)throw Error('El intervalo se superpone con otra escena.');
   if(b>q.end&&b>+$('duration').value)$('duration').value=b;
+  const screenText=$('screenJSON').value.trim();
+  const screen=screenText?JSON.parse(screenText):null;
+  if(screenText&&!screenSpec(screen))throw Error('Usa chat, notification, call, post o tv en type.');
+  q.screen=screenSpec(screen);
   stage.read(q);desk.save(q);
   Object.assign(q,{start:a,end:b,text:$('dialogue').value,speaker:+$('speaker').value,camera:$('camera').value,
    poseSeconds:+$('poseSeconds').value,faceSeconds:+$('faceSeconds').value,

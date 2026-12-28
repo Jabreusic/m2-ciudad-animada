@@ -1965,6 +1965,31 @@ export function model(c,spec,index,onMuzzle){
   if(activeProp==='umbrella'){
    return {sh,el:[shX+dirX*30,50],ha:[shX+dirX*40,12],opts:propOpts};
   }
+  if(act==='typePhone'||act==='readPhone'){
+   const typing=act==='typePhone',tap=typing?Math.sin(elapsed*19):0;
+   const holds=hasAnyWorldHand?activeProp==='phone':primary;
+   const x=turned?76:10;
+   if(holds)return {sh,el:[shX+side*18,75],ha:[x,43+tap],opts:{...propOpts,prop:'phone',powered:true,hideThumb:true}};
+   if(typing)return {sh,el:[shX+side*14,76],ha:[x-8+tap*5,35+tap*6],opts:{gesture:'point'}};
+   return {sh,el:idleEl,ha:idleHa,opts:propOpts};
+  }
+  if(act==='searchPocket'&&primary){
+   const reach=smoothstep(elapsed/.36);
+   return {sh,el:[shX-26,64],ha:[shX+side*6,85+reach*(43+6*Math.sin(elapsed*15))],opts:propOpts};
+  }
+  if(act==='openDrawer'&&primary){
+   const pull=smoothstep((elapsed-.4)/.55);
+   return {sh,el:[shX+26,78],ha:[38+65*smoothstep(elapsed/.4)-48*pull,71+pull*10],opts:propOpts};
+  }
+  if(act==='serveFood'){
+   const place=smoothstep((elapsed-.22)/.68),back=smoothstep((elapsed-1)/.56);
+   const reach=place-back;
+   return {sh,el:[shX+28,63],ha:[52+52*reach+side*16,52+reach*38],opts:{...propOpts,hideThumb:true}};
+  }
+  if(act==='playGuitar'){
+   const fret=side===1;
+   return {sh,el:[shX+side*25,66],ha:fret?[85+9*Math.sin(elapsed*3),47]:[-22+6*Math.cos(elapsed*14),75+16*Math.sin(elapsed*14)],opts:{hideThumb:true}};
+  }
   if(act==='phone'&&primary&&!ctx.handover){
    return {sh,el:[shX+side*24,64],ha:[isProfile?38:16+yaw*16,22],opts:{prop:'phone',t,hideThumb:true}};
   }
@@ -2798,6 +2823,8 @@ export function model(c,spec,index,onMuzzle){
    }
    if(source.action==='shock'||(source===pose&&alarm))headTilt+=.07;
    else if(act==='phone')headTilt+=.16;
+   if(['readPhone','typePhone','openDrawer','searchPocket'].includes(source.upperAction||act))headTilt+=.19;
+   if((source.upperAction||act)==='serveFood')lean+=.24*Math.sin(Math.PI*clamp(elapsed/1.7,0,1));
    else if(act==='think')headTilt-=.08;
    else if(speaking||act==='talk')headTilt+=.035*Math.sin(t*5.6+index);
    if(source.peek!=null){
@@ -3064,13 +3091,23 @@ export function model(c,spec,index,onMuzzle){
   // In front/back view, draw non-crossed arms behind torso unless overlay gestures or props
   const idleArmFront=idle.armEnv>.01&&!['lookAround','nod','stretch'].includes(idle.armQuirk);
   const hasAnyProp=prop!=='none'||!!(pose.heldHands?.left||pose.heldHands?.right);
-  const frontOverlay=!isBack&&((prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie','bellyLaugh','dramaticGasp','interrupt','whisper','flex','slowClap'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='bellyLaugh'||action==='dramaticGasp'||action==='doubleTake'||action==='interrupt'||action==='whisper'||action==='flex'||action==='slowClap'||action==='eyebrowRaise'||action==='faint'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||hasAnyProp);
+  const frontOverlay=!isBack&&(['typePhone','readPhone','openDrawer','serveFood','searchPocket','playGuitar'].includes(upperAction||action)||(prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie','bellyLaugh','dramaticGasp','interrupt','whisper','flex','slowClap'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='bellyLaugh'||action==='dramaticGasp'||action==='doubleTake'||action==='interrupt'||action==='whisper'||action==='flex'||action==='slowClap'||action==='eyebrowRaise'||action==='faint'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||hasAnyProp);
   if(!turned&&!frontOverlay){
    arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
    arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);
   }
 
   torso(yaw,isProfile,isBack,isBack34,t,backYaw);
+  if((upperAction||action)==='playGuitar'){
+   c.save();c.translate(-22,76);c.rotate(-.27);
+   line([0,0],[146,0],19,ink);line([0,0],[146,0],13,'#845335');
+   oval(143,0,18,12,'#b66a34',ink,4);
+   oval(-13,0,44,42,'#a65327',ink,4);oval(23,0,30,32,'#e79a43',ink,4);
+   oval(-11,0,41,38,'#e79a43');oval(11,0,15,15,ink,'#ffe09e',3);
+   for(let i=52;i<130;i+=10)line([i,-6],[i,6],1.5,cream);
+   for(let j=-4;j<=4;j+=2)line([-31,j],[145,j],.9,cream);
+   c.restore();
+  }
 
   // Head
   c.save();

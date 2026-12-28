@@ -92,6 +92,9 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 <div class="head"><strong id="sceneNumber"></strong><div style="display:flex;gap:5px"><button id="viewScene">▶ Ver escena</button><button id="exportScene" title="Exportar solo esta escena en MP4">Exportar</button></div></div>
 <div class="grid"><label>Inicio (s)<input id="start" type="number" min="0" step=".05"></label><label>Fin (s)<input id="end" type="number" min="0" step=".05"></label></div>
 <div id="staging"></div><label>Quién habla<select id="speaker"></select></label>
+<details><summary>Pantalla · Sitcom V4</summary>
+<label>Contenido JSON de esta toma<textarea id="screenJSON" spellcheck="false" placeholder='{"type":"chat","title":"Ciwa","text":"¿Estás ahí?"}'></textarea></label>
+<p class="note">Usa chat, notification, call, post o tv. Borra el contenido para quitar la pantalla.</p></details>
 <label>Diálogo o narración<textarea id="dialogue" maxlength="320" placeholder="Deja vacío para una escena sin texto"></textarea></label>
 <div id="dubBox"><div class="head"><strong style="font-size:12px;color:var(--gold)">Doblaje de escena</strong><span id="voiceGainRead" style="font-size:11px;color:#8df1d6">100%</span></div>
 <div class="row"><button type="button" id="dubRec">🎤 Grabar</button><button type="button" id="dubPick">📁 Audio</button><button type="button" id="dubPlay" title="Escuchar voz o TTS">▶</button><button type="button" id="dubFit" title="Ajustar duración de escena al clip">⏱ Ajustar</button><button type="button" id="dubClear" title="Quitar clip">✕</button><input type="file" id="dubFile" accept="audio/*" hidden></div>
@@ -126,6 +129,11 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 </div>
 <label><input type="checkbox" id="dubTts"> Voz automática TTS al reproducir (escenas sin clip)</label>
 <label>Música, audio viral o video autorizado (MP3, WAV, MP4/WebM)<input id="audioFile" type="file" accept="audio/*,video/mp4,video/webm"></label><p id="audioName" class="note">Demo silenciosa de fábrica.</p>
+<details><summary>M2 Sitcom Director V4</summary>
+<p class="note">Vincula cada WAV por el ID de escena o interrupción. El ZIP ajusta la duración e inserta la intro definida en el JSON.</p>
+<label>Importar voces ZIP<input id="episodeZip" type="file" accept=".zip"></label>
+<div class="row"><button id="episodeIntro" type="button">Insertar intro</button><button id="episodeNext" type="button">Guardar próximo capítulo</button></div>
+<p id="episodeResult" role="status" class="note"></p></details>
 <button type="button" id="packTimeline" style="width:100%;margin-bottom:8px" title="Ajustar inicio y fin de cada escena según la duración real de los WAV y la pausa de cada personaje">⏱ Empaquetar timeline desde WAVs</button>
 <details id="audioMixPanel" style="margin:6px 0 10px;border:1px solid var(--border);padding:8px;border-radius:9px"><summary>Mezcla por pistas y auto-ducking (Sitcom)</summary>
 <label><input type="checkbox" id="mixAutoDuck" checked> Bajar risas, SFX, ambiente y música durante el diálogo</label>

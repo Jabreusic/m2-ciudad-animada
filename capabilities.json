@@ -799,6 +799,12 @@
     "watch"
   ],
   "actions": [
+    "typePhone",
+    "readPhone",
+    "searchPocket",
+    "openDrawer",
+    "serveFood",
+    "playGuitar",
     "auto",
     "idle",
     "right",
@@ -2024,6 +2030,39 @@
     "ambush",
     "tactical"
   ],
+  "sitcom": {
+    "name": "M2 Sitcom Director V4",
+    "screenTypes": [
+      "chat",
+      "notification",
+      "call",
+      "post",
+      "tv"
+    ],
+    "continuity": "metadata.continuity",
+    "intro": {
+      "after": "voz01",
+      "duration": 3.6,
+      "title": "ASTRA"
+    },
+    "screen": {
+      "type": "chat",
+      "viewer": "Ciwa",
+      "thread": "fiesta",
+      "messages": [
+        {
+          "from": "Ciwa",
+          "text": "Es su fiesta sorpresa.",
+          "at": 0.65
+        }
+      ]
+    },
+    "examples": [
+      "demos/astra-v4.json",
+      "demos/episodio-v4.json"
+    ],
+    "voiceZip": "<id>.wav"
+  },
   "eventTypes": [
     "turnOn",
     "turnOff",
