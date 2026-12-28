@@ -947,6 +947,7 @@ export class CityEngine {
    const mouth=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.open:mouthSample;
    const viseme=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.viseme:null;
    p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,
+      m2UnifiedRig:c.metadata?.m2UnifiedRig,performanceTime:t,
     clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)});
   });
   if(lit){

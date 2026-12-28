@@ -15,7 +15,9 @@ import {computeSkeleton,sampleTextViseme,getActorWidthFactor} from './character-
 import {buildHeadMetrics,buildFrontFacePath,buildProfileFacePath,drawEarShape,drawDoubleChin,drawNose,drawFaceDetails,drawExpandedFacialHair,drawStyledLips,drawHairBackLayer,drawHairSidesLayer,drawHairFrontLayer} from './character-face.js';
 import {getObjectSpec} from './object-catalog.js';
 import {handSlotForSide,buildSculptedFrontTorsoPath,buildSculptedProfileTorsoPath,drawAnatomyShading,drawDevilTail,resolveHandGesture,drawArticulatedHand} from './character-body.js';
+import {drawOrganicArmV4,drawOrganicLegV4,drawTorsoCelShadingV4} from './character-limbs-v4.js';
 import {drawExtendedProp} from './prop-art.js';
+import {wantsUnifiedRig,unsupportedUnifiedReason,createUnifiedActorRenderer} from './animation-lab/rig3d/unified-renderer.js';
 
 export function model(c,spec,index,onMuzzle){
  const {
@@ -44,6 +46,7 @@ export function model(c,spec,index,onMuzzle){
  const headScale=skel.headScale;
  const seedHash=String(spec.id||spec.name||index).split('').reduce((a,ch)=>((a*31)+ch.charCodeAt(0))|0,index*17+3);
  let silMode=false;
+ let useV4=spec.renderEngine==='v4';
  const SIL_COL='#121826';
 
  const jacket=outfit==='jacket', hoodie=outfit==='hoodie', tee=outfit==='tee', plainTee=outfit==='plainTee';
@@ -878,7 +881,7 @@ export function model(c,spec,index,onMuzzle){
   }
  }
 
- function torso(yaw,isProfile,isBack,isBack34,t=0,backYaw=.55){
+ function torso(yaw,isProfile,isBack,isBack34,t=0,backYaw=.55,lean=0){
   const isDress=outfit==='dress', isCoat=outfit==='coat', isCrop=outfit==='crop';
   const isSuit=outfit==='suit', isShirt=outfit==='shirt', isVest=outfit==='vest';
   const isSweater=outfit==='sweater', isPolo=outfit==='polo', isJersey=outfit==='jersey';
@@ -918,21 +921,31 @@ export function model(c,spec,index,onMuzzle){
     if(isHero)path('M-34 10 Q0 24 34 10',null,gold,6);
    }
    if(hoodie)path(`M${-skel.shoulderHalf} 38 Q${-skel.shoulderHalf*1.5} -12 -28 -16 H28 Q${skel.shoulderHalf*1.5} -12 ${skel.shoulderHalf} 38Z`,dark);
+   let torsoShell=null;
    if(isCrop){
-    path(buildSculptedFrontTorsoPath(skel,{crop:true}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{crop:true});
+    path(torsoShell,bodyFill);
     path(`M${-skel.bellyHalf*.9} 84 Q0 94 ${skel.bellyHalf*.9} 84 L${hemW} ${118+bDrop*.5} Q0 ${128+bDrop*.5} ${-hemW} ${118+bDrop*.5}Z`,skin,ink,4);
    }else if(isCoat||isCloak||isTrench){
-    path(buildSculptedFrontTorsoPath(skel,{coat:true}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{coat:true});
+    path(torsoShell,bodyFill);
     if(isCoat||isTrench){line([0,116],[0,178],4,dark);path(`M${-skel.bellyHalf*.92} 84 Q0 92 ${skel.bellyHalf*.92} 84`,null,dark,10);}
     if(isCloak)path(`M${-skel.shoulderHalf*.75} 16 L${-skel.bellyHalf*.85} 176 M${skel.shoulderHalf*.75} 16 L${skel.bellyHalf*.85} 176`,null,dark,3.5);
    }else if(isTattered){
-    path(buildSculptedFrontTorsoPath(skel,{tattered:true}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{tattered:true});
+    path(torsoShell,bodyFill);
    }else if(isDress||isGown){
-    path(buildSculptedFrontTorsoPath(skel,{dress:isDress,gown:isGown}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{dress:isDress,gown:isGown});
+    path(torsoShell,bodyFill);
     path(`M${-skel.waistHalf*.9} 84 Q0 92 ${skel.waistHalf*.9} 84`,null,dark,7);
    }else if(!isHero){
-    path(buildSculptedFrontTorsoPath(skel,{fitted:jacket||isSuit}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{fitted:jacket||isSuit});
+    path(torsoShell,bodyFill);
     path(`M${-hemW} ${109+bDrop*.6} Q0 ${116+bDrop*.75} ${hemW} ${109+bDrop*.6} L${hemW} ${124+bDrop*.65} Q0 ${132+bDrop*.8} ${-hemW} ${124+bDrop*.65}Z`,hemFill);
+   }
+   if(useV4&&torsoShell){
+    drawTorsoCelShadingV4(c,torsoShell,{view:'back',skel,shadowCol:dark,hiCol:light,lean,silMode});
+    path(torsoShell,null,ink,5);
    }
    // Back-specific outfit details (no front-only chest plates!)
    if(isOveralls){
@@ -980,18 +993,27 @@ export function model(c,spec,index,onMuzzle){
    c.save();c.scale(lerp(.96,.74,backYaw),1);
    if(isHero||isGothic)path(`M${-skel.shoulderHalf} 8 Q0 -6 ${skel.shoulderHalf*.9} 8 L${Math.max(58,skel.bellyHalf+12)+capeSway} 172 Q${capeSway*.5} 188 ${-Math.max(64,skel.bellyHalf+14)+capeSway} 172Z`,isGothic?'#4a1222':dark,ink,5);
    if(hoodie)path(`M${-skel.shoulderHalf} 38 Q${-skel.shoulderHalf*1.45} -12 -26 -16 H26 Q${skel.shoulderHalf*1.3} -10 ${skel.shoulderHalf*.9} 36Z`,dark);
+   let torsoShell=null;
    if(isCrop){
-    path(buildSculptedFrontTorsoPath(skel,{crop:true}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{crop:true});
+    path(torsoShell,bodyFill);
     path(`M${-skel.bellyHalf*.88} 84 Q0 94 ${skel.bellyHalf*.88} 84 L${hemW} ${118+bDrop*.5} Q0 ${128+bDrop*.5} ${-hemW} ${118+bDrop*.5}Z`,skin,ink,4);
    }else if(isCoat||isCloak||isTrench){
-    path(buildSculptedFrontTorsoPath(skel,{coat:true}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{coat:true});
+    path(torsoShell,bodyFill);
     if(isCoat||isTrench)path(`M${-skel.bellyHalf*.9} 84 Q0 92 ${skel.bellyHalf*.9} 84`,null,dark,10);
    }else if(isDress||isGown){
-    path(buildSculptedFrontTorsoPath(skel,{dress:isDress,gown:isGown}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{dress:isDress,gown:isGown});
+    path(torsoShell,bodyFill);
     path(`M${-skel.waistHalf*.85} 84 Q0 92 ${skel.waistHalf*.85} 84`,null,dark,7);
    }else if(!isHero){
-    path(buildSculptedFrontTorsoPath(skel,{fitted:jacket||isSuit}),bodyFill);
+    torsoShell=buildSculptedFrontTorsoPath(skel,{fitted:jacket||isSuit});
+    path(torsoShell,bodyFill);
     path(`M${-hemW} ${109+bDrop*.6} Q0 ${116+bDrop*.75} ${hemW} ${109+bDrop*.6} L${hemW} ${124+bDrop*.65} Q0 ${132+bDrop*.8} ${-hemW} ${124+bDrop*.65}Z`,hemFill);
+   }
+   if(useV4&&torsoShell){
+    drawTorsoCelShadingV4(c,torsoShell,{view:'back34',skel,shadowCol:dark,hiCol:light,lean,silMode});
+    path(torsoShell,null,ink,5);
    }
    if(isOveralls){
     path(`M${-skel.bellyHalf*.85} 58 H${skel.bellyHalf*.82} L${hemW} ${124+bDrop*.5} Q0 ${136+bDrop*.6} ${-hemW} ${124+bDrop*.5}Z`,pants,ink,4.5);
@@ -1022,19 +1044,28 @@ export function model(c,spec,index,onMuzzle){
    if(hoodie)path(`M${-skel.profileBack*.4} 6 Q${-skel.profileBack-22} -12 ${-skel.profileBack-14} 24 Q${-skel.profileBack-4} 40 ${-skel.profileBack*.4} 34Z`,dark,ink,4);
    const fFront=skel.profileChest+skel.bellyFront;
    const bBack=skel.profileBack;
+   let torsoShell=null;
    if(isCrop){
-    path(buildSculptedProfileTorsoPath(skel,{crop:true}),bodyFill,ink,5);
+    torsoShell=buildSculptedProfileTorsoPath(skel,{crop:true});
+    path(torsoShell,bodyFill,ink,5);
     path(`M${-bBack} 86 Q2 94 ${Math.max(28,fFront*.85)} 86 L${Math.max(28,fFront*.88)} ${118+bDrop*.5} Q2 ${126+bDrop*.6} ${-bBack} ${118+bDrop*.5}Z`,skin,ink,4);
    }else if(isCoat||isCloak||isTrench){
-    path(buildSculptedProfileTorsoPath(skel,{coat:true}),bodyFill,ink,5);
+    torsoShell=buildSculptedProfileTorsoPath(skel,{coat:true});
+    path(torsoShell,bodyFill,ink,5);
     if(isCoat||isTrench)path(`M${-bBack-2} 84 Q4 94 ${Math.max(34,fFront*.92)} 84`,null,dark,9);
    }else if(isDress||isGown){
-    path(buildSculptedProfileTorsoPath(skel,{dress:isDress,gown:isGown}),bodyFill,ink,5);
+    torsoShell=buildSculptedProfileTorsoPath(skel,{dress:isDress,gown:isGown});
+    path(torsoShell,bodyFill,ink,5);
     path(`M${-bBack} 84 Q2 92 ${Math.max(26,fFront*.82)} 84`,null,dark,7);
    }else{
-    path(buildSculptedProfileTorsoPath(skel),bodyFill,ink,5);
+    torsoShell=buildSculptedProfileTorsoPath(skel);
+    path(torsoShell,bodyFill,ink,5);
     const botY=108+bDrop*.7;
     path(`M${-bBack-2} ${botY} Q${skel.bellyFront*.35} ${botY+9+bDrop*.25} ${Math.max(30,fFront*.88)} ${botY} L${Math.max(28,fFront*.86)} ${botY+15} Q${skel.bellyFront*.3} ${botY+24+bDrop*.3} ${-bBack-2} ${botY+15}Z`,hemFill,ink,4);
+   }
+   if(useV4&&torsoShell){
+    drawTorsoCelShadingV4(c,torsoShell,{view:'profile',skel,shadowCol:dark,hiCol:light,lean,silMode});
+    path(torsoShell,null,ink,5);
    }
    drawAnatomyShading(drawH,'profile',skel,dark,ink);
    if(isOveralls){
@@ -1095,23 +1126,33 @@ export function model(c,spec,index,onMuzzle){
    path(`M${-skel.shoulderHalf} 10 L${-skel.shoulderHalf-12} -30 L-16 -14 H16 L${skel.shoulderHalf+12} -30 L${skel.shoulderHalf} 10Z`,'#4a1222',ink,4.5);
   }
   if(hoodie)path(`M${-skel.shoulderHalf*.88} 40 Q${-skel.shoulderHalf*1.75} -8 -31 -12 L33 -12 Q${skel.shoulderHalf*1.75} -8 ${skel.shoulderHalf*.88} 40Z`,dark);
+  let torsoShell=null;
   if(isCrop){
-   path(buildSculptedFrontTorsoPath(skel,{crop:true}),bodyFill);
+   torsoShell=buildSculptedFrontTorsoPath(skel,{crop:true});
+   path(torsoShell,bodyFill);
    path(`M${-skel.bellyHalf*.9} 86 Q0 96 ${skel.bellyHalf*.9} 86 L${hemW} ${122+bDrop*.5} Q0 ${132+bDrop*.6} ${-hemW} ${122+bDrop*.5}Z`,skin,ink,4);
   }else if(isCoat||isCloak||isTrench){
-   path(buildSculptedFrontTorsoPath(skel,{coat:true}),bodyFill);
+   torsoShell=buildSculptedFrontTorsoPath(skel,{coat:true});
+   path(torsoShell,bodyFill);
    if(isCoat||isTrench){path(`M${-skel.bellyHalf*.92} 84 Q0 92 ${skel.bellyHalf*.92} 84`,null,dark,10);oval(dx*.6,88,9,7,gold,ink,3);}
    if(isTrench){path('M-36 4 L-22 26 0 10 22 26 36 4',dark,ink,3.5);}
    if(isCloak){path('M-34 10 Q0 28 34 10',null,gold,4);line([dx*.5,18],[dx*.5,186],4,dark);}
   }else if(isTattered){
-   path(buildSculptedFrontTorsoPath(skel,{tattered:true}),bodyFill);
+   torsoShell=buildSculptedFrontTorsoPath(skel,{tattered:true});
+   path(torsoShell,bodyFill);
    path('M-30 42 L-10 52 M16 66 L34 74 M-26 84 H-8 V98 H-26Z',dark,ink,3);
   }else if(isDress||isGown){
-   path(buildSculptedFrontTorsoPath(skel,{dress:isDress,gown:isGown}),bodyFill);
+   torsoShell=buildSculptedFrontTorsoPath(skel,{dress:isDress,gown:isGown});
+   path(torsoShell,bodyFill);
    path(`M${-skel.waistHalf*.9} 84 Q0 94 ${skel.waistHalf*.9} 84`,null,isGown?gold:dark,8);
   }else{
-   path(buildSculptedFrontTorsoPath(skel,{fitted:jacket||isSuit||isTux}),bodyFill);
+   torsoShell=buildSculptedFrontTorsoPath(skel,{fitted:jacket||isSuit||isTux});
+   path(torsoShell,bodyFill);
    path(`M${-hemW} ${109+bDrop*.6} Q0 ${116+bDrop*.78} ${hemW} ${109+bDrop*.6} L${hemW} ${124+bDrop*.68} Q0 ${133+bDrop*.85} ${-hemW} ${124+bDrop*.68}Z`,hemFill);
+  }
+  if(useV4&&torsoShell){
+   drawTorsoCelShadingV4(c,torsoShell,{view:'front',skel,shadowCol:dark,hiCol:light,lean,silMode});
+   path(torsoShell,null,ink,5);
   }
   drawAnatomyShading(drawH,'front',skel,dark,ink);
   path(`M${-nw+dx*.35} ${nTop} H${nw+dx*.35} V9 Q${dx*.35} 34 ${-nw+dx*.35} 9Z`,shade);
@@ -1295,19 +1336,32 @@ export function model(c,spec,index,onMuzzle){
   const thighW=skel.thighW;
   const calfW=skel.calfW;
 
-  for(const [col,w] of [[ink,thighW+10],[upperCol,thighW]]){
-   line(hip,knee,w,col);
-  }
-  for(const [col,w] of [[ink,calfW+8],[lowerCol,calfW]]){
-   line(knee,foot,w,col);
-  }
-  if(!silMode&&!bareUpper&&!isFar){
-   line([hip[0]-7,hip[1]+15],[knee[0]-7,knee[1]-5],5,bottom==='joggers'?cream:pantsHi);
-  }
-  if(!silMode&&bottom==='joggers'){
-   const cuff=[lerp(knee[0],foot[0],.86),lerp(knee[1],foot[1],.86)];
-   line(cuff,foot,calfW+2,ink);
-   line(cuff,foot,calfW-4,isFar?pantsFar:dark);
+  if(useV4){
+   drawOrganicLegV4(c,{
+    hip,knee,foot,side,isFar,isProfile,yaw,skel,
+    upperCol,lowerCol,
+    pantsCol:isFar?pantsFar:pants,
+    pantsHi,pantsDark:dark,
+    skinShadowCol:shade,
+    pantsShadowCol:mix(pants,ink,.38),
+    ink,silMode,silCol:SIL_COL,
+    bareUpper,bareLower,bottom
+   });
+  }else{
+   for(const [col,w] of [[ink,thighW+10],[upperCol,thighW]]){
+    line(hip,knee,w,col);
+   }
+   for(const [col,w] of [[ink,calfW+8],[lowerCol,calfW]]){
+    line(knee,foot,w,col);
+   }
+   if(!silMode&&!bareUpper&&!isFar){
+    line([hip[0]-7,hip[1]+15],[knee[0]-7,knee[1]-5],5,bottom==='joggers'?cream:pantsHi);
+   }
+   if(!silMode&&bottom==='joggers'){
+    const cuff=[lerp(knee[0],foot[0],.86),lerp(knee[1],foot[1],.86)];
+    line(cuff,foot,calfW+2,ink);
+    line(cuff,foot,calfW-4,isFar?pantsFar:dark);
+   }
   }
 
   // Shoe (or clean anatomical foot in silhouette-only mode)
@@ -1388,21 +1442,41 @@ export function model(c,spec,index,onMuzzle){
   const cuffCol=isFar?mix(dark,ink,.2):dark;
   const upW=skel.upperArmW;
   const foreW=skel.forearmW;
-  // Upper arm (shoulder -> elbow)
-  line(shoulder,elbow,upW+10,ink);
-  line(shoulder,elbow,upW,col);
-  if(!silMode&&shortSleeve){
-   const mid=[(shoulder[0]+elbow[0])*.48,(shoulder[1]+elbow[1])*.48];
-   line(shoulder,mid,upW+9,ink);
-   line(shoulder,mid,upW+2,isFar?shoulderSleeveFar:shoulderSleeve);
-  }
-  // Forearm (elbow -> hand) layered over upper arm for clean overlap
-  line(elbow,hand,foreW+8,ink);
-  line(elbow,hand,foreW,col);
-  const cuff=[hand[0]*.72+elbow[0]*.28,hand[1]*.72+elbow[1]*.28];
-  if(!silMode&&!shortSleeve&&!sleeveless){
-   line(cuff,hand,foreW+6,ink);
-   line(cuff,hand,foreW-2,cuffCol);
+  if(useV4){
+   const isSkinArm=sleeveless||shortSleeve;
+   const armShadow=isSkinArm?shade:(jacket||outfit==='vest'||outfit==='doctor'?mix(col,ink,.26):dark);
+   const armHi=isSkinArm?'rgba(255,248,232,.42)':light;
+   const sleeveSolidMatch=['tee','plainTee','hoodie','sweater','polo','shirt','coat','trench','cardigan','dress','gown','crop'].includes(outfit);
+   drawOrganicArmV4(c,{
+    shoulder,elbow,hand,side,isFar,skel,
+    col,
+    shoulderSleeveCol:isFar?shoulderSleeveFar:shoulderSleeve,
+    cuffCol,
+    shadowCol:armShadow,
+    hiCol:armHi,
+    sleeveShadowCol:dark,
+    ink,silMode,silCol:SIL_COL,
+    shortSleeve,sleeveless,
+    hasLongCuff:!shortSleeve&&!sleeveless,
+    seamBlend:sleeveSolidMatch&&!opts.behindTorso
+   });
+  }else{
+   // Upper arm (shoulder -> elbow)
+   line(shoulder,elbow,upW+10,ink);
+   line(shoulder,elbow,upW,col);
+   if(!silMode&&shortSleeve){
+    const mid=[(shoulder[0]+elbow[0])*.48,(shoulder[1]+elbow[1])*.48];
+    line(shoulder,mid,upW+9,ink);
+    line(shoulder,mid,upW+2,isFar?shoulderSleeveFar:shoulderSleeve);
+   }
+   // Forearm (elbow -> hand) layered over upper arm for clean overlap
+   line(elbow,hand,foreW+8,ink);
+   line(elbow,hand,foreW,col);
+   const cuff=[hand[0]*.72+elbow[0]*.28,hand[1]*.72+elbow[1]*.28];
+   if(!silMode&&!shortSleeve&&!sleeveless){
+    line(cuff,hand,foreW+6,ink);
+    line(cuff,hand,foreW-2,cuffCol);
+   }
   }
   if(!silMode&&accessory==='watch'&&opts.hand==='left'){
    const wr=[lerp(elbow[0],hand[0],.82),lerp(elbow[1],hand[1],.82)];
@@ -2516,6 +2590,7 @@ export function model(c,spec,index,onMuzzle){
 
  return (t,phase,flash,pose)=>{
   silMode=!!(spec.silhouetteOnly||pose?.silhouetteOnly);
+  useV4=(spec.renderEngine==='v4'||pose?.renderEngine==='v4');
   const {walking=false,running=false,walkWeight=walking?1:0,turn=0,back=false,relYaw,action='idle',upperAction=null,prevAction=action,actionBlend=1,expression='auto',prop='none',emote='none',auraColor=null,smearColor=null,combatPhase=-1,hitPulse=0,distance=0,speaking:rawSpeaking=false,mouth=null,elapsed=0,jumpPhase=-1}=pose;
   const speaking=rawSpeaking||(Number.isFinite(mouth)&&mouth>.12);
   const alarm=action==='shock'||(action==='auto'&&phase===2&&!flash);
@@ -3078,7 +3153,7 @@ export function model(c,spec,index,onMuzzle){
   const keepFarFront=!isBack&&!isBack34&&(['playGuitar','typePhone','readPhone','serveFood','carry','eat','drink'].includes(upperAction||action)||!isProfile&&(action==='crossed'||action==='clap'||action==='shrug'||action==='stretch'||action==='panic'));
   if(turned&&!keepFarFront){
    c.save();applyTorsoTransform();
-   arm(armRight.sh,armRight.el,armRight.ha,1,true,armRight.opts);
+   arm(armRight.sh,armRight.el,armRight.ha,1,true,{...armRight.opts,behindTorso:true});
    c.restore();
   }
 
@@ -3114,8 +3189,8 @@ export function model(c,spec,index,onMuzzle){
   const hasAnyProp=prop!=='none'||!!(pose.heldHands?.left||pose.heldHands?.right);
   const frontOverlay=!isBack&&(['sit','typePhone','readPhone','openDrawer','serveFood','searchPocket','playGuitar'].includes(upperAction||action)||(prior&&actionBlend<.9&&['crossed','think','talk','phone','clap','facepalm','salute','shrug','dance','bow','kneel','stretch','panic','lie','bellyLaugh','dramaticGasp','interrupt','whisper','flex','slowClap'].includes(prior.upperAction||prevAction))||!!pose.handover||idleArmFront||action==='lie'||action==='crossed'||action==='think'||action==='talk'||action==='laugh'||action==='bellyLaugh'||action==='dramaticGasp'||action==='doubleTake'||action==='interrupt'||action==='whisper'||action==='flex'||action==='slowClap'||action==='eyebrowRaise'||action==='faint'||action==='phone'||action==='dodge'||action==='punch'||action==='aim'||action==='shoot'||action==='takeCover'||action==='grapple'||action==='shove'||action==='block'||action==='hitReact'||action==='combo'||action==='uppercut'||action==='clash'||action==='parry'||action==='powerUp'||action==='hug'||action==='argue'||action==='eat'||action==='drink'||action==='carry'||action==='work'||action==='dance'||action==='clap'||action==='kneel'||action==='facepalm'||action==='shrug'||action==='sneak'||action==='sneakLeft'||action==='bow'||action==='stretch'||action==='salute'||action==='panic'||hasAnyProp);
   if(!turned&&!frontOverlay){
-   arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,armLeft.opts);
-   arm(armRight.sh,armRight.el,armRight.ha,1,false,armRight.opts);
+   arm(armLeft.sh,armLeft.el,armLeft.ha,-1,false,{...armLeft.opts,behindTorso:true});
+   arm(armRight.sh,armRight.el,armRight.ha,1,false,{...armRight.opts,behindTorso:true});
   }
 
   function drawGuitar(){
@@ -3131,7 +3206,7 @@ export function model(c,spec,index,onMuzzle){
 
   const guitar=(upperAction||action)==='playGuitar';
   if(guitar&&(isBack||isBack34))drawGuitar();
-  torso(yaw,isProfile,isBack,isBack34,t,backYaw);
+  torso(yaw,isProfile,isBack,isBack34,t,backYaw,lean);
   if(guitar&&!isBack&&!isBack34)drawGuitar();
 
   // Head
@@ -3225,27 +3300,29 @@ export function renderCharacterPreview(ctx,spec,index=0,opts={}){
  const {
   t=.2,relYaw=0,action='idle',expression='auto',speaking=false,
   cueText='',cueElapsed=0,cueDuration=3,silhouetteOnly=false,
-  mode='full',width=ctx.canvas.width,height=ctx.canvas.height,clear=true
+  renderEngine=spec.renderEngine||'v3',zoom=1,
+  mode='full',width=ctx.canvas.width,height=ctx.canvas.height,offsetX=0,offsetY=0,clear=true
  }=opts;
- if(clear)ctx.clearRect(0,0,width,height);
+ if(clear)ctx.clearRect(offsetX,offsetY,width,height);
  const skel=computeSkeleton(spec,index);
  ctx.save();
+ ctx.beginPath();ctx.rect(offsetX,offsetY,width,height);ctx.clip();
  if(mode==='face'){
   // Enlarged portrait framing centered squarely on the head
   const headCanvasY=skel.hipY-120*skel.torsoHeightScale+skel.headY*skel.torsoHeightScale;
-  const zoom=Math.min(width,height)/235;
-  ctx.translate(width/2,height*.54);
-  ctx.scale(zoom,zoom);
+  const fZoom=(Math.min(width,height)/235)*zoom;
+  ctx.translate(offsetX+width/2,offsetY+height*.54);
+  ctx.scale(fZoom,fZoom);
   ctx.translate(-160,-headCanvasY+6);
  }else{
   // Full-body fit respecting padded height so horns, tall legs & obese bellies stay inside frame
-  const fit=Math.min(width/500,height/660);
-  ctx.translate(width/2,height*.94);
+  const fit=Math.min(width/500,height/660)*zoom;
+  ctx.translate(offsetX+width/2,offsetY+height*.94);
   ctx.scale(fit,fit);
   ctx.translate(-160,-skel.footY-14);
  }
- const draw=model(ctx,{...spec,silhouetteOnly},index);
- draw(t,1,false,{walking:action==='right'||action==='left'||action==='sneak'||action==='sneakLeft',running:action==='runRight'||action==='runLeft',relYaw,action,expression,distance:t*1.2,speaking,cueText,cueElapsed,cueDuration,elapsed:t,jumpPhase:action==='jump'?(t%1):-1,silhouetteOnly});
+ const draw=model(ctx,{...spec,silhouetteOnly,renderEngine},index);
+ draw(t,1,false,{walking:action==='right'||action==='left'||action==='sneak'||action==='sneakLeft',running:action==='runRight'||action==='runLeft',relYaw,action,expression,distance:t*1.2,speaking,cueText,cueElapsed,cueDuration,elapsed:t,jumpPhase:action==='jump'?(t%1):-1,silhouetteOnly,renderEngine});
  ctx.restore();
 }
 
@@ -3254,7 +3331,7 @@ export function character(spec,index){
  const DPR=isMobile?1.2:1.5;
  const cv=document.createElement('canvas');cv.width=Math.round(CANVAS_W*DPR);cv.height=Math.round(CANVAS_H*DPR);
  const c=cv.getContext('2d');
- let baseSpec=spec, outfitKey='';
+ let baseSpec=spec, outfitKey='', activeSpec=spec, unified=null, unifiedReport=null;
  let muzzle=null;
  const recordMuzzle=p=>{muzzle=[(p.x/cv.width-.5)*SPRITE_W,(1-p.y/cv.height-SPRITE_CENTER_Y)*SPRITE_H]};
  let draw=model(c,spec,index,recordMuzzle);
@@ -3269,17 +3346,22 @@ export function character(spec,index){
    const nextKey=o.changed?[o.outfit,o.bottom,o.shoes,o.headwear,o.eyewear,o.accessory,o.style,o.facialHair,o.age,o.hair,o.size,o.color,o.pants,o.cap,o.glasses,o.earrings,o.freckles].join('|'):'';
    if(nextKey!==outfitKey){
     outfitKey=nextKey;
-    draw=model(c,o.changed?{...baseSpec,...o}:baseSpec,index,recordMuzzle);
+    activeSpec=o.changed?{...baseSpec,...o}:baseSpec;unified=null;draw=model(c,activeSpec,index,recordMuzzle);
    }
   }
   muzzle=null;
   c.setTransform(DPR,0,0,DPR,PAD_X*DPR,PAD_TOP*DPR);
   c.clearRect(-PAD_X,-PAD_TOP,CANVAS_W,CANVAS_H);
+  unifiedReport=null;
   if(custom)c.drawImage(custom,0,0,RIG_W,RIG_H);
-  else draw(t,phase,flash,pose);
+  else if(wantsUnifiedRig(pose?.m2UnifiedRig,activeSpec)){
+   const reason=unsupportedUnifiedReason(pose,activeSpec);
+   if(reason){unifiedReport={enabled:true,used:false,reason};draw(t,phase,flash,pose);}
+   else {unified??=createUnifiedActorRenderer(activeSpec,index);unifiedReport=unified(c,t,pose,pose.m2UnifiedRig);}
+  }else draw(t,phase,flash,pose);
   const illuminated=flash||pose?.lit;
   material.color.set('#ffffff').multiplyScalar(custom?1:.55+.45*Math.max(power,illuminated?.86:0));
   map.needsUpdate=true;
  };
- return {sprite,shadow,update,get muzzle(){return muzzle},get widthFactor(){return getActorWidthFactor(baseSpec)},configure(next){baseSpec=next;outfitKey='';draw=model(c,next,index,recordMuzzle)},setImage(img){custom=img;map.needsUpdate=true;}};
+ return {sprite,shadow,update,get muzzle(){return muzzle},get widthFactor(){return getActorWidthFactor(baseSpec)},get unifiedReport(){return unifiedReport},configure(next){baseSpec=next;activeSpec=next;unified=null;outfitKey='';draw=model(c,next,index,recordMuzzle)},setImage(img){custom=img;map.needsUpdate=true;}};
 }

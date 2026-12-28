@@ -1,0 +1,761 @@
+import {tweenLayer} from './layer-contour.js';
+// M2 Animation Laboratory — Calibrated V3 Homologated Vector Head Governed by Invisible 3D Proxy
+//
+// Core principle (per Jabreu/Jonah review):
+//   - The invisible 3D head proxy governs spatial rotation (yaw/pitch/roll), depth, and occlusion.
+//   - The visible 2D cartoon art uses the APPROVED V3 vector paths from character-face.js
+//     (buildFrontFacePath, buildProfileFacePath, drawEarShape, drawNose, drawStyledLips,
+//      drawFaceDetails, drawExpandedFacialHair, drawHair*Layer) — NEVER redrawing the head
+//     from the raw triangulated 3D proxy mesh!
+//   - At key angles (0°, ±30°, ±60°, ±90°, ±120°, 180°), the drawing matches approved V3
+//     proportions, jaw, eyes, ears, nose/lip profile silhouette, and hairstyles pixel-for-pixel.
+//   - Between contiguous views (56°↔86° and 94°↔118°), homologated landmark-aligned vector
+//     contours and feature anchors interpolate smoothly frame-by-frame with depth clipping
+//     and 3D-proxy occlusion (zero alpha face ghosts, zero popping, zero identity loss!).
+
+import { sampleTextViseme } from '../../character-v3.js';
+import {
+  buildHeadMetrics,
+  buildFrontFacePath,
+  buildProfileFacePath,
+  drawEarShape,
+  drawDoubleChin,
+  drawNose,
+  drawFaceDetails,
+  drawExpandedFacialHair,
+  drawStyledLips,
+  drawHairBackLayer,
+  drawHairSidesLayer,
+  drawHairFrontLayer
+} from '../../character-face.js';
+import { eyeMotion, mouthMotion } from '../../face-motion.js';
+import { homologateClosedContour, morphContours, contourToPath2D } from './vector-morph.js';
+
+const INK = '#201d31';
+const CREAM = '#fff4db';
+const GOLD = '#ffca53';
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, u) => a + (b - a) * u;
+const smoothstep = (u) => { const x = clamp(u, 0, 1); return x * x * (3 - 2 * x); };
+
+function parseRgb(col) {
+  if (col[0] === '#') return [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16));
+  const m = col.match(/\d+/g);
+  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [0, 0, 0];
+}
+function mix(a, b, f) {
+  const ca = parseRgb(a), cb = parseRgb(b);
+  const ch = [0, 1, 2].map((i) => Math.round(ca[i] * (1 - f) + cb[i] * f));
+  return 'rgb(' + ch.join(',') + ')';
+}
+
+/**
+ * Clamp an ear X anchor against the actual head/skull contour edge at ear height so ears NEVER
+ * float detached on wide-cheek / pear / small-ear presets (e.g., Cara Demo 104/105/42, Japosai 180°)
+ * while leaving already-attached V3 ears 100% unchanged!
+ */
+export function anchorEarToContour(rawX, side, contourEdgeX, face, scaleX = 1) {
+  const es = face.earSize || 1;
+  const shape = face.earShape || 'normal';
+  const erx = (shape === 'small' ? 8.5 : shape === 'protruding' ? 17 : shape === 'round' ? 14.5 : 13) * es * scaleX;
+  const tuckX = shape === 'small' ? -side * 5 : shape === 'pointed' ? side * 3 : 0;
+  const embed = Math.max(3.5, erx * 0.42);
+  if (side > 0) {
+    const maxRaw = contourEdgeX - embed + erx - tuckX;
+    return Math.min(rawX, maxRaw);
+  }
+  const minRaw = contourEdgeX + embed - erx - tuckX;
+  return Math.max(rawX, minRaw);
+}
+
+function ellipseEdgeX(cx, cy, rx, ry, y, side) {
+  const dy = (y - cy) / Math.max(1, ry);
+  return cx + side * rx * Math.sqrt(Math.max(0.18, 1 - Math.min(0.82, dy * dy)));
+}
+
+function frontFaceEdgeX(headM, yaw, face, side) {
+  const cb = (face.cheekbones || 0) * 6;
+  const rxS = side > 0 ? headM.templeHalf + yaw * 2 : headM.templeHalf - yaw * 5;
+  const chS = (side > 0 ? headM.cheekHalf + yaw * 3 : headM.cheekHalf - yaw * 6) + cb * 0.72;
+  const jS = side > 0 ? headM.jawHalf + yaw * 5 : headM.jawHalf - yaw * 4;
+  return side * (0.125 * rxS + 0.75 * chS + 0.125 * jS);
+}
+
+// Cache homologated V3 reference contours per character spec for fast 24fps evaluation
+const contourCache = new WeakMap();
+function getHomologatedV3Contours(proxy) {
+  let cached = contourCache.get(proxy);
+  if (cached) return cached;
+  const { headM, face } = proxy;
+  // Exact V3 3/4 contour at the end of front/3-4 (yawV3 = 0.86), exact V3 profile, and exact V3 back34(backYaw=1) cheek
+  const front34EndD = buildFrontFacePath(headM, 0.86, face);
+  const profileD = buildProfileFacePath(headM, face);
+  const back34CheekD =
+    `M${18 + 6} ${headM.topY + 24} Q${headM.cheekHalf - 4 + 6} ${headM.topY + 22} ${headM.cheekHalf + 6} 2 ` +
+    `Q${headM.cheekHalf + 6} 24 ${headM.cheekHalf + 11} 30 Q${headM.cheekHalf - 4 + 6} 36 ${headM.jawHalf + 12} 46 ` +
+    `Q${headM.jawHalf + 6} ${headM.botY - 4} ${16 + 6} ${headM.botY - 2} L${-10 + 6} ${headM.botY - 14}Z`;
+  cached = {
+    front34EndD,
+    profileD,
+    back34CheekD,
+    front34End: homologateClosedContour(front34EndD, 16),
+    profile: homologateClosedContour(profileD, 16),
+    back34Cheek: homologateClosedContour(back34CheekD, 16)
+  };
+  contourCache.set(proxy, cached);
+  return cached;
+}
+
+/**
+ * Resolve continuous 3D yaw (radians in [-PI, PI]) into smooth contiguous V3 vector regimes:
+ *   - front34:      absYaw in [0° .. 56°]    -> exact V3 front/3-4 path (continuous yawV3 in [0 .. 0.86])
+ *   - morphToProf:  absYaw in (56° .. 86°]   -> homologated vector morph 3/4 -> exact V3 profile
+ *   - profile:      absYaw in (86° .. 96°]   -> exact V3 profile path (nose & lips form silhouette!)
+ *   - morphToBack:  absYaw in (96° .. 118°]  -> smooth transition profile -> exact V3 back34 (face recedes & clips behind skull!)
+ *   - back34:       absYaw in (118° .. 156°] -> exact V3 back34 (continuous backYaw 1 -> 0)
+ *   - back:         absYaw in (156° .. 180°] -> exact V3 back view (symmetric ears, exact V3 back hair!)
+ */
+export function resolveCalibratedView(rawYaw, rearStart=116) {
+  const signedYaw = Math.atan2(Math.sin(rawYaw), Math.cos(rawYaw));
+  const absYaw = Math.abs(signedYaw);
+  const deg = (absYaw * 180) / Math.PI;
+  const mirror = absYaw < 2.74 && signedYaw < 0;
+
+  if (deg <= 56) {
+    return { regime: 'front34', absYaw, deg, mirror, yawV3: clamp((deg / 56) * 0.86, 0, 0.86), morphU: 0 };
+  }
+  if (deg < 86) {
+    return { regime: 'morphToProf', absYaw, deg, mirror, yawV3: 0.86, morphU: smoothstep((deg - 56) / 30) };
+  }
+  if (deg <= 96) {
+    return { regime: 'profile', absYaw, deg, mirror, yawV3: 1, morphU: 1 };
+  }
+  if (deg < rearStart) {
+    return { regime: 'morphToBack', absYaw, deg, mirror, backU: smoothstep((deg - 96) / (rearStart-96)) };
+  }
+  if (deg < 160) {
+    return { regime: 'back34', absYaw, deg, mirror, backYaw: clamp((160 - deg) / (160-rearStart), 0, 1) };
+  }
+  return { regime: 'back', absYaw, deg, mirror, backYaw: 0 };
+}
+
+/**
+ * Render the calibrated V3 vector head governed by the evaluated invisible 3D head proxy (`evalHead`).
+ * Keeps exact V3 identity, proportions, profile nose/lip contour, jaw, ears, eyes, and hair.
+ */
+export function renderCalibratedV3Head(c, evalHead, debug = {}) {
+  const { proxy, params, centerProj, landmarks: lm, worldVerts, projectedVerts, scale } = evalHead;
+  const { spec, index, skel, face, headM } = proxy;
+  const contours = getHomologatedV3Contours(proxy);
+
+  const skin = spec.skin || '#cf8e66';
+  const hair = spec.hair || '#231c26';
+  const style = spec.style || 'short';
+  const facialHair = spec.facialHair || 'none';
+  const headwear = spec.headwear || 'none';
+  const earrings = !!spec.earrings;
+  const freckles = !!spec.freckles;
+  const isKid = skel.isKid;
+  const isElder = skel.isElder;
+  const isFemale = skel.isFemale;
+  const isMale = !isFemale && !isKid;
+  const hasCap = headwear === 'cap' || headwear === 'propeller';
+  const hasHijab = headwear === 'hijab';
+
+  const shade = mix(skin, '#580e2a', 0.28);
+  const skinFar = mix(skin, INK, 0.14);
+  const shine = mix(hair, CREAM, 0.22);
+  const headScaleX = headM.rx / 61;
+
+  const v = resolveCalibratedView(params.yaw,124);
+  const mirrorSign = v.mirror ? -1 : 1;
+  const pitch = clamp(params.pitch || 0, -0.65, 0.75);
+  const pitchY = clamp(pitch * 12, -7.5, 8.5);
+  const blink = clamp(params.blink || 0, 0, 1);
+  const squint = clamp(params.squint || 0, 0, 0.82);
+  const mood = params.expression || 'neutral';
+  const speaking = !!params.speaking;
+  const localGazeX = (params.gazeX || 0) * mirrorSign;
+  const localGazeY = params.gazeY || 0;
+  const browForLocalSide = (s) => (s * mirrorSign > 0 ? (params.browRaiseR || 0) : (params.browRaiseL || 0));
+
+  const paint = (p, fill, stroke = INK, w = 5) => {
+    if (!p) return;
+    if (fill) { c.fillStyle = fill; c.fill(p); }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.stroke(p); }
+  };
+  const path = (d, fill, stroke = INK, w = 5) => paint(typeof d === 'string' ? new Path2D(d) : d, fill, stroke, w);
+  const oval = (x, y, rx, ry, fill, stroke = null, w = 4.5, rot = 0) => {
+    const p = new Path2D();
+    p.ellipse(x, y, Math.max(0.5, rx), Math.max(0.5, ry), rot, 0, Math.PI * 2);
+    paint(p, fill, stroke, w);
+  };
+  const line = (a, b, w, col) => {
+    c.beginPath(); c.moveTo(...a); c.lineTo(...b);
+    c.lineWidth = w; c.strokeStyle = col; c.stroke();
+  };
+  const drawH = { c, paint, path, oval, line };
+
+  const eyelid = (eye, bl) => {
+    eye.height *= 1 - bl;
+    eye.closed = Math.max(bl, eye.closed);
+  };
+  const clipIris = (rx, ry) => {
+    c.save(); c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.clip();
+  };
+  const browCurve = (eye, w, boost = 0) => {
+    const bs = face.browShape || 'natural';
+    const baseW = (isMale || isElder ? 5.6 : 4.3) * (face.browThickness || 1);
+    const bw = bs === 'thin' ? baseW * 0.65 : bs === 'thick' || bs === 'bushy' ? baseW * 1.32 : baseW;
+    const col = bs === 'bushy' || isElder ? hair : INK;
+    path(`M${-w} ${eye.inner - boost * 6} Q0 ${eye.arc - boost * 9} ${w} ${eye.outer - boost * 4}`, null, col, bw);
+    if (bs === 'bushy') {
+      path(`M${-w * 0.85} ${eye.inner - 2 - boost * 6} Q0 ${eye.arc - 2.5 - boost * 9} ${w * 0.85} ${eye.outer - 2 - boost * 4}`, null, INK, 2);
+    }
+  };
+
+  const faceTr = params.track??{
+    from: { mood, action: 'idle', speaking },
+    to: { mood, action: 'idle', speaking },
+    u: 1
+  };
+  const realMouth = speaking || params.jawOpen > 0.04 ? clamp(params.jawOpen, 0, 1) : null;
+  const vis = realMouth !== null ? (params.viseme || 'A') : null;
+  const mouthVals = mouthMotion(faceTr.from, faceTr.to, faceTr.u, speaking ? params.jawOpen : 0, face);
+
+  // Transform into the 3D head bone's exact projected center, perspective scale, roll, and mirror!
+  const drawScale = scale * (centerProj.k ?? (evalHead.camera?.scale ?? 1));
+  c.save();
+  c.translate(centerProj.x, centerProj.y);
+  c.rotate(params.roll || 0);
+  c.scale(drawScale * mirrorSign, drawScale);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+
+  // All weights are driven by the same signed view, even when seeking backwards.
+  const layer=(weight,draw)=>{
+    if(weight<=0)return;
+    c.save();c.globalAlpha*=Math.min(1,weight);draw();c.restore();
+  };
+  const backHair=(view,yaw=0,back=0)=>drawHairBackLayer(drawH,view,headM,yaw,back,params.hairSway||0,spec,hair,shine,INK,GOLD,hasHijab);
+  const crown=(view,yaw,h=drawH)=>{
+    drawHairSidesLayer(h,view,headM,yaw,spec,hair,skin,mix,INK,GOLD,hasCap,hasHijab,headwear);
+    drawHairFrontLayer(h,view,headM,yaw,spec,hair,shine,skin,mix,INK,hasCap,hasHijab,headwear);
+  };
+  const curls=spec.id==='japosai';
+  const rearSpec=curls?{...spec,hairConfig:{...spec.hairConfig,back:'curls'}}:spec;
+  const rearLayer=(view,yaw)=>{
+    if(!curls&&['short','taper'].includes(spec.hairConfig?.back)){
+      const x=-8*yaw;
+      path(`M${x-31} ${headM.topY+9} Q${x} ${headM.topY-2} ${x+31} ${headM.topY+9}`,null,shine,4);
+    }else drawHairBackLayer(drawH,view,headM,0,yaw,0,rearSpec,hair,shine,INK,GOLD,hasHijab);
+  };
+  function profileEye(eye){
+    if (face.eyeTilt) c.rotate(face.eyeTilt * 0.6);
+    eyelid(eye, blink);
+    if (eye.closed > 0.87) {
+      path(mood === 'laugh' || mood === 'wink' ? 'M-9 2 Q1 -7 10 2' : 'M-8 1 Q1 5 9 1', null, INK, 5);
+    } else {
+      const eyeS = (isKid ? 1.22 : 1) * (face.eyeSize || 1) * (eye.pop ? 1.24 : 1);
+      const eyeRx = (face.eyeShape === 'almond' || face.eyeShape === 'sharp' ? 10.5 : 9.5) * eyeS;
+      const eyeRy = Math.max(2, eye.height * 0.96 * eyeS);
+      oval(0, 0, eyeRx, eyeRy, '#fffcf4', INK, 3);
+      clipIris(eyeRx, eyeRy);
+      const py = eye.gaze * 0.9 + localGazeY;
+      const irisCol = face.eyeColor || INK;
+      const gx = 3.2 + clamp(localGazeX * 0.35, -2.5, 2.5);
+      oval(gx, py, eye.pupil * 0.78 * eyeS, Math.min(eye.iris, eye.height * 0.85) * eyeS, irisCol);
+      if (face.eyeColor) oval(gx + 0.4, py, eye.pupil * 0.44 * eyeS, Math.min(eye.iris, eye.height * 0.85) * 0.55 * eyeS, INK);
+      oval(1.5, py - 3.5, 2.5, 2.5, 'white');
+      c.restore();
+      const lidAmt = clamp(eye.lid + squint, 0, 0.85);
+      if (lidAmt > 0.06) {
+        const lidY = lerp(-eyeRy * 0.9, -eyeRy * 0.12, lidAmt);
+        c.save(); c.beginPath(); c.ellipse(0, 0, eyeRx + 1, eyeRy + 1, 0, 0, Math.PI * 2); c.clip();
+        path(`M${-eyeRx - 2} ${lidY} H${eyeRx + 2} V${-eyeRy - 4} H${-eyeRx - 2}Z`, skin, null);
+        line([-eyeRx, lidY], [eyeRx, lidY], 3.2, INK);
+        c.restore();
+      }
+      if (isFemale) { line([-8, -8], [-14, -12], 4, INK); line([-9, -3], [-14, -5], 3, INK); }
+    }
+    browCurve(eye, 10, browForLocalSide(-1));
+  }
+  if (v.regime === 'back') {
+    // --- EXACT APPROVED V3 BACK VIEW (156°..180°): exact V3 skull, nape & contour-anchored symmetric ears! ---
+    const rx = headM.rx + 6, ry = (headM.botY - headM.topY) * 0.54;
+    const earY = 15 + pitchY * 0.45;
+    if (!hasHijab) {
+      for (const s of [-1, 1]) {
+        const edgeX = ellipseEdgeX(0, -4, rx, ry, earY, s);
+        const ex = anchorEarToContour(s * (headM.cheekHalf + 2), s, edgeX, face, 1);
+        drawEarShape(drawH, ex, earY, s, face, skin, shade, INK, earrings, GOLD);
+      }
+    }
+    oval(0, -4, rx, ry, style === 'bald' ? skin : hair, INK, 6);
+    const nw = clamp(skel.neckWidth * 1.45, 26, 56);
+    path(
+      `M${-nw} ${headM.botY - 20 + pitchY * 0.35} Q0 ${headM.botY - 6 + pitchY * 0.35} ${nw} ${headM.botY - 20 + pitchY * 0.35} ` +
+      `L${nw * 0.92} ${headM.botY - 2 + pitchY * 0.35} Q0 ${headM.botY + 10 + pitchY * 0.35} ${-nw * 0.92} ${headM.botY - 2 + pitchY * 0.35}Z`,
+      skin, INK, 5
+    );
+    rearLayer('back',0);
+  } else if (v.regime === 'back34') {
+    // --- CONTINUOUS V3 BACK-3/4 -> BACK VIEW (116°..160°): progressive 2nd ear (144°..160°) & coherent skull! ---
+    const backYaw = v.backYaw; // 1 at 116°, smoothly 0 at 160°
+    const deg = v.deg;
+    const ear2U = smoothstep((deg - 144) / 16); // 0 at <=144°, smoothly 1 at 160°!
+    const cheekX = lerp(-24, 6, backYaw);
+    const cheekScaleX = clamp(backYaw / 0.34, 0, 1);
+    const skullX = lerp(0, -10, backYaw);
+    const skullY = lerp(-4, -8, backYaw);
+    const rx = lerp(headM.rx + 6, headM.rx + 3, backYaw);
+    const ry = lerp((headM.botY - headM.topY) * 0.54, (headM.botY - headM.topY) * 0.53, backYaw);
+    const ear1Y = lerp(15 + pitchY * 0.45, 18 + pitchY * 0.4, backYaw);
+    const ear1Scale = lerp(1.0, 0.88, backYaw);
+    const ear1Edge = ellipseEdgeX(skullX, skullY, rx, ry, ear1Y, -1);
+    const ear1X = anchorEarToContour(lerp(-(headM.cheekHalf + 2), -headM.cheekHalf * 0.68, backYaw), -1, ear1Edge, face, ear1Scale);
+
+    // Receding cheek smoothly tucks behind skull and disappears cleanly inside skull rim before 156°
+    if (cheekScaleX > 0.04) {
+      c.save();
+      c.translate(cheekX, pitchY * 0.35);
+      c.scale(lerp(0.72, 1, cheekScaleX), 1);
+      path(
+        `M18 ${headM.topY + 24} Q${headM.cheekHalf - 4} ${headM.topY + 22} ${headM.cheekHalf} 2 ` +
+        `Q${headM.cheekHalf} 24 ${headM.cheekHalf + 5} 30 Q${headM.cheekHalf - 4} 36 ${headM.jawHalf + 6} 46 ` +
+        `Q${headM.jawHalf} ${headM.botY - 4} 16 ${headM.botY - 2} L-10 ${headM.botY - 14}Z`,
+        skinFar, INK, 5
+      );
+      c.restore();
+    }
+
+    // Progressive second ear emergence behind right skull edge between 144° and 160° (ZERO pop, contour-anchored!)
+    if (!hasHijab && ear2U > 0.02) {
+      const ear2Y = 15 + pitchY * 0.45;
+      const ear2Scale = lerp(0.55, 1.0, ear2U);
+      const ear2Edge = ellipseEdgeX(skullX, skullY, rx, ry, ear2Y, 1);
+      const ear2End = anchorEarToContour(headM.cheekHalf + 2, 1, ear2Edge, face, 1);
+      const ear2X = lerp(ear2Edge - 14, ear2End, ear2U);
+      drawEarShape(drawH, ear2X, ear2Y, 1, face, mix(skinFar, skin, ear2U), shade, INK, earrings, GOLD, ear2Scale);
+    }
+    // Near ear moves behind the skull smoothly once deg > 144° to match exact V3 back layering!
+    if (!hasHijab && ear2U > 0.35) {
+      drawEarShape(drawH, ear1X, ear1Y, -1, face, skin, shade, INK, earrings, GOLD, ear1Scale);
+    }
+
+    const nw = clamp(skel.neckWidth * lerp(1.45, 1.2, backYaw), 24, 56);
+    if (ear2U < 0.5) {
+      path(
+        `M${-nw} ${headM.botY - 20 + pitchY * 0.32} Q0 ${headM.botY - 6 + pitchY * 0.32} ${nw} ${headM.botY - 20 + pitchY * 0.32} ` +
+        `L${nw * 0.91} ${headM.botY - 2 + pitchY * 0.32} Q0 ${headM.botY + 9 + pitchY * 0.32} ${-nw * 0.91} ${headM.botY - 2 + pitchY * 0.32}Z`,
+        skin, INK, 5
+      );
+    }
+    oval(skullX, skullY, rx, ry, style === 'bald' ? skin : hair, INK, 6);
+    if (ear2U >= 0.5) {
+      path(
+        `M${-nw} ${headM.botY - 20 + pitchY * 0.35} Q0 ${headM.botY - 6 + pitchY * 0.35} ${nw} ${headM.botY - 20 + pitchY * 0.35} ` +
+        `L${nw * 0.92} ${headM.botY - 2 + pitchY * 0.35} Q0 ${headM.botY + 10 + pitchY * 0.35} ${-nw * 0.92} ${headM.botY - 2 + pitchY * 0.35}Z`,
+        skin, INK, 5
+      );
+    }
+
+    // Back hair layer smoothly tracks skull center into exact V3 back at 160° (no step for short/taper/ponytail/bun!)
+    c.save();
+    if (style === 'ponytail') {
+      tweenLayer(proxy,'tailBack',drawH,smoothstep((deg-124)/32),
+        h=>drawHairBackLayer(h,'back34',headM,0,1,0,spec,hair,shine,INK,GOLD,hasHijab),
+        h=>drawHairBackLayer(h,'back',headM,0,0,0,spec,hair,shine,INK,GOLD,hasHijab));
+    } else {
+      const hairShift = (style === 'bun' || style === 'afro' || style === 'puffs') ? 0 : lerp(8, 0, backYaw);
+      c.translate(hairShift, 0);
+      rearLayer('back34',backYaw);
+    }
+    c.restore();
+
+    if (!hasHijab && ear2U <= 0.35) {
+      drawEarShape(drawH, ear1X, ear1Y, -1, face, skin, shade, INK, earrings, GOLD, ear1Scale);
+    }
+  } else if (v.regime === 'morphToBack') {
+    // --- SMOOTH TRANSITION PROFILE (96°) -> BACK-3/4 (116°): curved skull smoothly overtakes receding cheek! ---
+    const linear=(v.deg-96)/28;
+    const u=params.acting?linear+.028*Math.sin(2*Math.PI*linear)*Math.sin(Math.PI*linear):.45*v.backU+.55*linear; // 0 = exact V3 profile, 1 = exact V3 back34(backYaw=1)
+    const skullX = lerp(-8, -10, u);
+    const skullY = lerp(-12, -8, u);
+    const skullRx = lerp(headM.rx, headM.rx + 3, u);
+    const skullRy = lerp(Math.max(58, (headM.botY - headM.topY) * 0.5), (headM.botY - headM.topY) * 0.53, u);
+
+    // 1. Base rounded cranium behind the profile face (guarantees solid back-of-head silhouette at u=0)
+    {
+      if(['bun','ponytail'].includes(style))tweenLayer(proxy,'hairBehind',drawH,u,
+        h=>drawHairBackLayer(h,'profile',headM,1,0,0,spec,hair,shine,INK,GOLD,hasHijab),
+        h=>drawHairBackLayer(h,'back34',headM,0,1,0,spec,hair,shine,INK,GOLD,hasHijab));
+      else backHair('profile',1);
+      oval(skullX, skullY, skullRx, skullRy, style === 'bald' ? skin : hair, INK, 6);
+    }
+
+    // Smooth neck nape transition into back34
+    if (u > 0.35) {
+      const nw = clamp(skel.neckWidth * 1.2, 24, 48);
+      c.save();
+      c.translate(0,-22*(1-smoothstep((u-.35)/.45)));
+      path(
+        `M${-nw} ${headM.botY - 20 + pitchY * 0.3} Q0 ${headM.botY - 6 + pitchY * 0.3} ${nw} ${headM.botY - 20 + pitchY * 0.3} ` +
+        `L${nw * 0.9} ${headM.botY - 2 + pitchY * 0.3} Q0 ${headM.botY + 8 + pitchY * 0.3} ${-nw * 0.9} ${headM.botY - 2 + pitchY * 0.3}Z`,
+        skin, INK, 5
+      );
+      c.restore();
+    }
+
+    // 2. Homologated morph of receding cheek: exact V3 profile (u=0) -> exact V3 back34 cheek (u=1)
+    const cheekPath = contourToPath2D(morphContours(contours.profile, contours.back34Cheek, u));
+    c.save();
+    c.translate(0, pitchY * 0.35 * u);
+    paint(cheekPath, mix(skin, INK, 0.14 * smoothstep(u)), INK, 5);
+    c.save();
+    c.clip(cheekPath);
+    // Facial hair (beard/chinCurtain/stubble) stays anchored on receding jaw until cheek turns away!
+    if (u < 0.88 && facialHair === 'stubble') {
+      c.save();
+      c.globalAlpha *= (1 - smoothstep((u - 0.55) / 0.33));
+      c.translate(lerp(0, 6, u), 0);
+      drawExpandedFacialHair(drawH, 'profile', headM, 1, 0, facialHair, hair, INK, isKid);
+      c.restore();
+    }
+    // Eye socket hides smoothly behind emerging nose bridge by ~104° (u < 0.44, no thin 1px sliver at 105°!)
+    if (u < (params.acting?.59:.52)) {
+      const visEye = 1 - (params.acting?smoothstep((u-.26)/.33):smoothstep((u-.24)/.28));
+      const eye = eyeMotion(faceTr.from, faceTr.to, faceTr.u, true, 1, face);
+      c.save();
+      c.translate(lerp(36 * clamp(headScaleX, 0.9, 1.12), 43 * clamp(headScaleX, 0.9, 1.12), u), 12 + pitchY);
+      c.translate((params.acting?10:5)*(1-visEye),0);
+      c.globalAlpha*=smoothstep(visEye/(params.acting?.28:.14));
+      c.scale(Math.max(.001,Math.sqrt(visEye)),.74+.26*Math.sqrt(visEye));
+      profileEye(eye);
+      c.restore();
+    }
+    // Protruding profile mouth/lips stay readable along the receding rim through 106° and smoothly exit by ~112° (u < 0.80)!
+    if (u < 0.80) {
+      const visMouth = 1 - smoothstep((u - 0.22) / 0.58);
+      c.save();
+      c.globalAlpha *= clamp(visMouth * 1.25, 0, 1);
+      c.translate(lerp(0, 10, u), pitchY * 0.6);
+      // Pivot horizontal foreshortening around profile mouth center (x=48) so lips stay anchored on the edge!
+      c.translate(48, 0);
+      c.scale(lerp(1.0, 0.42, u), 1);
+      c.translate(-48, 0);
+      drawStyledLips(drawH, { profile: true, yaw: 0, face, skin, mix, ink: INK, cream: CREAM, mood, mouthVals, realMouth, viseme: vis });
+      c.restore();
+    }
+    c.restore();
+    paint(cheekPath, null, INK, 5);
+    c.restore();
+
+    // 4. Advancing curved skull/hairline clipped INSIDE full skull oval (ZERO crown pinch at 100°!),
+    //    keeping cheek & lips visible at 105–106° and matching exact V3 back34(backYaw=1) at 116°!
+    layer(1-smoothstep((u-.12)/.68),()=>{c.translate(-u*7,0);crown('profile',1)});
+    if (u > 0.04) {
+      const capU = (u-.04)/.96;
+      const edgeX = lerp(skullX-skullRx-8, skullX+skullRx+10, capU);
+      const bowX = edgeX + 32*Math.sin(capU*Math.PI);
+      const temple = (params.acting?19:10)*Math.sin(capU*Math.PI);
+      const topY = skullY - skullRy - 6;
+      const botY = skullY + skullRy + 6;
+      const curtain = new Path2D();
+      curtain.moveTo(skullX - skullRx - 20, topY);
+      curtain.lineTo(edgeX, topY);
+      curtain.bezierCurveTo(bowX+temple,skullY-28,edgeX-temple,skullY+38,edgeX-4,botY);
+      curtain.lineTo(skullX - skullRx - 20, botY);
+      curtain.closePath();
+
+      c.save();
+      c.clip(curtain);
+      oval(skullX, skullY, skullRx, skullRy, style === 'bald' ? skin : hair, INK, 6);
+
+      c.restore();
+      // Stroke ONLY the curved advancing hairline inside the skull silhouette (smooth crown, zero notch!)
+      c.save();
+      const skullMask = new Path2D();
+      skullMask.ellipse(skullX, skullY, skullRx, skullRy, 0, 0, Math.PI * 2);
+      c.clip(skullMask);
+      path(`M${edgeX} ${topY} C${bowX+temple} ${skullY-28} ${edgeX-temple} ${skullY+38} ${edgeX - 4} ${botY}`, null, INK, 4.6);
+      c.restore();
+    }
+
+    if(['bun','ponytail'].includes(style)){
+      c.save();c.globalAlpha*=smoothstep(u);
+      tweenLayer(proxy,'hairBehind',drawH,u,
+        h=>drawHairBackLayer(h,'profile',headM,1,0,0,spec,hair,shine,INK,GOLD,hasHijab),
+        h=>drawHairBackLayer(h,'back34',headM,0,1,0,spec,hair,shine,INK,GOLD,hasHijab));
+      c.restore();
+    }else if(curls){
+      c.save();c.beginPath();c.rect(-150,-155,70+160*u,290);c.clip();rearLayer('back34',1);c.restore();
+    }else layer(u,()=>rearLayer('back34',1));
+    if (!hasHijab) {
+      const earX = lerp(-22, -headM.cheekHalf * 0.68, u);
+      const earY = lerp(16, 18 + pitchY * 0.4, u);
+      drawEarShape(drawH, earX, earY, -1, face, skin, shade, INK, earrings, GOLD, lerp(1, 0.88, u));
+    }
+  } else if (v.regime === 'profile') {
+    // --- EXACT APPROVED V3 PROFILE VIEW (86°..96°): nose, lips & chin ARE the silhouette! ---
+    drawHairBackLayer(drawH, 'profile', headM, 1, 0, 0, spec, hair, shine, INK, GOLD, hasHijab);
+    oval(-8, -12, headM.rx, Math.max(58, (headM.botY - headM.topY) * 0.5), style === 'bald' ? skin : hair, INK, 6);
+    drawDoubleChin(drawH, 'profile', headM, 1, face, skin, shade, INK);
+    const faceOutline = contours.profileD;
+    path(faceOutline, shade, INK, 5);
+    c.save(); c.clip(new Path2D(faceOutline));
+    oval(4, -4, headM.rx * 0.96, (headM.botY - headM.topY) * 0.52, skin);
+    oval(30, 30, 11, 6, mix(skin, '#ff6250', 0.32 + (face.cheekFullness || 0) * 0.14));
+    c.restore();
+    path(faceOutline, null, INK, 5);
+    drawHairSidesLayer(drawH, 'profile', headM, 1, spec, hair, skin, mix, INK, GOLD, hasCap, hasHijab, headwear);
+    drawHairFrontLayer(drawH, 'profile', headM, 1, spec, hair, shine, skin, mix, INK, hasCap, hasHijab, headwear);
+    if (!hasHijab) drawEarShape(drawH, -22, 16, -1, face, skin, shade, INK, earrings, GOLD);
+
+    drawExpandedFacialHair(drawH, 'profile', headM, 1, 0, facialHair, hair, INK, isKid);
+    drawNose(drawH, 'profile', 1, face, skin, shade, INK);
+    drawFaceDetails(drawH, 'profile', headM, 1, face, skin, shade, INK, mix, freckles, isElder);
+
+    const eye = eyeMotion(faceTr.from, faceTr.to, faceTr.u, true, 1, face);
+    c.save(); c.translate(36 * clamp(headScaleX, 0.9, 1.12), 12 + pitchY);
+    profileEye(eye);
+    c.restore();
+
+    c.save(); c.translate(0, pitchY * 0.6);
+    drawStyledLips(drawH, { profile: true, yaw: 0, face, skin, mix, ink: INK, cream: CREAM, mood, mouthVals, realMouth, viseme: vis });
+    c.restore();
+  } else {
+    // --- EXACT V3 FRONT/3-4 (0°..56°) + SMOOTH HOMOLOGATED MORPH TO PROFILE (56°..86°) ---
+    const u = v.morphU; // 0 in front/3-4, smoothly 0 -> 1 from 56° to 86°!
+    const yaw = v.yawV3;
+    const shift = yaw * 28;
+
+    // 1. Back hair + skull base smoothly interpolated from front34 to profile
+    if(style==='ponytail' && v.mirror && v.deg<56){
+      tweenLayer(proxy,'tailFront',drawH,smoothstep(v.deg/56),
+        h=>{
+          h.c.save();h.c.scale(-1,1);
+          drawHairBackLayer(h,'front',headM,0,0,0,spec,hair,shine,INK,GOLD,hasHijab);
+          h.c.restore();
+        },
+        h=>drawHairBackLayer(h,'front',headM,.86,0,0,spec,hair,shine,INK,GOLD,hasHijab));
+    }else tweenLayer(proxy,'rear',drawH,u,
+      h=>drawHairBackLayer(h,'front',headM,yaw,0,0,spec,hair,shine,INK,GOLD,hasHijab),
+      h=>drawHairBackLayer(h,'profile',headM,1,0,0,spec,hair,shine,INK,GOLD,hasHijab));
+    const skullX = lerp(-yaw * 4, -8, u);
+    const skullY = lerp(-10, -12, u);
+    const skullRx = lerp(headM.rx + 8 - yaw * 4, headM.rx, u);
+    const skullRy = lerp((headM.botY - headM.topY) * 0.53, Math.max(58, (headM.botY - headM.topY) * 0.5), u);
+    oval(skullX, skullY, skullRx, skullRy, style === 'bald' ? skin : hair, INK, 6);
+
+    // 2. Far & near ears anchored strictly to actual face contour (never floating on pear/small-ear heads!)
+    if (!hasHijab && yaw < 0.86 && u < 0.25) {
+      const er = (1 - smoothstep((yaw - .59) / .27)) * (1 - yaw * 0.38) * (1 - u * 4);
+      const farEdge = frontFaceEdgeX(headM, yaw, face, 1);
+      const ex = anchorEarToContour(headM.cheekHalf + 2 - yaw * 14, 1, farEdge, face, er);
+      if (er > 0.1) drawEarShape(drawH, ex, 16, 1, face, skinFar, shade, INK, earrings, GOLD, er);
+    }
+    // Near ear behind face outline in front/3-4, or seamlessly anchored at temple hinge in morph->profile
+    const nearEdge = frontFaceEdgeX(headM, yaw, face, -1);
+    const nearFrontX = anchorEarToContour(-(headM.cheekHalf + 2) + yaw * 18, -1, nearEdge, face, 1);
+    const nearEx = lerp(nearFrontX, -22, u);
+    if (!hasHijab) {
+      drawEarShape(drawH, nearEx, 16, -1, face, skin, shade, INK, earrings, GOLD, 1);
+    }
+
+    layer(1-u,()=>drawDoubleChin(drawH,'front',headM,yaw,face,skin,shade,INK));
+    layer(u,()=>drawDoubleChin(drawH,'profile',headM,1,face,skin,shade,INK));
+
+    // 3. Face outline: exact V3 buildFrontFacePath in [0..56°], homologated Bézier morph to buildProfileFacePath in (56°..86°)!
+    const facePath = u <= 1e-4
+      ? new Path2D(buildFrontFacePath(headM, yaw, face))
+      : contourToPath2D(morphContours(contours.front34End, contours.profile, u));
+
+    paint(facePath, shade, INK, 5);
+    c.save();
+    c.clip(facePath);
+    oval(lerp(-8 + yaw * 10, 4, u), lerp(-2, -4, u), headM.cheekHalf * 1.04, (headM.botY - headM.topY) * 0.52, skin);
+    for (const side of [-1, 1]) {
+      if (side > 0 && u > 0.4) continue;
+      const bx = side < 0
+        ? lerp(-(headM.cheekHalf * 0.68) + shift * 0.85, 30, u)
+        : (headM.cheekHalf * 0.68) + shift * 0.55;
+      oval(bx, 29.5, (isKid ? 14 : 12) * (side > 0 ? (1 - yaw * 0.22) * (1 - u * 2.5) : 1), isKid ? 7.5 : 6, mix(skin, '#ff6250', 0.26 + (face.cheekFullness || 0) * 0.14));
+    }
+    c.restore();
+    paint(facePath, null, INK, 5);
+
+    // 4. Sides & Front Hair (exact approved V3 layers, aligned seamlessly across 79°–85° without double sideburn stroke!)
+    // The temple advances over the cheek along a bowed hairline, never a rectangular cut.
+    if(style!=='bald')layer(u,()=>{
+      const mask=new Path2D();
+      mask.ellipse(skullX,skullY,skullRx-1.5,skullRy-1.5,0,0,Math.PI*2);
+      c.clip(mask);
+      path(`M-120 -110 H${nearEx+14} Q${nearEx-21} 8 ${nearEx+6} 55 H-120Z`,hair,null);
+    });
+    const sides=(h,view,k)=>drawHairSidesLayer(h,view,headM,k,spec,hair,skin,mix,INK,GOLD,hasCap,hasHijab,headwear);
+    const top=(h,view,k)=>drawHairFrontLayer(h,view,headM,k,spec,hair,shine,skin,mix,INK,hasCap,hasHijab,headwear);
+    tweenLayer(proxy,'sides',drawH,u,h=>sides(h,'front',yaw),h=>sides(h,'profile',1));
+    tweenLayer(proxy,'crown',drawH,u,h=>top(h,'front',yaw),h=>top(h,'profile',1));
+    if(!hasHijab)layer(smoothstep(u/.62),()=>drawEarShape(drawH,nearEx,16,-1,face,skin,shade,INK,earrings,GOLD,1));
+
+    if(facialHair!=='none'){
+      c.save();
+      if(facialHair==='stubble')c.clip(facePath);
+      tweenLayer(proxy,'beard',drawH,u,
+        h=>drawExpandedFacialHair(h,'front',headM,yaw,shift,facialHair,hair,INK,isKid),
+        h=>drawExpandedFacialHair(h,'profile',headM,1,0,facialHair,hair,INK,isKid));
+      c.restore();
+    }
+
+    // 6. Facial features (clipped inside morphing facePath during morph so far eye NEVER pokes outside!)
+    c.save();
+    if (u > 0.02) c.clip(facePath);
+    const featShiftX = shift * (1 - u);
+    const baseEye = eyeMotion(faceTr.from, faceTr.to, faceTr.u, false, 1, face);
+    const lookX = clamp(yaw * 4.2 + localGazeX, -6.5, 6.5);
+    const lookY = clamp(baseEye.gaze + localGazeY, -5.5, 5.5);
+    const esp = face.eyeSpacing || 1;
+
+    if (u < 0.45) {
+      c.save(); c.translate(featShiftX, pitchY);
+      drawFaceDetails(drawH, 'front', headM, yaw, face, skin, shade, INK, mix, freckles, isElder);
+      c.restore();
+    } else {
+      drawFaceDetails(drawH, 'profile', headM, 1, face, skin, shade, INK, mix, freckles, isElder);
+    }
+
+    for (const side of [-1, 1]) {
+      const far = side > 0 && yaw > 0.15;
+      // Far eye smoothly occludes as nose bridge emerges (u: 0 -> 0.58)
+      const farVis = far ? (1 - smoothstep(u / 0.58)) : 1;
+      if (farVis < 0.06) continue;
+
+      const eye = side === 1 ? baseEye : eyeMotion(faceTr.from, faceTr.to, faceTr.u, u > 0.65, side, face);
+      const exFront = featShiftX + side * (far ? 26 * esp - yaw * 7 : 26 * esp - yaw * 2);
+      const exProf = 36 * clamp(headScaleX, 0.9, 1.12);
+      const ex = side < 0 ? lerp(exFront, exProf, u) : lerp(exFront, exProf + 24, u);
+      const ey = lerp(13, 12, u) + pitchY;
+      const sx = side < 0
+        ? lerp(1, 0.88, u)
+        : (far ? 1 - yaw * 0.26 : 1) * lerp(1, 0.55, u) * farVis;
+
+      c.save(); c.translate(ex, ey); c.scale(sx, 1);
+      if (face.eyeTilt) c.rotate(side < 0 ? lerp(face.eyeTilt, face.eyeTilt * 0.6, u) : -side * face.eyeTilt);
+      eyelid(eye, blink);
+      if (eye.closed > 0.87) {
+        path(mood === 'laugh' || mood === 'wink' ? 'M-10 2 Q0 -7 10 2' : 'M-10 1 Q0 6 10 1', null, INK, 5);
+      } else {
+        const eyeS = (isKid ? 1.22 : 1) * (face.eyeSize || 1) * (eye.pop ? 1.26 : 1);
+        const eyeRx = (face.eyeShape === 'almond' || face.eyeShape === 'sharp' || face.eyeShape === 'hooded' ? 13.2 : 12) * eyeS;
+        const eyeRy = Math.max(2, eye.height * eyeS);
+        oval(0, 0, eyeRx, eyeRy, '#fffcf4', INK, 3);
+        clipIris(eyeRx, eyeRy);
+        const pr = eye.pupil * eyeS;
+        const irisH = Math.min(eye.iris, eye.height * 0.85) * eyeS;
+        const irisCol = face.eyeColor || INK;
+        oval(lookX, 1 + lookY, pr, irisH, irisCol);
+        if (face.eyeColor) oval(lookX, 1 + lookY, pr * 0.52, irisH * 0.58, INK);
+        oval(lookX - 2.2, lookY - 3.8, 2.9, 2.9, 'white');
+        c.restore();
+        const lidAmt = clamp(eye.lid + squint, 0, 0.85);
+        if (lidAmt > 0.06) {
+          const lidY = lerp(-eyeRy * 0.92, -eyeRy * 0.12, lidAmt);
+          c.save(); c.beginPath(); c.ellipse(0, 0, eyeRx + 1, eyeRy + 1, 0, 0, Math.PI * 2); c.clip();
+          path(`M${-eyeRx - 2} ${lidY} H${eyeRx + 2} V${-eyeRy - 4} H${-eyeRx - 2}Z`, skin, null);
+          line([-eyeRx, lidY], [eyeRx, lidY], 3.2, INK);
+          c.restore();
+          if (face.eyeShape === 'hooded') path(`M${-eyeRx * 0.85} ${lidY - 3.2} Q0 ${lidY - 5.5} ${eyeRx * 0.85} ${lidY - 2.8}`, null, shade, 2);
+        }
+        if (isFemale) { line([side * 10, -7], [side * 16, -11], 4, INK); line([side * 11, -2], [side * 16, -4], 3, INK); }
+      }
+      c.scale(side, 1);
+      browCurve(eye, lerp(11.5, 10, u), browForLocalSide(side));
+      c.restore();
+    }
+
+    // Nose smoothly fades out as the silhouette's own nose bridge emerges (zero double-nose overlap!)
+    if (u < 0.48) {
+      c.save();
+      c.globalAlpha *= (1 - smoothstep((u - 0.14) / 0.34));
+      c.translate(lerp(shift, 44, u), pitchY);
+      drawNose(drawH, 'front', yaw, face, skin, shade, INK);
+      c.restore();
+    } else if (u > 0.72) {
+      layer(smoothstep((u-.72)/.28),()=>drawNose(drawH,'profile',1,face,skin,shade,INK));
+    }
+
+    // Mouth / exact V3 styled lips smoothly sliding from 3/4 (shift, 46) to profile (48, 47)!
+    c.save();
+    const lipWeight=smoothstep((u-.35)/.55);
+    layer(1-lipWeight,()=>{
+      c.translate(lerp(shift,48,u),pitchY);
+      drawStyledLips(drawH, { profile: false, yaw: lerp(yaw, 0.92, u), face, skin, mix, ink: INK, cream: CREAM, mood, mouthVals, realMouth, viseme: vis });
+    });
+    layer(lipWeight,()=>{
+      c.translate(lerp(shift-48,0,u),pitchY*.6);
+      drawStyledLips(drawH, { profile: true, yaw: 0, face, skin, mix, ink: INK, cream: CREAM, mood, mouthVals, realMouth, viseme: vis });
+    });
+    c.restore();
+    c.restore(); // end facePath clip
+    // Re-stroke ONLY the front rim (x > 8) so clipped far-eye edges look crisp WITHOUT drawing a double stroke over the sideburn/ear!
+    if (u > 0.02) {
+      c.save();
+      c.beginPath();
+      c.rect(8, headM.topY - 20, 140, (headM.botY - headM.topY) + 45);
+      c.clip();
+      paint(facePath, null, INK, 5);
+      c.restore();
+    }
+  }
+
+  // The beard follows the visible contour below the temporal bone into the nape.
+  if(['chinCurtain','fullBeard'].includes(facialHair)&&v.deg>96&&v.deg<144){
+    const d=smoothstep((v.deg-96)/48);
+    const jawTurn=params.acting?Math.sin(Math.PI*d):0;
+    layer(1-smoothstep((v.deg-122)/22),()=>{
+      c.translate(lerp(0,47,d)+jawTurn*3,-d*6-jawTurn*1.5);c.scale(1-.68*d,1-d*.14-.055*jawTurn);
+      drawExpandedFacialHair(drawH,'profile',headM,1,0,facialHair,hair,INK,isKid);
+    });
+  }
+  c.restore();
+
+  // Optional 3D proxy debug overlays (strictly OFF in artistic mode!)
+  if (debug.proxy) {
+    c.save();
+    c.strokeStyle = 'rgba(72, 245, 215, 0.36)';
+    c.lineWidth = 1;
+    for (const [ia, ib, ic] of proxy.triangles) {
+      const va = worldVerts[ia], vb = worldVerts[ib], vc = worldVerts[ic];
+      const nz = (vb.x - va.x) * (vc.y - va.y) - (vb.y - va.y) * (vc.x - va.x);
+      if (nz <= 0) continue;
+      const pa = projectedVerts[ia], pb = projectedVerts[ib], pc = projectedVerts[ic];
+      c.beginPath(); c.moveTo(pa.x, pa.y); c.lineTo(pb.x, pb.y); c.lineTo(pc.x, pc.y); c.closePath(); c.stroke();
+    }
+    c.restore();
+  }
+  if (debug.bones) {
+    c.save();
+    c.strokeStyle = '#ffeb3b'; c.lineWidth = 2.6;
+    c.beginPath();
+    c.moveTo(centerProj.x, centerProj.y); c.lineTo(lm.crownTop.proj.x, lm.crownTop.proj.y);
+    c.moveTo(centerProj.x, centerProj.y); c.lineTo(lm.noseTip.proj.x, lm.noseTip.proj.y);
+    c.moveTo(centerProj.x, centerProj.y); c.lineTo(lm.chin.proj.x, lm.chin.proj.y);
+    c.stroke();
+    c.restore();
+  }
+  if (debug.landmarks) {
+    c.save();
+    for (const l of Object.values(lm)) {
+      const col = l.visible ? '#38ff9c' : '#ff3864';
+      c.beginPath(); c.arc(l.proj.x, l.proj.y, 3.8, 0, Math.PI * 2);
+      c.fillStyle = col; c.fill(); c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke();
+      if (debug.normals) {
+        c.strokeStyle = col; c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(l.proj.x, l.proj.y); c.lineTo(l.proj.x + l.normal.x * 16, l.proj.y - l.normal.y * 16); c.stroke();
+      }
+    }
+    c.restore();
+  }
+}

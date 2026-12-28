@@ -345,3 +345,14 @@ Usa exactamente estos códigos. Los nombres de la izquierda identifican el campo
 2. Comprueba IDs, turnos de diálogo, posición de cada actor en las listas y continuidad de manos, ropa, asientos y utilería.
 3. Revisa las referencias de `focusObject`, `focusVehicle`, `lookAt`, `owner`, `to`, `after` y anclajes. No uses nombres de gestos internos como acciones.
 4. Para código desconocido elige un valor admitido o déjalo fuera. El editor puede reemplazar valores sin mostrar un error. Devuelve solo el objeto final.
+
+
+## Rig unificado experimental (opt-in)
+
+La ruta de animación anterior sigue siendo el valor predeterminado. Para probar el rig cuerpo/cabeza/dedos XYZ en personajes concretos, añade al **proyecto** (no a cada plano):
+
+```json
+{"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","actors":["actora"],"emotions":{"actora":[{"at":0,"mood":"angry"},{"at":3,"mood":"deadpan","blend":0.25}]},"turns":[{"actor":"actora","start":2,"end":3,"from":-1,"to":0.1}]}}}
+```
+
+Usa los ID reales del elenco. Los tiempos son globales del proyecto; los ángulos son radianes relativos a cámara. Emociones válidas explícitas persisten en ausencia de diálogo; una emoción desconocida se resuelve como neutra, no automática. Desactivar `enabled` o eliminar la metadata recupera la ruta anterior. No se activa en proyectos anteriores. El subconjunto probado muestra marcha rectilínea, giro, silla/sentado y vaso sostenido con dedos, no una recogida o transferencia física. No se ha validado todo vestuario, teléfono, vehículo, combate, instrumentos ni la calidad artística de producción. La muestra de 30 s se captura desde el editor y codifica con FFmpeg; no se afirma verificación de exportación por interfaz. Ver [documentación técnica](src/animation-lab/rig3d/UNIFIED-RIG.md).
