@@ -32,6 +32,8 @@
     "path": "metadata.m2UnifiedRig",
     "engine": "m2-unified-rig-v1",
     "defaultEnabled": true,
+    "defaultVisualVersion": "cartoon9",
+    "classicVisualVersion": "classic",
     "editorControl": "Proyecto y ciudad > Animación de personajes > Rig 3D Unificado (Motor Principal M2)",
     "actors": "ID de personajes; si se omite, todo el reparto elegible",
     "versionFlags": {
@@ -40,7 +42,7 @@
       "skinVersion": "v3",
       "wardrobeVersion": "v4",
       "garmentVersion": "mesh1 (Ciwa) | mesh2 (reparto)",
-      "visualVersion": "cartoon9 (reparto de sitcom, experimental y opt-in)",
+      "visualVersion": "cartoon9 (predeterminado para rig unificado; cabeza calibrada en reparto sitcom) | classic (opt-out explícito)",
       "sceneLighting": "subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)",
       "visualBackend": "gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)",
       "anatomyVersion": "v1",
@@ -355,10 +357,11 @@
       "wardrobeVersion": "v4",
       "garmentVersion": "mesh2",
       "anatomyVersion": "v1",
+      "visualVersion": "cartoon9",
       "naturalActing": true
     },
     "caveats": [
-      "Rig unificado por defecto cuando falta metadata; Cartoon9 y GPU opt-in. Acciones, prendas u objetos no compatibles usan el render anterior.",
+      "Rig unificado y Cartoon9 por defecto al importar, también si faltan flags antiguos; visualVersion classic desactiva el arte y enabled false desactiva el rig. GPU opcional. Actores/accesorios no calibrados conservan cabeza clásica; acciones no compatibles usan el render anterior.",
       "Anatomia v1 admite las acciones del catalogo; vehiculos, combate, lectura/escritura de telefono y guitarra tienen pruebas de casos específicos, no certificacion de todas las combinaciones. La recogida y transferencia de vaso son experimentales.",
       "No garantizar naturalidad ni exportacion de historias completas: verificar el encuadre y accion de cada escena."
     ]

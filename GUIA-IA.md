@@ -349,9 +349,9 @@ Usa exactamente estos códigos. Los nombres de la izquierda identifican el campo
 - `audio`: dispara risas, efectos o ambiente en pistas independientes (`track`: `laughs`, `sfx`, `ambience`, `music`; `sound`, `start`/`after`, `duration`, `gain`, `pan`, `duck`). Se combina con `audioMix` en raíz (volúmenes por pista y *auto-ducking* durante el diálogo) y con `voice.pauseAfter` / `captions[].pauseAfter` para controlar las pausas de diálogo al empaquetar desde WAVs reales.
 - **Anclaje de acciones simultáneas a escenas:** cualquier evento en `events[]` puede usar `cue` (+ `atPercent` 0–1 y `offset` en s) o `afterCue` (+ `delay`) para quedar atado a un diálogo y resistir re-ajustes de WAVs. Además `actorLayer` admite `moveTo: [x, z]` (y `moveFrom` opcional) para que un personaje camine mientras otro habla sin partir la escena.
 
-## Rig 3D unificado (predeterminado; módulos avanzados opcionales)
+## Rig 3D unificado y Cartoon9 (predeterminados; GPU opcional)
 
-El rig 3D unificado es el valor predeterminado cuando no hay metadata explícita. Se puede apagar con enabled:false para conservar la ruta clásica. El arte Cartoon9 y la GPU se activan por separado. Confirma engine:"m2-unified-rig-v1"; baseVersion:"v2" es la base anatómica y no otro ID del motor. Para configurar el rig cuerpo/cabeza/dedos XYZ en personajes concretos, añade al **proyecto** (no a cada plano):
+El rig 3D unificado es el valor predeterminado cuando no hay metadata explícita. Se puede apagar con enabled:false para conservar la ruta clásica. Cartoon9 es el arte predeterminado de los proyectos nuevos y antiguos sin elección explícita; GPU y luz sutil se activan por separado. Para conservar el arte anterior dentro del rig usa visualVersion:"classic". Confirma engine:"m2-unified-rig-v1"; baseVersion:"v2" es la base anatómica y no otro ID del motor. Para configurar el rig cuerpo/cabeza/dedos XYZ en personajes concretos, añade al **proyecto** (no a cada plano):
 
 ```json
 {"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","actors":["actora"],"emotions":{"actora":[{"at":0,"mood":"angry"},{"at":3,"mood":"deadpan","blend":0.25}]},"turns":[{"actor":"actora","start":2,"end":3,"from":-1,"to":0.1}]}}}
@@ -364,7 +364,7 @@ Usa los ID reales del elenco. Los tiempos son globales del proyecto; los ángulo
 Para proyectos nuevos, este es el perfil que activa el selector **Proyecto y ciudad → Animación de personajes → Rig 3D Unificado (Motor Principal M2)**:
 
 ```json
-{"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","baseVersion":"v2","motionVersion":"v3","skinVersion":"v3","wardrobeVersion":"v4","garmentVersion":"mesh2","anatomyVersion":"v1","naturalActing":true}}}
+{"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","baseVersion":"v2","motionVersion":"v3","skinVersion":"v3","wardrobeVersion":"v4","garmentVersion":"mesh2","anatomyVersion":"v1","visualVersion":"cartoon9","naturalActing":true}}}
 ```
 
 - baseVersion:"v2", motionVersion:"v3": base de apoyo, trayectoria y continuidad.
@@ -374,7 +374,7 @@ Para proyectos nuevos, este es el perfil que activa el selector **Proyecto y ciu
 - naturalActing:true: contrapeso, torso, mirada al interlocutor, escucha, microgestos y parpadeo.
 - acting, emotions, turns, interactions y supports: pistas opt-in. interactions conserva el vaso como objeto único y gestiona sus transferencias; el teléfono admite lectura y escritura visual en casos ensayados, pero no se garantiza transferencia física de cualquier objeto.
 - surfaceVersion:"v1", qualityVersion:"v1", continuityVersion:"v1" e interactionVersion:"v1" permiten aislar módulos anteriores para comparaciones.
-- Cambiar de modo conserva los flags importados. Los proyectos antiguos sin configuración explícita usan el rig unificado; para conservar ruta clásica activa enabled:false. El guard puede usar el render clásico ante acciones, objetos o prendas incompatibles. Con anatomyVersion v1 y mesh2 hay soporte para los códigos del catálogo: no equivale a validación visual universal.
+- Cambiar de modo conserva los flags importados. Los proyectos antiguos y configuraciones parciales completan los flags ausentes con el rig unificado y Cartoon9 predeterminados. Para conservar el arte clásico dentro del rig usa visualVersion:"classic"; para desactivar todo el rig usa enabled:false. El guard puede usar el render clásico ante acciones, objetos o prendas incompatibles. Con anatomyVersion v1 y mesh2 hay soporte para los códigos del catálogo: no equivale a validación visual universal.
 - Validar cada escena por actor, acción, objeto, posición, ángulo y tiempo. Las pruebas de laboratorio y exportaciones cortas no equivalen a calidad artística ni certifican un capítulo completo.
 
 ### Recogida inteligente experimental (autoría)
@@ -382,8 +382,8 @@ Para proyectos nuevos, este es el perfil que activa el selector **Proyecto y ciu
 El editor local expone M2.compilePickupApproach({actor, objectId, contact, hand}) para generar una **copia JSON** con una trayectoria alrededor de muebles, giro hacia el vaso, postura baja si corresponde y recogida. No modifica automáticamente el proyecto actual. La primera versión exige un vaso libre, un único actor visible, sin asiento, y un último plano silencioso. Devuelve ok:false si la ruta/altura/tiempo no permiten el intento; ok:true incluye requiresContactValidation:true. Antes de aprobar la copia, revisar las métricas del contacto real del rig y la imagen. No activar en capítulos anteriores, no generalizar a recogida de cualquier objeto ni a escenas con diálogo o varios actores. La pista interactions conserva el objeto único y el giro anticipado hacia su centro.
 
 
-### Arte Cartoon9 (experimental, opcional)
-En un proyecto con rig unificado activado, añadir `metadata.m2UnifiedRig.visualVersion: "cartoon9"` junto con garmentVersion mesh2, skinVersion v3, baseVersion v2. Se activa en Ciwa, Cris, Japosai, Joan, Alex, Lía y Yeya con sus propios rasgos. Malla facial calibrada, oclusión real de orejas, ropa y tenis; no cubre todas las prendas/accesorios. Sin visualVersion se conserva el arte actual. No sustituir capítulos ni prometer calidad sin revisión de cada plano.
+### Arte Cartoon9 (predeterminado, con fallback)
+En un proyecto con rig unificado activado, añadir `metadata.m2UnifiedRig.visualVersion: "cartoon9"` junto con garmentVersion mesh2, skinVersion v3, baseVersion v2. Se activa en Ciwa, Cris, Japosai, Joan, Alex, Lía y Yeya con sus propios rasgos. Malla facial calibrada, oclusión real de orejas, ropa y tenis; no cubre todas las prendas/accesorios. Sin visualVersion se aplica Cartoon9 automáticamente. Los flags antiguos ausentes toman los valores predeterminados actuales; los flags explícitos y enabled:false se respetan, y no se sobrescribe el archivo original. Para conservar el arte anterior usa visualVersion:"classic". Los personajes no calibrados, con sombrero/gorra o lentes usan cabeza clásica para preservar su identidad; mallas compatibles de cuerpo/ropa pueden usar Cartoon9. No sustituir capítulos ni prometer calidad sin revisión de cada plano.
 
 Cartoon9 rendimiento: durante Reproducir, el editor usa muestreo interno 1x; al solicitar fotogramas deterministas o exportar, usa 2x automáticamente. El rig, articulaciones, contacto de suela y geometría no cambian entre ambos. En pantalones/joggers Cartoon9 hay anillos adicionales de rodilla y corrección local ligada a fémur/tibia, con limitador de áreas. El modo anterior mantiene su topología y el proyecto original no se modifica.
 

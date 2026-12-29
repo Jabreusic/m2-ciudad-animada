@@ -1,5 +1,5 @@
 import {compilePickupApproach} from './animation-lab/rig3d/reach-compiler.js';
-import {DEFAULT_UNIFIED_RIG_CONFIG,UNIFIED_RIG_ID} from './animation-lab/rig3d/unified-renderer.js';
+import {DEFAULT_UNIFIED_RIG_CONFIG,UNIFIED_RIG_ID,resolveEffectiveUnifiedRig} from './animation-lab/rig3d/unified-renderer.js';
 import {prepareEpisode,insertIntro,nextChapter} from './series.js';
 import {homeEditor} from './home-editor.js';
 import {editor} from './editor.js';
@@ -67,7 +67,7 @@ function show(){
  }
  for(const key of fields)$(key).value=project[key];
  for(const key of ['traffic','demo','labels','dubTts','showHud'])$(key).checked=project[key];
- const cfg=project.metadata?.m2UnifiedRig;
+ const cfg=resolveEffectiveUnifiedRig(project.metadata?.m2UnifiedRig);
  $('unifiedRigEnabled').checked=cfg?.enabled!==false;
  if($('cartoon9Enabled'))$('cartoon9Enabled').checked=cfg?.visualVersion==='cartoon9';
  if($('cartoon9Lighting'))$('cartoon9Lighting').checked=cfg?.visualVersion==='cartoon9'&&cfg?.sceneLighting==='subtle';
@@ -88,13 +88,12 @@ function read(normalized=true){
  const cfg=raw.metadata?.m2UnifiedRig;
  if($('unifiedRigEnabled').checked){
   raw.metadata??={};
-  const hasCustom=cfg?.engine===UNIFIED_RIG_ID&&Object.keys(cfg).some(k=>k!=='enabled'&&k!=='engine');
-  raw.metadata.m2UnifiedRig={...(hasCustom?cfg:DEFAULT_UNIFIED_RIG_CONFIG),enabled:true,engine:UNIFIED_RIG_ID};
+  raw.metadata.m2UnifiedRig={...DEFAULT_UNIFIED_RIG_CONFIG,...(cfg||{}),enabled:true,engine:UNIFIED_RIG_ID};
  }else{
   raw.metadata??={};
   raw.metadata.m2UnifiedRig={...(cfg||{}),enabled:false,engine:UNIFIED_RIG_ID};
  }
- if($('cartoon9Enabled')&&raw.metadata?.m2UnifiedRig){const rr=raw.metadata.m2UnifiedRig;if($('cartoon9Enabled').checked)rr.visualVersion='cartoon9';else if(rr.visualVersion==='cartoon9')delete rr.visualVersion;if(rr.visualVersion==='cartoon9'&&$('cartoon9Gpu')?.checked)rr.visualBackend='gpu';else if(rr.visualBackend==='gpu')delete rr.visualBackend;}
+ if($('cartoon9Enabled')&&raw.metadata?.m2UnifiedRig){const rr=raw.metadata.m2UnifiedRig;if($('cartoon9Enabled').checked)rr.visualVersion='cartoon9';else rr.visualVersion='classic';if(rr.visualVersion==='cartoon9'&&$('cartoon9Gpu')?.checked)rr.visualBackend='gpu';else if(rr.visualBackend==='gpu')delete rr.visualBackend;}
  if($('cartoon9Lighting')&&raw.metadata?.m2UnifiedRig){const cfg=raw.metadata.m2UnifiedRig;if(cfg.visualVersion==='cartoon9'&&$('cartoon9Lighting').checked)cfg.sceneLighting='subtle';else delete cfg.sceneLighting;}
  for(const k of Object.keys(raw.palette))raw.palette[k]=$('color-'+k).value;
  if($('mixAutoDuck')){

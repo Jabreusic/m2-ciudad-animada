@@ -1,5 +1,7 @@
 # M2 Unified Rig v1 — ruta experimental (2026-12-28)
 
+> **Estado actual (29 dic 2026):** este documento conserva el historial del laboratorio y las pruebas de su etapa opt-in. El editor de producción usa el rig unificado y Cartoon9 por defecto mediante la nueva resolución de configuración. Para regresar al arte clásico usa visualVersion:classic; para desactivar el rig, enabled:false. GPU y contactos experimentales conservan sus opciones. La referencia vigente es GUIA-IA.md y capabilities.json en la raíz del proyecto. Las limitaciones históricas de este documento no describen necesariamente las capacidades actuales.
+
 Activación explícita en JSON:
 ```json
 {"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","actors":["ciwa","joan"],"emotions":{"joan":[{"at":0,"mood":"angry"},{"at":3,"mood":"deadpan","blend":0.3}]},"turns":[{"actor":"ciwa","start":2,"end":3,"from":-1.15,"to":0.12}]}}}

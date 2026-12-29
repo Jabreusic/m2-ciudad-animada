@@ -716,7 +716,9 @@ export class CityEngine {
   this.camera.near=.09;
   const portrait=this.camera.aspect<1;this.camera.fov=portrait?51:44;this.camera.updateProjectionMatrix();
   const scene=this.sceneState=sampleContinuity(c,direction(c,t),t,at=>direction(c,at,false,false));
-  const {cue,set}=scene;scene.socialContactReports=applySocialContacts(c,scene,t,resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig));
+  const configuredRig=resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig);
+  const effectiveUnifiedRig=configuredRig?.visualVersion==='cartoon9'?{...configuredRig,visualQuality:this.cartoon9PreviewDuringPlayback?'preview':'full'}:configuredRig;
+  const {cue,set}=scene;scene.socialContactReports=applySocialContacts(c,scene,t,configuredRig);
   const unifiedInteractions=scene.unifiedInteractions=evaluateInteractionTracks(c,scene,t);
   const rawAnimT=cue&&cue.timeScale!==1?cue.start+(t-cue.start)*cue.timeScale:t;
   const animT=scene.hitstop&&Number.isFinite(scene.hitstopT)?scene.hitstopT:rawAnimT;
@@ -995,8 +997,6 @@ export class CityEngine {
    const viseme=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.viseme:null;
    const listenerTarget=scene.activeSpeaker>=0&&scene.activeSpeaker!==k?scene.actors[scene.activeSpeaker]:null;
    const listenerYaw=listenerTarget?.visible?wrapAngle(Math.atan2(listenerTarget.x-pose.x,listenerTarget.z-pose.z)-v.camYaw-relYaw):null;
-   const configuredRig=resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig);
-   const effectiveUnifiedRig=configuredRig?.visualVersion==='cartoon9'?{...configuredRig,visualQuality:this.cartoon9PreviewDuringPlayback?'preview':'full'}:configuredRig;
    const managed=unifiedInteractions.managed.has(k),rigContacts=(unifiedInteractions.contacts.get(k)||[]).map(contact=>{
     const origin=p.sprite.position,world=new THREE.Vector3(contact.center.x,contact.center.y,contact.center.z),normal=this.camera.getWorldDirection(new THREE.Vector3()),right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion),ray=world.clone().sub(this.camera.position),den=ray.dot(normal),depth=origin.clone().sub(this.camera.position).dot(normal),plane=this.camera.position.clone().addScaledVector(ray,depth/Math.max(.05,den)),delta=plane.sub(origin),unit=2.79/512*scale,zRig=origin.clone().sub(world).dot(normal)/unit,persp=1/Math.max(.55,1-zRig*.00015),center=[delta.dot(right)/unit/persp,(delta.dot(up)/unit-(effectiveUnifiedRig?.baseVersion==='v2'&&pose.worldFeet?0:512-489))/persp,zRig];
     return {...contact,centerRig:center,radiusRig:contact.radius?contact.radius/unit:0,halfHeightRig:contact.halfHeight?contact.halfHeight/unit:0,unit};
@@ -1026,7 +1026,7 @@ export class CityEngine {
   this.flashGlow.position.copy(this.lamp.position);this.flashGlow.visible=lit;
   // A release samples the last held pose deterministically, not the last
   // displayed frame. Authored world-interaction tracks retain precedence.
-  const rcfg=resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig);
+  const rcfg=configuredRig;
   for(const obj of scene.worldState?.objects?.values()??[]){
     const release=obj.release;
     if(!release||(obj.type!=='glass'&&obj.type!=='phone'&&obj.type!=='guitar'&&!civilianGrips[obj.type])||unifiedInteractions.visuals.has(obj.id)||!rcfg?.enabled||rcfg.anatomyVersion!=='v1')continue;

@@ -1,5 +1,7 @@
 # M2 Animation Laboratory — Documentación Técnica y Verificación
 
+> **Estado actual (29 dic 2026):** este documento conserva el historial del laboratorio y las pruebas de su etapa opt-in. El editor de producción usa el rig unificado y Cartoon9 por defecto mediante la nueva resolución de configuración. Para regresar al arte clásico usa visualVersion:classic; para desactivar el rig, enabled:false. GPU y contactos experimentales conservan sus opciones. La referencia vigente es GUIA-IA.md y capabilities.json en la raíz del proyecto. Las limitaciones históricas de este documento no describen necesariamente las capacidades actuales.
+
 ## Segunda revisión de contacto · experimental y pendiente de aprobación visual
 
 Los mismos comandos de reproducción de la sección anterior en el historial generan ahora archivos con `contact` en el nombre. Las salidas `v3` y `cap03-real-ab` quedan como referencia. El adaptador sigue limitado al servidor de laboratorio. No hay cambios de formato ni activación automática.

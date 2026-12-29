@@ -23,11 +23,15 @@ export const DEFAULT_UNIFIED_RIG_CONFIG=Object.freeze({
  wardrobeVersion:'v4',
  garmentVersion:'mesh2',
  anatomyVersion:'v1',
+ visualVersion:'cartoon9',
  naturalActing:true
 });
+// Global migration is resolved in memory: never rewrite source JSON, never
+// override an explicit classic art flag, disabled rig or foreign engine.
 export function resolveEffectiveUnifiedRig(raw){
- if(raw!=null)return raw;
- return DEFAULT_UNIFIED_RIG_CONFIG;
+ if(raw==null)return DEFAULT_UNIFIED_RIG_CONFIG;
+ if(typeof raw!=='object'||Array.isArray(raw)||raw.enabled===false||(raw.engine&&raw.engine!==UNIFIED_RIG_ID))return raw;
+ return {...DEFAULT_UNIFIED_RIG_CONFIG,...raw,visualVersion:raw.visualVersion??DEFAULT_UNIFIED_RIG_CONFIG.visualVersion};
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u)};
