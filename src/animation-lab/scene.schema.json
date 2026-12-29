@@ -1,0 +1,115 @@
+{
+  "title": "Dirección de laboratorio M2",
+  "type": "object",
+  "required": [
+    "scene",
+    "genre",
+    "seed",
+    "beats"
+  ],
+  "properties": {
+    "scene": {
+      "enum": [
+        "walk",
+        "talk",
+        "look",
+        "motorcycle",
+        "car",
+        "guitar",
+        "hug",
+        "sit",
+        "gag",
+        "impact",
+        "dance",
+        "props",
+        "emotion",
+        "episode"
+      ]
+    },
+    "genre": {
+      "enum": [
+        "sitcom",
+        "cartoon",
+        "absurda",
+        "anime",
+        "drama",
+        "terror",
+        "accion",
+        "romance",
+        "videoclip",
+        "documental"
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "beats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "actor",
+          "start",
+          "end",
+          "intent",
+          "intensity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actor": {
+            "enum": [
+              "ciwa",
+              "chris",
+              "japosai",
+              "joan",
+              "alex",
+              "yeya",
+              "lia"
+            ]
+          },
+          "target": {
+            "enum": [
+              "ciwa",
+              "chris",
+              "japosai",
+              "joan",
+              "alex",
+              "yeya",
+              "lia"
+            ]
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10.458334
+          },
+          "end": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10.458334
+          },
+          "intent": {
+            "enum": [
+              "disimular",
+              "escuchar",
+              "protestar",
+              "callar",
+              "observar"
+            ]
+          },
+          "intensity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    }
+  }
+}

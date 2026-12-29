@@ -1,0 +1,258 @@
+{
+  "continuity3deg": {
+    "ciwa": {
+      "avgFrameMAD": 3.29,
+      "maxFrameMAD": 8.73,
+      "maxStepAtDeg": 99,
+      "maxStep144to165": 4.1
+    },
+    "joan": {
+      "avgFrameMAD": 3.18,
+      "maxFrameMAD": 13.4,
+      "maxStepAtDeg": 72,
+      "maxStep144to165": 3.85
+    },
+    "chris": {
+      "avgFrameMAD": 2.93,
+      "maxFrameMAD": 12.76,
+      "maxStepAtDeg": 72,
+      "maxStep144to165": 2.68
+    },
+    "japosai": {
+      "avgFrameMAD": 4.61,
+      "maxFrameMAD": 37.13,
+      "maxStepAtDeg": 72,
+      "maxStep144to165": 2.9
+    },
+    "alex": {
+      "avgFrameMAD": 2.49,
+      "maxFrameMAD": 9.56,
+      "maxStepAtDeg": 72,
+      "maxStep144to165": 3.05
+    },
+    "lia": {
+      "avgFrameMAD": 3.36,
+      "maxFrameMAD": 18.45,
+      "maxStepAtDeg": 72,
+      "maxStep144to165": 5.08
+    },
+    "yeya": {
+      "avgFrameMAD": 3.85,
+      "maxFrameMAD": 17.56,
+      "maxStepAtDeg": 72,
+      "maxStep144to165": 4.79
+    }
+  },
+  "headFidelityVsV3": {
+    "ciwa": {
+      "0deg": {
+        "mad": 26.87,
+        "silhouetteIoU": 88.7
+      },
+      "30deg": {
+        "mad": 26.31,
+        "silhouetteIoU": 88.1
+      },
+      "60deg": {
+        "mad": 27.23,
+        "silhouetteIoU": 86.1
+      },
+      "90deg": {
+        "mad": 17.67,
+        "silhouetteIoU": 89.5
+      },
+      "120deg": {
+        "mad": 14.91,
+        "silhouetteIoU": 88.6
+      },
+      "180deg": {
+        "mad": 14.76,
+        "silhouetteIoU": 89
+      },
+      "-90deg": {
+        "mad": 17.67,
+        "silhouetteIoU": 89.5
+      }
+    },
+    "joan": {
+      "0deg": {
+        "mad": 13.97,
+        "silhouetteIoU": 95.4
+      },
+      "30deg": {
+        "mad": 18.31,
+        "silhouetteIoU": 93.5
+      },
+      "60deg": {
+        "mad": 22.79,
+        "silhouetteIoU": 89.1
+      },
+      "90deg": {
+        "mad": 15.04,
+        "silhouetteIoU": 92.3
+      },
+      "120deg": {
+        "mad": 10.22,
+        "silhouetteIoU": 93.1
+      },
+      "180deg": {
+        "mad": 6.26,
+        "silhouetteIoU": 95.6
+      },
+      "-90deg": {
+        "mad": 15.05,
+        "silhouetteIoU": 92.2
+      }
+    },
+    "chris": {
+      "0deg": {
+        "mad": 5.61,
+        "silhouetteIoU": 99.2
+      },
+      "30deg": {
+        "mad": 12.03,
+        "silhouetteIoU": 94.3
+      },
+      "60deg": {
+        "mad": 18.85,
+        "silhouetteIoU": 88.5
+      },
+      "90deg": {
+        "mad": 11.68,
+        "silhouetteIoU": 92.9
+      },
+      "120deg": {
+        "mad": 7.36,
+        "silhouetteIoU": 94.8
+      },
+      "180deg": {
+        "mad": 1.34,
+        "silhouetteIoU": 98.8
+      },
+      "-90deg": {
+        "mad": 11.69,
+        "silhouetteIoU": 92.9
+      }
+    },
+    "japosai": {
+      "0deg": {
+        "mad": 4.52,
+        "silhouetteIoU": 99.1
+      },
+      "30deg": {
+        "mad": 16.21,
+        "silhouetteIoU": 95.5
+      },
+      "60deg": {
+        "mad": 23.7,
+        "silhouetteIoU": 92.4
+      },
+      "90deg": {
+        "mad": 14.15,
+        "silhouetteIoU": 94.1
+      },
+      "120deg": {
+        "mad": 8.99,
+        "silhouetteIoU": 95.3
+      },
+      "180deg": {
+        "mad": 1.56,
+        "silhouetteIoU": 99
+      },
+      "-90deg": {
+        "mad": 14.15,
+        "silhouetteIoU": 94.2
+      }
+    },
+    "alex": {
+      "0deg": {
+        "mad": 15.95,
+        "silhouetteIoU": 93.7
+      },
+      "30deg": {
+        "mad": 17.81,
+        "silhouetteIoU": 92.4
+      },
+      "60deg": {
+        "mad": 21.42,
+        "silhouetteIoU": 89.2
+      },
+      "90deg": {
+        "mad": 15.28,
+        "silhouetteIoU": 89.9
+      },
+      "120deg": {
+        "mad": 11.05,
+        "silhouetteIoU": 92.7
+      },
+      "180deg": {
+        "mad": 11,
+        "silhouetteIoU": 92
+      },
+      "-90deg": {
+        "mad": 15.28,
+        "silhouetteIoU": 89.9
+      }
+    },
+    "lia": {
+      "0deg": {
+        "mad": 3.47,
+        "silhouetteIoU": 98.8
+      },
+      "30deg": {
+        "mad": 13.99,
+        "silhouetteIoU": 95
+      },
+      "60deg": {
+        "mad": 20.45,
+        "silhouetteIoU": 90.2
+      },
+      "90deg": {
+        "mad": 12.1,
+        "silhouetteIoU": 94
+      },
+      "120deg": {
+        "mad": 7.66,
+        "silhouetteIoU": 94.8
+      },
+      "180deg": {
+        "mad": 1.28,
+        "silhouetteIoU": 99.1
+      },
+      "-90deg": {
+        "mad": 12.1,
+        "silhouetteIoU": 93.9
+      }
+    },
+    "yeya": {
+      "0deg": {
+        "mad": 11.71,
+        "silhouetteIoU": 96.2
+      },
+      "30deg": {
+        "mad": 16.35,
+        "silhouetteIoU": 93.4
+      },
+      "60deg": {
+        "mad": 21.93,
+        "silhouetteIoU": 88.9
+      },
+      "90deg": {
+        "mad": 13.58,
+        "silhouetteIoU": 93.4
+      },
+      "120deg": {
+        "mad": 10.42,
+        "silhouetteIoU": 94.3
+      },
+      "180deg": {
+        "mad": 6.79,
+        "silhouetteIoU": 96.1
+      },
+      "-90deg": {
+        "mad": 13.58,
+        "silhouetteIoU": 93.3
+      }
+    }
+  }
+}

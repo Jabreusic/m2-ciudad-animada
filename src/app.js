@@ -1,3 +1,5 @@
+import {compilePickupApproach} from './animation-lab/rig3d/reach-compiler.js';
+import {DEFAULT_UNIFIED_RIG_CONFIG,UNIFIED_RIG_ID} from './animation-lab/rig3d/unified-renderer.js';
 import {prepareEpisode,insertIntro,nextChapter} from './series.js';
 import {homeEditor} from './home-editor.js';
 import {editor} from './editor.js';
@@ -64,6 +66,8 @@ function show(){
  }
  for(const key of fields)$(key).value=project[key];
  for(const key of ['traffic','demo','labels','dubTts','showHud'])$(key).checked=project[key];
+ const cfg=project.metadata?.m2UnifiedRig;
+ $('unifiedRigEnabled').checked=cfg?.enabled!==false;
  for(const k of Object.keys(project.palette))$('color-'+k).value=project.palette[k];
  const mix=getAudioMix(project);
  if($('mixAutoDuck'))$('mixAutoDuck').checked=mix.autoDuck;
@@ -77,6 +81,15 @@ function read(){
  ui.read(raw);
  for(const key of fields)raw[key]=$(key).value;
  for(const key of ['traffic','demo','labels','dubTts','showHud'])raw[key]=$(key).checked;
+ const cfg=raw.metadata?.m2UnifiedRig;
+ if($('unifiedRigEnabled').checked){
+  raw.metadata??={};
+  const hasCustom=cfg?.engine===UNIFIED_RIG_ID&&Object.keys(cfg).some(k=>k!=='enabled'&&k!=='engine');
+  raw.metadata.m2UnifiedRig={...(hasCustom?cfg:DEFAULT_UNIFIED_RIG_CONFIG),enabled:true,engine:UNIFIED_RIG_ID};
+ }else{
+  raw.metadata??={};
+  raw.metadata.m2UnifiedRig={...(cfg||{}),enabled:false,engine:UNIFIED_RIG_ID};
+ }
  for(const k of Object.keys(raw.palette))raw.palette[k]=$('color-'+k).value;
  if($('mixAutoDuck')){
   const nextMix=getAudioMix(raw);
@@ -526,7 +539,7 @@ previewCv.addEventListener('wheel',e=>{
  exploreCam.y=Math.max(1.5,Math.min(95,exploreCam.y+Math.sign(e.deltaY)*2.2));
 },{passive:false});
 
-try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,validateProject,evaluateWorldState,analyzePacing,formatPacingReport,packVoiceTimeline,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,compilePickupApproach:(request)=>compilePickupApproach(project,request),validateProject,evaluateWorldState,analyzePacing,formatPacingReport,packVoiceTimeline,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
 mountLibraryUI($('v3Library'),{
  getProject:()=>project,
  applyWorld:(id,opts={})=>{

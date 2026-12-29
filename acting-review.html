@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capítulo 3 · Dirección de actuación</title>
+<style>
+*{box-sizing:border-box}body{background:#101821;color:#eef5ff;max-width:1380px;margin:auto;padding:16px;font:16px/1.4 system-ui}header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:21px;margin:0 auto 0 0}video{display:block;width:100%;max-height:70vh;background:#090e15;margin:14px auto}
+button,a{font:inherit;color:#9affd6}button{background:#1a2b3a;padding:6px 10px;border-radius:6px;border:1px solid #537089;cursor:pointer}
+button:hover,button:focus-visible{background:#324f62}output{font-variant-numeric:tabular-nums}
+p{color:#c5d4e0}footer{margin-top:14px}#marks{margin-top:12px}b{color:#9affd6}
+</style>
+<header><h1>Capítulo 3 · Ensayo de actuación</h1><a href="animation-lab.html">Laboratorio</a><a href="demos/animation-lab/cap03-acting-abc.png">Seis fotogramas</a></header>
+<video id="film" controls playsinline preload="auto" src="demos/animation-lab/cap03-acting-abc.mp4"></video>
+<nav><button id="prev">← Anterior</button><button id="next">Siguiente →</button><button id="normal">Reproducir a 1×</button><button id="slow">A ¼×</button><output id="position"></output></nav>
+<nav id="marks"></nav>
+<p><b>A</b> Producción reconstruida desde ab5d4e9 · <b>B</b> Contacto de las 12:21 · <b>C</b> Dirección corporal experimental.</p>
+<p>Compara el apoyo de los pies, el arco del codo y la mirada antes de cada respuesta. En el fotograma 368 sigue la palma de Alex al soltar el plato. El anuncio del sexto plano pertenece al capítulo. Usa las flechas con el vídeo en pausa para avanzar a 24 fotogramas por segundo.</p>
+<footer><a href="demos/animation-lab/cap03-acting-abc.mp4">Abrir MP4 (Astra C)</a><a href="demos/animation-lab/cap03-acting-v2-abc.mp4">Abrir MP4 (Actuación v2 JSON)</a><a href="demos/animation-lab/antigravity-visual/anatomy-v2/anatomy-natural-AB-20s.mp4">Abrir MP4 (Anatomía + Tenis 20s)</a><a href="demos/animation-lab/new-scene-sitcom-24fps.mp4">Escena nueva JSON</a><a href="spatial-2d-rig-lab.html">Rig 3D Unificado ↗</a><a href="character-lab.html">Character Lab ↗</a><a href="ANTIGRAVITY-VISUAL.md">Informe visual</a></footer>
+<script>
+const film=document.querySelector('#film'),position=document.querySelector('#position');
+const frame=()=>Math.min(479,Math.floor(film.currentTime*24+.001));
+function jump(n){film.pause();film.currentTime=(Math.max(0,Math.min(n,479))+.25)/24}
+function play(rate){film.playbackRate=rate;film.play()}
+document.querySelector('#prev').onclick=()=>jump(frame()-1);
+document.querySelector('#next').onclick=()=>jump(frame()+1);
+document.querySelector('#normal').onclick=()=>play(1);
+document.querySelector('#slow').onclick=()=>play(.25);
+document.onkeydown=e=>{
+  if(e.target===film||!['ArrowRight','ArrowLeft'].includes(e.key))return;
+  e.preventDefault();jump(frame()+(e.key==='ArrowRight'?1:-1));
+};
+for(const [n,label] of [[28,'Reservas'],[66,'Sin canción'],[116,'Toque'],[175,'Protesta'],[282,'Respuesta'],[349,'Turno'],[368,'Suelta'],[432,'Anuncio']]){
+  const btn=document.createElement('button');btn.textContent=n+' · '+label;
+  btn.onclick=()=>jump(n);document.querySelector('#marks').append(btn);
+}
+function refresh(){position.value='Fotograma '+frame()+' / 479 · '+film.currentTime.toFixed(3)+' s';requestAnimationFrame(refresh)}
+refresh();
+</script></html>

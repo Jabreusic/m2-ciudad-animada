@@ -1,0 +1,79 @@
+[
+  {
+    "pose": "Pie 0°",
+    "shortsVerts": 131,
+    "shortsTris": 224,
+    "shortsMinRatio": 0.951,
+    "shortsMaxRatio": 1.0847,
+    "shortsCollapsed": 0,
+    "shirtMinRatio": 0.6611,
+    "shirtCollapsed": 0,
+    "maxSoleErr": 0
+  },
+  {
+    "pose": "Pie 45°",
+    "shortsVerts": 131,
+    "shortsTris": 224,
+    "shortsMinRatio": 0.951,
+    "shortsMaxRatio": 1.0847,
+    "shortsCollapsed": 0,
+    "shirtMinRatio": 0.6611,
+    "shirtCollapsed": 0,
+    "maxSoleErr": 0
+  },
+  {
+    "pose": "Paso 90°",
+    "shortsVerts": 131,
+    "shortsTris": 224,
+    "shortsMinRatio": 0.5887,
+    "shortsMaxRatio": 1.4735,
+    "shortsCollapsed": 0,
+    "shirtMinRatio": 0.5217,
+    "shirtCollapsed": 0,
+    "maxSoleErr": 0
+  },
+  {
+    "pose": "Sentado 35°",
+    "shortsVerts": 131,
+    "shortsTris": 224,
+    "shortsMinRatio": 0.2143,
+    "shortsMaxRatio": 1.8727,
+    "shortsCollapsed": 0,
+    "shirtMinRatio": 0.6606,
+    "shirtCollapsed": 0,
+    "maxSoleErr": 0
+  },
+  {
+    "pose": "Sentado 90°",
+    "shortsVerts": 131,
+    "shortsTris": 224,
+    "shortsMinRatio": 0.2143,
+    "shortsMaxRatio": 1.8727,
+    "shortsCollapsed": 0,
+    "shirtMinRatio": 0.6606,
+    "shirtCollapsed": 0,
+    "maxSoleErr": 0
+  },
+  {
+    "pose": "Flex Extrema 35°",
+    "shortsVerts": 131,
+    "shortsTris": 224,
+    "shortsMinRatio": 0.1581,
+    "shortsMaxRatio": 1.9757,
+    "shortsCollapsed": 0,
+    "shirtMinRatio": 0.6599,
+    "shirtCollapsed": 0,
+    "maxSoleErr": 0
+  },
+  {
+    "pose": "Flex Extrema 90°",
+    "shortsVerts": 131,
+    "shortsTris": 224,
+    "shortsMinRatio": 0.1581,
+    "shortsMaxRatio": 1.9757,
+    "shortsCollapsed": 0,
+    "shirtMinRatio": 0.6599,
+    "shirtCollapsed": 0,
+    "maxSoleErr": 0
+  }
+]

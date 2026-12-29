@@ -355,4 +355,26 @@ La ruta de animación anterior sigue siendo el valor predeterminado. Para probar
 {"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","actors":["actora"],"emotions":{"actora":[{"at":0,"mood":"angry"},{"at":3,"mood":"deadpan","blend":0.25}]},"turns":[{"actor":"actora","start":2,"end":3,"from":-1,"to":0.1}]}}}
 ```
 
-Usa los ID reales del elenco. Los tiempos son globales del proyecto; los ángulos son radianes relativos a cámara. Emociones válidas explícitas persisten en ausencia de diálogo; una emoción desconocida se resuelve como neutra, no automática. Desactivar `enabled` o eliminar la metadata recupera la ruta anterior. No se activa en proyectos anteriores. El subconjunto probado muestra marcha rectilínea, giro, silla/sentado y vaso sostenido con dedos, no una recogida o transferencia física. No se ha validado todo vestuario, teléfono, vehículo, combate, instrumentos ni la calidad artística de producción. La muestra de 30 s se captura desde el editor y codifica con FFmpeg; no se afirma verificación de exportación por interfaz. Ver [documentación técnica](src/animation-lab/rig3d/UNIFIED-RIG.md).
+Usa los ID reales del elenco. Los tiempos son globales del proyecto; los ángulos son radianes relativos a cámara. Emociones válidas explícitas persisten en ausencia de diálogo; una emoción desconocida se resuelve como neutra, no automática. Desactivar `enabled` o eliminar la metadata recupera la ruta anterior. No se activa en proyectos anteriores. El subconjunto probado muestra marcha rectilínea, giro, silla/sentado y vaso sostenido con dedos, no una recogida o transferencia física. La anatomía v1 permite teléfono y plato sostenidos y mesh2 permite ropa ponderada de los siete actores del elenco; no se ha validado vehículo, combate, instrumentos ni la calidad artística de producción. La muestra de 30 s se captura desde el editor y codifica con FFmpeg; no se afirma verificación de exportación por interfaz. Ver [documentación técnica](src/animation-lab/rig3d/UNIFIED-RIG.md).
+
+### Configuración del rig experimental integrado
+
+Para proyectos nuevos, este es el perfil que activa el selector **Proyecto y ciudad → Animación de personajes → Rig unificado experimental**:
+
+```json
+{"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","baseVersion":"v2","motionVersion":"v3","skinVersion":"v3","wardrobeVersion":"v4","garmentVersion":"mesh2","anatomyVersion":"v1","naturalActing":true}}}
+```
+
+- baseVersion:"v2", motionVersion:"v3": base de apoyo, trayectoria y continuidad.
+- skinVersion:"v3", wardrobeVersion:"v4": contornos y tenis con talón, planta, metatarso, punta y tobillo articulados.
+- garmentVersion:"mesh2": vestuario ponderado con los mismos huesos de los siete actores; mesh1 conserva el short experimental de Ciwa.
+- anatomyVersion:"v1": límites de hombro, codo, pronación, muñeca, cadera, rodilla y tobillo; permite teléfono y plato sostenidos además del vaso. anatomyLimits es una sobreescritura avanzada, no necesaria.
+- naturalActing:true: contrapeso, torso, mirada al interlocutor, escucha, microgestos y parpadeo.
+- acting, emotions, turns, interactions y supports: pistas opt-in. interactions conserva el vaso como objeto único y gestiona sus transferencias; no promete transferencias físicas de teléfono/plato ni escritura.
+- surfaceVersion:"v1", qualityVersion:"v1", continuityVersion:"v1" e interactionVersion:"v1" permiten aislar módulos anteriores para comparaciones.
+- Cambiar de modo conserva exactamente la configuración importada. Los proyectos antiguos no se migran automáticamente. Acciones/objetos no validados vuelven al render clásico: vehículos, combate, instrumentos y otros se deben revisar.
+- Validar cada escena por actor, acción, objeto, posición, ángulo y tiempo. Las pruebas de laboratorio no equivalen a calidad artística ni certifican una exportación completa desde la interfaz.
+
+### Recogida inteligente experimental (autoría)
+
+El editor local expone M2.compilePickupApproach({actor, objectId, contact, hand}) para generar una **copia JSON** con una trayectoria alrededor de muebles, giro hacia el vaso, postura baja si corresponde y recogida. No modifica automáticamente el proyecto actual. La primera versión exige un vaso libre, un único actor visible, sin asiento, y un último plano silencioso. Devuelve ok:false si la ruta/altura/tiempo no permiten el intento; ok:true incluye requiresContactValidation:true. Antes de aprobar la copia, revisar las métricas del contacto real del rig y la imagen. No activar en capítulos anteriores, no generalizar a recogida de cualquier objeto ni a escenas con diálogo o varios actores. La pista interactions conserva el objeto único y el giro anticipado hacia su centro.

@@ -1,0 +1,15 @@
+{
+  "scene": "cafeteria-trato-nuevo",
+  "frames": 192,
+  "fps": 24,
+  "actors": [
+    "japosai",
+    "lia",
+    "chris"
+  ],
+  "fallbackFramesLia": 90,
+  "maxArmErr": 0,
+  "maxLegErr": 0,
+  "maxFingerErr": 0,
+  "maxGlassErr": 0
+}

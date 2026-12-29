@@ -1,0 +1,12 @@
+{
+  "durationSec": 20,
+  "wallSec": 20.023,
+  "totalVideoFrames": 480,
+  "droppedVideoFrames": 0,
+  "presentedCallbacks": 480,
+  "effectivePresentedFps": 23.97,
+  "effectiveDecodedFps": 23.97,
+  "ffmpegFullDecodeExit": 0,
+  "expectedFrames": 480,
+  "encodedFps": 24
+}

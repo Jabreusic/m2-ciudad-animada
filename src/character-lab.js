@@ -5,14 +5,21 @@ import {
  headShapes,jawShapes,chinShapes,noseShapes,eyeShapes,browShapes,lipShapes,earShapes,
  complexions,hairFrontStyles,hairSideStyles,hairBackStyles,hairlines,tailStyles,
  buildAnatomyPresets,normalizeAnatomy,normalizeFace,normalizeHairConfig,
- computeSkeleton,v3CastPresets,getActorWorldScale
+ computeSkeleton,v3CastPresets,getActorWorldScale,sampleTextViseme
 } from './character-v3.js';
 import {
  genders,builds,ages,haircuts,facialHairs,outfits,bottoms,shoeTypes,
- headwears,eyewears,accessories,actions,expressions
+ headwears,eyewears,accessories,actions,expressions,props as storyProps
 } from './story.js';
 import {actorPresets} from './project.js';
 import {renderCharacterPreview,model} from './characters.js';
+import {Vector3 as V,Quaternion as Q} from '../vendor/three.module.js';
+import {createBodyRig3D,solveBodyRig3D,renderBodyRig3D,ankleForSole} from './animation-lab/rig3d/body-rig.js';
+import {renderCalibratedV3Head} from './animation-lab/rig3d/head-v3-morphed.js';
+import {resolvePropArchetype} from './animation-lab/rig3d/prop-archetypes.js';
+import {evaluateUnifiedPerformance} from './animation-lab/rig3d/performance-channels.js';
+import {resolvePerformanceConfig} from './performance-engine/config.js';
+const LAB_PERF_CFG=resolvePerformanceConfig(null,{enabled:true});
 
 const $=id=>document.getElementById(id);
 const LIB_KEY='m2_char_library_v1';
@@ -66,6 +73,21 @@ const VIEWS=[
  {label:'Espalda ¾',deg:135},{label:'Espalda',deg:180},{label:'Perfil ←',deg:-90},{label:'¾ ←',deg:-42}
 ];
 
+const QUICK_POSES=[
+ {label:'Reposo',action:'idle'},
+ {label:'Caminar',action:'right'},
+ {label:'Hablar',action:'talk'},
+ {label:'Apuntar',action:'point'},
+ {label:'Sentado',action:'sit'},
+ {label:'Agachado',action:'crouch'},
+ {label:'Escribir cel',action:'typePhone'},
+ {label:'Celebrar',action:'celebrate'},
+ {label:'Facepalm',action:'facepalm'},
+ {label:'Pánico',action:'panic'},
+ {label:'Abrazar',action:'hug'},
+ {label:'Aplaudir',action:'clap'}
+];
+
 function fillSelect(id,map){
  const el=$(id);el.replaceChildren();
  for(const [k,v] of Object.entries(map))el.add(new Option(v,k));
@@ -105,8 +127,9 @@ fillSelect('fShoes',shoeTypes);
 fillSelect('fHeadwear',headwears);
 fillSelect('fEyewear',eyewears);
 fillSelect('fAccessory',accessories);
-fillSelect('pAction',actions);
+fillSelect('pAction',{...actions,crouch:'Agachado (Flexión)'});
 fillSelect('pExpr',expressions);
+if($('pProp'))fillSelect('pProp',storyProps);
 
 mountSliders('anatomySliders',ANATOMY_SLIDERS,'an');
 mountSliders('faceStructureSliders',FACE_STRUCTURE_SLIDERS,'fc');
@@ -124,6 +147,228 @@ for(const v of VIEWS){
   $('fullLabel').textContent=v.label;
  };
  $('viewBar').append(b);
+}
+
+function syncQuickPoseHighlight(){
+ const cur=$('pAction').value;
+ for(const x of $('poseBar').children)x.classList.toggle('active',x.dataset.quickPose===cur);
+}
+for(const qp of QUICK_POSES){
+ const b=document.createElement('button');
+ b.className='btn';b.textContent=qp.label;b.dataset.quickPose=qp.action;
+ b.onclick=()=>{
+  $('pAction').value=qp.action;
+  syncQuickPoseHighlight();
+ };
+ $('poseBar').append(b);
+}
+$('pAction').addEventListener('change',syncQuickPoseHighlight);
+
+let engineMode='compare3d';
+function setEngineMode(next){
+ engineMode=['compare3d','rig3d','compare','v4','v3'].includes(next)?next:'compare3d';
+ for(const b of $('engineBar').children){
+  b.classList.toggle('active',b.dataset.engine===engineMode);
+ }
+}
+for(const b of $('engineBar').children){
+ b.onclick=()=>setEngineMode(b.dataset.engine);
+}
+
+// Load real cast specs (Joan, Alex, Lía, Doña Yeya, etc.) cleanly from cap03.json if available
+const capCastPresets={};
+try{
+ const capData=await (await fetch('demos/animation-lab/cap03.json')).json();
+ for(const ch of capData.characters||[])capCastPresets[ch.id]=ch;
+}catch{/* offline fallback */}
+
+let cachedRigSpecKey='';
+let cachedRig3D=null;
+function getLiveBodyRig3D(){
+ const key=JSON.stringify(charSpec);
+ if(key!==cachedRigSpecKey||!cachedRig3D){
+  cachedRigSpecKey=key;
+  cachedRig3D=createBodyRig3D(charSpec,0);
+ }
+ return cachedRig3D;
+}
+
+const FLAT_PLATE_POSE={thumb:[0,1.15,-.15,-.2],index:[0,0,0,0],middle:[0,0,0,0],ring:[0,0,0,0],pinky:[0,0,0,0]};
+function buildLabRig3DPose(rig,t,relYaw,act,expr,speak,txt){
+ const s=rig.skel;
+ const useAnatomy=$('pAnatomy')?$('pAnatomy').checked:true;
+ const natural=$('pNatural')?$('pNatural').checked:true;
+ const prop=$('pProp')?$('pProp').value:'none';
+ const g0=ankleForSole(s,0);
+ const breath=Math.sin(t*1.9);
+ const contrapposto=natural?Math.sin(t*.65)*.5+.35:0;
+ const sampled=speak?sampleTextViseme(txt||'Hola',t%4,4,expr==='auto'?'neutral':expr,0):null;
+ const jawOpen=speak?Math.max(.18,sampled?.open??.45):0;
+ const viseme=speak?(sampled?.viseme||'A'):'closed';
+ const pose={
+  baseV2:true,
+  wardrobeV4:useAnatomy,
+  garmentMesh:useAnatomy?'all':false,
+  anatomy:useAnatomy?{dt:1/24}:null,
+  bodyYaw:relYaw,
+  groundedFeet:[true,true],
+  pelvisOffset:[natural?contrapposto*5:0,8+breath*.8,0],
+  pelvisTilt:natural?-contrapposto*.035:0,
+  chestLeanX:natural?contrapposto*.025:0,
+  chestTwist:natural?contrapposto*.06:0,
+  shoulderLiftL:natural?-contrapposto*1.6:0,
+  shoulderLiftR:natural?contrapposto*1.6:0,
+  headYaw:natural?Math.sin(t*.55)*.14:0,
+  headPitch:natural?breath*.02:0,
+  gazeX:natural?Math.sin(t*.55)*2.0:0,
+  blink:Math.max(0,1-Math.abs((t%3.1)-1.9)*16),
+  expression:expr==='auto'?'neutral':expr,
+  speaking:speak,jawOpen,viseme,
+  leftFootTarget:[-s.footSpread,g0.lift,0],
+  rightFootTarget:[s.footSpread,g0.lift,0]
+ };
+ if(act==='right'||act==='left'||act==='runRight'||act==='runLeft'){
+  const cyc=(t*1.15)%1,stanceRatio=.62;
+  const legEval=ph=>{
+   const gr=ph<stanceRatio,sw=gr?0:(ph-stanceRatio)/(1-stanceRatio);
+   const lift=gr?0:Math.pow(Math.sin(Math.PI*sw),1.4)*20;
+   const z=gr?(26-(ph/stanceRatio)*52):(-26+(.5-.5*Math.cos(Math.PI*sw))*52);
+   const roll=gr?(ph<.14?-.18*(1-ph/.14):ph>stanceRatio-.16?.24*((ph-(stanceRatio-.16))/.16):0):(.24*(1-sw)-.18*sw);
+   const gA=ankleForSole(s,roll);
+   return {gr,roll,target:[0,lift+gA.lift,z+gA.pivot]};
+  };
+  const lS=legEval(cyc),rS=legEval((cyc+.5)%1),phRad=cyc*Math.PI*2;
+  lS.target[0]=-s.footSpread;rS.target[0]=s.footSpread;
+  pose.walkingBase=true;pose.groundedFeet=[lS.gr,rS.gr];
+  pose.leftFootTarget=lS.target;pose.rightFootTarget=rS.target;
+  pose.leftFootRoll=lS.roll;pose.rightFootRoll=rS.roll;
+  pose.pelvisOffset=[-Math.sin(phRad)*5,4-Math.cos(phRad*2)*3,0];
+  pose.pelvisTwist=Math.cos(phRad)*.09;pose.chestTwist=-Math.cos(phRad-.18)*.12;pose.chestLeanZ=.07;
+  pose.leftHandTarget=[-s.shoulderHalf-14,s.legSpan+14,12+Math.cos(phRad)*30];
+  pose.rightHandTarget=[s.shoulderHalf+14,s.legSpan+14,12-Math.cos(phRad)*30];
+ }else if(act==='sit'){
+  pose.seatWeight=1;pose.pelvisOffset=[0,10-s.legSpan*.46,-11];
+  pose.pelvisTilt=.12;pose.lumbarPitch=.14;
+  pose.leftFootTarget=[-s.footSpread,g0.lift,66];pose.rightFootTarget=[s.footSpread,g0.lift,66];
+  pose.leftHandTarget=[-s.shoulderHalf-10,s.legSpan+pose.pelvisOffset[1]+22,52];
+  pose.rightHandTarget=[s.shoulderHalf+14,s.legSpan+pose.pelvisOffset[1]+38,56];
+  pose.rightGesture='open';
+ }else if(act==='crouch'){
+  const gC=ankleForSole(s,.14);
+  pose.seatWeight=1;pose.pelvisOffset=[0,10-s.legSpan*.49,-15];
+  pose.pelvisTilt=.18;pose.lumbarPitch=.22;pose.chestLeanZ=.11;
+  pose.leftFootRoll=.14;pose.rightFootRoll=.14;
+  pose.leftFootTarget=[-s.footSpread*1.04,gC.lift,62+gC.pivot];
+  pose.rightFootTarget=[s.footSpread*1.04,gC.lift,50+gC.pivot];
+  pose.leftHandTarget=[-s.shoulderHalf-12,s.legSpan+pose.pelvisOffset[1]+14,48];
+  pose.rightHandTarget=[s.shoulderHalf+14,s.legSpan+pose.pelvisOffset[1]+10,54];
+ }else if(act==='point'){
+  const w=.5+.5*Math.sin(t*2.4);
+  pose.chestTwist=.14;pose.headYaw=.22;pose.gazeX=2.6;
+  pose.rightHandTarget=[s.shoulderHalf+44,s.legSpan+s.torsoLen*.58+12*w,66];
+  pose.rightHandOpts={pose:'point'};
+ }else if(act==='talk'||act==='argue'||act==='wave'){
+  const w=.5+.5*Math.sin(t*3.8);
+  pose.leftHandTarget=[-s.shoulderHalf-16,s.legSpan+24+18*w,34];
+  pose.rightHandTarget=[s.shoulderHalf+22,s.legSpan+42+24*(1-w),48];
+  pose.leftGesture='open';pose.rightGesture=act==='wave'?'wave':'open';
+ }else if(act==='crossed'){
+  pose.leftHandTarget=[s.shoulderHalf*.3,s.legSpan+s.torsoLen*.42,40];
+  pose.rightHandTarget=[-s.shoulderHalf*.3,s.legSpan+s.torsoLen*.48,46];
+ }else if(act==='think'){
+  pose.headPitch=.10;pose.headRoll=.06;
+  pose.rightHandTarget=[10,s.legSpan+s.torsoLen+14,34];pose.rightHandOpts={pose:'pinch'};
+ }else if(act!=='idle'&&act!=='auto'){
+  // Route all Fase 1 unified actions (typePhone, readPhone, celebrate, facepalm, panic, hug, clap, drink, eat, laugh, etc.)
+  const perf=evaluateUnifiedPerformance(rig.spec,0,{action:act,upperAction:act,expression:expr==='auto'?'neutral':expr,speaking:speak,elapsed:t%3.2,cueElapsed:t%3.2,cueDuration:3.2},t,s,null,LAB_PERF_CFG);
+  const b=perf.body, pY=8+b.pelvisY;
+  pose.pelvisOffset=[b.pelvisX,pY,0];
+  pose.pelvisTilt=b.pelvisTilt;pose.lumbarPitch=b.lumbar;pose.chestLeanZ=b.chest;pose.chestLeanX=b.lateral;
+  pose.shoulderLiftL=b.shoulderL;pose.shoulderLiftR=b.shoulderR;pose.torsoSquash=b.squash;
+  pose.headPitch+=b.headPitch;pose.headRoll=(pose.headRoll||0)+b.headRoll;
+  pose.browRaiseL=b.browL+(act==='eyebrowRaise'?-.08:0);pose.browRaiseR=b.browR+(act==='eyebrowRaise'?.30:0);
+  if(act==='panic')pose.headYaw+=Math.sin(t*8.5)*.22;
+  if(act==='phone'||act==='readPhone'||act==='typePhone'){pose.headPitch+=.14;pose.gazeY=2.4;}
+  if(!speak&&(act==='laugh'||act==='bellyLaugh')){pose.speaking=true;pose.jawOpen=.36+.24*Math.abs(Math.sin(t*11));pose.viseme='A';}
+  if(!speak&&act==='dramaticGasp'){pose.speaking=true;pose.jawOpen=.52;pose.viseme='O';}
+  if(!speak&&act==='eat'){pose.speaking=true;pose.jawOpen=.12+.16*Math.abs(Math.sin(t*7.5));pose.viseme='E';}
+  const ph=perf.hands(0,pY,{left:0,right:.5});
+  pose.leftHandTarget=ph.left.v;pose.rightHandTarget=ph.right.v;
+  pose.leftGesture=ph.left.hand;pose.rightGesture=ph.right.hand;
+  pose.leftHandOpts={pose:ph.left.hand};pose.rightHandOpts={pose:ph.right.hand};
+  // Fase 3 full-body kinematics inside Character Lab
+  if(act==='jump'){
+   const ju=(t*.95)%1;
+   if(ju>=.22&&ju<.78){
+    const arc=Math.sin(Math.PI*((ju-.22)/.56));
+    pose.airborne=true;pose.groundedFeet=[false,false];pose.pelvisOffset=[0,58*arc,0];
+    pose.leftFootTarget=[-s.footSpread,g0.lift+34*arc,16*arc];pose.rightFootTarget=[s.footSpread,g0.lift+28*arc,-14*arc];
+   }
+  }else if(act==='kneel'){
+   const gToe=ankleForSole(s,.24);
+   pose.seatWeight=1;pose.pelvisOffset=[0,10-s.legSpan*.48,-8];
+   pose.leftFootTarget=[-s.footSpread,g0.lift,48];pose.rightFootTarget=[s.footSpread,gToe.lift,-48+gToe.pivot];
+  }else if(act==='lie'||act==='fall'||act==='faint'){
+   pose.bodyPitch=-Math.PI*.46;pose.bodyRoll=act==='fall'?.26:act==='faint'?-.18:0;
+   pose.groundedFeet=[false,false];pose.seatWeight=1;pose.pelvisOffset=[0,-(s.footY-s.hipY-26),0];
+   pose.leftFootTarget=[-s.footSpread,0,0];pose.rightFootTarget=[s.footSpread,0,0];
+  }else if(act==='bow'){
+   pose.lumbarPitch=.32;pose.chestLeanZ=.36;pose.pelvisOffset=[0,-2,-14];
+  }else if(act==='dance'){
+   const dp=t*5.4,bounce=Math.abs(Math.sin(dp));
+   pose.pelvisOffset=[Math.sin(dp*.5)*10,8-12*(1-bounce),0];
+   pose.leftFootTarget=[-s.footSpread*1.18,g0.lift+Math.max(0,Math.sin(dp))*8,0];
+   pose.rightFootTarget=[s.footSpread*1.18,g0.lift+Math.max(0,-Math.sin(dp))*8,0];
+  }else if(act==='ride'){
+   const steer=Math.sin(t*2.2)*6;
+   pose.seatWeight=1;pose.groundedFeet=[false,false];pose.kneeFlare=.62;pose.chestLeanZ=.22;
+   pose.pelvisOffset=[0,8-s.legSpan*.34,-10];
+   pose.leftFootTarget=[-s.footSpread*1.95,28,16];pose.rightFootTarget=[s.footSpread*1.95,28,16];
+   pose.leftHandTarget=[-(s.shoulderHalf+16),s.legSpan+pose.pelvisOffset[1]+s.torsoLen*.60+steer*.4,62-steer];
+   pose.rightHandTarget=[s.shoulderHalf+16,s.legSpan+pose.pelvisOffset[1]+s.torsoLen*.60-steer*.4,62+steer];
+   pose.leftGesture='handlebar';pose.rightGesture='handlebar';
+   pose.vehicleMount={type:'motorcycle',steer};
+  }else if(act==='kick'){
+   const k=Math.sin(Math.PI*Math.min(1,Math.max(0,((t*2.0)%1)/.72)));
+   pose.groundedFeet=[true,k<.1];pose.pelvisOffset=[-10*k,8-4*k,0];
+   pose.leftFootTarget=[-s.footSpread,g0.lift,0];pose.rightFootTarget=[s.footSpread+12*k,g0.lift+s.legSpan*.64*k,86*k];
+  }else if(act==='knockback'){
+   pose.airborne=true;pose.groundedFeet=[false,false];pose.bodyPitch=-.58;pose.bodyRoll=-.18;pose.pelvisOffset=[0,36,-22];
+   pose.leftFootTarget=[-s.footSpread*1.2,44,38];pose.rightFootTarget=[s.footSpread*1.3,30,20];
+  }else if(act==='takeCover'){
+   pose.seatWeight=1;pose.pelvisOffset=[0,10-s.legSpan*.46,-14];
+   pose.leftFootTarget=[-s.footSpread*1.1,g0.lift,56];pose.rightFootTarget=[s.footSpread*1.1,g0.lift,44];
+  }else if(act==='dash'){
+   const gToe=ankleForSole(s,.24);pose.chestLeanZ=.42;pose.pelvisOffset=[0,-14,0];
+   pose.leftFootTarget=[-s.footSpread,g0.lift,46];pose.rightFootTarget=[s.footSpread,gToe.lift,-48+gToe.pivot];
+  }else if(act==='powerUp'||act==='clash'||act==='grapple'||act==='block'){
+   pose.pelvisOffset=[0,-8,0];
+   pose.leftFootTarget=[-s.footSpread*1.38,g0.lift,14];pose.rightFootTarget=[s.footSpread*1.38,g0.lift,-14];
+  }
+ }
+ const effProp=prop!=='none'?prop:(act==='phone'||act==='readPhone'||act==='typePhone')?'phone':act==='serveFood'?'plate':act==='drink'?'glass':act==='playGuitar'?'guitar':(act==='aim'||act==='shoot')?'gun':'none';
+ if(effProp==='phone'){
+  pose.propPhone={hand:'right',localPos:act==='typePhone'?[s.shoulderHalf*.36,s.legSpan+s.torsoLen*.48+pose.pelvisOffset[1],50]:[s.shoulderHalf*.55,s.legSpan+s.torsoLen*.54+pose.pelvisOffset[1],54],tilt:act==='typePhone'?.18:.08};
+  pose.headYaw=.12;pose.headPitch=.14;pose.gazeX=1.6;pose.gazeY=2.4;
+ }else if(effProp==='glass'){
+  const sip=act==='drink'?.5+.5*Math.sin(t*2.2):0;
+  pose.propGlass={hand:'right',localPos:[s.shoulderHalf*.65*(1-sip)+12*sip,s.legSpan+s.torsoLen*.50+pose.pelvisOffset[1]+sip*42,50-sip*6],tilt:.05*Math.sin(t*2)+sip*.18};
+ }else if(effProp==='plate'){
+  const q=new Q().setFromAxisAngle(new V(0,1,0),relYaw+Math.PI+.22).multiply(new Q().setFromAxisAngle(new V(1,0,0),-Math.PI/2));
+  pose.propPlate={hand:'right',localPos:[s.shoulderHalf+20,s.legSpan+s.torsoLen*.52+pose.pelvisOffset[1],64],radius:25};
+  pose.rightHandOpts={pose:FLAT_PLATE_POSE,frameQuat:q};
+ }else if(effProp!=='none'){
+  const arch=resolvePropArchetype(effProp);
+  if(arch){
+   pose.propGeneric={id:effProp,hand:'left',localPos:arch.offset(s,-1,pose.pelvisOffset[1]),tilt:effProp==='guitar'?Math.sin(t*5)*.04:0};
+   pose.leftGesture=arch.gripPose;
+   if(arch.twoHanded){
+    pose.rightHandTarget=[s.shoulderHalf+18,s.legSpan+pose.pelvisOffset[1]+s.torsoLen*.40+(effProp==='guitar'?Math.sin(t*10)*7:0),50];
+    pose.rightGesture=effProp==='guitar'?'guitar':'cylinder';
+   }
+  }
+ }
+ return pose;
 }
 
 // Tabs
@@ -308,7 +553,8 @@ for(const btn of document.querySelectorAll('#presetStrip [data-preset]')){
   for(const b of document.querySelectorAll('#presetStrip [data-preset]'))b.classList.toggle('active',b===btn);
   const key=btn.dataset.preset;
   currentPresetKey=key;
-  if(v3CastPresets[key])charSpec=ensureFullSpec(structuredClone(v3CastPresets[key]));
+  if(capCastPresets[key])charSpec=ensureFullSpec(structuredClone(capCastPresets[key]));
+  else if(v3CastPresets[key])charSpec=ensureFullSpec(structuredClone(v3CastPresets[key]));
   else if(key==='tito')charSpec=ensureFullSpec(structuredClone(actorPresets[0]));
   else if(key==='luna')charSpec=ensureFullSpec(structuredClone(actorPresets[1]));
   if(key==='diablo')$('pExpr').value='evilGrin';
@@ -483,10 +729,11 @@ function drawMetricLineup(t){
   g.scale(drawScale,drawScale);
   g.translate(-160,-skel.footY-14);
   const yaw=idx===0?.34:idx===1?-.16:idx===2?.14:idx===3?-.26:0;
-  model(g,{...member,silhouetteOnly:lineupSil},idx)(t,1,false,{
+  const lineupEngine=engineMode==='v3'?'v3':'v4';
+  model(g,{...member,silhouetteOnly:lineupSil,renderEngine:lineupEngine},idx)(t,1,false,{
    walking:false,running:false,relYaw:yaw,action:'idle',
    expression:member.id==='diablo'?'evilGrin':member.id==='cara_demo'?'neutral':'auto',
-   distance:0,speaking:false,elapsed:t,jumpPhase:-1,silhouetteOnly:lineupSil
+   distance:0,speaking:false,elapsed:t,jumpPhase:-1,silhouetteOnly:lineupSil,renderEngine:lineupEngine
   });
   g.restore();
 
@@ -506,9 +753,10 @@ await document.fonts.ready;
 const params=new URLSearchParams(location.search);
 if(params.has('preset')){
  const pk=params.get('preset');
- if(v3CastPresets[pk]){
+ const src=capCastPresets[pk]||v3CastPresets[pk];
+ if(src){
   currentPresetKey=pk;
-  charSpec=ensureFullSpec(structuredClone(v3CastPresets[pk]));
+  charSpec=ensureFullSpec(structuredClone(src));
   for(const b of document.querySelectorAll('#presetStrip [data-preset]'))b.classList.toggle('active',b.dataset.preset===pk);
   if(pk==='diablo')$('pExpr').value='evilGrin';
   else if(pk==='cara_demo')$('pExpr').value='neutral';
@@ -523,13 +771,34 @@ if(params.get('lineupSil')==='1'){
  lineupSil=true;$('toggleLineupSil').classList.add('active');$('lineupCard').classList.add('sil-bg');
  $('toggleLineupSil').textContent='Ver Lineup en Color';
 }
-if(params.has('action')&&Object.hasOwn(actions,params.get('action')))$('pAction').value=params.get('action');
+if(params.has('action')&&(Object.hasOwn(actions,params.get('action'))||params.get('action')==='crouch'))$('pAction').value=params.get('action');
 if(params.has('expr')&&Object.hasOwn(expressions,params.get('expr')))$('pExpr').value=params.get('expr');
+if(params.has('engine'))setEngineMode(params.get('engine'));
+syncQuickPoseHighlight();
 syncUiFromSpec();
 
 const fullCtx=$('fullCanvas').getContext('2d');
 const faceCtx=$('faceCanvas').getContext('2d');
 const t0=performance.now();
+
+function drawStageBadge(ctx,x,y,text,accent,sil){
+ ctx.save();
+ ctx.font='700 11px Montserrat,Arial';
+ const padX=10, tw=ctx.measureText(text).width;
+ const bw=tw+padX*2, bh=22;
+ ctx.fillStyle=sil?'rgba(18,24,38,.86)':'rgba(9,19,28,.82)';
+ ctx.strokeStyle=accent;
+ ctx.lineWidth=1.4;
+ ctx.beginPath();
+ ctx.roundRect(x-bw/2,y,bw,bh,999);
+ ctx.fill();
+ ctx.stroke();
+ ctx.fillStyle=accent;
+ ctx.textAlign='center';
+ ctx.textBaseline='middle';
+ ctx.fillText(text,x,y+bh/2+.5);
+ ctx.restore();
+}
 
 function loop(now){
  const t=(now-t0)/1000;
@@ -550,14 +819,88 @@ function loop(now){
  const speak=$('pSpeak').checked;
  const txt=$('pText').value;
 
- renderCharacterPreview(fullCtx,charSpec,0,{
-  t,relYaw,action:act,expression:expr,speaking:speak,
+ const fw=fullCtx.canvas.width, fh=fullCtx.canvas.height;
+ fullCtx.clearRect(0,0,fw,fh);
+ const common={
+  t,relYaw,action:act==='crouch'?'sit':act,expression:expr,speaking:speak,
   cueText:txt,cueElapsed:t%4,cueDuration:4,silhouetteOnly:sil,mode:'full'
- });
- renderCharacterPreview(faceCtx,charSpec,0,{
-  t,relYaw:Math.abs(relYaw)>1.7?0:relYaw,action:act==='lie'?'idle':act,expression:expr,speaking:speak,
-  cueText:txt,cueElapsed:t%4,cueDuration:4,silhouetteOnly:sil,mode:'face'
- });
+ };
+ let solvedLive=null;
+ const useRig3D=(engineMode==='compare3d'||engineMode==='rig3d');
+ if(useRig3D){
+  const rig=getLiveBodyRig3D();
+  const pose3D=buildLabRig3DPose(rig,t,relYaw,act,expr,speak,txt);
+  const floorY=fh-38;
+  const draw3D=(cx,sc,clipX,clipW)=>{
+   fullCtx.save();
+   fullCtx.beginPath();fullCtx.rect(clipX,0,clipW,fh);fullCtx.clip();
+   fullCtx.strokeStyle=sil?'rgba(18,24,38,.25)':'rgba(141,241,214,.28)';fullCtx.lineWidth=1.5;
+   fullCtx.beginPath();fullCtx.moveTo(clipX+18,floorY);fullCtx.lineTo(clipX+clipW-18,floorY);fullCtx.stroke();
+   const s3d=solveBodyRig3D(rig,pose3D,{originX:cx,originY:floorY,scale:sc,perspective:.00016});
+   renderBodyRig3D(fullCtx,s3d,{},{headMode:'calibrated',handMode:'rig3d',organicSurface:true,performanceSurface:true,joinedSurface:true,silhouetteOnly:sil});
+   fullCtx.restore();
+   return s3d;
+  };
+  if(engineMode==='compare3d'){
+   const half=fw/2;
+   fullCtx.save();
+   fullCtx.strokeStyle='rgba(243,191,114,.26)';fullCtx.lineWidth=1.5;
+   fullCtx.beginPath();fullCtx.moveTo(18,floorY);fullCtx.lineTo(half-18,floorY);fullCtx.stroke();
+   fullCtx.restore();
+   renderCharacterPreview(fullCtx,charSpec,0,{...common,renderEngine:'v3',width:half,height:fh,offsetX:0,zoom:1.44,clear:false});
+   solvedLive=draw3D(half+half*.5,.86,half,half);
+   fullCtx.save();
+   fullCtx.strokeStyle='rgba(141,241,214,.25)';
+   fullCtx.setLineDash([5,5]);fullCtx.lineWidth=1.5;
+   fullCtx.beginPath();fullCtx.moveTo(half,12);fullCtx.lineTo(half,fh-12);fullCtx.stroke();
+   fullCtx.restore();
+   drawStageBadge(fullCtx,half*.5,14,'V3 · REFERENCIA','#f3bf72',sil);
+   drawStageBadge(fullCtx,half*1.5,14,'RIG 3D UNIFICADO (MESH2+TENIS)','#8df1d6',sil);
+  }else{
+   solvedLive=draw3D(fw*.5,1.02,0,fw);
+   drawStageBadge(fullCtx,fw*.5,14,'RIG 3D UNIFICADO (ANATOMÍA + MESH2 + TENIS)','#8df1d6',sil);
+  }
+  if(solvedLive){
+   const sErr=solvedLive.telemetry?.soleGroundError??0;
+   const gm=solvedLive.telemetry?.garmentMesh;
+   const parts=gm?Object.values(gm).filter(x=>x&&Number.isFinite(x.vertices)):[];
+   const v=parts.reduce((a,x)=>a+x.vertices,0), tr=parts.reduce((a,x)=>a+x.triangles,0), col=parts.reduce((a,x)=>a+(x.collapsed||0),0);
+   const gmTxt=parts.length?` · ${v}v/${tr}t · ${col} col`:'';
+   drawStageBadge(fullCtx,engineMode==='compare3d'?fw*.75:fw*.5,fh-28,`Suela Δ ${sErr.toFixed(2)} px${gmTxt}`,'#8df1d6',sil);
+  }
+ }else if(engineMode==='compare'){
+  const half=fw/2;
+  renderCharacterPreview(fullCtx,charSpec,0,{...common,renderEngine:'v3',width:half,height:fh,offsetX:0,zoom:1.22,clear:false});
+  renderCharacterPreview(fullCtx,charSpec,0,{...common,renderEngine:'v4',width:half,height:fh,offsetX:half,zoom:1.22,clear:false});
+  fullCtx.save();
+  fullCtx.strokeStyle=sil?'rgba(18,24,38,.25)':'rgba(141,241,214,.25)';
+  fullCtx.setLineDash([5,5]);
+  fullCtx.lineWidth=1.5;
+  fullCtx.beginPath();fullCtx.moveTo(half,12);fullCtx.lineTo(half,fh-12);fullCtx.stroke();
+  fullCtx.restore();
+  drawStageBadge(fullCtx,half*.5,14,'ACTUAL (V3)','#f3bf72',sil);
+  drawStageBadge(fullCtx,half*1.5,14,'NUEVO (V4 · ORGÁNICO)','#8df1d6',sil);
+ }else{
+  renderCharacterPreview(fullCtx,charSpec,0,{...common,renderEngine:engineMode,width:fw,height:fh,offsetX:0,clear:false});
+  drawStageBadge(fullCtx,fw*.5,14,engineMode==='v4'?'V4 · ORGÁNICO':'V3 · ACTUAL',engineMode==='v4'?'#8df1d6':'#f3bf72',sil);
+ }
+ if(useRig3D){
+  const rig=getLiveBodyRig3D();
+  const faceW=faceCtx.canvas.width, faceH=faceCtx.canvas.height;
+  faceCtx.clearRect(0,0,faceW,faceH);
+  const fPose=buildLabRig3DPose(rig,t,relYaw,'idle',expr,speak,txt);
+  const baseY=faceH*.56+rig.skel.footY*1.62;
+  const tmp=solveBodyRig3D(rig,fPose,{originX:faceW*.5,originY:baseY,scale:1.62,perspective:.00018});
+  const dy=faceH*.54-tmp.proj.headCenter.y;
+  const solvedF=solveBodyRig3D(rig,fPose,{originX:faceW*.5,originY:baseY+dy,scale:1.62,perspective:.00018});
+  renderCalibratedV3Head(faceCtx,solvedF.evalHead,{});
+ }else{
+  renderCharacterPreview(faceCtx,charSpec,0,{
+   t,relYaw:Math.abs(relYaw)>1.7?0:relYaw,action:act==='lie'||act==='crouch'?'idle':act,expression:expr,speaking:speak,
+   cueText:txt,cueElapsed:t%4,cueDuration:4,silhouetteOnly:sil,mode:'face',
+   renderEngine:engineMode==='v3'?'v3':'v4'
+  });
+ }
  drawMetricLineup(t);
  requestAnimationFrame(loop);
 }

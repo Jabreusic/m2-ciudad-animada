@@ -477,6 +477,7 @@ import {blendPerformance,blendSettings} from './performance.js';
 import {idleDirection,idleModes} from './idle.js';
 import {stageSolids,seatSolid,walkRoute,clearMark,actorRadius} from './stage-solids.js';
 import {stageContacts,settleDrops} from './motion.js';
+import {interactionFacingAt} from './animation-lab/rig3d/interaction-track.js';
 export function direction(c,t,sampleDrops=true,blend=true){
  const count=Math.max(1,c.characters.length);
  const index=c.captions.findIndex(q=>t>=q.start&&t<q.end);
@@ -869,6 +870,9 @@ export function direction(c,t,sampleDrops=true,blend=true){
    worldYaw=lerpAngle(1.34,worldYaw,smooth((t-endWalk)/.32));
   }
 
+  const interactionFacing=!seatPose&&!anchorPose&&!cov?.directed?interactionFacingAt(c,i,t,finalX[i],finalZ[i],worldState):null;
+  if(interactionFacing){worldYaw=lerpAngle(worldYaw,interactionFacing.yaw,interactionFacing.weight);lookCamera=false;lookAway=false;}
+
   // Smooth walk-cycle weight (0..1) so legs lift and plant cleanly on start/stop.
   let walkWeight=walking?1:0;
   if(walking){
@@ -968,7 +972,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   return {
    chair:(anchorPose?seatSolid(solids,anchorPose):support[i])||null,
    peek:cov?.peek,shotAge:cov?.shotAge,visible:visibleFlags[i],z:finalZ[i],x:finalX[i],y:actorY,walking,running,walkWeight,
-   worldYaw,lookCamera,lookAway,directedLook:layer?.lookAt!=null,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
+   worldYaw,lookCamera,lookAway,interactionFacing,directedLook:layer?.lookAt!=null||!!interactionFacing,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
    leftProp,rightProp,
    leftPropColor:leftObj?.color??null,rightPropColor:rightObj?.color??null,
    leftPropState:leftObj?.state??'intact',rightPropState:rightObj?.state??'intact',

@@ -1,0 +1,198 @@
+{
+  "pixelFidelityVsV3": {
+    "ciwa": {
+      "0deg": {
+        "prevPrototype": {
+          "mad": 34.41,
+          "silhouetteIoU": 83.3
+        },
+        "newCalibrated": {
+          "mad": 31.75,
+          "silhouetteIoU": 88
+        }
+      },
+      "30deg": {
+        "prevPrototype": {
+          "mad": 38.11,
+          "silhouetteIoU": 80.4
+        },
+        "newCalibrated": {
+          "mad": 31.85,
+          "silhouetteIoU": 87.1
+        }
+      },
+      "60deg": {
+        "prevPrototype": {
+          "mad": 37.26,
+          "silhouetteIoU": 75.9
+        },
+        "newCalibrated": {
+          "mad": 33.34,
+          "silhouetteIoU": 83.9
+        }
+      },
+      "90deg": {
+        "prevPrototype": {
+          "mad": 28.67,
+          "silhouetteIoU": 81.7
+        },
+        "newCalibrated": {
+          "mad": 22.35,
+          "silhouetteIoU": 88.6
+        }
+      },
+      "120deg": {
+        "prevPrototype": {
+          "mad": 39.19,
+          "silhouetteIoU": 73.8
+        },
+        "newCalibrated": {
+          "mad": 20.91,
+          "silhouetteIoU": 86.6
+        }
+      },
+      "180deg": {
+        "prevPrototype": {
+          "mad": 28.95,
+          "silhouetteIoU": 83.4
+        },
+        "newCalibrated": {
+          "mad": 19.48,
+          "silhouetteIoU": 87.1
+        }
+      },
+      "-90deg": {
+        "prevPrototype": {
+          "mad": 28.66,
+          "silhouetteIoU": 81.7
+        },
+        "newCalibrated": {
+          "mad": 22.34,
+          "silhouetteIoU": 88.6
+        }
+      },
+      "-30deg": {
+        "prevPrototype": {
+          "mad": 38.08,
+          "silhouetteIoU": 80.4
+        },
+        "newCalibrated": {
+          "mad": 31.86,
+          "silhouetteIoU": 87.1
+        }
+      }
+    },
+    "joan": {
+      "0deg": {
+        "prevPrototype": {
+          "mad": 36.34,
+          "silhouetteIoU": 80.3
+        },
+        "newCalibrated": {
+          "mad": 17.64,
+          "silhouetteIoU": 94.1
+        }
+      },
+      "30deg": {
+        "prevPrototype": {
+          "mad": 38.06,
+          "silhouetteIoU": 79.8
+        },
+        "newCalibrated": {
+          "mad": 22.95,
+          "silhouetteIoU": 92
+        }
+      },
+      "60deg": {
+        "prevPrototype": {
+          "mad": 39.29,
+          "silhouetteIoU": 77.5
+        },
+        "newCalibrated": {
+          "mad": 27.84,
+          "silhouetteIoU": 87.8
+        }
+      },
+      "90deg": {
+        "prevPrototype": {
+          "mad": 31.82,
+          "silhouetteIoU": 80.7
+        },
+        "newCalibrated": {
+          "mad": 18.95,
+          "silhouetteIoU": 91.3
+        }
+      },
+      "120deg": {
+        "prevPrototype": {
+          "mad": 41.87,
+          "silhouetteIoU": 78.6
+        },
+        "newCalibrated": {
+          "mad": 14.04,
+          "silhouetteIoU": 91.8
+        }
+      },
+      "180deg": {
+        "prevPrototype": {
+          "mad": 39.41,
+          "silhouetteIoU": 82.5
+        },
+        "newCalibrated": {
+          "mad": 9.79,
+          "silhouetteIoU": 93.8
+        }
+      },
+      "-90deg": {
+        "prevPrototype": {
+          "mad": 31.89,
+          "silhouetteIoU": 80.8
+        },
+        "newCalibrated": {
+          "mad": 18.95,
+          "silhouetteIoU": 91.3
+        }
+      },
+      "-30deg": {
+        "prevPrototype": {
+          "mad": 38.12,
+          "silhouetteIoU": 79.8
+        },
+        "newCalibrated": {
+          "mad": 22.96,
+          "silhouetteIoU": 92
+        }
+      }
+    }
+  },
+  "morphContinuity24fps": {
+    "ciwa": {
+      "avgFrameMAD": 3.67,
+      "maxFrameMAD": 14.39,
+      "maxStepAtDeg": 156
+    },
+    "joan": {
+      "avgFrameMAD": 3.77,
+      "maxFrameMAD": 16.52,
+      "maxStepAtDeg": 156
+    }
+  },
+  "joanOpenGesture0deg": {
+    "leftArm": {
+      "shX": 147.6,
+      "elX": 108,
+      "haX": 101.1,
+      "handOutwardOfElbow": true,
+      "lenErr3D": 0,
+      "torsoGap3D": 12.3
+    },
+    "rightArm": {
+      "shX": 212.4,
+      "elX": 252.6,
+      "haX": 258.9,
+      "handOutwardOfElbow": true,
+      "lenErr3D": 0,
+      "torsoGap3D": 12.48
+    }
+  }
+}

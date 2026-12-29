@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>M2 Animation Laboratory</title>
+<style>
+*{box-sizing:border-box}body{background:#101821;color:#e9f1ef;margin:0 auto;max-width:1440px;padding:3vw;font:15px system-ui}
+header,nav,footer,section{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:clamp(22px,3vw,36px);letter-spacing:-.045em;margin:0 auto 0 0}
+b,a{color:#7be4bf}a{text-decoration:none}button,select{background:#23313f;color:inherit;border:1px solid #415262;border-radius:8px;padding:11px;font:inherit;cursor:pointer}
+button{background:#91ebc7;color:#132231;font-weight:700;min-width:106px}
+main{display:flex;gap:12px;margin:24px 0}figure{flex:1;min-width:0;margin:0}canvas{width:100%;display:block;border-radius:10px}figcaption{margin:0 0 10px;color:#a9c2cd;font-size:13px;letter-spacing:.08em}
+input{accent-color:#71dbba}input[type=range]{flex:1}section,footer{margin-top:22px;padding-top:16px;border-top:1px solid #344657}
+output{font-variant-numeric:tabular-nums}footer{color:#a9c2cd}#log{color:#ffc57f}
+@media(max-width:760px){main{flex-direction:column}}
+</style>
+<header><h1><b>M2</b> Animation Laboratory</h1><select id="scene" aria-label="Ensayo"></select><select id="cast" aria-label="Elenco"></select></header>
+<main><figure id="base"><figcaption>A　·　V3 / REFERENCIA DE PERSONAJE</figcaption><canvas width="960" height="540" id="legacy"></canvas></figure>
+<figure><figcaption>B　·　LABORATORIO PROCEDIMENTAL</figcaption><canvas width="960" height="540" id="art"></canvas></figure></main>
+<nav><button id="play">Reproducir</button><input id="time" aria-label="Tiempo" type="range" min="0" step=".001" value="0"><output id="clock"></output><button id="clean">Solo arte</button></nav>
+<section id="tools"><label><input type="checkbox" id="ab" checked>Comparar V3</label></section>
+<details style="margin-top:18px"><summary>Dirección por JSON · perfiles y acciones</summary>
+<textarea id="script" rows="12" style="width:100%;background:#192635;color:#cceedd;padding:12px"></textarea>
+<button id="apply">Aplicar guion</button> <button id="restore">Restaurar ensayo</button> <output id="error" role="status"></output></details>
+<footer><output id="log"></output><a href="acting-review.html">Cap. 3 &middot; Actuaci&oacute;n A/B/C</a><a href="spatial-2d-rig-lab.html">Rig 3D Unificado (Opt-In) ↗</a><a href="hand-rig-lab.html">Rig Manos 3D ↗</a><a href="character-lab.html">Character Lab ↗</a><a href="lab.html">Lab de Escenas ↗</a><a href="performance-comparator.html">V3 / V4 / Performance ↗</a></footer>
+<audio id="voice" src="demos/animation-lab/voz.wav" preload="auto"></audio>
+<audio id="hit" src="assets/sfx-library/impact-sounds/impactSoft_heavy_002.ogg" preload="auto"></audio>
+<script type="module" src="src/animation-lab/lab.js"></script></html>

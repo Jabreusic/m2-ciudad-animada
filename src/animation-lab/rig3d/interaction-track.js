@@ -1,0 +1,114 @@
+// Explicit opt-in contact lanes are visual continuations of real world-state events.
+// A tracked glass is rendered exactly once by the engine's world object mesh.
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u;
+const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
+function keyPoint(keys,t){
+ const a=keys[0],b=keys.at(-1);if(t<=a.at)return {...a};if(t>=b.at)return {...b};
+ let j=1;while(keys[j].at<t)j++;const l=keys[j-1],r=keys[j],u=smooth((t-l.at)/Math.max(.001,r.at-l.at));
+ return {x:lerp(l.x,r.x,u),y:lerp(l.y,r.y,u),z:lerp(l.z,r.z,u)};
+}
+const validPoint=k=>k&&['x','y','z'].every(v=>Number.isFinite(k[v]));
+// Round the endpoints more than cubic easing, without extending the authored interval.
+function contactEase(u){const v=smooth(u);return v+.18*v*(1-v)*(2*v-1);}
+function activeWeight(l,t){
+ const start=l.start??0,end=l.end??start,contact=l.contact??start,release=l.release??end;
+ if(t<start||t>end)return 0;
+ const reach=t>=contact?1:contactEase((t-start)/(contact-start));
+ const leave=t<=release?1:contactEase((end-t)/(end-release));
+ return reach*leave;
+}
+const actorIndex=(project,id)=>typeof id==='number'?id:project.characters.findIndex(c=>c.id===id);
+// A deterministic anticipation window: physically turn towards the real contact
+// before the hand arrives, not after pickup changes ownership.
+export function interactionFacingAt(project,actor,t,x,z,world){
+ const cfg=project.metadata?.m2UnifiedRig,id=project.characters[actor]?.id;
+ if(!cfg?.enabled||cfg.anatomyVersion!=='v1'||cfg.interactionVersion==='v1'||(Array.isArray(cfg.actors)&&!cfg.actors.includes(id)))return null;
+ let best=null;
+ for(const lane of cfg.interactions||[]){
+  if(!lane.keys?.length||!lane.keys.every(k=>validPoint(k)&&Number.isFinite(k.at)))continue;
+  const obj=world?.objects?.get(lane.objectId);if(!obj||obj.type!=='glass')continue;
+  const keys=[...lane.keys].sort((a,b)=>a.at-b.at);
+  for(const c of lane.contacts||[]){
+   if(actorIndex(project,c.actor)!==actor)continue;
+   for(const at of [c.contact??c.start,c.release??c.end]){
+    if(!Number.isFinite(at))continue;
+    const w=smooth((t-at+.85)/.62)*smooth((at+.62-t)/.39);
+    if(w<=.001||best&&w<=best.weight)continue;
+    const point=keyPoint(keys,at),dx=point.x-x,dz=point.z-z;
+    if(Math.hypot(dx,dz)<.10)continue;
+    best={yaw:Math.atan2(dx,dz),weight:w,objectId:lane.objectId,point};
+   }
+  }
+ }
+ return best;
+}
+export function evaluateInteractionTracks(project,scene,t){
+ const cfg=project.metadata?.m2UnifiedRig;
+ const result={visuals:new Map(),contacts:new Map(),managed:new Set(),owners:{}};
+ if(!cfg?.enabled||cfg.interactionVersion==='v1')return result;
+ const add=(idx,c)=>{if(idx<0||!scene.actors[idx]?.visible||!cfg.actors?.includes(project.characters[idx].id)&&Array.isArray(cfg.actors))return;const list=result.contacts.get(idx)||[];list.push(c);result.contacts.set(idx,list);};
+ for(const lane of cfg.interactions||[]){
+  const obj=scene.worldState?.objects?.get(lane.objectId);
+  if(!obj||obj.type!=='glass'||!Array.isArray(lane.keys)||!lane.keys.length||!lane.keys.every(k=>validPoint(k)&&Number.isFinite(k.at)))continue;
+  const keys=[...lane.keys].sort((a,b)=>a.at-b.at),center=keyPoint(keys,t),visible=!['stored','hidden','consumed','broken'].includes(obj.state);
+  const objScale=obj.scale??1;
+  result.visuals.set(obj.id,{x:center.x,y:center.y-.08*objScale,z:center.z,visible,center,radius:.065*objScale,halfHeight:.08*objScale});
+  result.owners[obj.id]={owner:obj.owner,hand:obj.hand,state:obj.state,center,visible};
+  for(const c of lane.contacts||[]){
+   const idx=actorIndex(project,c.actor);
+   if(idx>=0)result.managed.add(idx);
+   const weight=activeWeight(c,t);if(weight<=0||!['left','right'].includes(c.hand))continue;
+   if(!visible)continue;
+   add(idx,{kind:'glass',objectId:obj.id,hand:c.hand,weight,center,radius:.065*objScale,halfHeight:.08*objScale,owner:obj.owner,visible});
+  }
+ }
+ for(const c of cfg.supports||[]){
+  if(!validPoint(c.point)||!['left','right'].includes(c.hand))continue;
+  const weight=activeWeight(c,t);if(weight<=0)continue;
+  add(actorIndex(project,c.actor),{kind:'palm',objectId:c.objectId||'surface',hand:c.hand,weight,center:c.point,normal:c.normal||[0,-1,0]});
+ }
+ // A single wrist cannot satisfy two solids. Preserve a full grasp while
+ // another action is still entering, irrespective of the order in the script.
+ for(const [idx,list] of result.contacts){
+   const chosen=new Map();
+   for(const c of list){
+    const old=chosen.get(c.hand);
+    if(!old||c.weight>old.weight||(c.weight===old.weight&&c.kind==='glass'))chosen.set(c.hand,c);
+   }
+   result.contacts.set(idx,[...chosen.values()]);
+ }
+ return result;
+}
+
+// Sidestep in the actor's ground plane. The trailing foot closes each pair.
+// Distances and sole positions share the same units as the caller's rig.
+export function lateralApproach(t,{start,end,distance,width,pairs=3,lift=12,transfer=.24}){
+ const sign=Math.sign(distance)||1,n=Math.max(1,Math.floor(pairs));
+ const u=clamp((t-start)/Math.max(.01,end-start),0,1)*2*n;
+ const stride=distance/n,blend=clamp(transfer,.24,.34);
+ const feet={};
+ for(const side of [-1,1]){
+  let x=side*width,h=0;
+  for(let j=0;j<n;j++){
+    const v=clamp((u-2*j-(side===sign?0:1)-blend)/(1-2*blend),0,1);
+    x+=stride*smooth(v);h+=lift*Math.sin(Math.PI*v)**2;
+  }
+  feet[side<0?'left':'right']={x,lift:h,grounded:h<1e-7};
+ }
+ const x=(feet.left.x+feet.right.x)*.5;
+ // Transfer to the next support during double stance, before lifting.
+ let load=0;
+ for(let j=0;j<2*n;j++){
+  const v=u-j,pre=j===0?0:-blend,post=j===2*n-1?1:1+blend;
+  const w=smooth((v-pre)/(blend-pre))*(1-smooth((v-1+blend)/(post-1+blend)));
+  load+=sign*(j%2?1:-1)*w;
+ }
+ return {x,feet,load,pelvis:x+load*(feet.right.x-feet.left.x)*.40};
+}
+export function exchangeWindow(t,start,exchange,end,overlap=.36){
+ const half=Math.min(overlap*.5,exchange-start,end-exchange);
+ const into=exchange-half,out=exchange+half;
+ return {give:1-contactEase((t-out)/Math.max(.001,end-out)),
+   take:contactEase((t-start)/Math.max(.001,into-start)),
+   dual:t>=into&&t<=out,owner:t<exchange?'giver':'receiver'};
+}

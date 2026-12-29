@@ -13,7 +13,8 @@ import {tweenLayer} from './layer-contour.js';
 //     contours and feature anchors interpolate smoothly frame-by-frame with depth clipping
 //     and 3D-proxy occlusion (zero alpha face ghosts, zero popping, zero identity loss!).
 
-import { sampleTextViseme } from '../../character-v3.js';
+import { Vector3 as V, Quaternion, Euler } from '../../../vendor/three.module.js';
+import { sampleTextViseme, resolveHairLayers } from '../../character-v3.js';
 import {
   buildHeadMetrics,
   buildFrontFacePath,
@@ -82,6 +83,69 @@ function frontFaceEdgeX(headM, yaw, face, side) {
   return side * (0.125 * rxS + 0.75 * chS + 0.125 * jS);
 }
 
+/**
+ * Convert a projected 3D ear landmark (screen space) into the mirrored head-local 2D drawing frame
+ * WITHOUT double mirroring. Falls back to exact 3D quaternion evaluation of proxy.landmarks when
+ * evalHead.landmarks is omitted (e.g., episode-adapter / chapter-acting).
+ *
+ * Returns { near, far } in head-local coords (+X = nose/cheek side, -X = occiput/back side):
+ *   - near: the ear on the camera-facing side of the head (earL for +yaw, earR for -yaw)
+ *   - far:  the ear on the opposite side of the head (earR for +yaw, earL for -yaw)
+ */
+export function resolveProjectedEarsLocal(evalHead, v, drawScale) {
+  const { proxy, params, centerProj, landmarks: lm } = evalHead;
+  const mirrorSign = v.mirror ? -1 : 1;
+  const roll = params.roll || 0;
+  const cosR = Math.cos(-roll), sinR = Math.sin(-roll);
+  const invScale = 1 / Math.max(1e-4, drawScale);
+
+  const projectOne = (key) => {
+    const l = lm?.[key];
+    if (l && l.proj && l.normal) {
+      const dx = l.proj.x - centerProj.x;
+      const dy = l.proj.y - centerProj.y;
+      // Undo roll, divide by drawScale, and multiply by mirrorSign ONCE so canvas c.scale(drawScale*mirrorSign, drawScale)
+      // places the ear at the EXACT 3D projected screen X without double mirroring!
+      const rx = dx * cosR - dy * sinR;
+      const ry = dx * sinR + dy * cosR;
+      return {
+        key,
+        localX: rx * invScale * mirrorSign,
+        localY: ry * invScale,
+        normalZ: l.normal.z,
+        occluded: !!l.occluded,
+        visible: !!l.visible,
+        screenX: l.proj.x
+      };
+    }
+    // Exact 3D quaternion fallback when called without pre-evaluated landmarks
+    const def = proxy?.landmarks?.[key];
+    if (!def) return null;
+    const q = new Quaternion().setFromEuler(new Euler(params.pitch || 0, params.yaw || 0, -roll, 'YXZ'));
+    const wp = def.pos.clone().applyQuaternion(q);
+    const wn = def.normal.clone().applyQuaternion(q).normalize();
+    const dx = wp.x, dy = -wp.y;
+    const rx = dx * cosR - dy * sinR;
+    const ry = dx * sinR + dy * cosR;
+    const occluded = wn.z < -0.18;
+    return {
+      key,
+      localX: rx * mirrorSign,
+      localY: ry,
+      normalZ: wn.z,
+      occluded,
+      visible: !occluded && wn.z > -0.05,
+      screenX: (centerProj?.x || 0) + wp.x * drawScale
+    };
+  };
+
+  const eL = projectOne('earL');
+  const eR = projectOne('earR');
+  // For +yaw (mirror=false, facing right): earL (theta=-100°) is the camera-facing near ear; earR is far.
+  // For -yaw (mirror=true, facing left):  earR (theta=+100°) is the camera-facing near ear; earL is far.
+  return v.mirror ? { near: eR, far: eL } : { near: eL, far: eR };
+}
+
 // Cache homologated V3 reference contours per character spec for fast 24fps evaluation
 const contourCache = new WeakMap();
 function getHomologatedV3Contours(proxy) {
@@ -138,6 +202,33 @@ export function resolveCalibratedView(rawYaw, rearStart=116) {
     return { regime: 'back34', absYaw, deg, mirror, backYaw: clamp((160 - deg) / (160-rearStart), 0, 1) };
   }
   return { regime: 'back', absYaw, deg, mirror, backYaw: 0 };
+}
+
+/**
+ * Perspective horizontal foreshortening for hanging hoop earrings across 0°..180°.
+ * Exact V3 width (1.0) at front (0°..96°) and back (160°..180°); smoothly foreshortens
+ * edge-on as the ear sweeps past the skull tangent rim around ±136°–146° (min ~0.41).
+ */
+export function computeEarringPerspectiveScale(absDeg) {
+  const deg = Math.abs(absDeg);
+  if (deg <= 96 || deg >= 160) return 1.0;
+  if (deg < 124) {
+    return lerp(1.0, 0.70, smoothstep((deg - 96) / 28));
+  }
+  const p = clamp((deg - 124) / 36, 0, 1);
+  return clamp(lerp(0.70, 1.0, smoothstep(p)) - 0.44 * Math.pow(Math.sin(Math.PI * p), 1.35), 0.36, 1.0);
+}
+
+function drawEarWithEarring(drawH, x, y, side, face, fill, shade, ink, earrings, gold, earScaleX = 1, hoopScaleX = earScaleX) {
+  drawEarShape(drawH, x, y, side, face, fill, shade, ink, false, gold, earScaleX);
+  if (!earrings) return;
+  const es = face.earSize || 1;
+  const shape = face.earShape || 'normal';
+  const ry = (shape === 'small' ? 12 : shape === 'pointed' ? 20 : 16.5) * es;
+  const tuckX = shape === 'small' ? -side * 5 : shape === 'pointed' ? side * 3 : 0;
+  const lobeX = x + tuckX;
+  const lobeY = y + (shape === 'small' ? 4 : 0) + ry + 3;
+  drawH.oval(lobeX, lobeY, 7.5 * es * hoopScaleX, 10.5 * es, null, gold, 4.5);
 }
 
 /**
@@ -226,6 +317,7 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
 
   // Transform into the 3D head bone's exact projected center, perspective scale, roll, and mirror!
   const drawScale = scale * (centerProj.k ?? (evalHead.camera?.scale ?? 1));
+  const ears3D = resolveProjectedEarsLocal(evalHead, v, drawScale);
   c.save();
   c.translate(centerProj.x, centerProj.y);
   c.rotate(params.roll || 0);
@@ -301,8 +393,8 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
     );
     rearLayer('back',0);
   } else if (v.regime === 'back34') {
-    // --- CONTINUOUS V3 BACK-3/4 -> BACK VIEW (116°..160°): progressive 2nd ear (144°..160°) & coherent skull! ---
-    const backYaw = v.backYaw; // 1 at 116°, smoothly 0 at 160°
+    // --- CONTINUOUS V3 BACK-3/4 -> BACK VIEW (124°..160°): 3D landmark-anchored ears (ZERO double mirror!) ---
+    const backYaw = v.backYaw; // 1 at 124°, smoothly 0 at 160°
     const deg = v.deg;
     const ear2U = smoothstep((deg - 144) / 16); // 0 at <=144°, smoothly 1 at 160°!
     const cheekX = lerp(-24, 6, backYaw);
@@ -311,10 +403,23 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
     const skullY = lerp(-4, -8, backYaw);
     const rx = lerp(headM.rx + 6, headM.rx + 3, backYaw);
     const ry = lerp((headM.botY - headM.topY) * 0.54, (headM.botY - headM.topY) * 0.53, backYaw);
-    const ear1Y = lerp(15 + pitchY * 0.45, 18 + pitchY * 0.4, backYaw);
-    const ear1Scale = lerp(1.0, 0.88, backYaw);
-    const ear1Edge = ellipseEdgeX(skullX, skullY, rx, ry, ear1Y, -1);
-    const ear1X = anchorEarToContour(lerp(-(headM.cheekHalf + 2), -headM.cheekHalf * 0.68, backYaw), -1, ear1Edge, face, ear1Scale);
+
+    // Near visible ear (e.g., earR at yaw=-136.48° -> screen x=123.6<160 -> localX=+36 on CHEEK side, NOT over hair!)
+    const nearLm = ears3D.near;
+    const nearY = lerp(15 + pitchY * 0.45, 17 + pitchY * 0.4, backYaw);
+    const nearScale = lerp(1.0, 0.90, backYaw);
+    const rightEdge = ellipseEdgeX(skullX, skullY, rx, ry, nearY, 1);
+    const rawNearX = nearLm ? nearLm.localX : lerp(headM.cheekHalf + 2, headM.cheekHalf * 0.44, backYaw);
+    const nearTargetAtBack = anchorEarToContour(headM.cheekHalf + 2, 1, rightEdge, face, 1);
+    const nearX = anchorEarToContour(lerp(nearTargetAtBack, rawNearX, smoothstep(backYaw)), 1, rightEdge, face, nearScale);
+    // Ear helix faces backward (-1) while on the temple, transitioning to outward (+1) as it wraps around the right skull rim!
+    const nearSide = deg > 142 ? 1 : -1;
+    const nearBehindSkull = deg > 146;
+
+    // Far ear (e.g., earL at yaw=-136.48° -> occluded nz=-0.54 -> HIDDEN until >144° behind LEFT skull rim!)
+    const farLm = ears3D.far;
+    const farAllowed = !hasHijab && ear2U > 0.02 && (!farLm || farLm.normalZ > -0.42 || deg > 148);
+    const leftEdge = ellipseEdgeX(skullX, skullY, rx, ry, 15 + pitchY * 0.45, -1);
 
     // Receding cheek smoothly tucks behind skull and disappears cleanly inside skull rim before 156°
     if (cheekScaleX > 0.04) {
@@ -330,18 +435,19 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
       c.restore();
     }
 
-    // Progressive second ear emergence behind right skull edge between 144° and 160° (ZERO pop, contour-anchored!)
-    if (!hasHijab && ear2U > 0.02) {
-      const ear2Y = 15 + pitchY * 0.45;
-      const ear2Scale = lerp(0.55, 1.0, ear2U);
-      const ear2Edge = ellipseEdgeX(skullX, skullY, rx, ry, ear2Y, 1);
-      const ear2End = anchorEarToContour(headM.cheekHalf + 2, 1, ear2Edge, face, 1);
-      const ear2X = lerp(ear2Edge - 14, ear2End, ear2U);
-      drawEarShape(drawH, ear2X, ear2Y, 1, face, mix(skinFar, skin, ear2U), shade, INK, earrings, GOLD, ear2Scale);
+    // Progressive far ear emergence behind LEFT (-X) skull rim between 144° and 160° (ZERO pop, contour-anchored!)
+    const nearHoopScale = computeEarringPerspectiveScale(deg);
+    if (farAllowed) {
+      const farY = 15 + pitchY * 0.45;
+      const farScale = lerp(0.55, 1.0, ear2U);
+      const farHoopScale = lerp(0.38, 1.0, smoothstep(ear2U));
+      const farEnd = anchorEarToContour(-(headM.cheekHalf + 2), -1, leftEdge, face, 1);
+      const farX = lerp(leftEdge + 14, farEnd, ear2U);
+      drawEarWithEarring(drawH, farX, farY, -1, face, mix(skinFar, skin, ear2U), shade, INK, earrings, GOLD, farScale, farHoopScale);
     }
-    // Near ear moves behind the skull smoothly once deg > 144° to match exact V3 back layering!
-    if (!hasHijab && ear2U > 0.35) {
-      drawEarShape(drawH, ear1X, ear1Y, -1, face, skin, shade, INK, earrings, GOLD, ear1Scale);
+    // Near visible ear moves behind the right skull rim once deg > 146° to match exact V3 back layering!
+    if (!hasHijab && nearBehindSkull && (!nearLm || !nearLm.occluded || deg > 148)) {
+      drawEarWithEarring(drawH, nearX, nearY, nearSide, face, skin, shade, INK, earrings, GOLD, nearScale, nearHoopScale);
     }
 
     const nw = clamp(skel.neckWidth * lerp(1.45, 1.2, backYaw), 24, 56);
@@ -374,8 +480,9 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
     }
     c.restore();
 
-    if (!hasHijab && ear2U <= 0.35) {
-      drawEarShape(drawH, ear1X, ear1Y, -1, face, skin, shade, INK, earrings, GOLD, ear1Scale);
+    // Near visible ear drawn IN FRONT of hair/skull while facing camera on temple/jaw side (124°..146°)!
+    if (!hasHijab && !nearBehindSkull && (!nearLm || nearLm.visible || nearLm.normalZ > -0.05)) {
+      drawEarWithEarring(drawH, nearX, nearY, nearSide, face, skin, shade, INK, earrings, GOLD, nearScale, nearHoopScale);
     }
   } else if (v.regime === 'morphToBack') {
     // --- SMOOTH TRANSITION PROFILE (96°) -> BACK-3/4 (116°): curved skull smoothly overtakes receding cheek! ---
@@ -452,50 +559,96 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
     paint(cheekPath, null, INK, 5);
     c.restore();
 
-    // 4. Advancing curved skull/hairline clipped INSIDE full skull oval (ZERO crown pinch at 100°!),
-    //    keeping cheek & lips visible at 105–106° and matching exact V3 back34(backYaw=1) at 116°!
-    layer(1-smoothstep((u-.12)/.68),()=>{c.translate(-u*7,0);crown('profile',1)});
+    // 4. Advancing curved skull/hairline clipped INSIDE full skull oval (ZERO crown pinch & ZERO ±105° strip!),
+    //    keeping cheek & lips visible at 105–106° and matching exact V3 back34(backYaw=1) at 116–124°!
+    const hairLayers = resolveHairLayers(style, spec.hairConfig);
+    const flushFront = !['afroCrown', 'spiky', 'quiff', 'curlyTop', 'dreadsFront'].includes(hairLayers.front);
+    if (hairLayers.front === 'none') {
+      // Bald crown highlight (e.g. Ciwa monkBald): clip strictly inside receding forehead skin & fade out cleanly before curtain sweeps past!
+      const hlAlpha = 1 - smoothstep((u - 0.04) / 0.36);
+      if (hlAlpha > 0.01) {
+        c.save();
+        c.translate(0, pitchY * 0.35 * u);
+        c.clip(cheekPath);
+        c.globalAlpha *= hlAlpha;
+        c.translate(-u * 6, 0);
+        crown('profile', 1);
+        c.restore();
+      }
+    } else if (flushFront) {
+      // Flush hair styles (Lía sideSweep/bangs, Joan/Cris/Alex, Yeya): keep solid OPAQUE hair clipped inside cheekPath
+      // so the receding forehead NEVER shows a translucent grey hair strip or protruding overhang at ±105°!
+      if (u < 0.88) {
+        c.save();
+        c.translate(0, pitchY * 0.35 * u);
+        c.clip(cheekPath);
+        c.translate(-u * 6, 0);
+        crown('profile', 1);
+        c.restore();
+      }
+    } else {
+      // Voluminous crown styles (Japosai curlyTop, afro, spiky, quiff): preserve tall silhouette while receding
+      layer(1 - smoothstep((u - 0.16) / 0.66), () => { c.translate(-u * 7, 0); crown('profile', 1); });
+    }
+
+    let curtainPath = null;
     if (u > 0.04) {
-      const capU = (u-.04)/.96;
-      const edgeX = lerp(skullX-skullRx-8, skullX+skullRx+10, capU);
-      const bowX = edgeX + 32*Math.sin(capU*Math.PI);
-      const temple = (params.acting?19:10)*Math.sin(capU*Math.PI);
+      const capU = (u - 0.04) / 0.96;
+      const edgeX = lerp(skullX - skullRx - 8, skullX + skullRx + 10, capU);
+      const bowX = edgeX + 32 * Math.sin(capU * Math.PI);
+      const temple = (params.acting ? 19 : 10) * Math.sin(capU * Math.PI);
       const topY = skullY - skullRy - 6;
       const botY = skullY + skullRy + 6;
       const curtain = new Path2D();
       curtain.moveTo(skullX - skullRx - 20, topY);
       curtain.lineTo(edgeX, topY);
-      curtain.bezierCurveTo(bowX+temple,skullY-28,edgeX-temple,skullY+38,edgeX-4,botY);
+      curtain.bezierCurveTo(bowX + temple, skullY - 28, edgeX - temple, skullY + 38, edgeX - 4, botY);
       curtain.lineTo(skullX - skullRx - 20, botY);
       curtain.closePath();
+      curtainPath = curtain;
 
       c.save();
       c.clip(curtain);
       oval(skullX, skullY, skullRx, skullRy, style === 'bald' ? skin : hair, INK, 6);
-
       c.restore();
-      // Stroke ONLY the curved advancing hairline inside the skull silhouette (smooth crown, zero notch!)
+
+      // Stroke the advancing hairline ONLY where it borders receding skin (cheekPath ∩ skullMask),
+      // eliminating the dark vertical seam that sliced across Ciwa's & Lía's dark crown hair at ±105°!
       c.save();
       const skullMask = new Path2D();
       skullMask.ellipse(skullX, skullY, skullRx, skullRy, 0, 0, Math.PI * 2);
       c.clip(skullMask);
-      path(`M${edgeX} ${topY} C${bowX+temple} ${skullY-28} ${edgeX-temple} ${skullY+38} ${edgeX - 4} ${botY}`, null, INK, 4.6);
+      c.save();
+      c.translate(0, pitchY * 0.35 * u);
+      c.clip(cheekPath);
+      c.translate(0, -pitchY * 0.35 * u);
+      path(`M${edgeX} ${topY} C${bowX + temple} ${skullY - 28} ${edgeX - temple} ${skullY + 38} ${edgeX - 4} ${botY}`, null, INK, 4.4);
+      c.restore();
       c.restore();
     }
 
-    if(['bun','ponytail'].includes(style)){
-      c.save();c.globalAlpha*=smoothstep(u);
-      tweenLayer(proxy,'hairBehind',drawH,u,
-        h=>drawHairBackLayer(h,'profile',headM,1,0,0,spec,hair,shine,INK,GOLD,hasHijab),
-        h=>drawHairBackLayer(h,'back34',headM,0,1,0,spec,hair,shine,INK,GOLD,hasHijab));
-      c.restore();
-    }else if(curls){
-      c.save();c.beginPath();c.rect(-150,-155,70+160*u,290);c.clip();rearLayer('back34',1);c.restore();
-    }else layer(u,()=>rearLayer('back34',1));
+    if (['bun', 'ponytail'].includes(style)) {
+      const rearAlpha = smoothstep((u - 0.34) / 0.44);
+      if (rearAlpha > 0.01) {
+        c.save();
+        if (curtainPath) c.clip(curtainPath);
+        c.globalAlpha *= rearAlpha;
+        tweenLayer(proxy, 'hairBehind', drawH, u,
+          h => drawHairBackLayer(h, 'profile', headM, 1, 0, 0, spec, hair, shine, INK, GOLD, hasHijab),
+          h => drawHairBackLayer(h, 'back34', headM, 0, 1, 0, spec, hair, shine, INK, GOLD, hasHijab));
+        c.restore();
+      }
+    } else if (curls) {
+      c.save(); c.beginPath(); c.rect(-150, -155, 70 + 160 * u, 290); c.clip(); rearLayer('back34', 1); c.restore();
+    } else layer(u, () => rearLayer('back34', 1));
     if (!hasHijab) {
-      const earX = lerp(-22, -headM.cheekHalf * 0.68, u);
-      const earY = lerp(16, 18 + pitchY * 0.4, u);
-      drawEarShape(drawH, earX, earY, -1, face, skin, shade, INK, earrings, GOLD, lerp(1, 0.88, u));
+      // Near visible ear tracks its REAL 3D projected path from profile (-22 at 96°) forward toward cheek side (+24 at 124°)!
+      const nearLm = ears3D.near;
+      const earY = lerp(16, 17 + pitchY * 0.4, u);
+      const rightEdge = ellipseEdgeX(skullX, skullY, skullRx, skullRy, earY, 1);
+      const endX = nearLm ? nearLm.localX : headM.cheekHalf * 0.44;
+      const earX = anchorEarToContour(lerp(-22, endX, smoothstep(u)), 1, rightEdge, face, lerp(1, 0.90, u));
+      drawEarWithEarring(drawH, earX, earY, -1, face, skin, shade, INK, earrings, GOLD, lerp(1, 0.90, u), computeEarringPerspectiveScale(v.deg));
     }
   } else if (v.regime === 'profile') {
     // --- EXACT APPROVED V3 PROFILE VIEW (86°..96°): nose, lips & chin ARE the silhouette! ---
@@ -718,6 +871,107 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
       c.translate(lerp(0,47,d)+jawTurn*3,-d*6-jawTurn*1.5);c.scale(1-.68*d,1-d*.14-.055*jawTurn);
       drawExpandedFacialHair(drawH,'profile',headM,1,0,facialHair,hair,INK,isKid);
     });
+  }
+
+  // --- Fase 2: 3D-Anchored Eyewear & Headwear (0°..180° with true foreshortening & occlusion) ---
+  const eyewear = spec.eyewear || (spec.glasses ? 'glasses' : 'none');
+  if (eyewear && eyewear !== 'none' && v.deg < 102) {
+    const ewAlpha = v.deg <= 92 ? 1 : 1 - smoothstep((v.deg - 92) / 10);
+    const isSun = eyewear === 'sunglasses';
+    const isRound = eyewear === 'round';
+    const lensFill = isSun ? 'rgba(20,24,36,0.88)' : 'rgba(215,240,255,0.28)';
+    const frameCol = isSun ? '#1b1f2b' : '#262d3d';
+    c.save();
+    c.globalAlpha *= ewAlpha;
+    if (v.regime === 'profile' || v.deg >= 86) {
+      const gx = 37 * clamp(headScaleX, 0.9, 1.12), gy = 12 + pitchY;
+      line([gx - 8, gy - 2], [-22, 13], 3.2, frameCol);
+      if (isRound) oval(gx, gy, 12, 13, lensFill, frameCol, 3.2);
+      else path(`M${gx - 10} ${gy - 11} H${gx + 10} Q${gx + 13} ${gy - 11} ${gx + 12} ${gy + 9} Q${gx} ${gy + 13} ${gx - 10} ${gy + 9} Z`, lensFill, frameCol, 3.2);
+      if (isSun) line([gx - 5, gy - 6], [gx + 4, gy + 4], 2.0, 'rgba(255,255,255,0.42)');
+    } else {
+      const u = v.morphU, yaw = v.yawV3, shift = yaw * 28;
+      const eyeSpacing = face.eyeSpacing || 1;
+      const ey = 12 + pitchY;
+      const rxBase = isRound ? 15.5 : 17.5, ryBase = isRound ? 15.5 : 13.5;
+      const lX = lerp(shift - 26 * eyeSpacing, 26, u);
+      const rX = lerp(shift + 26 * eyeSpacing, 41, u);
+      const foreshortL = lerp(1 - Math.max(0, yaw) * 0.28, 0.55, u);
+      const foreshortR = lerp(1 - Math.max(0, -yaw) * 0.28, 0.72, u);
+      // Temple arm back to near ear
+      const earX = lerp(-headM.cheekHalf * 0.95, -22, u);
+      line([lX - rxBase * foreshortL, ey - 2], [earX, 14], 3.0, frameCol);
+      // Bridge
+      line([lX + rxBase * foreshortL * 0.85, ey - 1], [rX - rxBase * foreshortR * 0.85, ey - 1], 3.2, frameCol);
+      for (const [cx, fx, vis] of [[rX, foreshortR, 1 - smoothstep((u - 0.65) / 0.35)], [lX, foreshortL, 1]]) {
+        if (vis < 0.05) continue;
+        c.save(); c.globalAlpha *= vis;
+        const rx = rxBase * fx, ry = ryBase;
+        if (isRound) oval(cx, ey, rx, ry, lensFill, frameCol, 3.2);
+        else path(`M${cx - rx} ${ey - ry} H${cx + rx} Q${cx + rx + 2} ${ey} ${cx + rx * 0.82} ${ey + ry} H${cx - rx * 0.82} Q${cx - rx - 2} ${ey} ${cx - rx} ${ey - ry} Z`, lensFill, frameCol, 3.2);
+        if (isSun) line([cx - rx * 0.45, ey - ry * 0.5], [cx + rx * 0.35, ey + ry * 0.45], 2.0, 'rgba(255,255,255,0.40)');
+        c.restore();
+      }
+    }
+    c.restore();
+  }
+
+  if (headwear && headwear !== 'none' && headwear !== 'hijab') {
+    const hwCol = spec.color || '#d94a3d';
+    const hwDark = mix(hwCol, INK, 0.28);
+    const cosY = Math.cos(v.deg * Math.PI / 180);
+    const sinY = Math.sin(v.deg * Math.PI / 180);
+    const topY = headM.topY;
+    c.save();
+    if (headwear === 'cap') {
+      // Crown dome + 3D perspective visor projecting forward (+X in profile/3/4, center in front, hidden in back)
+      path(`M${-headM.rx * 0.96} ${topY + 34} Q${-headM.rx * 0.98} ${topY - 22} 0 ${topY - 20} Q${headM.rx * 0.98} ${topY - 22} ${headM.rx * 0.96} ${topY + 34} Q0 ${topY + 24} ${-headM.rx * 0.96} ${topY + 34} Z`, hwCol, INK, 4.4);
+      oval(0, topY - 20, 6, 4, hwDark, INK, 2.2);
+      if (v.deg < 145) {
+        const vx = sinY * 56, vw = lerp(headM.rx * 0.95, 58, sinY);
+        const vy = topY + 32;
+        path(`M${vx - vw * 0.86} ${vy} Q${vx + sinY * 22} ${vy + 16 + cosY * 10} ${vx + vw} ${vy + 2} Q${vx} ${vy - 6} ${vx - vw * 0.86} ${vy} Z`, hwDark, INK, 4.0);
+      } else {
+        // Back snapback strap
+        path(`M-18 ${topY + 28} Q0 ${topY + 18} 18 ${topY + 28} V${topY + 36} H-18 Z`, '#201d31', INK, 2.2);
+      }
+    } else if (headwear === 'horns') {
+      // El Diablo 3D curved horns projecting with true yaw separation
+      const sep = Math.max(8, Math.abs(cosY) * 32);
+      const yBase = topY + 10;
+      const hornsList = [
+        { x: -sep, s: -1, z: -sinY },
+        { x: sep, s: 1, z: sinY }
+      ].sort((a, b) => a.z - b.z);
+      for (const h of hornsList) {
+        const bend = h.s * (26 * Math.abs(cosY) + 12) + sinY * 14;
+        path(`M${h.x - 10} ${yBase + 6} Q${h.x + bend * 0.6} ${yBase - 22} ${h.x + bend} ${yBase - 46} Q${h.x + bend * 0.25} ${yBase - 18} ${h.x + 10} ${yBase + 6} Z`, '#c92a2a', INK, 4.0);
+      }
+    } else if (headwear === 'headband') {
+      path(`M${-headM.rx * 0.96} ${topY + 28} Q0 ${topY + 18} ${headM.rx * 0.96} ${topY + 28} L${headM.rx * 0.94} ${topY + 42} Q0 ${topY + 32} ${-headM.rx * 0.94} ${topY + 42} Z`, hwCol, INK, 3.6);
+    } else if (headwear === 'beret') {
+      path(`M${-headM.rx * 1.04} ${topY + 22} Q${-headM.rx * 0.6} ${topY - 26} ${headM.rx * 0.35} ${topY - 18} Q${headM.rx * 1.15} ${topY - 6} ${headM.rx * 0.92} ${topY + 24} Q0 ${topY + 14} ${-headM.rx * 1.04} ${topY + 22} Z`, hwCol, INK, 4.2);
+      line([4, topY - 18], [10, topY - 29], 3.8, INK);
+    } else if (headwear === 'bandana') {
+      path(`M${-headM.rx * 0.96} ${topY + 26} Q0 ${topY + 14} ${headM.rx * 0.96} ${topY + 26} L${headM.rx * 0.96} ${topY + 40} Q0 ${topY + 30} ${-headM.rx * 0.96} ${topY + 40} Z`, hwCol, INK, 3.8);
+      if (v.deg > 35) {
+        const kx = lerp(-headM.rx * 0.95, 0, Math.max(0, (v.deg - 90) / 90));
+        path(`M${kx} ${topY + 32} L${kx - 24} ${topY + 52} L${kx - 14} ${topY + 58} L${kx + 4} ${topY + 38} Z`, hwDark, INK, 3.2);
+      }
+    } else if (headwear === 'headset') {
+      path(`M${-headM.rx * 1.04} 14 Q${-headM.rx * 1.08} ${topY - 24} 0 ${topY - 22} Q${headM.rx * 1.08} ${topY - 24} ${headM.rx * 1.04} 14`, null, '#2b3242', 7.0);
+      if (v.deg < 110) oval(lerp(-headM.cheekHalf * 0.98, -22, v.morphU || (v.regime === 'profile' ? 1 : 0)), 16, 11, 17, hwCol, INK, 3.6);
+      if (v.deg < 65) oval(headM.cheekHalf * 0.98, 16, 11, 17, hwCol, INK, 3.6);
+    } else if (headwear === 'bow') {
+      const bx = sinY * 12, by = topY - 4;
+      path(`M${bx} ${by} L${bx - 24} ${by - 14} Q${bx - 30} ${by} ${bx - 22} ${by + 12} Z M${bx} ${by} L${bx + 24} ${by - 14} Q${bx + 30} ${by} ${bx + 22} ${by + 12} Z`, hwCol, INK, 3.4);
+      oval(bx, by, 7, 7, hwDark, INK, 2.8);
+    } else if (headwear === 'propeller') {
+      path(`M${-headM.rx * 0.94} ${topY + 32} Q0 ${topY - 24} ${headM.rx * 0.94} ${topY + 32} Z`, '#3b7dd8', INK, 4.2);
+      line([0, topY - 12], [0, topY - 24], 4.0, INK);
+      path(`M-28 ${topY - 24} Q0 ${topY - 30} 28 ${topY - 24} Q0 ${topY - 18} -28 ${topY - 24} Z`, '#f2c249', INK, 2.8);
+    }
+    c.restore();
   }
   c.restore();
 

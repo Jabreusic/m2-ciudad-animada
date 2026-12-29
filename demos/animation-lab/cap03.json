@@ -1,0 +1,769 @@
+{
+  "characters": [
+    {
+      "id": "japosai",
+      "name": "Japosai",
+      "role": "El guitarrista casero",
+      "personality": "Guitarrista casero, anime, hospital; no entiende señales románticas.",
+      "gender": "male",
+      "age": "adult",
+      "build": "obese",
+      "skin": "#C99A78",
+      "color": "#F4F1E9",
+      "hair": "#1e181d",
+      "pants": "#303A49",
+      "style": "curlyFade",
+      "hairConfig": {
+        "front": "curlyTop",
+        "sides": "curls",
+        "back": "short",
+        "hairline": "high",
+        "volume": 0.84
+      },
+      "facialHair": "chinCurtain",
+      "outfit": "shirt",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "watch",
+      "size": 1,
+      "anatomy": {
+        "height": 1.02,
+        "weight": 1.7,
+        "shoulders": 1.23,
+        "belly": 1.88,
+        "waist": 1.55,
+        "neckWidth": 1.31,
+        "neckLength": 0.72,
+        "legLength": 0.98,
+        "armLength": 0.94,
+        "muscle": 0.12,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 1.11,
+        "headHeight": 1.13,
+        "jawShape": "heavy",
+        "jawWidth": 1.19,
+        "chinShape": "rounded",
+        "chinLength": 0.96,
+        "cheekFullness": 0.77,
+        "cheekbones": 0.12,
+        "doubleChin": 0.45,
+        "noseShape": "broad",
+        "noseWidth": 1.14,
+        "noseLength": 1.04,
+        "eyeShape": "almond",
+        "eyeSize": 0.93,
+        "eyeSpacing": 1.02,
+        "eyeTilt": -0.04,
+        "eyeColor": "#4a3020",
+        "browShape": "thick",
+        "browThickness": 1.42,
+        "lipShape": "full",
+        "lipFullness": 1.08,
+        "mouthWidth": 1.04,
+        "earShape": "small",
+        "earSize": 0.78,
+        "eyeBags": 0.08,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-grave",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    },
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "role": "El que siempre anda moca",
+      "personality": "Descuidado, pierde pertenencias de forma insólita, debe dinero y anda moca.",
+      "gender": "male",
+      "age": "adult",
+      "build": "average",
+      "skin": "#603921",
+      "color": "#3AA7A7",
+      "hair": "#171319",
+      "pants": "#45434E",
+      "style": "monkBald",
+      "hairConfig": {
+        "front": "none",
+        "sides": "short",
+        "back": "short",
+        "hairline": "receding",
+        "volume": 0.6
+      },
+      "facialHair": "stubble",
+      "outfit": "plainTee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": false,
+      "size": 1,
+      "anatomy": {
+        "height": 0.88,
+        "weight": 0.87,
+        "shoulders": 0.89,
+        "belly": 1.02,
+        "waist": 0.93,
+        "neckWidth": 0.85,
+        "neckLength": 0.94,
+        "legLength": 0.94,
+        "armLength": 0.95,
+        "muscle": 0.15,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 0.96,
+        "headHeight": 0.96,
+        "jawShape": "soft",
+        "jawWidth": 0.88,
+        "chinShape": "rounded",
+        "chinLength": 0.92,
+        "cheekFullness": 0.32,
+        "cheekbones": 0.35,
+        "doubleChin": 0,
+        "noseShape": "flat",
+        "noseWidth": 1.22,
+        "noseLength": 0.86,
+        "eyeShape": "wide",
+        "eyeSize": 1.1,
+        "eyeSpacing": 1.05,
+        "eyeTilt": 0.04,
+        "eyeColor": "#2c1a12",
+        "browShape": "arched",
+        "browThickness": 1.08,
+        "lipShape": "plump",
+        "lipFullness": 1.18,
+        "mouthWidth": 1.08,
+        "earShape": "protruding",
+        "earSize": 1.18,
+        "eyeBags": 0.3,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-aguda",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    },
+    {
+      "id": "chris",
+      "name": "Cris",
+      "role": "El atleta temperamental",
+      "personality": "Atlético, temperamental, se enferma con frecuencia.",
+      "gender": "male",
+      "age": "adult",
+      "build": "tall",
+      "skin": "#A96F49",
+      "color": "#779A55",
+      "hair": "#1a161c",
+      "pants": "#252D39",
+      "style": "lowFade",
+      "hairConfig": {
+        "front": "buzz",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "straight",
+        "volume": 0.75
+      },
+      "facialHair": "none",
+      "outfit": "plainTee",
+      "bottom": "joggers",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "size": 1,
+      "anatomy": {
+        "height": 1.12,
+        "weight": 1.04,
+        "shoulders": 1.41,
+        "belly": 0.73,
+        "waist": 0.83,
+        "neckWidth": 1.1,
+        "neckLength": 1.05,
+        "legLength": 1.07,
+        "armLength": 1.06,
+        "muscle": 0.82,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 0.98,
+        "headHeight": 1.1,
+        "jawShape": "square",
+        "jawWidth": 1.08,
+        "chinShape": "square",
+        "chinLength": 1.02,
+        "cheekFullness": 0.18,
+        "cheekbones": 0.68,
+        "doubleChin": 0,
+        "noseShape": "broad",
+        "noseWidth": 1.03,
+        "noseLength": 0.97,
+        "eyeShape": "almond",
+        "eyeSize": 1.03,
+        "eyeSpacing": 0.98,
+        "eyeTilt": 0.05,
+        "eyeColor": "#3a2518",
+        "browShape": "natural",
+        "browThickness": 1.05,
+        "lipShape": "bow",
+        "lipFullness": 0.98,
+        "mouthWidth": 0.96,
+        "earShape": "normal",
+        "earSize": 0.92,
+        "eyeBags": 0.08,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-calma",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    },
+    {
+      "id": "yeya",
+      "name": "Doña Yeya",
+      "role": "Dueña del colmado",
+      "personality": "Práctica, seca, apunta todo lo fiado y no se deja marear.",
+      "gender": "female",
+      "age": "adult",
+      "build": "stocky",
+      "skin": "#A36D47",
+      "color": "#DF7548",
+      "pants": "#463344",
+      "style": "bun",
+      "outfit": "polo",
+      "bottom": "pants",
+      "size": 1,
+      "anatomy": {
+        "height": 0.97,
+        "weight": 1.18,
+        "belly": 1.12
+      },
+      "face": {
+        "headShape": "round",
+        "browShape": "arched",
+        "eyeShape": "hooded",
+        "eyeBags": 0.19,
+        "wrinkles": 0.25
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-clara",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      },
+      "facialHair": "none",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": true,
+      "freckles": false,
+      "hair": "#251D26",
+      "shoes": "sneakers"
+    },
+    {
+      "id": "lia",
+      "name": "Lía",
+      "role": "Compañera de hospital",
+      "personality": "Directa y graciosa; intenta invitar a Japosai a salir.",
+      "gender": "female",
+      "age": "adult",
+      "build": "average",
+      "skin": "#B9845F",
+      "color": "#90C6CB",
+      "pants": "#334654",
+      "style": "ponytail",
+      "outfit": "doctor",
+      "bottom": "pants",
+      "size": 1,
+      "anatomy": {
+        "height": 1,
+        "weight": 0.95
+      },
+      "face": {
+        "headShape": "oval",
+        "eyeShape": "almond",
+        "browShape": "natural"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-clara",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      },
+      "headwear": "none",
+      "facialHair": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": false,
+      "freckles": false,
+      "hair": "#251D26",
+      "shoes": "sneakers"
+    },
+    {
+      "id": "joan",
+      "name": "Joan",
+      "role": "El hermano que vive trabajando",
+      "gender": "male",
+      "age": "adult",
+      "build": "slim",
+      "skin": "#A06645",
+      "color": "#B99B65",
+      "hair": "#1a1418",
+      "pants": "#2b2b34",
+      "style": "curlyFade",
+      "facialHair": "none",
+      "outfit": "polo",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "profile": "studio-neutral",
+        "pitch": 0.94,
+        "rate": 1,
+        "fx": "none"
+      },
+      "personality": "Serio, delgado, trabajador, sueña con pegar un tema.",
+      "hairConfig": {
+        "front": "curlyTop",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "straight",
+        "volume": 0.62
+      },
+      "anatomy": {
+        "height": 1.06,
+        "weight": 0.72,
+        "shoulders": 0.88,
+        "belly": 0.65,
+        "waist": 0.72,
+        "neckWidth": 0.86,
+        "neckLength": 1.08,
+        "legLength": 1.1,
+        "armLength": 1.03,
+        "muscle": 0.27
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 0.98,
+        "headHeight": 1.09,
+        "jawShape": "soft",
+        "jawWidth": 0.93,
+        "chinShape": "rounded",
+        "cheekFullness": 0.29,
+        "cheekbones": 0.36,
+        "noseShape": "broad",
+        "noseWidth": 1,
+        "noseLength": 1.01,
+        "eyeShape": "almond",
+        "eyeSize": 1.08,
+        "browShape": "natural",
+        "browThickness": 1.17,
+        "lipShape": "full",
+        "earShape": "protruding",
+        "eyeBags": 0.05,
+        "complexion": "smooth",
+        "chinLength": 1,
+        "eyeSpacing": 1,
+        "eyeTilt": 0.02,
+        "eyeColor": "#39251B",
+        "lipFullness": 1.13,
+        "mouthWidth": 1.02,
+        "earSize": 1.02
+      },
+      "earrings": false
+    },
+    {
+      "id": "alex",
+      "name": "Alex",
+      "role": "El camarero que nunca se queda quieto",
+      "gender": "male",
+      "age": "adult",
+      "build": "slim",
+      "skin": "#603921",
+      "color": "#B54B43",
+      "hair": "#1a1418",
+      "pants": "#2B272B",
+      "style": "lowFade",
+      "facialHair": "fullBeard",
+      "outfit": "polo",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "profile": "studio-grave",
+        "pitch": 1.08,
+        "rate": 1,
+        "fx": "none"
+      },
+      "personality": "Camarero, moreno, barbudo, mujeriego y con problemas con la bebida. Sus excusas lo delatan.",
+      "hairConfig": {
+        "front": "buzz",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "straight",
+        "volume": 0.72
+      },
+      "anatomy": {
+        "height": 1.18,
+        "weight": 0.91,
+        "shoulders": 0.96,
+        "belly": 0.83,
+        "waist": 0.85,
+        "neckWidth": 0.96,
+        "neckLength": 0.94,
+        "legLength": 1.13,
+        "armLength": 1.07,
+        "muscle": 0.28
+      },
+      "face": {
+        "headShape": "square",
+        "headWidth": 1.08,
+        "headHeight": 1.02,
+        "jawShape": "wide",
+        "jawWidth": 1.13,
+        "chinShape": "square",
+        "cheekFullness": 0.38,
+        "noseShape": "broad",
+        "noseWidth": 1.12,
+        "noseLength": 1,
+        "eyeShape": "hooded",
+        "eyeSize": 1,
+        "browShape": "thick",
+        "browThickness": 1.4,
+        "lipShape": "plump",
+        "eyeBags": 0.23,
+        "complexion": "warmBlush",
+        "lipFullness": 1.38,
+        "mouthWidth": 1.12
+      }
+    }
+  ],
+  "captions": [
+    {
+      "id": "e3p01",
+      "start": 0,
+      "end": 3.781304,
+      "world": "restauranteComedor",
+      "zone": -1,
+      "space": "inside",
+      "light": "day",
+      "camera": "duo",
+      "frameMode": "group",
+      "move": "push",
+      "speaker": 5,
+      "text": "Ciwa, hay veintisiete reservas. ¡Yo no tengo canción!",
+      "actions": [
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "readPhone",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral",
+        "anxious",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "partner",
+        "front",
+        "front",
+        "front",
+        "camera",
+        "partner"
+      ],
+      "props": [
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "phone",
+        "none"
+      ],
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -1.62,
+          "endX": -1.62,
+          "z": 0.18,
+          "endZ": 0.18
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.6,
+          "endX": -0.6,
+          "z": -0.55,
+          "endZ": -0.55
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.88,
+          "endX": 0.88,
+          "z": -0.52,
+          "endZ": -0.52
+        }
+      ],
+      "transition": "fade",
+      "transitionDur": 0.14,
+      "poseSeconds": 0.24,
+      "faceSeconds": 0.16,
+      "ambience": "indoor",
+      "ambienceGain": 0.12,
+      "autoReact": true,
+      "pauseAfter": 0.16130366027007817,
+      "zoom": 1.28
+    },
+    {
+      "id": "e3p02",
+      "start": 3.781304,
+      "end": 6.842607,
+      "world": "restauranteComedor",
+      "zone": -1,
+      "space": "inside",
+      "light": "day",
+      "camera": "two",
+      "frameMode": "face",
+      "move": "still",
+      "speaker": 1,
+      "text": "¡Veintiocho! Yeya acaba de confirmar.",
+      "actions": [
+        "idle",
+        "typePhone",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy",
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "camera",
+        "front",
+        "front",
+        "front",
+        "partner",
+        "partner"
+      ],
+      "props": [
+        "none",
+        "phone",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -1.62,
+          "endX": -1.62,
+          "z": 0.18,
+          "endZ": 0.18
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.6,
+          "endX": -0.6,
+          "z": -0.55,
+          "endZ": -0.55
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.88,
+          "endX": 0.88,
+          "z": -0.52,
+          "endZ": -0.52
+        }
+      ],
+      "transition": "cut",
+      "transitionDur": 0.14,
+      "poseSeconds": 0.24,
+      "faceSeconds": 0.16,
+      "ambience": "indoor",
+      "ambienceGain": 0.12,
+      "autoReact": true,
+      "pauseAfter": 0.16130366027007817,
+      "zoom": 1.1,
+      "screen": {
+        "type": "notification",
+        "title": "Reservas del restaurante",
+        "text": "Nueva reserva: Doña Yeya. Total: 28."
+      }
+    },
+    {
+      "id": "e3p03",
+      "start": 6.842607,
+      "end": 10.458334,
+      "world": "restauranteComedor",
+      "zone": -1,
+      "space": "inside",
+      "light": "day",
+      "camera": "duo",
+      "frameMode": "group",
+      "move": "push",
+      "speaker": 5,
+      "text": "¡Tú vas a romper es mi contrato de trabajo!",
+      "actions": [
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "idle",
+        "argue",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral",
+        "neutral",
+        "angry",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "partner",
+        "front",
+        "front",
+        "front",
+        "camera",
+        "partner"
+      ],
+      "props": [
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -1.62,
+          "endX": -1.62,
+          "z": 0.18,
+          "endZ": 0.18
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": false
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.6,
+          "endX": -0.6,
+          "z": -0.55,
+          "endZ": -0.55
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.88,
+          "endX": 0.88,
+          "z": -0.52,
+          "endZ": -0.52
+        }
+      ],
+      "transition": "cut",
+      "transitionDur": 0.14,
+      "poseSeconds": 0.24,
+      "faceSeconds": 0.16,
+      "ambience": "indoor",
+      "ambienceGain": 0.12,
+      "autoReact": true,
+      "pauseAfter": 0.6357261904761905,
+      "zoom": 1.28
+    }
+  ]
+}

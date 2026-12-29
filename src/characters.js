@@ -3355,7 +3355,7 @@ export function character(spec,index){
   unifiedReport=null;
   if(custom)c.drawImage(custom,0,0,RIG_W,RIG_H);
   else if(wantsUnifiedRig(pose?.m2UnifiedRig,activeSpec)){
-   const reason=unsupportedUnifiedReason(pose,activeSpec);
+   const reason=unsupportedUnifiedReason(pose,activeSpec,pose.m2UnifiedRig);
    if(reason){unifiedReport={enabled:true,used:false,reason};draw(t,phase,flash,pose);}
    else {unified??=createUnifiedActorRenderer(activeSpec,index);unifiedReport=unified(c,t,pose,pose.m2UnifiedRig);}
   }else draw(t,phase,flash,pose);

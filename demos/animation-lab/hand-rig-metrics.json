@@ -1,0 +1,82 @@
+{
+  "poses": {},
+  "props": {
+    "glass_joan": {
+      "maxBoneLenError": 0,
+      "maxPropPenetration": 1.241,
+      "tipGaps": {
+        "thumb": -1.241,
+        "index": 6.236,
+        "middle": 8.075,
+        "ring": 6.671,
+        "pinky": 4.629
+      }
+    },
+    "phone_ciwa": {
+      "maxBoneLenError": 0,
+      "maxPropPenetration": 0,
+      "tipGaps": {
+        "thumb": 4.874,
+        "index": 9.773,
+        "middle": 10.06,
+        "ring": 9.331,
+        "pinky": 7.823
+      }
+    },
+    "knob_joan": {
+      "maxBoneLenError": 0,
+      "maxPropPenetration": 1.42,
+      "tipGaps": {
+        "thumb": -1.42,
+        "index": 8.666,
+        "middle": 8.242,
+        "ring": 6.694,
+        "pinky": 5.798
+      }
+    },
+    "guitar_joan": {
+      "maxBoneLenError": 0,
+      "maxPropPenetration": 0.048,
+      "tipGaps": {
+        "thumb": -0.048,
+        "index": 7.264,
+        "middle": 9.741,
+        "ring": 8.517,
+        "pinky": 7.882
+      }
+    },
+    "handlebar_ciwa": {
+      "maxBoneLenError": 0,
+      "maxPropPenetration": 1.26,
+      "tipGaps": {
+        "thumb": 2.468,
+        "index": -0.723,
+        "middle": -1.224,
+        "ring": -1.195,
+        "pinky": -1.26
+      }
+    }
+  },
+  "transfer": {
+    "step_0": {
+      "maxFingerLenError3D": 0,
+      "maxFingerPropPenetration3D": 0.074,
+      "glassContactError3D": 0
+    },
+    "step_1": {
+      "maxFingerLenError3D": 0,
+      "maxFingerPropPenetration3D": 0,
+      "glassContactError3D": 0
+    },
+    "step_2": {
+      "maxFingerLenError3D": 0,
+      "maxFingerPropPenetration3D": 0,
+      "glassContactError3D": 0
+    },
+    "step_3": {
+      "maxFingerLenError3D": 0,
+      "maxFingerPropPenetration3D": 0,
+      "glassContactError3D": 0
+    }
+  }
+}

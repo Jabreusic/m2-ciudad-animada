@@ -1,0 +1,201 @@
+{
+  "walk360Frames": {
+    "frames": 360,
+    "shortsMinAreaRatio": 0.6484,
+    "shortsMinAtSec": 2.375,
+    "shortsMaxAreaRatio": 1.3768,
+    "shortsMaxAtSec": 2.375,
+    "shortsCollapsed": 0,
+    "shirtMinAreaRatio": 0.5791,
+    "maxSoleError": 0,
+    "maxContactError": 0.000022
+  },
+  "beforeBaseline": {
+    "shortsMinAreaRatio": 0.0292,
+    "shortsMinAtSec": 14.417,
+    "shortsMaxAreaRatio": 2.7973,
+    "shortsMaxAtSec": 12.708
+  },
+  "sitInstants": [
+    {
+      "t": 3.7,
+      "sit": 0,
+      "shorts": {
+        "vertices": 131,
+        "triangles": 224,
+        "sharedSeams": 9,
+        "maxWeightError": 2.220446049250313e-16,
+        "minArea": 12.633200450565516,
+        "collapsed": 0,
+        "minAreaRatio": 0.8460375168250549,
+        "maxAreaRatio": 1.1897852271523814,
+        "correctiveVertices": 67
+      },
+      "shirt": {
+        "vertices": 160,
+        "triangles": 272,
+        "sharedSeams": 6,
+        "maxWeightError": 0,
+        "minArea": 51.36878815511035,
+        "collapsed": 0,
+        "minAreaRatio": 0.7002298744921697,
+        "maxAreaRatio": 1.2867894978177719,
+        "correctiveVertices": 0
+      },
+      "balance": [
+        {
+          "grounded": false,
+          "min": 0.17469195388601833
+        },
+        {
+          "grounded": true,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "t": 5.3,
+      "sit": 1,
+      "shorts": {
+        "vertices": 131,
+        "triangles": 224,
+        "sharedSeams": 9,
+        "maxWeightError": 2.220446049250313e-16,
+        "minArea": 12.633200450565488,
+        "collapsed": 0,
+        "minAreaRatio": 0.20645968350906613,
+        "maxAreaRatio": 1.8092480041637935,
+        "correctiveVertices": 67
+      },
+      "shirt": {
+        "vertices": 160,
+        "triangles": 272,
+        "sharedSeams": 6,
+        "maxWeightError": 0,
+        "minArea": 40.10844447545956,
+        "collapsed": 0,
+        "minAreaRatio": 0.5141820476824638,
+        "maxAreaRatio": 1.3794858463706545,
+        "correctiveVertices": 50
+      },
+      "balance": [
+        {
+          "grounded": true,
+          "min": -1.4210854715202004e-14
+        },
+        {
+          "grounded": true,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "t": 9,
+      "sit": 1,
+      "shorts": {
+        "vertices": 131,
+        "triangles": 224,
+        "sharedSeams": 9,
+        "maxWeightError": 2.220446049250313e-16,
+        "minArea": 12.633200450565507,
+        "collapsed": 0,
+        "minAreaRatio": 0.20864290528390594,
+        "maxAreaRatio": 1.8057941237280306,
+        "correctiveVertices": 67
+      },
+      "shirt": {
+        "vertices": 160,
+        "triangles": 272,
+        "sharedSeams": 6,
+        "maxWeightError": 0,
+        "minArea": 42.382165411196326,
+        "collapsed": 0,
+        "minAreaRatio": 0.5951857841776214,
+        "maxAreaRatio": 1.28430491291206,
+        "correctiveVertices": 50
+      },
+      "balance": [
+        {
+          "grounded": true,
+          "min": 0
+        },
+        {
+          "grounded": true,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "t": 20.5,
+      "sit": 0.6238425925925926,
+      "shorts": {
+        "vertices": 131,
+        "triangles": 224,
+        "sharedSeams": 9,
+        "maxWeightError": 2.220446049250313e-16,
+        "minArea": 12.633200450565495,
+        "collapsed": 0,
+        "minAreaRatio": 0.45229159037623917,
+        "maxAreaRatio": 1.5593595672202691,
+        "correctiveVertices": 67
+      },
+      "shirt": {
+        "vertices": 160,
+        "triangles": 272,
+        "sharedSeams": 6,
+        "maxWeightError": 0,
+        "minArea": 42.10757181677261,
+        "collapsed": 0,
+        "minAreaRatio": 0.6075370176838644,
+        "maxAreaRatio": 1.2946677345070607,
+        "correctiveVertices": 50
+      },
+      "balance": [
+        {
+          "grounded": true,
+          "min": 0
+        },
+        {
+          "grounded": true,
+          "min": 0
+        }
+      ]
+    },
+    {
+      "t": 21,
+      "sit": 0.07407407407407396,
+      "shorts": {
+        "vertices": 131,
+        "triangles": 224,
+        "sharedSeams": 9,
+        "maxWeightError": 2.220446049250313e-16,
+        "minArea": 12.63320045056548,
+        "collapsed": 0,
+        "minAreaRatio": 0.7733026478462806,
+        "maxAreaRatio": 1.2349128734301358,
+        "correctiveVertices": 67
+      },
+      "shirt": {
+        "vertices": 160,
+        "triangles": 272,
+        "sharedSeams": 6,
+        "maxWeightError": 0,
+        "minArea": 45.49489230630126,
+        "collapsed": 0,
+        "minAreaRatio": 0.6622604154927578,
+        "maxAreaRatio": 1.3463061366233786,
+        "correctiveVertices": 25
+      },
+      "balance": [
+        {
+          "grounded": true,
+          "min": 0
+        },
+        {
+          "grounded": true,
+          "min": 0
+        }
+      ]
+    }
+  ]
+}

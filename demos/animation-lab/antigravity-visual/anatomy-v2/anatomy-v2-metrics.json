@@ -1,0 +1,140 @@
+{
+  "frames": 480,
+  "durationSec": 20,
+  "act1_walkStepMaxArmErrPx": 8.127,
+  "act1_walkMaxSoleErr": 0,
+  "act1_shortsMinAreaRatio": 0.6823,
+  "act1_shortsCollapsedTotal": 0,
+  "act2_plateMaxOrientationDeg": 10.759,
+  "act2_maxPhonePenetration": 0,
+  "act2_maxGlassPenetration": 0,
+  "act3_crouchShortsMinAreaRatio": 0.1317,
+  "act3_crouchPantsMinAreaRatio": 0.2099,
+  "act3_crouchMaxSoleErr": 0,
+  "act4_impossibleMaxErrPx": 176.61,
+  "act4_impossibleMaxElbowDeg": 145,
+  "act4_impossibleMinGap": -0.002,
+  "closeupStats": [
+    {
+      "label": "Ciwa · Talón (-11°)",
+      "soleErr": 0,
+      "lowerMinRatio": 0.7889,
+      "lowerCollapsed": 0
+    },
+    {
+      "label": "Ciwa · Planta plana (0°)",
+      "soleErr": 0,
+      "lowerMinRatio": 0.8528,
+      "lowerCollapsed": 0
+    },
+    {
+      "label": "Ciwa · Metatarso (+12°)",
+      "soleErr": 0,
+      "lowerMinRatio": 0.8437,
+      "lowerCollapsed": 0
+    },
+    {
+      "label": "Ciwa · Despegue (+17°)",
+      "soleErr": 0,
+      "lowerMinRatio": 0.8192,
+      "lowerCollapsed": 0
+    },
+    {
+      "label": "Joan · Rodilla+Tenis 90°",
+      "soleErr": 0,
+      "lowerMinRatio": 0.8342,
+      "lowerCollapsed": 0
+    },
+    {
+      "label": "Joan · Sentado mesh2",
+      "soleErr": 0,
+      "lowerMinRatio": 0.208,
+      "lowerCollapsed": 0
+    },
+    {
+      "label": "Ciwa · Agachado 125°",
+      "soleErr": 0,
+      "lowerMinRatio": 0.1563,
+      "lowerCollapsed": 0
+    }
+  ],
+  "castStats": [
+    {
+      "id": "joan",
+      "shirtVerts": 160,
+      "shirtTris": 272,
+      "shirtCollapsed": 0,
+      "lowerVerts": 227,
+      "lowerTris": 416,
+      "lowerMinRatio": 0.8974,
+      "lowerCollapsed": 0,
+      "soleErr": 0
+    },
+    {
+      "id": "ciwa",
+      "shirtVerts": 160,
+      "shirtTris": 272,
+      "shirtCollapsed": 0,
+      "lowerVerts": 131,
+      "lowerTris": 224,
+      "lowerMinRatio": 0.2904,
+      "lowerCollapsed": 0,
+      "soleErr": 0
+    },
+    {
+      "id": "chris",
+      "shirtVerts": 160,
+      "shirtTris": 272,
+      "shirtCollapsed": 0,
+      "lowerVerts": 227,
+      "lowerTris": 416,
+      "lowerMinRatio": 0.8593,
+      "lowerCollapsed": 0,
+      "soleErr": 0
+    },
+    {
+      "id": "japosai",
+      "shirtVerts": 224,
+      "shirtTris": 400,
+      "shirtCollapsed": 0,
+      "lowerVerts": 227,
+      "lowerTris": 416,
+      "lowerMinRatio": 0.8283,
+      "lowerCollapsed": 0,
+      "soleErr": 0
+    },
+    {
+      "id": "alex",
+      "shirtVerts": 160,
+      "shirtTris": 272,
+      "shirtCollapsed": 0,
+      "lowerVerts": 227,
+      "lowerTris": 416,
+      "lowerMinRatio": 0.3014,
+      "lowerCollapsed": 0,
+      "soleErr": 0
+    },
+    {
+      "id": "lia",
+      "shirtVerts": 224,
+      "shirtTris": 400,
+      "shirtCollapsed": 0,
+      "lowerVerts": 227,
+      "lowerTris": 416,
+      "lowerMinRatio": 0.8932,
+      "lowerCollapsed": 0,
+      "soleErr": 0
+    },
+    {
+      "id": "yeya",
+      "shirtVerts": 160,
+      "shirtTris": 272,
+      "shirtCollapsed": 0,
+      "lowerVerts": 227,
+      "lowerTris": 416,
+      "lowerMinRatio": 0.8553,
+      "lowerCollapsed": 0,
+      "soleErr": 0
+    }
+  ]
+}

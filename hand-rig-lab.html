@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>M2 Rig de Manos y Dedos 3D Invisible → 2D Cartoon (Opt-In)</title>
+<style>
+*{box-sizing:border-box}body{background:#101821;color:#e9f1ef;margin:0 auto;max-width:1440px;padding:2vw;font:14px system-ui}
+header,nav,section,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(19px,2.5vw,28px);letter-spacing:-.03em;margin:0 auto 0 0}
+b,a{color:#7be4bf}a{text-decoration:none}
+button,select{background:#23313f;color:inherit;border:1px solid #415262;border-radius:8px;padding:8px 10px;font:inherit;cursor:pointer}
+button{background:#91ebc7;color:#132231;font-weight:700}
+main{display:flex;gap:12px;margin:14px 0}figure{flex:1;min-width:0;margin:0}
+canvas{width:100%;display:block;border-radius:10px;background:#efe2c8}
+figcaption{margin:0 0 6px;color:#a9c2cd;font-size:12px;letter-spacing:.06em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;width:100%;margin-top:10px}
+.grid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#b8cdd8}
+input{accent-color:#71dbba}section,footer{margin-top:12px;padding-top:12px;border-top:1px solid #344657}
+output{font-variant-numeric:tabular-nums;color:#ffc57f}
+@media(max-width:760px){main{flex-direction:column}}
+</style>
+<header>
+  <h1><b>M2</b> Rig de Manos y Dedos 3D Invisible → 2D <small style="font-size:13px;color:#9db4c4">(Fase 2 Opt-In)</small></h1>
+  <select id="actor"><option value="joan">Joan</option><option value="ciwa">Ciwa</option><option value="japosai">Japosai</option><option value="lia">Lía</option><option value="yeya">Doña Yeya</option><option value="alex">Alex</option><option value="chris">Cris</option></select>
+  <select id="hand"><option value="right">Mano Derecha</option><option value="left">Mano Izquierda</option><option value="both">Ambas manos</option></select>
+  <select id="pose">
+    <option value="open">Mano abierta (open)</option>
+    <option value="neutral">Neutral (neutral)</option>
+    <option value="point">Apuntar (point)</option>
+    <option value="fist">Puño (fist)</option>
+    <option value="pinch">Pinza (pinch)</option>
+    <option value="cylinder">Agarre cilíndrico (cylinder)</option>
+    <option value="wave">Saludo (wave)</option>
+    <option value="thumbsUp">Pulgar arriba (thumbsUp)</option>
+    <option value="type">Escribir / teclear (type)</option>
+    <option value="phone">Agarrar móvil (phone)</option>
+    <option value="glass">Vaso (glass)</option>
+    <option value="knob">Pomo (knob)</option>
+    <option value="guitar">Guitarra (guitar)</option>
+    <option value="handlebar">Manillar (handlebar)</option>
+  </select>
+  <select id="prop">
+    <option value="none">Sin objeto</option>
+    <option value="glass">Vaso 3D (cilindro)</option>
+    <option value="phone">Teléfono 3D (caja)</option>
+    <option value="guitar">Mástil guitarra 3D</option>
+    <option value="handlebar">Manillar 3D</option>
+    <option value="knob">Pomo 3D (esfera)</option>
+  </select>
+</header>
+<main>
+  <figure><figcaption>A · ACTUAL (character-body.js · drawArticulatedHand)</figcaption><canvas id="legacy" width="600" height="400"></canvas></figure>
+  <figure><figcaption>B · NUEVO RIG 3D INVISIBLE (hand-rig.js · 21 JUNTAS XYZ)</figcaption><canvas id="rig3d" width="600" height="400"></canvas></figure>
+</main>
+<nav>
+  <button id="playGrip">Animar 24fps (abrir→agarrar→soltar)</button>
+  <button id="playSpin">Girar 360° (palma/canto/dorso)</button>
+  <button id="reset">Reset pose</button>
+  <label><input type="checkbox" id="dbgRig">Rig / huesos 3D</label>
+  <label><input type="checkbox" id="dbgContacts">Contactos yemas</label>
+  <label><input type="checkbox" id="dbgOcc">Mapa oclusión (delante/detrás)</label>
+</nav>
+<section class="grid">
+  <label>Órbita Yaw: <span id="vYaw">0°</span><input id="yaw" type="range" min="-180" max="180" step="1" value="0"></label>
+  <label>Pronación / Roll: <span id="vPron">0°</span><input id="pron" type="range" min="-85" max="85" step="1" value="0"></label>
+  <label>Flexión muñeca: <span id="vFlex">0°</span><input id="flex" type="range" min="-60" max="65" step="1" value="0"></label>
+  <label>Desviación muñeca: <span id="vDev">0°</span><input id="dev" type="range" min="-22" max="30" step="1" value="0"></label>
+  <label>Pulgar oposición: <span id="vThumbOpp">auto</span><input id="thumbOpp" type="range" min="-1" max="1.25" step="0.02" value="-1"></label>
+  <label>Pulgar flexión: <span id="vThumbCurl">auto</span><input id="thumbCurl" type="range" min="-1" max="1" step="0.02" value="-1"></label>
+  <label>Índice curl: <span id="vIdx">auto</span><input id="fIndex" type="range" min="-1" max="1" step="0.02" value="-1"></label>
+  <label>Medio curl: <span id="vMid">auto</span><input id="fMiddle" type="range" min="-1" max="1" step="0.02" value="-1"></label>
+  <label>Anular curl: <span id="vRng">auto</span><input id="fRing" type="range" min="-1" max="1" step="0.02" value="-1"></label>
+  <label>Meñique curl: <span id="vPnk">auto</span><input id="fPinky" type="range" min="-1" max="1" step="0.02" value="-1"></label>
+</section>
+<footer>
+  <output id="log"></output>
+  <a href="character-lab.html">Laboratorio de Personajes ↗</a>
+  <a href="spatial-2d-rig-lab.html">← Rig 3D Unificado</a>
+  <a href="lab.html">Lab de Escenas ↗</a>
+  <a href="animation-lab.html">Animation Lab ↗</a>
+</footer>
+<script type="module" src="src/animation-lab/rig3d/hand-demo.js"></script>
+</html>

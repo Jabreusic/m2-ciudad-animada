@@ -1,0 +1,100 @@
+{
+  "joan": {
+    "0deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0003
+    },
+    "90deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0001
+    },
+    "180deg": {
+      "silhouetteIoU": 0.9735,
+      "meanAbsColorDiff": 0.0146
+    }
+  },
+  "ciwa": {
+    "0deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0003
+    },
+    "90deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    },
+    "180deg": {
+      "silhouetteIoU": 0.999,
+      "meanAbsColorDiff": 0.0453
+    }
+  },
+  "chris": {
+    "0deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0001
+    },
+    "90deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    },
+    "180deg": {
+      "silhouetteIoU": 0.9729,
+      "meanAbsColorDiff": 0.0139
+    }
+  },
+  "japosai": {
+    "0deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0003
+    },
+    "90deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    },
+    "180deg": {
+      "silhouetteIoU": 0.9593,
+      "meanAbsColorDiff": 0.018
+    }
+  },
+  "alex": {
+    "0deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0003
+    },
+    "90deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    },
+    "180deg": {
+      "silhouetteIoU": 0.9704,
+      "meanAbsColorDiff": 0.0139
+    }
+  },
+  "lia": {
+    "0deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0001
+    },
+    "90deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    },
+    "180deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    }
+  },
+  "yeya": {
+    "0deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0.0001
+    },
+    "90deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    },
+    "180deg": {
+      "silhouetteIoU": 1,
+      "meanAbsColorDiff": 0
+    }
+  }
+}

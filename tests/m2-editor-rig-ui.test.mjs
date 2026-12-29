@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {withComparatorPage} from '../src/performance-engine/verify-browser.mjs';
+test('editor uses unified rig by default, allows opt-out to classic and preserves imported flags', {timeout:60000},async()=>{
+ const p={schemaVersion:'3.0',title:'QA selector rig',duration:5,setting:'city',crowd:0,traffic:false,characters:[{id:'qa',name:'QA',outfit:'plainTee',color:'#55aa99'}],captions:[{start:0,end:5,world:'restauranteComedor',camera:'medium',speaker:0,text:'Prueba',actions:['talk'],props:['none'],expressions:['neutral']}]};
+ await withComparatorPage(async({evalJS,pageErrors})=>{
+ const result=await evalJS(`(()=>{M2.setProject(${JSON.stringify(p)});M2.resize(320,480);M2.renderAt(1);let box=document.getElementById('unifiedRigEnabled');const defaultUnified=box.checked===true&&M2.engine.actors[0].unifiedReport?.used===true;box.checked=false;box.dispatchEvent(new Event('change',{bubbles:true}));M2.renderAt(1);const off=M2.engine.config.metadata.m2UnifiedRig;const legacy=M2.engine.actors[0].unifiedReport===null;box.checked=true;box.dispatchEvent(new Event('change',{bubbles:true}));M2.renderAt(1);const on=M2.engine.config.metadata.m2UnifiedRig;const report=M2.engine.actors[0].unifiedReport;const q=${JSON.stringify(p)};q.metadata={other:'preserve',m2UnifiedRig:{enabled:true,engine:'m2-unified-rig-v1',actors:['qa'],surfaceVersion:'v1',motionVersion:'v3',customProbe:'stay'}};M2.setProject(q);const imported=box.checked;box.dispatchEvent(new Event('change',{bubbles:true}));const importedExact=JSON.stringify(M2.engine.config.metadata.m2UnifiedRig)===JSON.stringify(q.metadata.m2UnifiedRig);box.checked=false;box.dispatchEvent(new Event('change',{bubbles:true}));return {defaultUnified,on,used:report?.used,off,legacy,imported,importedExact,preserved:M2.engine.config.metadata};})()`);
+ assert.equal(result.defaultUnified,true);assert.equal(result.on.enabled,true);assert.equal(result.on.baseVersion,'v2');assert.equal(result.on.anatomyVersion,'v1');assert.equal(result.on.garmentVersion,'mesh2');assert.equal(result.on.naturalActing,true);assert.equal(result.used,true);assert.equal(result.off.enabled,false);assert.equal(result.legacy,true);assert.equal(result.imported,true);assert.equal(result.importedExact,true);assert.equal(result.preserved.other,'preserve');assert.equal(result.preserved.m2UnifiedRig.customProbe,'stay');assert.equal(result.preserved.m2UnifiedRig.surfaceVersion,'v1');assert.deepEqual(pageErrors,[]);
+ },{page:'index',probe:'!!window.M2?.ready',timeout:60000,webgl:true});
+});
+
+test('real editor forwards anatomy config to actor guard for phone, plate and mesh2 shirt', {timeout:60000},async()=>{
+ const p={schemaVersion:'3.0',title:'QA guard config',duration:6,setting:'city',crowd:0,traffic:false,metadata:{m2UnifiedRig:{enabled:true,engine:'m2-unified-rig-v1',baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh2',anatomyVersion:'v1',naturalActing:true}},characters:[{id:'qa',name:'QA',outfit:'shirt',color:'#55aa99'}],captions:[{start:0,end:3,world:'restauranteComedor',camera:'medium',speaker:0,text:'Telefono',actions:['talk'],props:['phone'],expressions:['neutral']},{start:3,end:6,world:'restauranteComedor',camera:'medium',speaker:0,text:'Plato',actions:['carry'],props:['plate'],expressions:['neutral']}]};
+ await withComparatorPage(async({evalJS,pageErrors})=>{
+ const r=await evalJS(`(()=>{M2.setProject(${JSON.stringify(p)});M2.resize(320,480);return [1,4].map(t=>{M2.renderAt(t);return M2.engine.actors[0].unifiedReport;});})()`);
+ assert.ok(r.every(x=>x?.used===true),JSON.stringify(r));assert.deepEqual(pageErrors,[]);
+ },{page:'index',probe:'!!window.M2?.ready',timeout:60000,webgl:true});
+});

@@ -1,3 +1,4 @@
+import {wristProjection,neutralPalm} from './anatomy.js';
 import {palmPads} from './hand-volume.js';
 import {drawDepthHand} from './hand-depth.js';
 // M2 Animation Laboratory — Phase 2: Invisible 3D Articulated Hand & Finger Rig -> 2D Cartoon Renderer
@@ -492,7 +493,7 @@ function solveFingerContactIK(rig,name,init,solid,target,active){
 
 // Object-relative grip frame. The prop stays fixed. Place the palm tangent
 // to it, with the thumb on the proximal side and fingers curling distally.
-export function gripFrame(rig,solid){
+export function gripFrame(rig,solid,anatomical=false){
   const type=solid.propType;
   const q=solid.quat.clone();
   if(solid.strings){
@@ -501,7 +502,7 @@ export function gripFrame(rig,solid){
     return {pin,q};
   }
   if(type==='glass')q.multiply(new Quaternion().setFromAxisAngle(new V(0,1,0),rig.radialSign*(solid.wrapAngle??1.12)));
-  if(type==='glass'||type==='phone')q.multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),-rig.radialSign*Math.PI/2));
+  if(type==='glass'||type==='phone')q.multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),(anatomical?1:-1)*rig.radialSign*Math.PI/2));
   const radius=solid.radius??solid.halfExtents.z;
   const depth=radius+Math.max(rig.palmThick*.5,rig.fingerR*1.28+rig.palmThick*.24)+.18;
   const center=new V(0,type==='phone'?solid.halfExtents.x+rig.palmLen*.48:rig.palmLen*(type==='knob'?.87:.82),depth);
@@ -633,9 +634,24 @@ export function solveHandRig3D(handRig, opts = {}, camera) {
     deviation: (basePose.wrist?.deviation || 0) + (wristDofs.deviation || 0)
   };
   const wristPos=inputWrist.clone(),elbowPos=inputElbow.clone();
-  const handQuat = opts.frameQuat?.clone() ?? (propSolid && opts.fitGrip!==false && !tipTargetsWorld
-    ? conformGrip(handRig,propSolid,wristPos,elbowPos)
+  let joint;
+  let handQuat = opts.frameQuat?.clone() ?? (propSolid && opts.fitGrip!==false && !tipTargetsWorld
+    ? opts.anatomy?gripFrame(handRig,propSolid,true).q:conformGrip(handRig,propSolid,wristPos,elbowPos)
     : buildHandFrame3D(wristPos, elbowPos, palmHint, mergedWrist));
+  if(opts.anatomy){
+    const a=opts.anatomy,side=-handRig.radialSign;
+    const distal=wristPos.clone().sub(elbowPos).normalize();
+    const base=a.base??neutralPalm(new Quaternion().setFromUnitVectors(new V(0,-1,0),distal),side);
+    if(!opts.frameQuat&&!(propSolid&&opts.fitGrip!==false&&!tipTargetsWorld)){
+      handQuat=base.clone().multiply(new Quaternion().setFromEuler(new Euler(
+        mergedWrist.flexion,side*mergedWrist.pronation,side*mergedWrist.deviation,'YXZ')));
+    }else if(Number.isFinite(opts.frameBlend)){
+      handQuat=base.clone().slerp(handQuat.clone().normalize(),clamp(opts.frameBlend,0,1));
+    }
+    joint=wristProjection(handQuat,base,side,a.elbow??90,a);
+    handQuat=joint.q;
+    if(propSolid)joint.gripError=wristPos.distanceTo(gripFrame(handRig,propSolid,true).pin);
+  }
   const active=opts.activeDigits??activeDigits[propSolid?.propType]??[];
   const invQuat = handQuat.clone().invert();
 
@@ -684,6 +700,11 @@ export function solveHandRig3D(handRig, opts = {}, camera) {
       : null;
 
     if(propLocal||targetLocal)ang=solveFingerContactIK(handRig,name,ang,propLocal,targetLocal,active.includes(name));
+    if(joint){
+      const custom=opts.anatomy.limits?.fingers?.[name];
+      if(custom)ang=ang.map((v,i)=>custom[i]?clamp(v,...custom[i]):v);
+      ang=clampFingerAngles(name,ang);
+    }
 
     const fkLocal = evalFingerFKLocal(handRig, name, ang);
     const jointsWorld = fkLocal.joints.map((p) => p.clone().applyQuaternion(handQuat).add(wristPos));
@@ -771,6 +792,7 @@ export function solveHandRig3D(handRig, opts = {}, camera) {
     fingers,
     propSolid,
     telemetry: {
+      ...(joint?{joint}:{}),
       hand: handRig.hand,
       radialSign: handRig.radialSign,
       palmFacingZ: +palmNormalWorld.z.toFixed(3),

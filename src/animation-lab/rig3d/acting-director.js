@@ -167,10 +167,30 @@ export function createActingDirector(script) {
     // Find active beat (if any) and compute smooth envelope w in [0, 1]
     let activeBeat = null;
     let activeWeight = 0;
+    // Eyes acquire the next partner before the ribcage follows. A listener
+    // keeps part of the previous orientation while yielding the floor.
+    let gaze=0,gazeY=0,gazeWeight=0,listen=0,listenSide=0,prepare=0;
     for (const beat of beats) {
       const fadeIn = Math.min(0.32, (beat.end - beat.start) * 0.28);
       const fadeOut = Math.min(0.36, (beat.end - beat.start) * 0.30);
       const w = between(t, beat.start - 0.12, beat.start + fadeIn) * (1 - between(t, beat.end - fadeOut, beat.end + 0.14));
+      const def=ACTING_INTENTS[beat.intent]||ACTING_INTENTS.neutro;
+      const span=beat.end-beat.start;
+      const anticipation=Math.min(def.anticipation??.18,span*.26);
+      const focusIn=between(t,beat.start-anticipation,beat.start+.1);
+      const focusOut=1-between(t,beat.end-.07,beat.end+.25);
+      const focusWeight=focusIn*focusOut;
+      const other=script.actors.indexOf(beat.target),self=script.actors.indexOf(id);
+      const facing=other<0?0:Math.sign(other-self);
+      gaze+=focusWeight*(beat.gaze?.x??facing*(def.gazeFocus??.6));
+      gazeY+=focusWeight*(beat.gaze?.y??def.down??.05);
+      gazeWeight+=focusWeight;
+      if(beat.intent==='escuchar'){
+        const attentive=between(t,beat.start-.06,beat.start+.38)*(1-between(t,beat.end-.14,beat.end+.28));
+        listen+=attentive;listenSide+=attentive*facing;
+      }else{
+        prepare+=(beat.energy??def.energy)*focusIn*(1-between(t,beat.start,beat.start+.26));
+      }
       if (w > activeWeight) {
         activeWeight = w;
         activeBeat = beat;
@@ -208,28 +228,9 @@ export function createActingDirector(script) {
       open = clamp(open, 0, 1.1);
     }
 
-    if (!ch?.look) {
-      if (activeBeat?.gaze?.x != null) {
-        look = activeBeat.gaze.x * activeWeight;
-      } else if (activeBeat?.target) {
-        const idxA = script.actors.indexOf(id);
-        const idxT = script.actors.indexOf(activeBeat.target);
-        const dir = idxT >= 0 && idxA >= 0 ? Math.sign(idxT - idxA) : 0;
-        look = dir * (intentDef.gazeFocus ?? 0.6) * activeWeight;
-      } else {
-        // Stable fallback: gentle natural attentive gaze drift (never dead frozen!)
-        look = 0.12 * Math.sin(0.55 * t + prof.breathPhase);
-      }
-    }
-
-    if (!ch?.down) {
-      if (activeBeat?.gaze?.y != null) {
-        down = activeBeat.gaze.y * activeWeight;
-      } else {
-        down = (intentDef.down ?? 0.05) * activeWeight + 0.04 * (1 - activeWeight);
-      }
-    }
-
+    const remaining=Math.max(0,1-gazeWeight);
+    if(!ch?.look)look=gaze/Math.max(1,gazeWeight)+remaining*.12*Math.sin(.55*t+prof.breathPhase);
+    if(!ch?.down)down=gazeY/Math.max(1,gazeWeight)+remaining*.04;
     if (!ch?.weight) {
       let wVal = 0.14 * Math.sin(0.65 * t + prof.breathPhase); // subtle breathing weight shift in fallback
       for (const beat of beats) {
@@ -244,6 +245,8 @@ export function createActingDirector(script) {
 
     return {
       b, lead, lag, open, look, down, blink, weight, breath,
+      attention:1-activeWeight,
+      listen:clamp(listen,0,1),listenSide:clamp(listenSide,-1,1),prepare:clamp(prepare,0,1),
       intent: activeBeat?.intent || 'neutro',
       emotion,
       energy,
@@ -283,7 +286,7 @@ export const CAP03_ACTING_SCRIPT = {
   },
   channels: {
     joan: {
-      open: [[0, 0], [2, 0.04], [2.55, 0.65], [3.32, 0.36], [3.7, 0], [6.63, 0], [7.26, 0.91], [7.92, 0.56], [8.55, 0.85], [9.17, 0.47], [9.85, 1], [10.65, 0], [12.94, 0], [13.64, 0.86], [14.25, 0.4], [14.74, 0.93], [15.82, 0.59], [16.39, 0]],
+      open: [[0, 0], [2, 0.04], [2.55, 0.65], [3.32, 0.36], [3.7, 0], [6.5, 0], [7.38, 0.91], [7.92, 0.56], [8.55, 0.85], [9.17, 0.47], [9.70, 1], [10.83, 0], [12.94, 0], [13.64, 0.86], [14.25, 0.4], [14.74, 0.93], [15.82, 0.59], [16.39, 0]],
       look: [[0, -0.6], [0.65, 0.05], [1.1, 0], [2.05, 0], [2.38, -1], [3.78, -0.8], [4.6, 0.8], [6.67, 0.9], [7.13, -1], [9.58, -0.5], [10.44, 0.4], [12.8, 1], [13.58, 0.76], [15.65, 0.17], [16.43, 0.9], [19.75, 0.56]],
       down: [[0, 0.1], [0.67, 1], [1.94, 0.97], [2.36, 0.06], [3.7, 0], [4.36, 0.57], [6.65, 0.52], [7.13, 0.23], [10.5, 0.02], [16.28, 0.11], [17.06, 0.62]],
       weight: [[0, -0.45], [2.6, 0.8], [4.32, -0.28], [6.61, 0.42], [7.4, -0.98], [9.88, 0.56], [11.2, -0.4], [13.56, 0.99], [15.78, 0.24], [18, -0.43]]

@@ -1,0 +1,154 @@
+[
+  {
+    "id": "walk",
+    "samples": 361,
+    "msPerFrame": 0.9210526315789473,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0,
+    "maxStep": 1.240409997331966,
+    "minScale": 0.9927246323718799,
+    "maxScale": 1.0073030816761586
+  },
+  {
+    "id": "talk",
+    "samples": 61,
+    "msPerFrame": 3.554098360851163,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0.0006004973395477009,
+    "maxStep": 1.905639232814849,
+    "minScale": 0.9927257374473362,
+    "maxScale": 1.007298943496951
+  },
+  {
+    "id": "look",
+    "samples": 61,
+    "msPerFrame": 0.6918032784930995,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0.0027221140449569248,
+    "maxStep": 0.43159544530358573,
+    "minScale": 0.9927262526571284,
+    "maxScale": 1.0072994176627885,
+    "maxHeadYawDeg": 153.55268909506063
+  },
+  {
+    "id": "motorcycle",
+    "samples": 61,
+    "msPerFrame": 17.30655737734232,
+    "maxContact": 1.1102230246251565e-16,
+    "units": "m",
+    "minGap": 0.0026105891606179876
+  },
+  {
+    "id": "car",
+    "samples": 61,
+    "msPerFrame": 11.229508196721312,
+    "maxContact": 1.1102230246251565e-16,
+    "units": "m",
+    "minGap": 0.025319999999999968
+  },
+  {
+    "id": "guitar",
+    "samples": 61,
+    "msPerFrame": 0.8999999996091499,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0.0029464625870332384,
+    "maxStep": 5.6240641524264845,
+    "minScale": 0.9927260345855418,
+    "maxScale": 1.0072997231950644
+  },
+  {
+    "id": "hug",
+    "samples": 361,
+    "msPerFrame": 1.5570637118948463,
+    "maxContact": 0.04210970676453484,
+    "units": "rig px",
+    "maxDrift": 0.03823218820690499,
+    "maxStep": 0.22857858225277994,
+    "minScale": 0.9927243403230342,
+    "maxScale": 1.0073029221804553,
+    "minHeadDist": 145.43591762399322
+  },
+  {
+    "id": "sit",
+    "samples": 61,
+    "msPerFrame": 0.8016393443600076,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0.005024198017224535,
+    "maxStep": 14.691502261186514,
+    "minScale": 0.9927265978411546,
+    "maxScale": 1.007298943496951
+  },
+  {
+    "id": "gag",
+    "samples": 361,
+    "msPerFrame": 1.4731301938562842,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0.05184311825775012,
+    "maxStep": 22.422044914758374,
+    "minScale": 0.9525902535201936,
+    "maxScale": 1.0437630917338039
+  },
+  {
+    "id": "impact",
+    "samples": 361,
+    "msPerFrame": 1.4373961219001674,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0.027497955142848696,
+    "maxStep": 5.407707323105939,
+    "minScale": 0.97065087534237,
+    "maxScale": 1.0409138833565768
+  },
+  {
+    "id": "dance",
+    "samples": 61,
+    "msPerFrame": 1.3508196722288601,
+    "maxContact": 1.4210854715202004e-14,
+    "units": "rig px",
+    "maxDrift": 0.0005787166625168538,
+    "maxStep": 8.407262917284214,
+    "minScale": 0.9927257374473362,
+    "maxScale": 1.0072994176627885
+  },
+  {
+    "id": "props",
+    "samples": 61,
+    "msPerFrame": 2.1114754100314905,
+    "maxContact": 7.105427357601002e-15,
+    "units": "rig px",
+    "maxDrift": 0.0009162288580739641,
+    "maxStep": 0.45098992270507665,
+    "minScale": 0.9927253029113271,
+    "maxScale": 1.007298943496951
+  },
+  {
+    "id": "emotion",
+    "samples": 61,
+    "msPerFrame": 0.8114754098360656,
+    "maxContact": 0,
+    "units": "rig px",
+    "maxDrift": 0.0007960206917232426,
+    "maxStep": 1.1267761139576749,
+    "minScale": 0.9927265978411546,
+    "maxScale": 1.007298943496951
+  },
+  {
+    "id": "episode",
+    "samples": 61,
+    "msPerFrame": 3.3983606554445673,
+    "maxContact": 7.105427357601002e-15,
+    "units": "rig px",
+    "maxDrift": 0.001345479340301381,
+    "maxStep": 5.458862056404925,
+    "minScale": 0.9927251249335187,
+    "maxScale": 1.0072999850543003,
+    "voiceActiveFrames": 43,
+    "voiceSilentFrames": 12
+  }
+]

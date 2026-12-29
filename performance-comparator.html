@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M2 Cartoon Performance Engine — Comparador A/B/C (V3 / V4 / Nuevo)</title>
+<style>
+@font-face{font-family:Montserrat;src:url(assets/Montserrat_400Regular.ttf);font-weight:400}
+@font-face{font-family:Montserrat;src:url(assets/Montserrat_700Bold.ttf);font-weight:700}
+:root{
+ color-scheme:dark;
+ --bg:#08121a;--panel:#101f2b;--border:#274052;
+ --gold:#f3bf72;--blue:#7cc4ff;--mint:#8df1d6;--text:#f8f4ea;--muted:#9fb4c4;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 Montserrat,Arial,sans-serif}
+header{
+ display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+ padding:12px 20px;background:#0b1822;border-bottom:1px solid var(--border);
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{background:var(--mint);color:#09171e;padding:4px 8px;border-radius:8px;font-size:13px}
+.brand span{font-size:11px;color:var(--gold);border:1px solid #594426;padding:2px 9px;border-radius:999px;font-weight:700}
+main{max-width:1500px;margin:0 auto;padding:16px 20px}
+.stage-wrap{
+ background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:12px;
+}
+canvas{width:100%;height:auto;display:block;border-radius:10px;background:#09131c}
+.controls{
+ display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;
+ padding:10px 12px;background:#0a1620;border:1px solid var(--border);border-radius:12px;
+}
+.btn{
+ background:#1b3142;border:1px solid #35546b;color:#fff;padding:7px 12px;border-radius:9px;
+ cursor:pointer;font:700 11.5px Montserrat,Arial;
+}
+.btn:hover,.btn.active{background:#1f4a43;border-color:var(--mint);color:var(--mint)}
+.btn.primary{background:var(--mint);border-color:var(--mint);color:#08171e}
+input[type=range]{flex:1;min-width:200px;accent-color:var(--mint);cursor:pointer}
+.phases{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.phases button{font-size:11px;padding:5px 10px}
+.telemetry{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:12px;
+}
+.card{
+ background:#0a1620;border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:11.5px;color:var(--muted);
+}
+.card strong{color:var(--mint);display:block;font-size:12px;margin-bottom:3px}
+.note{margin-top:10px;font-size:11.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+  <b>M2</b>
+  <strong>M2 Cartoon Performance Engine · Comparador A/B/C (20s)</strong>
+  <span>Modo Experimental Independiente (V3/V4 intactos)</span>
+ </div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--muted)">
+  <a class="btn" href="character-lab.html" style="text-decoration:none">Character Lab</a>
+  <a class="btn" href="spatial-2d-rig-lab.html" style="text-decoration:none">Rig 3D Unificado</a>
+  <a class="btn" href="animation-lab.html" style="text-decoration:none">Animation Lab</a>
+  <a class="btn" href="lab.html" style="text-decoration:none">Lab de Escenas</a>
+ </div>
+</header>
+
+<main>
+ <div class="stage-wrap">
+  <canvas id="cmpCanvas" width="1440" height="540"></canvas>
+
+  <div class="controls">
+   <button class="btn primary" id="btnPlay">▶ Reproducir</button>
+   <button class="btn" id="btnRestart">↺ 0.00s</button>
+   <input type="range" id="scrubber" min="0" max="20" step="0.02" value="0">
+   <strong id="timeRead" style="min-width:84px;text-align:right;color:var(--mint);font-variant-numeric:tabular-nums">0.00s</strong>
+   <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;cursor:pointer">
+    <input type="checkbox" id="chkDebug"> Ver rig / IK / apoyo pies (Panel C)
+   </label>
+  </div>
+
+  <div class="phases" id="phaseButtons"></div>
+
+  <div class="telemetry" id="telemetryBox"></div>
+  <p class="note">
+   Configuración experimental explícita: <code>experimental.cartoonPerformance.enabled = true</code>. Los motores de producción V3/V4 y los proyectos previos no han sido modificados.
+  </p>
+ </div>
+</main>
+
+<script type="module">
+import {
+  SCENE_DURATION,
+  SCENE_PHASES,
+  PANEL_W,
+  PANEL_H,
+  createComparatorRenderer
+} from './src/performance-engine/comparator-scene.js';
+
+const cv = document.getElementById('cmpCanvas');
+const ctx = cv.getContext('2d');
+const scrubber = document.getElementById('scrubber');
+const timeRead = document.getElementById('timeRead');
+const btnPlay = document.getElementById('btnPlay');
+const btnRestart = document.getElementById('btnRestart');
+const chkDebug = document.getElementById('chkDebug');
+const phaseButtons = document.getElementById('phaseButtons');
+const telemetryBox = document.getElementById('telemetryBox');
+
+const renderer = createComparatorRenderer();
+
+let playing = false;
+let currentT = 0;
+let lastNow = performance.now();
+
+for (const ph of SCENE_PHASES) {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.textContent = `${ph.label} (${ph.sampleT.toFixed(1)}s)`;
+  b.onclick = () => {
+    playing = false;
+    btnPlay.textContent = '▶ Reproducir';
+    renderAt(ph.sampleT);
+  };
+  phaseButtons.appendChild(b);
+}
+
+function renderAt(t, opts = {}) {
+  currentT = Math.max(0, Math.min(SCENE_DURATION, Number(t) || 0));
+  scrubber.value = currentT.toFixed(2);
+  timeRead.textContent = currentT.toFixed(2) + 's';
+  const showDebug = opts.showDebug ?? chkDebug.checked;
+  const info = renderer.renderABC(ctx, currentT, { showDebug });
+  const p = info.perf;
+  telemetryBox.innerHTML = `
+    <div class="card"><strong>Rig & Desfase (Yaw)</strong>Cabeza: ${(p.headYaw * 57.3).toFixed(1)}° · Pecho: ${(p.chestYaw * 57.3).toFixed(1)}° · Pelvis: ${(p.pelvisYaw * 57.3).toFixed(1)}°</div>
+    <div class="card"><strong>Apoyo de Pies (Foot-Lock)</strong>Izq: ${p.footLContact} (y=${p.footLStage[1].toFixed(1)}) · Der: ${p.footRContact} (y=${p.footRStage[1].toFixed(1)})</div>
+    <div class="card"><strong>IK Mano → Vaso</strong>Dist. al vaso: ${p.handToGlassDistPx.toFixed(1)}px · Vaso en mano: ${p.glassHeld ? 'SÍ' : 'NO'}</div>
+    <div class="card"><strong>Deformación Orgánica (Soft)</strong>Cabello: (${p.softHair.x.toFixed(1)}, ${p.softHair.y.toFixed(1)}) · Ropa: (${p.softCloth.x.toFixed(1)}, ${p.softCloth.y.toFixed(1)}) · Cadena: ${p.softChain.x.toFixed(1)}</div>
+  `;
+  return info;
+}
+
+btnPlay.onclick = () => {
+  playing = !playing;
+  btnPlay.textContent = playing ? '⏸ Pausar' : '▶ Reproducir';
+  lastNow = performance.now();
+};
+btnRestart.onclick = () => {
+  renderAt(0);
+};
+scrubber.oninput = () => {
+  playing = false;
+  btnPlay.textContent = '▶ Reproducir';
+  renderAt(Number(scrubber.value));
+};
+chkDebug.onchange = () => renderAt(currentT);
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastNow) / 1000);
+  lastNow = now;
+  if (playing) {
+    currentT += dt;
+    if (currentT >= SCENE_DURATION) currentT = 0;
+    renderAt(currentT);
+  }
+  requestAnimationFrame(tick);
+}
+
+// Expose deterministic verification API for headless Chromium tests & visual inspection!
+window.M2_PERF_COMPARATOR = {
+  ready: false,
+  duration: SCENE_DURATION,
+  phases: SCENE_PHASES,
+  panelW: PANEL_W,
+  panelH: PANEL_H,
+  renderAt: (t, opts = {}) => {
+    playing = false;
+    return renderAt(t, opts);
+  },
+  getCanvasDataUrl: () => cv.toDataURL('image/png'),
+  getPanelPixelStats: (panelIndex) => {
+    const x0 = panelIndex * PANEL_W;
+    const img = ctx.getImageData(x0, 0, PANEL_W, PANEL_H);
+    return img.data;
+  }
+};
+
+await document.fonts.ready;
+const params = new URLSearchParams(location.search);
+const initT = params.has('t') ? Number(params.get('t')) : 0;
+if (params.get('debug') === '1') chkDebug.checked = true;
+renderAt(initT);
+window.M2_PERF_COMPARATOR.ready = true;
+if (params.get('autoplay') === '1') {
+  playing = true;
+  btnPlay.textContent = '⏸ Pausar';
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

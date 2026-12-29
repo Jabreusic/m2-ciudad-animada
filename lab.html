@@ -20,7 +20,7 @@ pre{background:#09131c;border:1px solid var(--border);border-radius:10px;padding
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
 @media(max-width:860px){main{grid-template-columns:1fr}}
 </style></head><body>
-<header><div><strong>M2 Animation Engine · Laboratorio de Pruebas</strong></div><div style="display:flex;gap:8px"><a href="character-lab.html">🎭 Personajes V3</a><a href="index.html">← Volver al Editor</a></div></header>
+<header><div><strong>M2 Animation Engine · Laboratorio de Pruebas</strong></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a href="character-lab.html">🎭 Personajes</a><a href="spatial-2d-rig-lab.html">🦴 Rig 3D Unificado</a><a href="hand-rig-lab.html">✋ Manos 3D</a><a href="animation-lab.html">🎬 Animation Lab</a><a href="index.html">← Volver al Editor</a></div></header>
 <main>
 <section class="panel">
  <h2>Catálogo interactivo</h2>
@@ -47,6 +47,9 @@ pre{background:#09131c;border:1px solid var(--border);border-radius:10px;padding
  <div class="grid">
   <label>Filtro<select id="labFilter"></select></label>
   <label>Velocidad<input id="labSpeed" type="range" min=".25" max="2" step=".05" value="1"></label>
+ </div>
+ <div class="row">
+  <label style="display:flex;align-items:center;gap:6px;margin:0;color:#8df1d6;cursor:pointer"><input id="labUnified" type="checkbox" checked style="width:auto;margin:0"> Rig 3D Unificado (Motor Principal · Anatomía + Mesh2 + Calzado 3D + Actuación)</label>
  </div>
  <div class="row">
   <button class="primary" id="labPlay">Ⅱ Pausar</button>
@@ -95,6 +98,7 @@ function buildSample(){
  const world=$('labWorld').value;
  const upper=$('labUpper').value;
  const fx=$('labFx').value;
+ const useUnified=$('labUnified')?.checked===true;
  return {
   schemaVersion:'2.0',
   title:'M2 Lab',
@@ -104,9 +108,10 @@ function buildSample(){
   place:0,
   crowd:world==='laia'?8:0,
   traffic:world==='laia',
+  metadata:{m2UnifiedRig:useUnified?{enabled:true,engine:'m2-unified-rig-v1',baseVersion:'v2',skinVersion:'v3',motionVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh2',anatomyVersion:'v1',naturalActing:true}:{enabled:false,engine:'m2-unified-rig-v1'}},
   characters:[
-   {id:'tito',name:'Tito',style:'short',outfit:'hoodie',color:'#f4ac41',cap:true,size:1},
-   {id:'luna',name:'Luna',style:'puffs',outfit:'jacket',color:'#7e80ee',cap:false,size:1}
+   {id:'tito',name:'Tito',style:'short',outfit:'hoodie',bottom:'pants',color:'#f4ac41',cap:true,size:1},
+   {id:'luna',name:'Luna',style:'puffs',outfit:'jacket',bottom:'pants',color:'#7e80ee',cap:false,size:1}
   ],
   captions:[{
    id:'lab_01',start:0,end:8,

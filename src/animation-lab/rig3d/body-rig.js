@@ -1,3 +1,4 @@
+import {solveLimb,neutralPalm,capsuleGap,ankleProjection} from './anatomy.js';
 // M2 Animation Laboratory — Phase B: Invisible Hierarchical 3D XYZ Body & Object Rig
 // Solves spine, arms, legs, grounded feet, and 3D object contact in full 3D (X, Y, Z)
 // using reach() from spatial.js and anchor()/clearance() from contact.js, then projects
@@ -12,7 +13,11 @@ import { anchor, clearance } from '../contact.js';
 import { createCamera2D } from './camera.js';
 import { buildHeadProxy3D, evaluateHeadProxy3D, renderHeadFromProxy3D } from './head-proxy.js';
 import { renderCalibratedV3Head } from './head-v3-morphed.js';
-import { gripFrame, createHandRig3D, solveHandRig3D, renderHandRig3D, buildPropSolid3D } from './hand-rig.js';
+import {buildSkinnedGarments,renderSkinnedGarment} from './garment-skin.js';
+import { buildDeformedTorsoGeometry } from '../../performance-engine/deform.js';
+import { drawOrganicLegV4, drawOrganicArmV4, drawJoinedLowerGarment } from '../../character-limbs-v4.js';
+import { buildHandFrame3D, gripFrame, createHandRig3D, solveHandRig3D, renderHandRig3D, buildPropSolid3D } from './hand-rig.js';
+import { resolvePropArchetype, drawArchetypeProp } from './prop-archetypes.js';
 
 const INK = '#201d31';
 const CREAM = '#fff4db';
@@ -27,6 +32,20 @@ function mix(a, b, f) {
   return 'rgb(' + ch.join(',') + ')';
 }
 
+// Geometrical fabric shading, follows the deformed torso's actual width stations.
+function paintClothVolume(c,d,skel,pose,solved,color,dark,high){
+ const l=d.leftPts,r=d.rightPts,mid=(a,b,u)=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u)],path=(pts)=>{const p=new Path2D();p.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)p.lineTo(...pts[i]);p.closePath();return p;};
+ const h=Math.hypot(solved.proj.collar.x-solved.proj.pelvis.x,solved.proj.collar.y-solved.proj.pelvis.y),compression=clamp(1-h/Math.max(1,skel.torsoLen),0,.45),twist=Math.abs(pose.chestTwist||0);
+ // Broad shadow ribbon on the far side, highlight broad rather than a stripe.
+ c.save();c.fillStyle=dark;c.globalAlpha=.34;c.fill(path([...r.slice().reverse(),...r.map((p,i)=>mid(p,l[i],.24+(1-i/4)*.10))]));
+ c.fillStyle=high;c.globalAlpha=.105;c.fill(path([...l.map((p,i)=>mid(p,r[i],.12)).reverse(),...l.map((p,i)=>mid(p,r[i],.41))]));
+ // Fold wedges originate at compressed waist and sleeve connection; vanish when straight.
+ const bend=clamp(compression*1.8+Math.abs(pose.chestLeanX||0)*1.7+twist*.55,0,1);
+ if(bend>.08){c.fillStyle=dark;c.globalAlpha=.18+bend*.28;for(let i=0;i<2;i++){const a=mid(l[0],r[0],.18+i*.48),b=mid(l[1],r[1],.30+i*.23),e=[b[0]+(i?1:-1)*bend*7,b[1]+4*bend];const p=new Path2D();p.moveTo(...a);p.quadraticCurveTo(...[b[0]-5,b[1]+4],...b);p.quadraticCurveTo(...e,...a);p.closePath();c.fill(p);}}
+ const sh=pose.shoulderLiftL||pose.shoulderLiftR||0;
+ if(Math.abs(sh)>2){c.fillStyle=dark;c.globalAlpha=clamp(Math.abs(sh)/24,.10,.28);const side=sh<0?l:r,a=side[3],b=mid(l[2],r[2],sh<0?.30:.70);c.fill(path([a,b,[b[0]+sh*.22,b[1]+5],side[2]]));}
+ c.restore();
+}
 function segBasis2D(a, b, fallback = [0, 1]) {
   const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
   if (len < 1e-3) return { u: fallback, n: [-fallback[1], fallback[0]], len: 0 };
@@ -170,13 +189,150 @@ export function createBodyRig3D(spec, index = 0) {
  * Coordinate convention (in rig px, Y up from floor y=0, +Z toward camera):
  *   bodyYaw = 0 faces +Z (camera); +PI/2 faces +X (screen right); PI faces -Z (away).
  */
+// Actual shoe geometry shared with the renderer and constraints, in rig units.
+// Foot support is the lower face; ankle is not a surrogate for contact.
+export function shoeGeometry(skel,ankle,toe,roll=0){
+ const half=clamp(skel.calfW*.45,7,14),heel=-13,tip=23,sole=-10;
+ const right=new V(toe.z,0,-toe.x),cs=Math.cos(roll),sn=Math.sin(roll);
+ const at=(x,y,z)=>ankle.clone().addScaledVector(right,x).addScaledVector(toe,z*cs+y*sn).add(new V(0,y*cs-z*sn,0));
+ const soleVertices=[at(-half,sole,heel),at(half,sole,heel),at(half,sole,tip),at(-half,sole,tip)];
+ const top=[at(-half*.79,8,heel+3),at(half*.79,8,heel+3),at(half*.95,-1,tip-2),at(-half*.95,-1,tip-2)];
+ return {soleVertices,top,heel,tip,half,roll};
+}
+// Rounded sneaker profile, shared by drawing and support measurement. No third-party marks.
+// Articulated heel-strike -> flat stance -> metatarsal roll / toe-off + shin-aligned ankle collar.
+export function sneakerGeometry(skel,ankle,toe,roll=0,shinDir=null){
+ const half=clamp(skel.calfW*.45,7,14),heel=-13,tip=23,sole=-10,cs=Math.cos(roll),sn=Math.sin(roll),right=new V(toe.z,0,-toe.x);
+ const plan=[[-.54,-13],[.54,-13],[.88,-10],[1,-3],[.99,7],[.88,15],[.65,21],[.32,23],[-.32,23],[-.65,21],[-.88,15],[-.99,7],[-1,-3],[-.88,-10]];
+ const sm=u=>{u=clamp(u,0,1);return u*u*(3-2*u);};
+ const at=(x,y,z)=>{
+  // Metatarsal roll on toe-off (roll>0): smoothly flexes forefoot across z in [8.5, 23] while keeping heel/toe reference exact.
+  const flex=roll>0?sn*Math.max(0,tip-z)*sm((z-8.5)/14.5)*.94:0;
+  // Subtle upper toe-spring rocker during heel strike (roll<0) without altering the ground heel contact.
+  const rocker=roll<0&&y>sole+.5?Math.abs(sn)*1.4*sm((z-6)/17):0;
+  return ankle.clone().addScaledVector(right,x).addScaledVector(toe,z*cs+y*sn).add(new V(0,y*cs-z*sn-flex+rocker,0));
+ };
+ const height=z=>z<-4?9.2:z<4?lerp(9.2,11.2,(z+4)/8):z<15?lerp(11.2,2.2,(z-4)/11):lerp(2.2,-1,(z-15)/8);
+ const ring=(sx,y,zIn=0)=>plan.map(([x,z])=>at(x*half*sx,typeof y==='function'?y(z):y,z+zIn*(z<0?1:-1)));
+ const soleVertices=ring(1,sole),mid=ring(1,-6.4),upper=ring(.96,-4.4,.5),top=ring(.73,height,2);
+ const bands=[soleVertices,mid,upper,top];
+ const surfaces=[];for(let j=0;j<bands.length-1;j++){const a=bands[j],q=bands[j+1];for(let i=0;i<plan.length;i++){const k=(i+1)%plan.length;surfaces.push({points:[a[i],a[k],q[k],q[i]],layer:j});}}
+ // Articulated ankle-to-collar (tobillo-caña) ring follows shinDir so shin/trouser cuff never leaves a gap!
+ const shinAxis=(shinDir&&shinDir.lengthSq()>1e-6)?shinDir.clone().normalize():new V(0,1,0);
+ const collarCenter=ankle.clone().addScaledVector(shinAxis,6.6);
+ const collarRight=right.clone().addScaledVector(shinAxis,-right.dot(shinAxis));
+ if(collarRight.lengthSq()<1e-6)collarRight.set(1,0,0);else collarRight.normalize();
+ const collarFwd=new V().crossVectors(shinAxis,collarRight).normalize();
+ const collarR=clamp(skel.calfW*.33,4.8,9.6);
+ const makeCollar=(lift,rMul=1)=>{
+  const cc=ankle.clone().addScaledVector(shinAxis,lift),ring=[];
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;ring.push(cc.clone().addScaledVector(collarRight,Math.cos(a)*collarR*rMul).addScaledVector(collarFwd,Math.sin(a)*collarR*rMul*.92));}
+  return ring;
+ };
+ const collarRing=makeCollar(6.6,1);
+ const bootShaftRings=[collarRing,makeCollar(14.0,1.06),makeCollar(21.0,1.12)];
+ const bootShaftSurfaces=[];
+ for(let b=0;b<bootShaftRings.length-1;b++){
+  const r0=bootShaftRings[b],r1=bootShaftRings[b+1];
+  for(let i=0;i<8;i++){const k=(i+1)%8;bootShaftSurfaces.push({points:[r0[i],r0[k],r1[k],r1[i]],layer:4});}
+ }
+ const center=at(0,9.2,-1);for(let i=0;i<top.length;i++)surfaces.push({points:[top[i],top[(i+1)%top.length],center],layer:3});
+ const detail={laces:[-1,3,7,11].map(z=>[at(-half*.42,height(z)+1.0,z),at(half*.42,height(z)+1.0,z+1)]),
+  tongue:[at(-half*.36,11.2,-5),at(half*.36,11.2,-5),at(half*.40,height(8)+.8,8),at(-half*.40,height(8)+.8,8)],
+  toeCap:[at(-half*.67,height(14)+.3,14),at(0,height(17)+1,17),at(half*.67,height(14)+.3,14)],
+  metatarsalCrease:[at(-half*.82,height(11)+.4,11),at(0,height(12)+.8,12),at(half*.82,height(11)+.4,11)],
+  sockRim:collarRing,
+  bootShaft:bootShaftSurfaces,
+  bootCuff:bootShaftRings[2],
+  sandalStraps:[
+   [at(-half*.94,-4.2,9),at(half*.94,-4.2,9),at(half*.86,height(13)+.5,14),at(-half*.86,height(13)+.5,14)],
+   [at(-half*.88,-2.5,-2),at(half*.88,-2.5,-2),at(half*.80,height(3)+.4,4),at(-half*.80,height(3)+.4,4)]
+  ],
+  side:[],
+  heel:[at(-half*.40,8.2,-11),at(half*.40,8.2,-11),at(half*.55,-4,-12),at(-half*.55,-4,-12)]};
+ for(const side of [-1,1]){const sx=side*half;detail.side.push({side,points:[at(sx*.91,-3,-10),at(sx*.77,5,-5),at(sx*.77,3,7),at(sx*.94,-3,12),at(sx*.95,-3,1)]});}
+ const contactPhase=roll<-.04?'heelStrike':roll>.04?'toeOff':'flatStance';
+ return {soleVertices,mid,upper,top,collarRing,surfaces,detail,heel,tip,half,roll,right,contactPhase,heelY:soleVertices[0].y,metatarsalY:soleVertices[5].y,toeY:soleVertices[7].y};
+}
+export function ankleForSole(skel,roll=0){
+ const z=roll>=0?23:-13,sole=-10,cs=Math.cos(roll),sn=Math.sin(roll);
+ return {lift:z*sn-sole*cs,pivot:z-(z*cs+sole*sn)};
+}
+function hullXZ(points){
+ const sorted=points.map(v=>[v.x,v.z]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const h=[];for(const q of sorted){while(h.length>1&&cross(h.at(-2),h.at(-1),q)<=0)h.pop();h.push(q);}
+ const k=h.length;for(let j=sorted.length-2;j>=0;j--){const q=sorted[j];while(h.length>k&&cross(h.at(-2),h.at(-1),q)<=0)h.pop();h.push(q);}if(h.length>1)h.pop();return h;
+}
+function nearestSupport(p,h){
+ if(!h.length)return {point:[p.x,p.z],distance:0};
+ let inside=h.length>2,best=h[0],dist=Infinity;
+ for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length],dx=b[0]-a[0],dz=b[1]-a[1];if(dx*(p.z-a[1])-dz*(p.x-a[0])<-.0001)inside=false;const u=clamp(((p.x-a[0])*dx+(p.z-a[1])*dz)/Math.max(1e-8,dx*dx+dz*dz),0,1),q=[a[0]+dx*u,a[1]+dz*u],d=Math.hypot(q[0]-p.x,q[1]-p.z);if(d<dist){dist=d;best=q;}}
+ return inside?{point:[p.x,p.z],distance:0}:{point:best,distance:dist};
+}
+function supportAndMass(pelvis,spineMid,collar,headCenter,arms,legs,skel,pose){
+ // Approximate normalized cartoon segment masses, not anthropometric measurements.
+ const entries=[[pelvis,.14],[spineMid.clone().lerp(collar,.25),.33],[headCenter,.16]];
+ for(const a of arms){entries.push([a.shoulder.clone().lerp(a.elbow,.45),.028],[a.elbow.clone().lerp(a.hand,.43),.018],[a.hand,.009]);}
+ for(const a of legs){entries.push([a.hip.clone().lerp(a.knee,.43),.095],[a.knee.clone().lerp(a.ankle,.43),.043],[a.ankle,.012]);}
+ const mass=entries.reduce((n,e)=>n+e[1],0),com=new V();for(const [v,m] of entries)com.addScaledVector(v,m/mass);
+ const pts=[],feet=legs.map((a,i)=>{const grounded=pose.groundedFeet?.[i]===true;const mesh=(pose.wardrobeV4?sneakerGeometry:shoeGeometry)(skel,a.ankle,a.toeDir,i===0?pose.leftFootRoll||0:pose.rightFootRoll||0),min=Math.min(...mesh.soleVertices.map(v=>v.y));
+ if(grounded)pts.push(...mesh.soleVertices.filter(v=>v.y<=min+.9));
+ return {grounded,min,vertices:mesh.soleVertices.map(v=>v.toArray())};});
+ const hull=hullXZ(pts),near=nearestSupport(com,hull),center=new V();for(const p of pts)center.add(p);if(pts.length)center.divideScalar(pts.length);
+ return {com:com.toArray(),support:hull,distance:near.distance,nearest:near.point,center:center.toArray(),feet};
+}
 export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   const { spec, skel, headProxy } = actorRig;
+  const originalPose=pose,anatomy=pose.anatomy;
+  const obstacles=[];
+  const jointOptions=(side,leg)=>({
+    limits:anatomy.limits,dt:anatomy.dt,
+    previous:anatomy.previous?.[leg?'legs':'arms']?.[side<0?'left':'right']?.joint?.angles
+  });
+  if(anatomy){
+    // Reach assistance is expressed in ribcage space, not in screen pixels.
+    const invYaw=new Quaternion().setFromAxisAngle(new V(0,1,0),-(pose.bodyYaw||0));
+    const support=new V();let twistAssist=0;
+    for(const [slot,side] of [['left',-1],['right',1]]){
+      const prop=pose[slot+'HandOpts']?.propSolid;
+      const target=prop?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,prop,true).pin.applyQuaternion(invYaw):
+        pose[slot+'HandTarget']?new V(...pose[slot+'HandTarget']):null;
+      if(!target)continue;
+      const delta=target.sub(new V(side*skel.shoulderHalf,skel.legSpan+.85*skel.torsoLen,0));
+      const excess=delta.length()/(skel.upperArmLen+skel.lowerArmLen)-.92;
+      const dirN=delta.lengthSq()>1e-6?delta.clone().normalize():new V(0,-1,0);
+      support.addScaledVector(dirN,clamp(excess,0,.5));
+      // Natural torso counter-twist when reaching far across or behind the body!
+      if(excess>0.05)twistAssist+=clamp(-side*dirN.z*excess*.35,-.20,.20);
+    }
+    const prior=anatomy.previous?.pose;
+    const adjust=(key,n,max)=>{
+      const v=clamp((pose[key]||0)+n,-max,max),step=1.2*clamp(anatomy.dt??1/24,0,.1);
+      return prior?clamp(v,prior[key]-step,prior[key]+step):v;
+    };
+    pose={...pose,chestLeanX:adjust('chestLeanX',support.x*.19,.28),
+      chestLeanZ:adjust('chestLeanZ',support.z*.24,.4),
+      lumbarPitch:adjust('lumbarPitch',support.z*.06,.23),
+      chestTwist:adjust('chestTwist',twistAssist,.52),lumbarBend:adjust('lumbarBend',0,.22),
+      shoulderLiftL:clamp(pose.shoulderLiftL||0,-9,13),shoulderLiftR:clamp(pose.shoulderLiftR||0,-9,13)};
+  }
   const camera = createCamera2D(camOpts);
 
   const {
     bodyYaw = 0,
+    bodyPitch = 0,            // optional full-body pitch (lie / fall / faint)
+    bodyRoll = 0,             // optional full-body lateral roll (fall / faint)
+    airborne = false,         // jump airborne phase: skip standing floor balance clamp
+    kneeFlare = 0.14,         // outward knee pole flare (0.58 for motorcycle straddle)
+    vehicleMount = null,      // optional visual mount: { type: 'motorcycle'|'car', steer: number }
     pelvisOffset = [0, 0, 0], // local [x, y, z]
+    pelvisTwist = 0,
+    leftToeYaw = 0,
+    rightToeYaw = 0,
+    pelvisTilt = 0,
+    lumbarPitch = 0,
+    shoulderLiftL = 0,
+    shoulderLiftR = 0,
     lumbarBend = 0,           // forward/lateral bend
     chestTwist = 0,           // additional yaw of chest relative to pelvis
     chestLeanX = 0,           // lateral torso lean
@@ -202,6 +358,9 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     leftFootTarget = null,    // actor-local [x, y, z] (y=0 grounded)
     rightFootTarget = null,
     propGlass = null,         // { hand: 'left'|'right', localPos: [x,y,z], tilt: number }
+    propPhone = null,         // { hand: 'left'|'right', localPos: [x,y,z], tilt?: number, yaw?: number }
+    propPlate = null,         // { hand: 'left'|'right', localPos: [x,y,z], radius?: number }
+    propGeneric = null,       // { id: string, hand: 'left'|'right', localPos: [x,y,z], tilt?: number }
     leftHandOpts = null,      // optional semantic hand-rig overrides (poseTo, blend, wristDofs, fingerOverrides, propSolid, palmHintLocal)
     rightHandOpts = null
   } = pose;
@@ -212,16 +371,28 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   const neckLen = skel.neckLength;
   const headOffUp = 57 * skel.headScale * 0.96;
 
-  // Actor root orientation (full 3D quaternion around Y)
-  const rootQuat = new Quaternion().setFromEuler(new Euler(0, bodyYaw, 0, 'YXZ'));
-  const toWorld = (localVec) => localVec.clone().applyQuaternion(rootQuat);
+  // Actor root orientation (full 3D quaternion; pitch/roll pivot cleanly at floor cushion height when reclining)
+  const reclining = Math.abs(bodyPitch) > 1e-4 || Math.abs(bodyRoll) > 1e-4;
+  const pivotY = reclining ? 26 : 0;
+  const rootQuat = new Quaternion().setFromEuler(new Euler(0, bodyYaw, 0, 'YXZ'))
+    .multiply(new Quaternion().setFromEuler(new Euler(bodyPitch, 0, bodyRoll, 'YXZ')));
+  const toWorld = (localVec) => {
+    if (!reclining) return localVec.clone().applyQuaternion(rootQuat);
+    const v = localVec.clone();
+    v.y -= pivotY;
+    v.applyQuaternion(rootQuat);
+    v.y += pivotY;
+    return v;
+  };
 
   // 1. Hierarchical 3D Spine (pelvis -> lumbar -> thorax/collar -> neck -> headCenter)
   const pelvis = toWorld(new V(pelvisOffset[0], hipHeight + pelvisOffset[1], pelvisOffset[2]));
-  const lumbarQuat = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(chestLeanZ * 0.45, chestTwist * 0.35, -(lumbarBend + chestLeanX * 0.45), 'YXZ')));
+  const base=pose.baseV2===true;
+  const pelvisQuat=rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0,pelvisTwist,pelvisTilt,'YXZ')));
+  const lumbarQuat = (base?pelvisQuat:rootQuat).clone().multiply(new Quaternion().setFromEuler(new Euler(chestLeanZ * 0.45 + lumbarPitch, chestTwist * 0.35, -(lumbarBend + chestLeanX * 0.45), 'YXZ')));
   const spineMid = pelvis.clone().add(new V(0, lumbarLen, 0).applyQuaternion(lumbarQuat));
 
-  const chestQuat = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(chestLeanZ, chestTwist, -(lumbarBend + chestLeanX), 'YXZ')));
+  const chestQuat = (base?lumbarQuat:rootQuat).clone().multiply(new Quaternion().setFromEuler(new Euler(base?chestLeanZ*.55:chestLeanZ,base?chestTwist*.65:chestTwist,base?-chestLeanX*.55:-(lumbarBend + chestLeanX),'YXZ')));
   const collar = spineMid.clone().add(new V(0, chestLen, 0).applyQuaternion(chestQuat));
 
   const neckQuat = chestQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(headPitch * 0.35, headYaw * 0.3, -headRoll * 0.3, 'YXZ')));
@@ -245,27 +416,59 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   const upperArmLen = skel.upperArmLen;
   const lowerArmLen = skel.lowerArmLen;
 
-  // Optional 3D glass prop anchor (exact contact target in actor space!)
+  // Optional 3D prop anchors (glass / phone / plate) in actor space!
   let glassAnchorWorld = null;
   if (propGlass) {
     const a = anchor({ id: 'glass', kind: 'grip', position: propGlass.localPos });
     glassAnchorWorld = toWorld(a.position);
   }
-
   const glassSolidWorld = glassAnchorWorld
     ? buildPropSolid3D('glass', glassAnchorWorld, rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, 0, -(propGlass.tilt || 0)))))
     : null;
 
+  let phoneAnchorWorld = null, phoneSolidWorld = null;
+  if (propPhone) {
+    const a = anchor({ id: 'phone', kind: 'grip', position: propPhone.localPos });
+    phoneAnchorWorld = toWorld(a.position);
+    const sideSign = propPhone.hand === 'left' ? -1 : 1;
+    const pq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, propPhone.yaw ?? (-sideSign * 1.05), -(propPhone.tilt || 0), 'YXZ')));
+    phoneSolidWorld = buildPropSolid3D('phone', phoneAnchorWorld, pq);
+  }
+
+  let plateAnchorWorld = null;
+  if (propPlate) {
+    const a = anchor({ id: 'plate', kind: 'grip', position: propPlate.localPos });
+    plateAnchorWorld = toWorld(a.position);
+  }
+
+  let genericAnchorWorld = null, genericSolidWorld = null, genericInfo = null;
+  if (propGeneric && propGeneric.id && propGeneric.id !== 'none') {
+    genericInfo = resolvePropArchetype(propGeneric.id);
+    if (genericInfo) {
+      const a = anchor({ id: propGeneric.id, kind: 'grip', position: propGeneric.localPos });
+      genericAnchorWorld = toWorld(a.position);
+      const sideSign = propGeneric.hand === 'left' ? -1 : 1;
+      const gq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, propGeneric.yaw ?? (-sideSign * 0.45), -(propGeneric.tilt || 0), 'YXZ')));
+      genericSolidWorld = buildPropSolid3D(genericInfo.solidKind, genericAnchorWorld, gq, { radius: genericInfo.radius, halfHeight: genericInfo.halfHeight });
+    }
+  }
+
   function solveArm3D(side, localTargetArr, gesture) {
     // side = -1 is character's anatomical RIGHT (screen-left in front view); +1 is character's LEFT
-    const isGlassHand = propGlass && ((side < 0 && propGlass.hand === 'left') || (side > 0 && propGlass.hand === 'right'));
-    const shLocal = new V(side * shoulderX, shoulderYLocal, 0);
-    const shWorld = spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));
+    const slotKey = side < 0 ? 'left' : 'right';
+    const isGlassHand = propGlass && propGlass.hand === slotKey;
+    const isPhoneHand = propPhone && propPhone.hand === slotKey;
+    const isPlateHand = propPlate && propPlate.hand === slotKey;
+    const isGenericHand = propGeneric && genericAnchorWorld && propGeneric.hand === slotKey;
+    const shLocal = new V(side * shoulderX, shoulderYLocal+(side<0?shoulderLiftL:shoulderLiftR), 0);
+    let shWorld = spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));
 
     let goalWorld;
-    const solid=(side<0?leftHandOpts:rightHandOpts)?.propSolid||(isGlassHand?glassSolidWorld:null);
+    const solid=(side<0?leftHandOpts:rightHandOpts)?.propSolid||(isGlassHand?glassSolidWorld:isPhoneHand?phoneSolidWorld:isGenericHand?genericSolidWorld:null);
     if (solid) {
-      goalWorld=gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid).pin;
+      goalWorld=gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).pin;
+    } else if (isPlateHand && plateAnchorWorld) {
+      goalWorld = plateAnchorWorld.clone().add(new V(0, -10, -10).applyQuaternion(rootQuat));
     } else if (localTargetArr) {
       goalWorld = toWorld(new V(...localTargetArr));
     } else {
@@ -276,10 +479,40 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
 
     // Solve in chest-local 3D coordinates so elbow pole & torso clearance are 100% view-independent!
     const goalLocal = goalWorld.clone().sub(spineMid).applyQuaternion(invChestQuat);
+    // Clavicle glide when a target exceeds the comfortable reach radius.
+    if(base&&!anatomy){const delta=goalLocal.clone().sub(shLocal),lag=Math.max(0,delta.length()-(upperArmLen+lowerArmLen)*.88),amount=Math.min((upperArmLen+lowerArmLen)*.085,lag*.64);if(amount>0){const offset=delta.normalize().multiplyScalar(amount);offset.x=clamp(offset.x,-10,10);offset.y=clamp(offset.y,-6,13);offset.z=clamp(offset.z,-7,13);shLocal.add(offset);shWorld=spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));}}
     const armRadius = skel.upperArmW * 0.38;
 
     // Candidate anatomical 3D elbow poles (downward-outward-backward in chest-local space)
     let best = null;
+    if(anatomy){
+      const slot=side<0?'left':'right',opts=side<0?leftHandOpts:rightHandOpts;
+      const d=goalLocal.clone().sub(shLocal),extension=d.length()/(upperArmLen+lowerArmLen);
+      const lift=clamp(d.y/(upperArmLen+lowerArmLen),0,1);
+      const clavicle=d.normalize().multiplyScalar(clamp((extension-.81)*28,0,10));
+      clavicle.y+=lift*6;
+      const old=anatomy.previous?.arms?.[slot]?.joint?.clavicle;
+      const stride=90*clamp(anatomy.dt??1/24,0,.1);
+      if(old)for(const k of ['x','y','z'])clavicle[k]=clamp(clavicle[k],old[k]-stride,old[k]+stride);
+      shLocal.add(clavicle);
+      shLocal.y=clamp(shLocal.y,shoulderYLocal-10,shoulderYLocal+18);
+      shWorld=spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));
+      const local=x=>x.clone().sub(spineMid).applyQuaternion(invChestQuat);
+      const others=obstacles.map(([a,b,r])=>[local(a),local(b),r]);
+      const gap=({joint,end})=>{
+        const upper=shLocal.clone().lerp(joint,.30);
+        let min=Math.min(clearance({position:upper,end:joint},armRadius,torsoSolidLocal),
+          clearance({position:joint,end},armRadius,torsoSolidLocal));
+        for(const obstacle of others)min=Math.min(min,capsuleGap([upper,joint,armRadius],obstacle),
+          capsuleGap([joint,end,armRadius],obstacle));
+        return min;
+      };
+      const requested=opts?.frameQuat??(solid?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).q:null);
+      best=solveLimb({start:shLocal,goal:goalLocal,lengths:[upperArmLen,lowerArmLen],side,gap,
+        grip:requested?invChestQuat.clone().multiply(requested):null,options:jointOptions(side,false)});
+      best.clavicle=clavicle;
+      best.base=chestQuat.clone().multiply(neutralPalm(best.lower,side));
+    }else{
     const poleCandidates = [
       new V(side * 0.62, -1.15, -0.45),
       new V(side * 0.90, -0.95, -0.55),
@@ -314,13 +547,16 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
         clearance(chain.bones[1],armRadius,torsoSolidLocal));
       if(gap>=0||gap>=best.gap-.15)best={...chain,gap};
     }
+    }
     const elbowWorld = spineMid.clone().add(best.joint.clone().applyQuaternion(chestQuat));
     const handWorld = spineMid.clone().add(best.end.clone().applyQuaternion(chestQuat));
+    if(anatomy)obstacles.push([shWorld,elbowWorld,armRadius],[elbowWorld,handWorld,armRadius]);
     const upperLen = shWorld.distanceTo(elbowWorld);
     const lowerLen = elbowWorld.distanceTo(handWorld);
 
     return {
       side,
+      ...(anatomy?{joint:best}:{}),
       shoulder: shWorld,
       elbow: elbowWorld,
       hand: handWorld,
@@ -331,13 +567,15 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       upperLen,
       lowerLen,
       lenError3D: Math.max(Math.abs(upperLen - upperArmLen), Math.abs(lowerLen - lowerArmLen)),
-      gesture: isGlassHand ? 'grip' : gesture,
-      hasGlass: !!isGlassHand
+      gesture: isGlassHand ? 'grip' : isPhoneHand ? 'phone' : isPlateHand ? 'open' : isGenericHand ? (genericInfo?.gripPose || 'cylinder') : gesture,
+      hasGlass: !!isGlassHand,
+      hasPhone: !!isPhoneHand,
+      hasPlate: !!isPlateHand,
+      hasGeneric: !!isGenericHand
     };
   }
 
-  const armL = solveArm3D(-1, leftHandTarget, leftGesture);
-  const armR = solveArm3D(1, rightHandTarget, rightGesture);
+  
 
   // 3. 3D Legs via spatial.js reach() with forward-pointing 3D knee pole & grounded feet
   const upperLegLen = skel.legSpan * 0.502;
@@ -345,17 +583,46 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
 
   function solveLeg3D(side, localFootArr) {
     const hipLocal = new V(side * skel.hipSpread, 0, 0);
-    const hipWorld = pelvis.clone().add(hipLocal.clone().applyQuaternion(rootQuat));
+    const hipWorld = pelvis.clone().add(hipLocal.clone().applyQuaternion(rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0,pelvisTwist,pelvisTilt,'YXZ')))));
     const footLocal = localFootArr
       ? new V(...localFootArr)
       : new V(side * skel.footSpread, 0, 0);
     const ankleWorld = toWorld(footLocal);
-    // Knee ALWAYS bends forward (+Z in actor space) with subtle natural outward tracking
-    const kneePoleWorld = toWorld(new V(side * 0.14, 0.08, 1.0));
-    const chain = reach(hipWorld, ankleWorld, kneePoleWorld, upperLegLen, lowerLegLen, 2.55);
-    const toeDir = toWorld(new V(0, 0, 1)).normalize();
+    // Knee ALWAYS bends forward (+Z in actor space) with configurable outward flare (e.g. motorcycle straddle)
+    const kneePoleWorld = toWorld(new V(side * kneeFlare, 0.08, 1.0));
+    let chain,localLeg,ankle;
+    if(anatomy){
+      const inv=pelvisQuat.clone().invert(),radius=skel.calfW*.41;
+      const local=x=>x.clone().sub(pelvis).applyQuaternion(inv);
+      const others=obstacles.map(([a,b,r])=>[local(a),local(b),r]);
+      const legOpts=jointOptions(side,true);
+      if(kneeFlare>.30)legOpts.splay=kneeFlare*.42;
+      localLeg=solveLimb({start:hipLocal,goal:local(ankleWorld),side,leg:true,
+        lengths:[upperLegLen,lowerLegLen],options:legOpts,
+        gap:({joint,end})=>{
+          let min=Infinity;
+          for(const other of others)min=Math.min(min,capsuleGap([hipLocal,joint,radius],other),
+            capsuleGap([joint,end,radius],other));
+          return min;
+        }});
+      const world=x=>x.clone().applyQuaternion(pelvisQuat).add(pelvis);
+      chain={joint:world(localLeg.joint),end:world(localLeg.end)};
+      obstacles.push([hipWorld,chain.joint,radius],[chain.joint,chain.end,radius]);
+    }else chain=reach(hipWorld, ankleWorld, kneePoleWorld, upperLegLen, lowerLegLen, 2.55);
+    const toeAngle=side<0?leftToeYaw:rightToeYaw;
+    const toeDir=toWorld(new V(Math.sin(toeAngle),0,Math.cos(toeAngle))).normalize();
+    if(anatomy){
+      const key=side<0?'leftFootRoll':'rightFootRoll';
+      const isGrounded=pose.groundedFeet?.[side<0?0:1]===true;
+      const desired=rootQuat.clone().multiply(new Quaternion().setFromAxisAngle(new V(0,1,0),toeAngle))
+        .multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),pose[key]||0));
+      ankle=ankleProjection(pelvisQuat.clone().multiply(localLeg.lower),desired,side,{...anatomy,grounded:isGrounded});
+      toeDir.set(ankle.toe.x,0,ankle.toe.z).normalize();
+      pose[key]=-Math.asin(clamp(ankle.toe.y,-1,1));
+    }
     return {
       side,
+      ...(anatomy?{joint:localLeg,ankleState:ankle,error3D:chain.end.distanceTo(ankleWorld)}:{}),
       hip: hipWorld,
       knee: chain.joint,
       ankle: chain.end,
@@ -372,22 +639,40 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
 
   const legL = solveLeg3D(-1, leftFootTarget);
   const legR = solveLeg3D(1, rightFootTarget);
+  const armL = solveArm3D(-1, leftHandTarget, leftGesture);
+  const armR = solveArm3D(1, rightHandTarget, rightGesture);
+  const balance=base?supportAndMass(pelvis,spineMid,collar,headCenter,[armL,armR],[legL,legR],skel,pose):null;
+  // Correct at the same hierarchy, then solve legs/arms again. Bound iteration and keep seated/airborne/reclining poses.
+  if(balance&&balance.support.length&&!(pose.seatWeight>.15)&&!airborne&&!reclining&&(pose.balancePass||0)<3){
+    const com=new V(...balance.com),nearest=new V(balance.nearest[0],com.y,balance.nearest[1]);
+    const correction=nearest.sub(com);const dynamic=pose.walkingBase===true;
+    if(!dynamic){const center=new V(...balance.center);center.y=com.y;correction.addScaledVector(center.sub(com),.08);}
+    correction.applyQuaternion(rootQuat.clone().invert());
+    const off=[...pelvisOffset];off[0]+=clamp(correction.x*.72,-12,12);off[2]+=clamp(correction.z*.72,-12,12);
+    // Reduce pelvis height if either ankle is outside the true two-bone reach.
+    const maxReach=upperLegLen+lowerLegLen;
+    let lower=0;for(const leg of [legL,legR]){const d=leg.goal.clone().sub(leg.hip);const horizontal=Math.hypot(d.x,d.z);const maxY=Math.sqrt(Math.max(0,(maxReach*.995)**2-horizontal**2));lower=Math.max(lower,-d.y-maxY);}
+    off[1]-=clamp(lower,0,10);
+    if(Math.abs(off[0]-pelvisOffset[0])+Math.abs(off[2]-pelvisOffset[2])+Math.abs(off[1]-pelvisOffset[1])>.25)return solveBodyRig3D(actorRig,{...originalPose,pelvisOffset:off,balancePass:(pose.balancePass||0)+1},camOpts);
+  }
 
   // 3b. Phase 2 Invisible 3D Hand & Finger Rigs (21 anatomical joints per hand, zero thumb flip!)
   function solveHandForArm(arm, handRig, customOpts) {
-    const poseName = customOpts?.pose || (arm.hasGlass ? 'glass' : arm.gesture);
+    const poseName = customOpts?.pose || (arm.hasGlass ? 'glass' : arm.hasPhone ? 'phone' : arm.hasPlate ? 'open' : arm.hasGeneric ? (genericInfo?.gripPose || 'cylinder') : arm.gesture);
     const localHint = customOpts?.palmHintLocal
       ? new V(...customOpts.palmHintLocal)
       : (poseName === 'open' || poseName === 'wave' || poseName === 'point'
-          ? new V(0, 0.15, 1.0)
+          ? (arm.hasPlate ? new V(0, 1.0, 0.25) : new V(0, 0.15, 1.0))
           : poseName === 'handlebar'
             ? new V(0, -1.0, 0.25)
             : poseName === 'glass' || poseName === 'cylinder' || poseName === 'phone' || poseName === 'guitar'
               ? new V(-arm.side * 0.92, 0.08, 0.35)
               : new V(-arm.side * 0.85, 0.0, 0.35));
     const palmHintWorld = localHint.clone().applyQuaternion(chestQuat).normalize();
-    const activeProp = customOpts?.propSolid || (arm.hasGlass ? glassSolidWorld : null);
+    const activeProp = customOpts?.propSolid || (arm.hasGlass ? glassSolidWorld : arm.hasPhone ? phoneSolidWorld : arm.hasGeneric ? genericSolidWorld : null);
     return solveHandRig3D(handRig, {
+      anatomy:anatomy?{base:arm.joint.base,elbow:arm.joint.angles[3],limits:anatomy.limits,dt:anatomy.dt,
+        previous:anatomy.previous?.hands?.[arm.side<0?'left':'right']?.telemetry?.joint?.angles}:null,
       wristPos: arm.hand,
       elbowPos: arm.elbow,
       palmHint: palmHintWorld,
@@ -396,7 +681,8 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       blend: customOpts?.blend || 0,
       wristDofs: customOpts?.wristDofs || {},
       fingerOverrides: customOpts?.fingerOverrides || null,
-      fitGrip:false,frameQuat:customOpts?.frameQuat??(activeProp?gripFrame(handRig,activeProp).q:null),
+      frameBlend:anatomy?customOpts?.frameBlend:undefined,
+      fitGrip:false,frameQuat:!anatomy&&base&&customOpts?.frameQuat&&Number.isFinite(customOpts.frameBlend)?buildHandFrame3D(arm.hand,arm.elbow,palmHintWorld).slerp(customOpts.frameQuat,customOpts.frameBlend):customOpts?.frameQuat??(activeProp?gripFrame(handRig,activeProp,!!anatomy).q:null),
       propSolid: activeProp
     }, camera);
   }
@@ -406,11 +692,12 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
 
   // 4. Phase A Invisible 3D Head Proxy anchored directly to the 3D headCenter bone!
   const totalHeadYaw = bodyYaw + chestTwist + headYaw;
+  const reclineRoll = reclining ? (bodyRoll + Math.sin(bodyYaw) * bodyPitch) : 0;
   const evalHead = evaluateHeadProxy3D(headProxy, {
     headWorldPos: headCenter,
     yaw: totalHeadYaw,
-    pitch: headPitch + chestLeanZ * 0.4,
-    roll: headRoll + chestLeanX * 0.3,
+    pitch: headPitch + chestLeanZ * 0.4 + (reclining ? Math.cos(bodyYaw) * bodyPitch * 0.35 : 0),
+    roll: headRoll + chestLeanX * 0.3 + reclineRoll,
     jawOpen,
     viseme,
     expression,
@@ -436,7 +723,10 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     armR: { sh: P(armR.shoulder), el: P(armR.elbow), ha: P(armR.hand) },
     legL: { hip: P(legL.hip), knee: P(legL.knee), ankle: P(legL.ankle) },
     legR: { hip: P(legR.hip), knee: P(legR.knee), ankle: P(legR.ankle) },
-    glass: glassAnchorWorld ? P(glassAnchorWorld) : null
+    glass: glassAnchorWorld ? P(glassAnchorWorld) : null,
+    phone: phoneAnchorWorld ? P(phoneAnchorWorld) : null,
+    plate: plateAnchorWorld ? P(plateAnchorWorld) : null,
+    generic: genericAnchorWorld ? P(genericAnchorWorld) : null
   };
 
   // True per-fragment camera-space Z depths (each arm segment sorted INDEPENDENTLY!)
@@ -450,42 +740,76 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     { id: 'footR', z: legR.ankle.z + legR.toeDir.z * 8 },
     { id: 'pelvis', z: pelvis.z - 1 },
     { id: 'torso', z: torsoZ },
-    { id: 'neck', z: (collar.z + headBase.z) * 0.5 - 2 },
+    // The skull occludes its own neck even when bent backward or turned away.
+    { id: 'neck', z: Math.min((collar.z + headBase.z) * 0.5 - 2, headCenter.z + 2 - 0.01) },
     { id: 'head', z: headCenter.z + 2 },
     { id: 'upperArmL', z: (armL.shoulder.z + armL.elbow.z) * 0.5 },
     { id: 'forearmL', z: (armL.elbow.z + armL.hand.z) * 0.5 + 1.5 },
     { id: 'upperArmR', z: (armR.shoulder.z + armR.elbow.z) * 0.5 },
     { id: 'forearmR', z: (armR.elbow.z + armR.hand.z) * 0.5 + 1.5 }
   ];
-  if (glassAnchorWorld) {
-    const gz = glassAnchorWorld.z + 2.2;
-    fragments.push({ id: 'propGlass', z: gz });
-    if (armL.hasGlass) {
-      fragments.push({ id: 'handL_back', z: gz - 0.6 }, { id: 'handL_front', z: gz + 0.6 }, { id: 'handR', z: armR.hand.z + 3.0 });
-    } else {
-      fragments.push({ id: 'handL', z: armL.hand.z + 3.0 }, { id: 'handR_back', z: gz - 0.6 }, { id: 'handR_front', z: gz + 0.6 });
+  const heldPropL = armL.hasGlass ? { id: 'propGlass', z: glassAnchorWorld.z + 2.2 } : armL.hasPhone ? { id: 'propPhone', z: phoneAnchorWorld.z + 2.2 } : armL.hasPlate ? { id: 'propPlate', z: plateAnchorWorld.z + 2.4 } : armL.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armL.hand.z, armL.elbow.z) + 3.0 } : null;
+  const heldPropR = armR.hasGlass ? { id: 'propGlass', z: glassAnchorWorld.z + 2.2 } : armR.hasPhone ? { id: 'propPhone', z: phoneAnchorWorld.z + 2.2 } : armR.hasPlate ? { id: 'propPlate', z: plateAnchorWorld.z + 2.4 } : armR.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armR.hand.z, armR.elbow.z) + 3.0 } : null;
+  const tailKind = actorRig.spec?.anatomy?.tail || 'none';
+  if (tailKind && tailKind !== 'none') {
+    const tailDir = new V(0, 0, -1).applyQuaternion(pelvisQuat);
+    fragments.push({ id: 'tail', z: pelvis.z + tailDir.z * 26 });
+  }
+  if (actorRig.spec?.accessory === 'backpack') {
+    const backDir = new V(0, 0, -1).applyQuaternion(chestQuat);
+    fragments.push({ id: 'backpack', z: torsoZ + backDir.z * 24 });
+  }
+  if (['superhero', 'cloak', 'gothic'].includes(actorRig.spec?.outfit)) {
+    const backDir = new V(0, 0, -1).applyQuaternion(chestQuat);
+    fragments.push({ id: 'cape', z: torsoZ + backDir.z * 22 });
+  }
+  if (vehicleMount) {
+    const barZ = (armL.hand.z + armR.hand.z) * 0.5 + 1.8;
+    fragments.push({ id: 'vehicleMount', z: barZ });
+    if (vehicleMount.type === 'motorcycle') {
+      // Saddle/tank sits cleanly between straddled left and right legs!
+      fragments.push({ id: 'motoBody', z: (legL.knee.z + legR.knee.z) * 0.5 - 1.5 });
     }
+  }
+  if (heldPropL) {
+    fragments.push(heldPropL);
+    if (heldPropL.id === 'propPlate') fragments.push({ id: 'handL', z: heldPropL.z - 0.6 });
+    else fragments.push({ id: 'handL_back', z: heldPropL.z - 0.6 }, { id: 'handL_front', z: heldPropL.z + 0.6 });
   } else {
-    fragments.push({ id: 'handL', z: armL.hand.z + 3.0 }, { id: 'handR', z: armR.hand.z + 3.0 });
+    fragments.push({ id: 'handL', z: armL.hand.z + 3.0 });
+  }
+  if (heldPropR) {
+    fragments.push(heldPropR);
+    if (heldPropR.id === 'propPlate') fragments.push({ id: 'handR', z: heldPropR.z - 0.6 });
+    else fragments.push({ id: 'handR_back', z: heldPropR.z - 0.6 }, { id: 'handR_front', z: heldPropR.z + 0.6 });
+  } else {
+    fragments.push({ id: 'handR', z: armR.hand.z + 3.0 });
   }
   fragments.sort((a, b) => a.z - b.z);
 
   return {
     actorRig,
     camera,
-    pose,
+    pose:anatomy?{...pose,anatomy:{limits:anatomy.limits,dt:anatomy.dt}}:pose,
     bodyYaw,
-    chestYaw: bodyYaw + chestTwist,
-    bones3D: { pelvis, spineMid, collar, headBase, headCenter, chestQuat, rootQuat },
+    chestYaw: base?new Euler().setFromQuaternion(chestQuat,'YXZ').y:bodyYaw+chestTwist,
+    bones3D: { pelvis, spineMid, collar, headBase, headCenter, chestQuat, rootQuat, pelvisQuat, lumbarQuat },
     arms: { left: armL, right: armR },
     hands: { left: solvedHandL, right: solvedHandR },
     legs: { left: legL, right: legR },
     glassAnchorWorld,
     glassSolidWorld,
+    genericAnchorWorld,
+    genericSolidWorld,
+    genericInfo,
+    phoneAnchorWorld,
+    phoneSolidWorld,
+    plateAnchorWorld,
     evalHead,
     proj,
     fragments,
     telemetry: {
+      balance,
       maxArmLenError3D: Math.max(armL.lenError3D, armR.lenError3D),
       maxLegLenError3D: Math.max(legL.lenError3D, legR.lenError3D),
       maxFingerLenError3D: Math.max(solvedHandL.telemetry.maxBoneLenError, solvedHandR.telemetry.maxBoneLenError),
@@ -503,9 +827,24 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
  */
 export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   const { actorRig, proj, bones3D, arms, hands, legs, evalHead, fragments, chestYaw, pose } = solved;
+  const { spec, skel } = actorRig;
+  if ((opts.silhouetteOnly || spec.silhouetteOnly) && !opts._silPass && typeof document !== 'undefined' && c.canvas) {
+    const sw = c.canvas.width || 320, sh = c.canvas.height || 540;
+    const off = document.createElement('canvas'); off.width = sw; off.height = sh;
+    const og = off.getContext('2d');
+    if (og) {
+      if (c.getTransform && og.setTransform) og.setTransform(c.getTransform());
+      renderBodyRig3D(og, solved, {}, { ...opts, silhouetteOnly: false, _silPass: true });
+      og.setTransform(1, 0, 0, 1, 0, 0);
+      og.globalCompositeOperation = 'source-in';
+      og.fillStyle = '#141e2e';
+      og.fillRect(0, 0, sw, sh);
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(off, 0, 0); c.restore();
+      return;
+    }
+  }
   const headMode = opts.headMode || 'calibrated';
   const handMode = opts.handMode || 'rig3d';
-  const { spec, skel } = actorRig;
   const skin = spec.skin || '#cf8e66';
   const color = spec.color || '#3e82b5';
   const pants = spec.pants || '#2f3b52';
@@ -543,7 +882,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   const calfR = skel.calfW * 0.5;
   const upArmR = skel.upperArmW * 0.5;
   const foArmR = skel.forearmW * 0.5;
-  const shortSleeve = ['tee', 'plainTee', 'polo', 'jersey'].includes(outfit);
+  const shortSleeve = ['tee', 'plainTee', 'polo', 'jersey', 'crop', 'tattered', 'tank', 'vest'].includes(outfit);
 
   // Check whether each arm's upperArm and forearm are on the SAME side of the torso in Z order
   // so we can draw a seamless unified cartoon arm without an elbow ring, while STILL splitting across torso when needed!
@@ -555,15 +894,125 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   };
   const armDrawn = { L: false, R: false };
 
+  const organic=opts.organicSurface===true&&!debug.depth;const joined=organic&&opts.joinedSurface===true;const meshGarment=joined&&(pose.garmentMesh==='all'||(pose.garmentMesh===true&&spec.id==='ciwa'&&bottom==='shorts'))?buildSkinnedGarments(solved):null;if(meshGarment)solved.telemetry.garmentMesh=meshGarment.stats;
+  // Group a trouser leg into a single contour with its shoe, while preserving inter-leg Z order.
+  // This avoids drawing black rings at anatomical knee joints. The old fragment renderer remains available.
+  let drawOrder=organic ? fragments.filter(f=>!(/^(thigh|shin|foot)[LR]$/.test(f.id))).concat(['L','R'].map(k=>{const leg=k==='L'?legs.left:legs.right;return {id:'leg'+k,z:(leg.hip.z+2*leg.knee.z+leg.ankle.z)*.25};})).sort((a,b)=>a.z-b.z) : fragments;
+  if(joined)drawOrder=drawOrder.filter(f=>!['legL','legR','pelvis'].includes(f.id)).concat([{id:'lowerJoined',z:Math.min(proj.pelvis.z,torsoZ)-.9}]).sort((a,b)=>a.z-b.z);
+  function shoe(lp,leg,isFarFrag,dbgFill,roll=0){
+    if(pose.baseV2&&pose.wardrobeV4){
+       const shoeKind=spec.shoes||'sneakers';
+       const shinDir=leg.knee.clone().sub(leg.ankle).normalize();
+       const g=sneakerGeometry(skel,leg.ankle,leg.toeDir,roll,shinDir),P=v=>solved.camera.project(v),colorS=isFarFrag?colorFar:color;
+       const path=pts=>{const p=new Path2D();p.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)p.lineTo(pts[i].x,pts[i].y);p.closePath();return p;};
+       const face=(q)=>({layer:q.layer,pts:q.points.map(P),z:q.points.reduce((a,v)=>a+v.z,0)/q.points.length,normal:q.points[1].clone().sub(q.points[0]).cross(q.points[2].clone().sub(q.points[0])).normalize()});
+       const baseSurfaces=shoeKind==='boots'?g.surfaces.concat(g.detail.bootShaft):g.surfaces;
+       const all=baseSurfaces.map(face).sort((a,b)=>a.z-b.z);
+       c.save();c.lineJoin='round';c.lineCap='round';
+       const detail=(pts,col,stroke=null,width=1)=>paint(path(pts.map(P)),col,stroke,width);
+       if(shoeKind==='boots'){
+         const leather=isFarFrag?mix(pants,'#1e1714',.58):mix(pants,'#3b2b23',.48);
+         const lugSole=isFarFrag?'#191722':'#262230';
+         c.strokeStyle=INK;c.lineWidth=2.3;for(const q of all)c.stroke(path(q.pts));
+         for(const q of all){
+           c.fillStyle=q.layer<=1?lugSole:leather;
+           c.fill(path(q.pts));
+           if(q.layer>=2){c.save();c.globalAlpha=clamp(.14+Math.abs(q.normal.x)*.07,0,.28);c.fillStyle=q.z<leg.ankle.z?'#14101a':'#ffefd6';c.fill(path(q.pts));c.restore();}
+         }
+         paint(path(g.detail.bootCuff.map(P)),mix(leather,INK,.22),INK,1.6);
+         if(roll>.05){const mc=g.detail.metatarsalCrease.map(P);c.save();c.globalAlpha=clamp(roll*2.2,0,.55);c.beginPath();c.moveTo(mc[0].x,mc[0].y);c.quadraticCurveTo(mc[1].x,mc[1].y,mc[2].x,mc[2].y);c.strokeStyle=INK;c.lineWidth=1.1;c.stroke();c.restore();}
+         c.restore();return;
+       }
+       if(shoeKind==='formal'){
+         const leather=isFarFrag?'#1a1824':'#282433';
+         const dressSole=isFarFrag?'#12101a':'#1a1724';
+         paint(path(g.detail.sockRim.map(P)),isFarFrag?mix(pants,INK,.35):mix(pants,INK,.18),INK,1.3);
+         c.strokeStyle=INK;c.lineWidth=2.1;for(const q of all)c.stroke(path(q.pts));
+         for(const q of all){
+           c.fillStyle=q.layer===0?dressSole:leather;
+           c.fill(path(q.pts));
+           if(q.layer>=2){c.save();c.globalAlpha=clamp(.12+Math.abs(q.normal.x)*.08,0,.28);c.fillStyle=q.z<leg.ankle.z?'#100e18':'#e8eef8';c.fill(path(q.pts));c.restore();}
+         }
+         if(leg.toeDir.z>.05){const p=g.detail.toeCap.map(P);c.beginPath();c.moveTo(p[0].x,p[0].y);c.quadraticCurveTo(p[1].x,p[1].y,p[2].x,p[2].y);c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=1.4;c.stroke();}
+         c.restore();return;
+       }
+       if(shoeKind==='sandals'){
+         const footSkin=isFarFrag?skinFar:skin;
+         const strapCol=isFarFrag?'#543d2a':'#7b593d';
+         const soleCol=isFarFrag?'#453428':'#694f3a';
+         c.strokeStyle=INK;c.lineWidth=2.0;for(const q of all)c.stroke(path(q.pts));
+         for(const q of all){
+           c.fillStyle=q.layer===0?'#2b2528':q.layer===1?soleCol:footSkin;
+           c.fill(path(q.pts));
+         }
+         for(const st of g.detail.sandalStraps)detail(st,strapCol,INK,1.3);
+         c.restore();return;
+       }
+       // Default: articulated sneakers with sock/collar cuff bridging shin into sneaker mouth with zero gap!
+       const sockCol=isFarFrag?'#cfc9bc':'#e6e0d4';
+       const colPts=g.detail.sockRim.map(P);
+       paint(path(colPts),sockCol,INK,1.4);
+       // Outline from the exterior only; no ink on individual mesh edges.
+       c.strokeStyle=INK;c.lineWidth=2.2;for(const q of all)c.stroke(path(q.pts));
+       for(const q of all){c.fillStyle=q.layer===0?(isFarFrag?'#c6c2b4':'#e7e2d0'):q.layer===1?(isFarFrag?'#9e9a91':'#c9c6b8'):colorS;c.fill(path(q.pts));if(q.layer>=2){c.save();c.globalAlpha=clamp(.13+Math.abs(q.normal.x)*.06,0,.27);c.fillStyle=q.z<leg.ankle.z?'#201d31':'#fff4db';c.fill(path(q.pts));c.restore();}}
+       const near=g.detail.side.find(x=>x.side*g.right.z>.10);
+       if(near){c.save();c.globalAlpha=.62;detail(near.points,isFarFrag?colorFar:color,INK,.8);c.restore();}
+       if(leg.toeDir.z>.12){detail(g.detail.tongue,colorS,INK,.8);for(const pair of g.detail.laces){const [a,b]=pair.map(P);line([a.x,a.y],[b.x,b.y],1.5,CREAM);}const p=g.detail.toeCap.map(P);c.beginPath();c.moveTo(p[0].x,p[0].y);c.quadraticCurveTo(p[1].x,p[1].y,p[2].x,p[2].y);c.strokeStyle=INK;c.lineWidth=1;c.stroke();}
+       else if(leg.toeDir.z<-.35)detail(g.detail.heel,colorS,INK,.6);
+       if(roll>.05){const mc=g.detail.metatarsalCrease.map(P);c.save();c.globalAlpha=clamp(roll*2.2,0,.55);c.beginPath();c.moveTo(mc[0].x,mc[0].y);c.quadraticCurveTo(mc[1].x,mc[1].y,mc[2].x,mc[2].y);c.strokeStyle=INK;c.lineWidth=1.1;c.stroke();c.restore();}
+       if(Math.abs(leg.toeDir.z)<.70){const side=g.right.z>=0?1:-1;for(let j=0;j<3;j++){const q=g.detail.laces[j][side>0?1:0].clone().add(new V(0,-1.4,0)),v=P(q),w=P(q.clone().addScaledVector(g.right,side*1.5).add(new V(0,-1.6,0)));line([v.x,v.y],[w.x,w.y],1.1,CREAM);}}
+       c.restore();return;
+     }
+     if(pose.baseV2){
+       const geom=shoeGeometry(skel,leg.ankle,leg.toeDir,roll),P=v=>solved.camera.project(v),a=geom.soleVertices.map(P),b=geom.top.map(P);
+       const path=(points)=>'M'+points.map((v,i)=> (i?'L':'')+v.x+' '+v.y).join(' ')+'Z';
+       // Visible mesh faces share exact 3D sole points used by the support solver.
+       const faces=[[a[0],a[1],b[1],b[0]],[a[1],a[2],b[2],b[1]],[a[2],a[3],b[3],b[2]],[a[3],a[0],b[0],b[3]]].sort((x,y)=>x.reduce((n,v)=>n+(v.z||0),0)-y.reduce((n,v)=>n+(v.z||0),0));
+       for(const face of faces){paint(path(face),dbgFill||(isFarFrag?colorFar:color),INK,2.3);const band=[face[0],face[1],{x:lerp(face[1].x,face[2].x,.22),y:lerp(face[1].y,face[2].y,.22)},{x:lerp(face[0].x,face[3].x,.22),y:lerp(face[0].y,face[3].y,.22)}];paint(path(band),dbgFill||CREAM,INK,1.4);}
+       paint(path(b),dbgFill||(isFarFrag?colorFar:color),INK,2.3);return;
+     }
+     const toeDir=clamp(leg.toeDir.x*1.15,-1,1),absD=Math.abs(toeDir);
+    const shoeHalf=Math.max(13,Math.min(21,skel.calfW*.69));
+    const leftEdge=lerp(-shoeHalf,toeDir>0?-shoeHalf*.90:-shoeHalf*1.8,absD);
+    const rightEdge=lerp(shoeHalf,toeDir>0?shoeHalf*1.8:shoeHalf*.90,absD);
+    const shoeBody=dbgFill||(isFarFrag?mix(CREAM,INK,.14):CREAM),shoeAccent=dbgFill||(isFarFrag?colorFar:color);
+    const angle=roll*toeDir;
+    c.save();c.translate(lp.ankle.x,lp.ankle.y);c.rotate(angle);
+    paint(`M${leftEdge*.48} -11 Q${leftEdge*.83} -10 ${leftEdge*.85} 0 Q${leftEdge} 3 ${leftEdge} 10 Q${leftEdge} 14 ${leftEdge*.7} 14 H${rightEdge*.78} Q${rightEdge} 13 ${rightEdge} 9 Q${rightEdge} 2 ${rightEdge*.7} 0 L${rightEdge*.44} -11Z`,shoeBody,INK,3.8);
+    paint(`M${leftEdge*.48} -8 Q0 -11 ${rightEdge*.44} -8 L${rightEdge*.63} 4 H${leftEdge*.54}Z`,shoeAccent,null,0);
+    line([leftEdge+3,8],[rightEdge-3,8],2.1,INK);
+    c.restore();
+  }
   c.save();
   c.lineJoin = 'round';
   c.lineCap = 'round';
 
-  for (const frag of fragments) {
+  for (const frag of drawOrder) {
     const isFarFrag = frag.z < torsoZ - 4;
     const dbgFill = debug.depth ? depthColor(frag.z) : null;
 
-    if (frag.id === 'thighL' || frag.id === 'thighR') {
+    if(frag.id==='lowerJoined'&&meshGarment){
+      if(meshGarment.isShorts||meshGarment.isSkirt||outfit==='dress'||outfit==='gown'){
+        for(const k of ['left','right'].sort((a,b)=>legs[a].ankle.z-legs[b].ankle.z)){const leg=legs[k],lp=k==='left'?proj.legL:proj.legR,far=leg.knee.z<torsoZ-4;drawOrganicLegV4(c,{hip:[lp.hip.x,lp.hip.y],knee:[lp.knee.x,lp.knee.y],foot:[lp.ankle.x,lp.ankle.y+2.5],side:k==='left'?-1:1,isFar:far,isProfile:Math.abs(Math.sin(solved.bodyYaw))>.7,yaw:solved.bodyYaw,skel,upperCol:far?skinFar:skin,lowerCol:far?skinFar:skin,pantsCol:pants,pantsHi:CREAM,pantsDark:pantsFar,skinShadowCol:shade,pantsShadowCol:pantsFar,ink:INK,silMode:false,bareUpper:true,bareLower:true,bottom:'bare'});}
+        if(meshGarment.isShorts)renderSkinnedGarment(c,meshGarment.shorts,solved.camera,pants,INK,pantsFar);
+        else if(meshGarment.isSkirt)renderSkinnedGarment(c,meshGarment.skirt,solved.camera,pants,INK,pantsFar);
+        else if(outfit!=='dress'&&outfit!=='gown')renderSkinnedGarment(c,meshGarment.lower,solved.camera,pants,INK,pantsFar);
+      }else{
+        renderSkinnedGarment(c,meshGarment.lower,solved.camera,pants,INK,pantsFar);
+      }
+      for(const k of ['left','right'].sort((a,b)=>legs[a].ankle.z-legs[b].ankle.z)){const leg=legs[k],lp=k==='left'?proj.legL:proj.legR;shoe(lp,leg,leg.knee.z<torsoZ-4,null,k==='left'?pose.leftFootRoll||0:pose.rightFootRoll||0);}
+    }else if(frag.id==='lowerJoined'){
+      const pos=p=>[p.x,p.y],dp=buildDeformedTorsoGeometry({skel,bones:{pelvis:{pos:pos(proj.pelvis)},spineMid:{pos:pos(proj.spineMid)},collar:{pos:pos(proj.collar)}},pelvisYaw:solved.bodyYaw+(pose.pelvisTwist||0),chestYaw,squashX:pose.torsoSquash||1,squashY:1},pose.secondary||null);
+      const waist=[dp.leftPts[0],dp.rightPts[0]].map(p=>[p[0],p[1]-3]);
+      const items=['left','right'].map((k,i)=>{const l=legs[k],v=i?proj.legR:proj.legL,z=(l.hip.z+2*l.knee.z+l.ankle.z)*.25;return {hip:pos(v.hip),knee:pos(v.knee),foot:[v.ankle.x,v.ankle.y+2.5],z,isFar:z<torsoZ-4,slot:k};});
+      const m=drawJoinedLowerGarment(c,{legs:items,waist,skel,bottom,pants,pantsFar,skin,skinFar,ink:INK,shade,hiCol:CREAM,wardrobe:pose.wardrobeV4===true});solved.telemetry.joinedSurface=m;
+      for(const a of [...items].sort((x,y)=>x.z-y.z)){const k=a.slot,leg=legs[k],lp=k==='left'?proj.legL:proj.legR;shoe(lp,leg,a.isFar,null,k==='left'?pose.leftFootRoll||0:pose.rightFootRoll||0);}
+    }else if (frag.id === 'legL' || frag.id === 'legR') {
+      const isL=frag.id==='legL',lp=isL?proj.legL:proj.legR,leg=isL?legs.left:legs.right;
+      const col=isFarFrag?pantsFar:pants,bare=bottom==='shorts';
+      drawOrganicLegV4(c,{hip:[lp.hip.x,lp.hip.y],knee:[lp.knee.x,lp.knee.y],foot:[lp.ankle.x,lp.ankle.y-2],side:isL?-1:1,isFar:isFarFrag,isProfile:Math.abs(Math.sin(solved.bodyYaw))>.7,yaw:solved.bodyYaw,skel,upperCol:col,lowerCol:bare?(isFarFrag?skinFar:skin):col,pantsCol:col,pantsHi:CREAM,pantsDark:pantsFar,skinShadowCol:shade,pantsShadowCol:pantsFar,ink:INK,silMode:false,bareUpper:false,bareLower:bare,bottom});
+      shoe(lp,leg,isFarFrag,null,isL?(pose.leftFootRoll||0):(pose.rightFootRoll||0));
+    } else if (frag.id === 'thighL' || frag.id === 'thighR') {
       const lp = frag.id === 'thighL' ? proj.legL : proj.legR;
       const col = dbgFill || (isFarFrag ? pantsFar : pants);
       drawTaperedFragment(c, [lp.hip.x, lp.hip.y], [lp.knee.x, lp.knee.y], thighR * 1.06, calfR * 1.0, col, INK, 4.4);
@@ -591,7 +1040,134 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
     } else if (frag.id === 'pelvis') {
       const cosY = Math.abs(Math.cos(solved.bodyYaw));
       const pelW = lerp((skel.profileChest + skel.profileBack) * 0.5, Math.max(skel.waistHalf * 0.94, skel.bellyHalf * 0.8), cosY);
-      oval(proj.pelvis.x, proj.pelvis.y + 4, pelW, 17, dbgFill || pants, INK, 4.4);
+      if(organic){
+        // Waist fabric joins the two upper leg contours; no transverse black ball-joint ring.
+        const x=proj.pelvis.x,y=proj.pelvis.y;
+        paint(`M${x-pelW} ${y-8} Q${x} ${y-16} ${x+pelW} ${y-8} L${x+pelW*.87} ${y+12} Q${x} ${y+3} ${x-pelW*.87} ${y+12}Z`,pants,null,0);
+      }else oval(proj.pelvis.x, proj.pelvis.y + 4, pelW, 17, dbgFill || pants, INK, 4.4);
+    } else if (frag.id === 'torso'&&meshGarment){
+      const garmentCol=outfit==='doctor'?mix(color,'#f6f8fc',.72):color;
+      renderSkinnedGarment(c,meshGarment.shirt,solved.camera,garmentCol,INK,colorFar);
+      const frontVis=Math.max(0,Math.cos(chestYaw)),sinY=Math.sin(chestYaw),waW=Math.max(skel.waistHalf,skel.bellyHalf*.9);
+      const torsoH=Math.max(40,Math.hypot(proj.pelvis.x-proj.collar.x,proj.pelvis.y-proj.collar.y));
+      if(!debug.depth&&frontVis>.12){
+        c.save();c.globalAlpha*=frontVis;
+        const shiftX=sinY*waW*.42;
+        c.translate(proj.collar.x+shiftX,proj.collar.y+4);c.scale(Math.max(.4,frontVis),1);
+        if(outfit==='polo'||outfit==='shirt'||outfit==='blouse'){
+          const colFill=outfit==='shirt'||outfit==='blouse'?CREAM:color;
+          paint('M-22 -2 Q-11 10 0 15 L-8 24 L-26 6Z M22 -2 Q11 10 0 15 L8 24 L26 6Z',colFill,INK,2.6);
+          const btns=outfit==='polo'?[26,41]:[26,42,58];
+          for(const by of btns)oval(0,by,2.6,2.6,CREAM,INK,1.6);
+        }else if(outfit==='doctor'){
+          // Lab coat inner shirt V, crisp lapels, front split down into coat skirt, chest pocket
+          paint('M-15 0 L0 36 L15 0Z',color,INK,2.0);
+          paint('M-24 -2 L-14 0 L0 36 L-12 42 L-27 12Z M24 -2 L14 0 L0 36 L12 42 L27 12Z','#fafcff',INK,2.2);
+          line([0,36],[0,torsoH+42],2.0,INK);
+          for(const by of [44,64,84])oval(5,by,2.4,2.4,'#dbe6f2',INK,1.4);
+          paint(`M12 42 H26 V56 Q19 59 12 56Z`,'#eef3f9',INK,1.6);
+        }else if(outfit==='coat'||outfit==='trench'){
+          // Wide notched coat/trench lapels + double-breasted buttons + waist belt + lower vent
+          const lapelCol=mix(color,INK,.18), beltCol=mix(color,INK,.42);
+          paint('M-14 0 L0 32 L14 0Z',mix(pants,CREAM,.45),INK,1.8);
+          paint('M-26 -2 L-13 0 L0 32 L-16 40 L-29 14Z M26 -2 L13 0 L0 32 L16 40 L29 14Z',lapelCol,INK,2.2);
+          line([0,32],[0,torsoH+44],2.0,INK);
+          for(const by of [42,60])for(const bx of [-7,7])oval(bx,by,2.3,2.3,INK,INK,1.2);
+          const byBelt=torsoH*.74;
+          paint(`M${-waW*.84} ${byBelt} H${waW*.84} V${byBelt+9} H${-waW*.84}Z`,beltCol,INK,1.8);
+          paint(`M-6 ${byBelt-1} H6 V${byBelt+10} H-6Z`,'#d9b56b',INK,1.5);
+        }else if(outfit==='jacket'){
+          // Open jacket center tee strip + collar lapels + vertical edge trim
+          const innerTee=mix(color,CREAM,.82);
+          paint(`M-11 2 H11 V${torsoH+4} H-11Z`,innerTee,INK,2.0);
+          paint('M-23 -2 L-11 2 L-11 32 L-25 14Z M23 -2 L11 2 L11 32 L25 14Z',mix(color,INK,.15),INK,2.0);
+        }else if(outfit==='hoodie'){
+          // Draped hoodie collar fold + cream drawstrings + front kangaroo pocket
+          const hoodCol=mix(color,INK,.16);
+          paint('M-24 -2 Q0 16 24 -2 Q22 14 0 21 Q-22 14 -24 -2Z',hoodCol,INK,2.2);
+          line([-7,16],[-8,40],2.2,CREAM);line([7,16],[8,40],2.2,CREAM);
+          const pkY=torsoH*.64;
+          paint(`M-22 ${pkY} H22 L28 ${pkY+24} H-28Z`,mix(color,INK,.12),INK,1.8);
+        }else if(outfit==='suit'||outfit==='tuxedo'||outfit==='school'){
+          const lapCol=outfit==='tuxedo'?'#171924':mix(color,INK,.20);
+          paint('M-15 0 L0 38 L15 0Z',CREAM,INK,1.8);
+          paint('M-26 -2 L-14 0 L0 38 L-15 44 L-28 14Z M26 -2 L14 0 L0 38 L15 44 L28 14Z',lapCol,INK,2.2);
+          if(outfit==='tuxedo'){paint('M-11 6 L0 12 L-11 18 Z M11 6 L0 12 L11 18 Z','#1c1f2b',INK,1.6);oval(0,12,3.4,3.4,'#2d3345',INK,1.4);}
+          else{paint('M-4 10 H4 L6 34 L0 40 L-6 34 Z',outfit==='school'?'#9e2a35':'#b83240',INK,1.6);}
+          line([0,38],[0,torsoH+2],1.8,INK);
+          if(outfit==='school')oval(15,36,5.5,6.5,'#f0c040',INK,1.4);
+          else paint('M11 32 H23 V37 H11 Z',CREAM,INK,1.4);
+        }else if(outfit==='uniform'||outfit==='tactical'){
+          const badgeCol=outfit==='tactical'?'#3b4452':'#f0c040';
+          paint('M-22 -2 L0 14 L22 -2 L14 20 L0 14 L-14 20 Z',mix(color,INK,.18),INK,2.0);
+          if(outfit==='tactical'){
+            paint(`M-24 18 H24 V${torsoH*.72} H-24 Z`,'#2c3440',INK,2.2);
+            paint('M-18 26 H-4 V42 H-18 Z M4 26 H18 V42 H4 Z','#3f4a59',INK,1.6);
+          }else{
+            oval(14,26,5.5,6.5,badgeCol,INK,1.5);
+            paint('M-22 24 H-8 V36 H-22 Z',mix(color,INK,.15),INK,1.5);
+          }
+          const byB=torsoH*.84;paint(`M${-waW*.84} ${byB} H${waW*.84} V${byB+8} H${-waW*.84} Z`,'#1f2430',INK,1.8);
+          paint(`M-6 ${byB-1} H6 V${byB+9} H-6 Z`,'#d9b56b',INK,1.4);
+        }else if(outfit==='armor'){
+          paint('M-26 4 L0 18 L26 4 L22 46 L0 56 L-22 46 Z',mix(color,'#cbd6e2',.35),INK,2.2);
+          oval(0,30,8.5,8.5,'#5cf0ff',INK,1.8);
+          line([-22,56],[22,56],2.4,INK);line([-18,70],[18,70],2.2,INK);
+        }else if(outfit==='gi'){
+          paint('M-20 0 L12 52 L22 48 L-8 -2 Z M20 0 L-12 52 L-22 48 L8 -2 Z',mix(color,INK,.12),INK,2.2);
+          const byB=torsoH*.74;paint(`M${-waW*.86} ${byB} H${waW*.86} V${byB+10} H${-waW*.86} Z`,'#1e1c24',INK,2.0);
+          paint(`M-6 ${byB+6} L-14 ${byB+30} H-6 L0 ${byB+12} L6 ${byB+30} H14 L6 ${byB+6} Z`,'#1e1c24',INK,1.8);
+        }else if(outfit==='overalls'){
+          const denim=mix(pants,'#3b6998',.45);
+          paint(`M-22 24 H22 V${torsoH+4} H-22 Z`,denim,INK,2.2);
+          paint('M-20 -2 H-12 V26 H-20 Z M12 -2 H20 V26 H12 Z',denim,INK,2.0);
+          oval(-16,24,2.8,2.8,'#f0c040',INK,1.4);oval(16,24,2.8,2.8,'#f0c040',INK,1.4);
+          paint('M-11 34 H11 V50 H-11 Z',mix(denim,INK,.14),INK,1.6);
+        }else if(outfit==='pajamas'){
+          paint('M-20 -2 Q-10 12 0 14 Q10 12 20 -2',null,INK,2.2);
+          for(const [sx,sy] of [[-14,32],[14,28],[-10,60],[12,56],[0,44]])oval(sx,sy,3.2,3.2,'#f7d959',INK,1.1);
+        }else if(outfit==='leather'){
+          paint('M-14 0 L0 30 L14 0 Z','#f2eee6',INK,1.8);
+          paint('M-26 -2 L-12 0 L2 32 L-16 38 L-28 14 Z M24 -2 L12 0 L4 24 L26 12 Z','#262834',INK,2.2);
+          line([4,24],[-8,torsoH],2.2,'#cfd6df');
+        }else if(outfit==='cardigan'||outfit==='vest'){
+          paint(`M-13 0 L0 38 L13 0 Z`,CREAM,INK,1.8);
+          line([0,38],[0,torsoH+2],2.0,INK);
+          for(const by of [44,58,72])oval(5,by,2.2,2.2,CREAM,INK,1.4);
+        }else if(outfit==='gothic'){
+          paint('M-26 -16 L-12 2 L-22 14 Z M26 -16 L12 2 L22 14 Z','#261424',INK,2.2);
+          paint('M-10 4 H10 L13 28 Q0 38 -13 28 Z','#a81d32',INK,2.0);
+        }else if(outfit==='superhero'){
+          paint('M0 16 L16 30 L0 48 L-16 30 Z','#f2c249',INK,2.2);
+          const byB=torsoH*.82;paint(`M${-waW*.84} ${byB} H${waW*.84} V${byB+9} H${-waW*.84} Z`,'#f2c249',INK,1.8);
+        }else if(outfit==='tattered'){
+          line([-18,32],[-6,40],2.2,INK);line([8,48],[20,56],2.2,INK);line([-12,68],[4,62],2.0,INK);
+        }
+        // Body accessories anchored to collar/torso (tie, bowtie, chain, backpack straps)
+        const acc=spec.accessory||'none';
+        if(acc==='tie'){
+          paint('M-5 10 H5 L7 22 L0 30 L-7 22 Z','#9e2a35',INK,1.8);
+          paint('M-4 24 H4 L8 68 L0 78 L-8 68 Z','#b83240',INK,2.0);
+        }else if(acc==='bowtie'){
+          paint('M-15 8 L0 15 L-15 22 Z M15 8 L0 15 L15 22 Z','#b83240',INK,1.8);
+          oval(0,15,4.2,4.2,'#8f222d',INK,1.6);
+        }else if(acc==='chain'){
+          paint('M-16 6 Q0 36 16 6',null,'#f0c040',3.0);
+          oval(0,26,5.5,5.5,'#f7d35c',INK,1.6);
+        }else if(acc==='backpack'){
+          const strapW=Math.max(16,skel.shoulderHalf*.66);
+          line([-strapW,2],[-strapW+3,torsoH*.78],5.5,'#2f4769');
+          line([strapW,2],[strapW-3,torsoH*.78],5.5,'#2f4769');
+        }
+        c.restore();
+      }
+      if(!debug.depth&&(spec.accessory==='scarf')){
+        const frontS=Math.max(0,Math.cos(chestYaw)),shiftS=sinY*waW*.36;
+        c.save();c.translate(proj.collar.x+shiftS,proj.collar.y+5);
+        paint(`M${-waW*.64} -4 Q0 10 ${waW*.64} -4 Q${waW*.68} 12 0 18 Q${-waW*.68} 12 ${-waW*.64} -4 Z`,'#c9404a',INK,2.4);
+        if(frontS>.12){c.globalAlpha*=frontS;paint('M6 12 H20 L22 52 H8 Z','#b5333d',INK,2.2);}
+        c.restore();
+      }
     } else if (frag.id === 'torso') {
       const cosY = Math.abs(Math.cos(chestYaw));
       const sinY = Math.sin(chestYaw);
@@ -609,16 +1185,24 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       const botR = [pPel[0] + rVec[0] * waW, pPel[1] + rVec[1] * waW];
       const topMid = [pCol[0] + up[0] * 10, pCol[1] + up[1] * 10];
       const botMid = [pPel[0] - up[0] * 12, pPel[1] - up[1] * 12];
-      const tp = new Path2D();
+      let tp = new Path2D();
       tp.moveTo(topL[0], topL[1]);
       tp.quadraticCurveTo(topMid[0], topMid[1], topR[0], topR[1]);
       tp.lineTo(botR[0], botR[1]);
       tp.quadraticCurveTo(botMid[0], botMid[1], botL[0], botL[1]);
       tp.closePath();
+      let deform=null;
+      if(opts.performanceSurface===true&&!debug.depth){
+        const pos=p=>[p.x,p.y];
+        deform=buildDeformedTorsoGeometry({skel,bones:{pelvis:{pos:pos(proj.pelvis),rot:pose.pelvisTilt||0},spineMid:{pos:pos(proj.spineMid)},collar:{pos:pos(proj.collar),rot:pose.chestLeanX||0}},pelvisYaw:solved.bodyYaw+(pose.pelvisTwist||0),chestYaw,squashX:pose.torsoSquash||1,squashY:1},pose.secondary||null);
+        tp=deform.path;
+      }
       paint(tp, dbgFill || color, INK, 4.8);
       // Hem band & front polo collar/buttons projected cleanly by 3D chest orientation
       c.save();
       c.clip(tp);
+      if(deform&&pose.wardrobeV4){paintClothVolume(c,deform,skel,pose,solved,color,dark,CREAM);}
+      if(deform&&!pose.wardrobeV4){const ls=deform.leftPts,rs=deform.rightPts;c.save();c.globalAlpha=.20;paint(`M${rs[4][0]} ${rs[4][1]} Q${rs[2][0]-16} ${rs[2][1]} ${rs[0][0]-9} ${rs[0][1]} L${rs[0][0]+20} ${rs[0][1]+14} H${rs[4][0]+20}Z`,dark,null,0);c.restore();}
       paint(`M${botL[0]} ${botL[1] - 12} Q${botMid[0]} ${botMid[1] - 10} ${botR[0]} ${botR[1] - 12} L${botR[0]} ${botR[1] + 6} H${botL[0]}Z`, dbgFill || dark, INK, 3.6);
       const frontVis = Math.max(0, Math.cos(chestYaw));
       if (!debug.depth && outfit === 'polo' && frontVis > 0.08) {
@@ -645,22 +1229,25 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         renderCalibratedV3Head(c, evalHead, debug);
       }
     } else if (frag.id === 'upperArmL' || frag.id === 'upperArmR' || frag.id === 'forearmL' || frag.id === 'forearmR') {
+      if (meshGarment && meshGarment.longSleeve && !debug.depth) continue;
       const sideKey = frag.id.endsWith('L') ? 'L' : 'R';
       const ap = sideKey === 'L' ? proj.armL : proj.armR;
-      const shPt = [ap.sh.x, ap.sh.y], elPt = [ap.el.x, ap.el.y], haPt = [ap.ha.x, ap.ha.y];
+      const shPt=meshGarment?[lerp(ap.sh.x,ap.el.x,.36),lerp(ap.sh.y,ap.el.y,.36)]:[ap.sh.x, ap.sh.y], elPt = [ap.el.x, ap.el.y], haPt = [ap.ha.x, ap.ha.y];
       const baseCol = dbgFill || (shortSleeve ? (isFarFrag ? skinFar : skin) : (isFarFrag ? colorFar : color));
 
       if (armUnified[sideKey]) {
         if (!armDrawn[sideKey]) {
           armDrawn[sideKey] = true;
-          drawUnifiedArm(c, shPt, elPt, haPt, upArmR * 1.04, foArmR * 0.94, Math.max(5.6, foArmR * 0.66), baseCol, INK, 4.3);
-          if (shortSleeve && !debug.depth) {
+          const armSkel=meshGarment?{...skel,upperArmW:Math.min(skel.upperArmW,skel.forearmW*1.04),anatomy:{...skel.anatomy,muscle:0}}:skel;
+          if(organic)drawOrganicArmV4(c,{shoulder:shPt,elbow:elPt,hand:haPt,side:sideKey==='L'?-1:1,isFar:isFarFrag,skel:armSkel,col:baseCol,shoulderSleeveCol:isFarFrag?colorFar:color,cuffCol:dark,shadowCol:shortSleeve?shade:dark,hiCol:CREAM,sleeveShadowCol:dark,ink:INK,silMode:false,shortSleeve:shortSleeve&&!meshGarment,sleeveless:!!meshGarment,jointRoot:joined&&!meshGarment?[lerp(proj.spineMid.x,proj.collar.x,.77),lerp(proj.spineMid.y,proj.collar.y,.77)]:null});
+          else drawUnifiedArm(c, shPt, elPt, haPt, upArmR * 1.04, foArmR * 0.94, Math.max(5.6, foArmR * 0.66), baseCol, INK, 4.3);
+          if (!organic && shortSleeve && !debug.depth) {
             drawShortSleeve(c, shPt, elPt, upArmR * 1.18, upArmR * 1.14, isFarFrag ? colorFar : color, INK, 4.2);
           }
         }
       } else if (frag.id.startsWith('upperArm')) {
         drawTaperedFragment(c, shPt, elPt, upArmR * 1.04, foArmR * 0.96, baseCol, INK, 4.3);
-        if (shortSleeve && !debug.depth) {
+        if (shortSleeve && !meshGarment && !debug.depth) {
           drawShortSleeve(c, shPt, elPt, upArmR * 1.18, upArmR * 1.14, isFarFrag ? colorFar : color, INK, 4.2);
         }
       } else {
@@ -677,7 +1264,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       if (handMode === 'rig3d' && shand && !debug.depth) {
         if(opts.skipHand===(isL?'left':'right'))continue;
         const layer = isBackPass ? 'behindProp' : isFrontPass ? 'inFrontOfProp' : 'all';
-        const propZ = solved.glassAnchorWorld ? solved.glassAnchorWorld.z : shand.palmCenterWorld.z;
+        const propZ = (arm.hasGlass && solved.glassAnchorWorld) ? solved.glassAnchorWorld.z : (arm.hasPhone && solved.phoneAnchorWorld) ? solved.phoneAnchorWorld.z : shand.palmCenterWorld.z;
         renderHandRig3D(c, shand, { rig: !!debug.bones, contacts: !!debug.landmarks, occlusion: !!debug.occlusion }, {
           skin: handCol, isFar: isFarFrag, layer, propDepthZ: propZ
         });
@@ -711,7 +1298,111 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         line([-7, -18], [-6, 13], 2.4, 'rgba(255,255,255,0.82)');
       }
       c.restore();
+    } else if (frag.id === 'propPhone' && proj.phone) {
+      c.save();
+      c.translate(proj.phone.x, proj.phone.y);
+      c.rotate(pose.propPhone?.tilt || 0);
+      paint('M-11 -21 Q-11 -24 -8 -24 H8 Q11 -24 11 -21 V21 Q11 24 8 24 H-8 Q-11 24 -11 21 Z', dbgFill || '#242b3c', INK, 3.0);
+      if (!debug.depth) {
+        paint('M-8.5 -18.5 H8.5 V16 H-8.5 Z', '#9bd9e9', null, 0);
+        line([-5, -13], [3, -13], 1.8, 'rgba(255,255,255,0.75)');
+        oval(0, 19.5, 1.8, 1.8, '#dce8f2', null, 0);
+      }
+      c.restore();
+    } else if (frag.id === 'tail') {
+      const tailKind = spec.anatomy?.tail || 'devil';
+      const backDir = new V(0, 0, -1).applyQuaternion(bones3D.pelvisQuat);
+      const sideDir = new V(1, 0, 0).applyQuaternion(bones3D.pelvisQuat);
+      const baseW = bones3D.pelvis.clone().addScaledVector(backDir, 10);
+      const midW = baseW.clone().addScaledVector(backDir, 30).addScaledVector(sideDir, 24).add(new V(0, 8, 0));
+      const tipW = baseW.clone().addScaledVector(backDir, 54).addScaledVector(sideDir, 44).add(new V(0, 26, 0));
+      const p0 = solved.camera.project(baseW), p1 = solved.camera.project(midW), p2 = solved.camera.project(tipW);
+      const tCol = dbgFill || (tailKind === 'devil' ? '#c92a2a' : mix(skin, INK, 0.25));
+      c.save();
+      c.beginPath(); c.moveTo(p0.x, p0.y); c.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
+      c.lineCap = 'round'; c.strokeStyle = INK; c.lineWidth = 10.5; c.stroke();
+      c.strokeStyle = tCol; c.lineWidth = 5.5; c.stroke();
+      if (tailKind === 'devil') {
+        const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        c.translate(p2.x, p2.y); c.rotate(ang);
+        paint('M-4 -8 L14 0 L-4 8 L0 0 Z', tCol, INK, 2.2);
+      }
+      c.restore();
+    } else if (frag.id === 'cape') {
+      const pCol = proj.collar, pPel = proj.pelvis;
+      const sinY = Math.sin(solved.bodyYaw), cosY = Math.cos(solved.bodyYaw);
+      const capeCol = dbgFill || (outfit === 'superhero' ? '#c92a2a' : outfit === 'gothic' ? '#3d1522' : mix(color, INK, 0.35));
+      const topW = lerp(18, skel.shoulderHalf * 1.05, Math.abs(cosY));
+      const botW = lerp(34, skel.shoulderHalf * 1.48, Math.abs(cosY));
+      const capeLen = skel.torsoLen + skel.legSpan * 0.62;
+      const drift = -sinY * 26;
+      c.save();
+      paint(`M${pCol.x - topW} ${pCol.y + 4} Q${pCol.x} ${pCol.y - 2} ${pCol.x + topW} ${pCol.y + 4} Q${pPel.x + botW * 0.9 + drift} ${pPel.y + 30} ${pCol.x + botW + drift} ${pCol.y + capeLen} Q${pCol.x + drift} ${pCol.y + capeLen + 14} ${pCol.x - botW + drift} ${pCol.y + capeLen} Q${pPel.x - botW * 0.9 + drift} ${pPel.y + 30} ${pCol.x - topW} ${pCol.y + 4} Z`, capeCol, INK, 3.6);
+      c.restore();
+    } else if (frag.id === 'backpack') {
+      const backDir = new V(0, 0, -1).applyQuaternion(bones3D.chestQuat);
+      const centerW = bones3D.spineMid.clone().lerp(bones3D.collar, 0.45).addScaledVector(backDir, 18);
+      const bp = solved.camera.project(centerW);
+      const backVis = Math.abs(Math.cos(chestYaw));
+      const bw = lerp(16, Math.max(24, skel.chestHalf * 0.88), backVis), bh = Math.max(36, skel.torsoLen * 0.56);
+      c.save(); c.translate(bp.x, bp.y);
+      paint(`M${-bw} ${-bh * 0.55} Q0 ${-bh * 0.72} ${bw} ${-bh * 0.55} L${bw * 1.06} ${bh * 0.52} Q0 ${bh * 0.64} ${-bw * 1.06} ${bh * 0.52} Z`, dbgFill || '#3b5b8a', INK, 3.2);
+      if (!debug.depth && Math.cos(chestYaw) < 0.25) {
+        paint(`M${-bw * 0.72} ${bh * 0.04} H${bw * 0.72} V${bh * 0.42} H${-bw * 0.72} Z`, '#2b4469', INK, 2.0);
+        paint(`M${-bw * 0.84} ${-bh * 0.24} Q0 ${-bh * 0.08} ${bw * 0.84} ${-bh * 0.24}`, null, INK, 2.2);
+      }
+      c.restore();
+    } else if (frag.id === 'propPlate' && proj.plate) {
+      const r = pose.propPlate?.radius || 26;
+      c.save();
+      c.translate(proj.plate.x, proj.plate.y - 4);
+      oval(0, 0, r, 7, dbgFill || '#f7f5ef', INK, 2.8);
+      if (!debug.depth) oval(0, -0.5, r * 0.65, 3.5, null, '#cfd6df', 1.6);
+      c.restore();
+    } else if (frag.id === 'motoBody') {
+      const pPel = proj.pelvis, pMid = { x: (proj.legL.knee.x + proj.legR.knee.x) * 0.5, y: (proj.legL.knee.y + proj.legR.knee.y) * 0.5 };
+      const sinY = Math.sin(solved.bodyYaw), wTank = lerp(24, 46, Math.abs(sinY));
+      c.save();
+      paint(`M${pPel.x - wTank * 0.9} ${pPel.y + 8} Q${pMid.x} ${pMid.y - 26} ${pMid.x + sinY * 36} ${pMid.y - 6} L${pMid.x + sinY * 26} ${pPel.y + 44} H${pPel.x - wTank * 0.7} Z`, dbgFill || '#c93a32', INK, 3.6);
+      paint(`M${pPel.x - wTank * 0.85} ${pPel.y + 4} Q${pPel.x} ${pPel.y - 6} ${pPel.x + wTank * 0.55} ${pPel.y + 6} L${pPel.x + wTank * 0.3} ${pPel.y + 20} H${pPel.x - wTank * 0.75} Z`, '#232833', INK, 2.8);
+      c.restore();
+    } else if (frag.id === 'vehicleMount') {
+      const lH = proj.armL.ha, rH = proj.armR.ha;
+      const mx = (lH.x + rH.x) * 0.5, my = (lH.y + rH.y) * 0.5;
+      c.save();
+      if (pose.vehicleMount?.type === 'car') {
+        const rad = Math.max(22, Math.hypot(rH.x - lH.x, rH.y - lH.y) * 0.52);
+        const rx = rad * Math.max(0.45, Math.abs(Math.cos(solved.bodyYaw)));
+        oval(mx, my, rx, rad * 0.88, null, '#222834', 6.5);
+        oval(mx, my, rx, rad * 0.88, null, '#485466', 2.4);
+        line([lH.x, lH.y], [mx, my], 4.2, '#2a3140');
+        line([rH.x, rH.y], [mx, my], 4.2, '#2a3140');
+        oval(mx, my, 8, 8, '#363f52', INK, 2.2);
+      } else {
+        // Motorcycle handlebar spanning exact left/right grip hands + fork stem
+        line([lH.x, lH.y], [rH.x, rH.y], 7.5, '#2b3240');
+        line([lH.x, lH.y], [rH.x, rH.y], 3.2, '#9aa8b8');
+        line([mx, my], [mx + Math.sin(solved.bodyYaw) * 12, my + 48], 6.5, '#3b4454');
+      }
+      c.restore();
+    } else if (frag.id === 'propGeneric' && proj.generic && pose.propGeneric) {
+      const isFirearm = pose.propGeneric.id === 'gun' || pose.propGeneric.id === 'rifle';
+      drawArchetypeProp(c, pose.propGeneric.id, proj.generic.x, proj.generic.y, {
+        dbgFill,
+        tilt: pose.propGeneric.tilt || 0,
+        scale: solved.camera.scale || 1,
+        dir: isFirearm ? (Math.sin(solved.bodyYaw) >= -0.15 ? 1 : -1) : (pose.propGeneric.hand === 'left' ? -1 : 1)
+      });
     }
+  }
+  // Wristwatch accessory anchored cleanly to anatomical left wrist (proj.armR)
+  if (!debug.depth && spec.accessory === 'watch') {
+    const wPos = proj.armR.ha, ePos = proj.armR.el;
+    const ang = Math.atan2(wPos.y - ePos.y, wPos.x - ePos.x);
+    c.save(); c.translate(wPos.x, wPos.y); c.rotate(ang);
+    paint('M-4 -7 H4 V7 H-4 Z', '#2b2833', INK, 1.6);
+    oval(0, 0, 4.5, 4.5, '#f2d272', INK, 1.5);
+    c.restore();
   }
 
   // Optional 3D skeleton debug overlay (STRICTLY OFF in artistic mode!)

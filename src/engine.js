@@ -6,6 +6,9 @@ import {createVehicleMesh} from './vehicles.js';
 import {interior} from './interiors.js';
 import {neighborhood} from './neighborhood.js';
 import {direction,wrapAngle,cameraTarget} from './story.js';
+import {sampleContinuity} from './animation-lab/rig3d/continuity.js';
+import {evaluateInteractionTracks} from './animation-lab/rig3d/interaction-track.js';
+import {resolveEffectiveUnifiedRig} from './animation-lab/rig3d/unified-renderer.js';
 import {applyWeather,applyFilter,applyFx,applyBlur,applyTransition,drawIntertitle,drawSpeechBubble} from './vfx.js';
 import {createWorld} from './world-builder.js';
 import * as THREE from '../vendor/three.module.js';
@@ -229,14 +232,15 @@ export class CityEngine {
    if(!activeIds.has(id))entry.mesh.group.visible=false;
   }
  }
- syncWorldObjects(worldState,set,t,power){
+ syncWorldObjects(worldState,set,t,power,unifiedVisuals=null){
   if(!this.propGroup)return;
   const activeIds=new Set();
   for(const obj of worldState?.objects?.values()??[]){
    const inZone=obj.zone<0||obj.zone===set.place;
    const inSpace=obj.space==='any'||obj.space===set.space;
    const inWorld=!obj.world||obj.world===set.world||obj.world===set.customWorld?.id;
-   const visible=(!obj.setting||obj.setting===set.setting)&&obj.owner<0&&obj.state!=='hidden'&&obj.state!=='stored'&&obj.state!=='consumed'&&inZone&&inSpace&&inWorld;
+   const visual=unifiedVisuals?.get(obj.id);
+   const visible=(!obj.setting||obj.setting===set.setting)&&(visual?visual.visible:(obj.owner<0&&obj.state!=='hidden'&&obj.state!=='stored'&&obj.state!=='consumed'))&&inZone&&inSpace&&inWorld;
    if(!visible)continue;
    activeIds.add(obj.id);
    const model=isHome(obj.type)&&obj.state!=='broken';
@@ -554,7 +558,7 @@ export class CityEngine {
     this.propMeshes.set(obj.id,entry);
    }
    entry.mesh.visible=true;
-   entry.mesh.position.set(obj.x,obj.y,obj.z);
+   entry.mesh.position.set(visual?.x??obj.x,visual?.y??obj.y,visual?.z??obj.z);
    entry.mesh.scale.setScalar(obj.scale??1);
    entry.mesh.rotation.y=(obj.yaw??0)*Math.PI/180;
    if(model){
@@ -681,8 +685,9 @@ export class CityEngine {
   // Portrait expands the vertical FOV a little to retain both actors.
   this.camera.near=.09;
   const portrait=this.camera.aspect<1;this.camera.fov=portrait?51:44;this.camera.updateProjectionMatrix();
-  const scene=this.sceneState=direction(c,t);
+  const scene=this.sceneState=sampleContinuity(c,direction(c,t),t,at=>direction(c,at,false,false));
   const {cue,set}=scene;
+  const unifiedInteractions=scene.unifiedInteractions=evaluateInteractionTracks(c,scene,t);
   const rawAnimT=cue&&cue.timeScale!==1?cue.start+(t-cue.start)*cue.timeScale:t;
   const animT=scene.hitstop&&Number.isFinite(scene.hitstopT)?scene.hitstopT:rawAnimT;
   const explicit=!!scene.automatic||!!set.world||set.inside||cue?.zone>=0||cue?.blocking.some(a=>a.manual||!a.visible);
@@ -933,7 +938,7 @@ export class CityEngine {
    }
    // A flat sprite has no knee depth. Keep its legs in front of the seat lip.
    const chair=pose.chair;
-   if(chair){
+   if(chair&&!pose.continuityRoot){
     const depth=(sx-chair.x)*chair.s+(sz-chair.z)*chair.c;
     const offset=Math.max(0,chair.d+.07-depth);
     sx+=chair.s*offset;sz+=chair.c*offset;
@@ -946,8 +951,15 @@ export class CityEngine {
    const mouthSample=pose.speaking&&mouthTarget&&this.mouthSampler?this.mouthSampler(mouthTarget,pose.cueElapsed,c.characters[k]?.voice,t+(c.lipSyncOffset||0)):null;
    const mouth=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.open:mouthSample;
    const viseme=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.viseme:null;
-   p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,
-      m2UnifiedRig:c.metadata?.m2UnifiedRig,performanceTime:t,
+   const listenerTarget=scene.activeSpeaker>=0&&scene.activeSpeaker!==k?scene.actors[scene.activeSpeaker]:null;
+   const listenerYaw=listenerTarget?.visible?wrapAngle(Math.atan2(listenerTarget.x-pose.x,listenerTarget.z-pose.z)-v.camYaw-relYaw):null;
+   const effectiveUnifiedRig=resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig);
+   const managed=unifiedInteractions.managed.has(k),rigContacts=(unifiedInteractions.contacts.get(k)||[]).map(contact=>{
+    const origin=p.sprite.position,world=new THREE.Vector3(contact.center.x,contact.center.y,contact.center.z),normal=this.camera.getWorldDirection(new THREE.Vector3()),right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion),ray=world.clone().sub(this.camera.position),den=ray.dot(normal),depth=origin.clone().sub(this.camera.position).dot(normal),plane=this.camera.position.clone().addScaledVector(ray,depth/Math.max(.05,den)),delta=plane.sub(origin),unit=2.79/512*scale,zRig=origin.clone().sub(world).dot(normal)/unit,persp=1/Math.max(.55,1-zRig*.00015),center=[delta.dot(right)/unit/persp,(delta.dot(up)/unit-(effectiveUnifiedRig?.baseVersion==='v2'&&pose.worldFeet?0:512-489))/persp,zRig];
+    return {...contact,centerRig:center,radiusRig:contact.radius?contact.radius/unit:0,halfHeightRig:contact.halfHeight?contact.halfHeight/unit:0,unit};
+   });
+   p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,
+      m2UnifiedRig:effectiveUnifiedRig,performanceTime:t,
     clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)});
   });
   if(lit){
@@ -957,7 +969,7 @@ export class CityEngine {
   }
   this.lamp.intensity=lit?12+Math.sin(animT*8)*.6:0;
   this.flashGlow.position.copy(this.lamp.position);this.flashGlow.visible=lit;
-  this.syncWorldObjects(scene.worldState,set,animT,power);
+  this.syncWorldObjects(scene.worldState,set,animT,power,unifiedInteractions.visuals);
   this.syncVehicles(scene.vehicleState,set,animT);
   const rendered3dFx=this.syncWorldFx(cue?.fx,animT,cue,visibleActors,center);
   const sightTargets=[look];

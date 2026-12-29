@@ -283,7 +283,7 @@ export function drawOrganicArmV4(c,params){
   col,shoulderSleeveCol,cuffCol,shadowCol,hiCol,sleeveShadowCol,
   ink,silMode,silCol='#121826',
   shortSleeve=false,sleeveless=false,hasLongCuff=false,
-  seamBlend=false
+  seamBlend=false,jointRoot=null
  }=params;
 
  const muscle=skel.anatomy?.muscle||0;
@@ -338,8 +338,8 @@ export function drawOrganicArmV4(c,params){
    c.beginPath();c.moveTo(shL[0],shL[1]);c.lineTo(shR[0],shR[1]);c.stroke();
    c.restore();
 
-   const slPath=buildSegmentSleevePath(shoulder,elbow,0,slEndT,radii.r0+2.8,rHem+2.8,{capStart:.74,hemCurve:4.5});
-   paintCelShadedLimb(c,slPath,geom,shoulderSleeveCol,sleeveShadowCol||shadowCol,hiCol,ink,4.3,{silMode,silCol,isFar});
+   if(jointRoot&&!isFar){const a=attachedSleeve(shoulder,elbow,jointRoot,radii.r0+2.8,rHem+2.8,slEndT);paintCelShadedLimb(c,a.p,geom,shoulderSleeveCol,sleeveShadowCol||shadowCol,hiCol,ink,.05,{silMode,silCol,isFar});c.strokeStyle=ink;c.lineWidth=3.8;c.stroke(a.outline);}
+   else{const slPath=buildSegmentSleevePath(shoulder,elbow,0,slEndT,radii.r0+2.8,rHem+2.8,{capStart:.74,hemCurve:4.5});paintCelShadedLimb(c,slPath,geom,shoulderSleeveCol,sleeveShadowCol||shadowCol,hiCol,ink,4.3,{silMode,silCol,isFar});}
   }
  }
 
@@ -364,6 +364,79 @@ export function drawOrganicArmV4(c,params){
  return geom;
 }
 
+// Joined lower garment. The waist/thigh junction is computed from weighted
+// current joint positions, not a fixed ellipse or cap at the hip.
+export function joinedYoke(waist,hips, knees,radii){
+ const center=mixPt(hips[0],hips[1],.5);
+ const pts=[...waist];
+ for(let i=0;i<2;i++){
+  const f=segBasis(hips[i],knees[i]),mid=mixPt(hips[i],knees[i],.19);
+  const root=mixPt(center,hips[i],.84),rad=radii[i];
+  pts.push(add(root,f.n,rad),add(root,f.n,-rad),add(mid,f.n,rad*.91),add(mid,f.n,-rad*.91));
+ }
+ const order=[...pts].sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const h=[];for(const q of order){while(h.length>1&&cross(h.at(-2),h.at(-1),q)<=0)h.pop();h.push(q);}const n=h.length;for(let j=order.length-2;j>=0;j--){const q=order[j];while(h.length>n&&cross(h.at(-2),h.at(-1),q)<=0)h.pop();h.push(q);}h.pop();
+ return h;
+}
+function contourFromHull(v){
+ const p=new Path2D();if(v.length<3)return p;
+ const m=(a,b)=>mixPt(a,b,.5);let first=m(v.at(-1),v[0]);p.moveTo(...first);
+ for(let i=0;i<v.length;i++){const q=v[i],mid=m(q,v[(i+1)%v.length]);p.quadraticCurveTo(...q,...mid);}p.closePath();return p;
+}
+export function drawJoinedLowerGarment(c,{legs,waist,skel,bottom,pants,pantsFar,skin,skinFar,ink,shade,hiCol,wardrobe=false}){
+ const short=bottom==='shorts',muscle=skel.anatomy?.muscle||0,weight=skel.anatomy?.weight||1,up=skel.thighW*.5,calf=skel.calfW*.5,extra=short?0:bottom==='joggers'?2.7:1.6;
+ const pieces=legs.map((q)=>{
+  const radii={r0:up*(1.08+(weight>1.3?.06:0))+extra,rMid1:up*(1.02+muscle*.06)+extra,r1:calf*.98+extra*.85,rMid2:calf*(.94+muscle*.10)+extra*.75,r2:Math.max(6.2,calf*(short?.60:.74))};
+  const geom=analyzeLimbGeometry(q.hip,q.knee,q.foot,radii,{});let path=new Path2D();
+  if(geom.foldBack){path.addPath(buildTaperedSegmentPath(q.hip,q.knee,radii.r0,radii.rMid1,radii.r1));path.addPath(buildTaperedSegmentPath(q.knee,q.foot,radii.r1*.96,radii.rMid2,radii.r2));}else path=buildContinuousLimbPath(geom);
+  const garment=short?buildSegmentSleevePath(q.hip,q.knee,0,.76,radii.r0+3,lerp(radii.r0,radii.r1,.76)+3.4,{capStart:.68,hemCurve:4.8}):path;
+  return {...q,geom,path,garment,r:radii.r0+(short?3:0)};
+ });
+ const hull=joinedYoke(waist,legs.map(q=>q.hip),legs.map(q=>q.knee),pieces.map(q=>q.r));
+ const yoke=contourFromHull(hull),order=[...pieces].sort((a,b)=>a.z-b.z);
+ if(short)for(const q of order)paintCelShadedLimb(c,q.path,q.geom,q.isFar?skinFar:skin,shade,hiCol,ink,4.3,{isFar:q.isFar});
+ // First the ink of every region; then all fills. Internal overlap/cap ink is
+ // removed without erasing the real cloth boundary or the lower-leg silhouette.
+ c.save();c.lineJoin='round';c.lineCap='round';c.strokeStyle=ink;c.lineWidth=4.4;
+ c.stroke(yoke);for(const q of order)c.stroke(q.garment);
+ c.fillStyle=pants;c.fill(yoke);
+ for(const q of order){
+  c.fillStyle=q.isFar?pantsFar:pants;c.fill(q.garment);
+  c.save();c.clip(q.garment);const g=q.geom,r=g.radii;
+  const b0=add(mixPt(g.p0,g.p1,.23),g.b1.n,r.r0*.61),b1=add(g.p1,g.b1.n,r.r1*.64),b2=add(g.p2,g.b2.n,r.r2*.62);
+  c.strokeStyle=pantsFar;c.globalAlpha=.38;c.lineWidth=Math.max(3,r.r1*.62);c.beginPath();c.moveTo(...b0);c.quadraticCurveTo(...b1,...b2);c.stroke();c.restore();
+  if(wardrobe){
+   // Broad cel volume sampled along thigh/knee/calf, shaped by actual bend;
+   // use closed tapered ribbons, not a constant-width decorative stripe.
+   c.save();c.clip(q.garment);
+   const side=(g.b1.n[0]<0?-1:1),h0=add(mixPt(g.p0,g.p1,.17),g.b1.n,r.r0*.42*side),h1=add(g.p1,g.nb,r.r1*.45*side),h2=add(mixPt(g.p1,g.p2,.78),g.b2.n,r.r2*.53*side);
+   const t0=add(h0,g.b1.n,-side*r.r0*.66),t1=add(h1,g.nb,-side*r.r1*.45),t2=add(h2,g.b2.n,-side*r.r2*.44);
+   const v=new Path2D();v.moveTo(...h0);v.quadraticCurveTo(...h1,...h2);v.quadraticCurveTo(...t2,...t1);v.quadraticCurveTo(...t0,...h0);v.closePath();c.fillStyle=hiCol;c.globalAlpha=q.isFar?.065:.125;c.fill(v);
+   const s0=add(mixPt(g.p0,g.p1,.12),g.b1.n,-r.r0*.92*side),s1=add(g.p1,g.nb,-r.r1*.78*side),s2=add(g.p2,g.b2.n,-r.r2*.78*side);
+   const sh0=add(s0,g.b1.n,r.r0*.60*side),sh1=add(s1,g.nb,r.r1*.52*side),sh2=add(s2,g.b2.n,r.r2*.34*side);
+   const w=new Path2D();w.moveTo(...s0);w.quadraticCurveTo(...s1,...s2);w.quadraticCurveTo(...sh2,...sh1);w.quadraticCurveTo(...sh0,...s0);w.closePath();c.fillStyle=ink;c.globalAlpha=.23;c.fill(w);
+   if(short){
+     // Hem band follows thigh direction and folds; clipped to fabric so never floats.
+     const b=segBasis(g.p0,g.p1),h=mixPt(g.p0,g.p1,.72),rh=lerp(r.r0,r.r1,.72)+3.4;
+     c.globalAlpha=.36;c.fillStyle=ink;const p=new Path2D();p.moveTo(...add(h,b.n,rh));p.quadraticCurveTo(...add(h,b.u,4),...add(h,b.n,-rh));p.lineTo(...add(add(h,b.u,7),b.n,-rh));p.quadraticCurveTo(...add(h,b.u,11),...add(add(h,b.u,7),b.n,rh));p.closePath();c.fill(p);
+   }
+   c.restore();
+ }
+ if(!short)drawJointCreaseAndFolds(c,g,ink,pantsFar,true,q.isFar);
+ }
+ // The shared yoke remains one material, ownership is independent of leg order.
+ c.fillStyle=pants;c.fill(yoke);c.restore();
+ return {hull,areas:pieces.map(q=>q.geom.radii.r0),junctionVertices:hull.length};
+}
+function attachedSleeve(shoulder,elbow,anchor,r0,r1,until=.5){
+ const basis=segBasis(shoulder,elbow,[0,1]),hem=mixPt(shoulder,elbow,until);
+ const joint=mixPt(shoulder,anchor,.45),root=mixPt(shoulder,anchor,.80);
+ const a=add(root,basis.n,r0*.72),b=add(shoulder,basis.n,r0),d=add(hem,basis.n,r1);
+ const e=add(hem,basis.n,-r1),f=add(shoulder,basis.n,-r0),g=add(root,basis.n,-r0*.72);
+ const p=new Path2D(),outline=new Path2D();
+ for(const z of [p,outline]){z.moveTo(...a);z.quadraticCurveTo(...add(joint,basis.n,r0),...b);z.quadraticCurveTo(...add(mixPt(shoulder,hem,.52),basis.n,(r0+r1)*.5),...d);z.quadraticCurveTo(...add(hem,basis.u,4.5),...e);z.quadraticCurveTo(...add(mixPt(shoulder,hem,.52),basis.n,-(r0+r1)*.5),...f);z.quadraticCurveTo(...add(joint,basis.n,-r0),...g);}
+ p.lineTo(...a);p.closePath();return {p,outline};
+}
 // --- PUBLIC V4 ORGANIC LEG ---
 export function drawOrganicLegV4(c,params){
  const {
