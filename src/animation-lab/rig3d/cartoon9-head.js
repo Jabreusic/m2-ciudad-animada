@@ -90,7 +90,7 @@ export function renderCartoon9Head(c,ev){
   if(!ciwa&&spec.gender==='female'&&blink<.75&&e.closed<.75){path(`M${side*7} ${-ry*.55} Q${side*12} ${-ry*.80} ${side*14} ${-ry*1.05}`,null,INK,1.6);}
   const br=(side>0?params.browRaiseR:params.browRaiseL)||0;tc.scale(side,1);path(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9} 11 ${e.outer-br*4}`,null,INK,3.2);tc.restore();
  }
- const eyeTexture=tc.getImageData(0,0,w,h).data;tc.clearRect(x0,y0,W,H);drawNose(dh,'front',0,face,skin,mix(skin,INK,.22),INK);
+ const eyeTexture=tc.getImageData(0,0,w,h).data;tc.clearRect(x0,y0,W,H);tc.save();const noseYaw=Math.abs(Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)));const noseDetailAlpha=(1-.76*smoothstep((noseYaw-.45)/.56))*(1-smoothstep((noseYaw-1.17)/.52));tc.globalAlpha=noseDetailAlpha;drawNose(dh,'front',0,face,skin,mix(skin,INK,.22),INK);tc.restore();
  const realMouth=speaking||params.jawOpen>.04?clamp(params.jawOpen||0,0,1):null,mouthVals=mouthMotion(tr.from,tr.to,tr.u,speaking?(params.jawOpen||0):0,face);
  // Derive the oral cavity parameters from the same viseme that drives the lips.
  const v=params.viseme||'A',mw=face.mouthWidth??1,baseOpen=1.2+(realMouth??0)*12,baseWidth=(10+(realMouth??0)*9)*mw;
@@ -236,5 +236,5 @@ export function renderCartoon9Head(c,ev){
  const litPixels=shadeRaster(data,zbuf,id,w,h,S,ev.sceneLighting,ink,(_id,r,g,b)=>Math.max(r,g,b)<65?.045:.12,params.roll||0);
  if(ev.captureDepth)ev.depthSurface={x0,y0,S,w,h,zbuf,id,centerX:centerProj.x,centerY:centerProj.y,centerZ:centerProj.z,scale:sc,worldScale:scale,roll:params.roll||0};
  oc.putImageData(im,0,0);c.save();c.translate(centerProj.x,centerProj.y);c.rotate(params.roll||0);c.scale(sc,sc);c.drawImage(cv,x0,y0,W,H);c.restore();
- return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true};
+ return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true};
 }

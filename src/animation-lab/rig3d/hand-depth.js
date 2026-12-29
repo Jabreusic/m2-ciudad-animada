@@ -35,7 +35,7 @@ function surface(p,dir,obj){
   return lo<=hi?hi:-Infinity;
 }
 let patch;
-export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',upperDepth=null){
+export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',upperDepth=null,weldWrist=false){
   const {handRig:r,wristPos:w,handQuat:q,camera:cam}=s,prop=s.propSolid;
   const anchor=cam.project(prop?.center||s.palmCenterWorld);
   const compact=includeProp==="compact",span=includeProp&&!compact?90:prop?55:36*r.scale,k=anchor.k;
@@ -53,8 +53,8 @@ export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',
   }
   palmPads(r,(p,radius)=>ball(p.applyQuaternion(q).add(w),radius,1));
   const forearm=s.elbowPos.clone().sub(w);
-  const length=Math.min(forearm.length(),includeProp&&!compact?54:3*r.scale);
-  forearm.normalize();
+  const length=Math.min(forearm.length(),includeProp&&!compact?54:(weldWrist?15:3)*r.scale);
+  forearm.normalize();s.telemetry.weldWristLength=weldWrist?length:0;
   // A wrist is elliptical, not a sphere with the full palm width. Keep the
   // near-wrist weld in the same anatomical plane as its actual palm/forearm.
   const radial=s.radialAxisWorld.clone().addScaledVector(forearm,-s.radialAxisWorld.dot(forearm));
@@ -132,7 +132,7 @@ export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',
     }
     if(a===1&&col===ink&&(!includeProp||compact)){
       const x=i%size-n,y=Math.floor(i/size)-n;
-      if(Math.hypot(x-(s.wristProj.x-anchor.x)*unit/k,y-(s.wristProj.y-anchor.y)*unit/k)<r.palmWidth*.46*unit)col=color;
+      if(Math.hypot(x-(s.wristProj.x-anchor.x)*unit/k,y-(s.wristProj.y-anchor.y)*unit/k)<r.palmWidth*(weldWrist?.70:.46)*unit)col=color;
     }
     im.data.set(col,i*4);im.data[i*4+3]=255;
   }

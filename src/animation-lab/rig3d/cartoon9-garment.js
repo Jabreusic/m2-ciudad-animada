@@ -46,7 +46,8 @@ function mesh3ArtFeatures(c,m,pts,camera,col,actorRig){
   for(const d of [-1,1]){
    line([[d*.82,.84],[d*.65,.73],[d*.49,.69],[d*.39,.59]],true,dark,1.25);
    line([[d*.81,.81],[d*.64,.70],[d*.48,.66]],true,hi,.55);
-   line([[d*.35,.57],[d*.35,.82],[d*.77,.82],[d*.74,.55],[d*.55,.49],[d*.35,.57]],false,dark,1.25);
+   const pLo=m.name==='pants'?.79:.57,pHi=m.name==='pants'?.92:.82;
+   line([[d*.36,pLo],[d*.36,pHi],[d*.72,pHi],[d*.70,pLo],[d*.53,pLo-.028],[d*.36,pLo]],false,dark,1.25);
   }
   line([[0,.92],[.04,.78],[.05,.64],[0,.59]],true,soft,.9);
   if(m.name==='pants'&&m.stats.pantsKnees>.35){for(const d of [-1,1]){
@@ -143,7 +144,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
   const terminal=[ha.clone().addScaledVector(d2,1.5),d2,wristThickness,wristWidth/wristThickness,basis];
   const approach=[el.clone().lerp(ha,.91),d2,wristThickness*1.18,wristWidth*1.12/(wristThickness*1.18),basis];
   stations[stations.length-1]=terminal;
-  tube(longSleeve?[[el.clone().lerp(ha,.79),d2,fr*.78],approach,terminal]:stations,2,side,true);
+  /* Free long-sleeve wrists are drawn as a single continuous hand/forearm surface below the cuff; do not stamp a second skin cap. */ if(!(longSleeve&&!ar.hasPhone&&!ar.hasGlass&&!ar.hasGeneric))tube(longSleeve?[[el.clone().lerp(ha,.79),d2,fr*.78],approach,terminal]:stations,2,side,true);
   depths[side]=(sh.z+el.z+ha.z)/3;
  }
  const collar=solved.bones3D.collar,head=solved.bones3D.headBase,nd=head.clone().sub(collar).normalize(),nw=s.neckWidth*.89;
@@ -175,9 +176,9 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  if(!gpuUsed){ids.fill(0);zbuf.fill(-Infinity);}
  if(!gpuUsed) for(const part of parts)for(const t of part.tris){const a=part.points[t[0]],b=part.points[t[1]],d=part.points[t[2]],ax=(a.x-x0)*S,ay=(a.y-y0)*S,bx=(b.x-x0)*S,by=(b.y-y0)*S,dx=(d.x-x0)*S,dy=(d.y-y0)*S,den=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax);if(Math.abs(den)<1e-6)continue;const minx=Math.max(0,Math.floor(Math.min(ax,bx,dx))),maxx=Math.min(w-1,Math.ceil(Math.max(ax,bx,dx))),miny=Math.max(0,Math.floor(Math.min(ay,by,dy))),maxy=Math.min(h-1,Math.ceil(Math.max(ay,by,dy)));
  for(let yy=miny;yy<=maxy;yy++)for(let xx=minx;xx<=maxx;xx++){const px=xx+.5-ax,py=yy+.5-ay,u=(px*(dy-ay)-py*(dx-ax))/den,v=((bx-ax)*py-(by-ay)*px)/den;if(u<-.00001||v<-.00001||u+v>1.00001)continue;const j=yy*w+xx,z=a.z*(1-u-v)+b.z*u+d.z*v+(part.mat===3?.6:0),id=part.mat*4+part.side;if(z>zbuf[j]){if(ids[j]&&ids[j]!==id)hidden++;zbuf[j]=z;ids[j]=id;}else if(part.mat===2&&(ids[j]>>2)!==2)behindShirt++;}}
- let lowerOcclusion=0;const blocked=new Uint8Array(w*h),lower=solved._lowerDepth;
+ let lowerOcclusion=0,lowerSkinOcclusion=0;const blocked=new Uint8Array(w*h),lower=solved._lowerDepth;
  if(lower){const hipFlex=Math.max(...['left','right'].map(side=>Math.max(0,solved.legs[side].knee.clone().sub(solved.legs[side].hip).normalize().applyQuaternion(solved.bones3D.pelvisQuat.clone().invert()).z)));
- for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const j=yy*w+xx;if(!ids[j])continue;const X=Math.floor((x0+xx/S-lower.x0)*lower.S),Y=Math.floor((y0+yy/S-lower.y0)*lower.S);if(X<0||Y<0||X>=lower.w||Y>=lower.h)continue;const k=Y*lower.w+X;if(!lower.ids[k]||lower.zbuf[k]<=zbuf[j]+1.0)continue;const lowerMat=lower.ids[k]>>1,py=y0+yy/S;let thighVisible=false;if(lowerMat===1&&hipFlex>.48&&py>solved.proj.pelvis.y-12&&m.name!=='coat'){const kneeNear=Math.min(Math.hypot(x0+xx/S-solved.proj.legL.knee.x,py-solved.proj.legL.knee.y),Math.hypot(x0+xx/S-solved.proj.legR.knee.x,py-solved.proj.legR.knee.y));thighVisible=kneeNear<s.thighW*1.65;}if(lowerMat!==1||thighVisible){blocked[j]=1;ids[j]=0;lowerOcclusion++;}}
+ for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const j=yy*w+xx;if(!ids[j])continue;const X=Math.floor((x0+xx/S-lower.x0)*lower.S),Y=Math.floor((y0+yy/S-lower.y0)*lower.S);if(X<0||Y<0||X>=lower.w||Y>=lower.h)continue;const k=Y*lower.w+X;if(!lower.ids[k]||lower.zbuf[k]<=zbuf[j]+1.0)continue;const lowerMat=lower.ids[k]>>1,py=y0+yy/S;let thighVisible=false;if(lowerMat===1&&hipFlex>.48&&py>solved.proj.pelvis.y-12&&m.name!=='coat'){const kneeNear=Math.min(Math.hypot(x0+xx/S-solved.proj.legL.knee.x,py-solved.proj.legL.knee.y),Math.hypot(x0+xx/S-solved.proj.legR.knee.x,py-solved.proj.legR.knee.y));thighVisible=kneeNear<s.thighW*1.65;}/* The far forearm must never paint through nearer trousers. Untucked shirt fabric retains its intentional hem priority. */const upperSkin=(ids[j]>>2)===2;if(lowerMat!==1||upperSkin||thighVisible){if(upperSkin)lowerSkinOcclusion++;blocked[j]=1;ids[j]=0;lowerOcclusion++;}}
  }
  const original=ids.slice(),smoothMask=boundaryCandidates(original,w,h,2);
  // Round one-pixel staircase corners on the 2x coverage mask, leave material interfaces physically depth-tested.
@@ -203,7 +204,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
  const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
  if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
- solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
+ solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
  return true;
 }
 
@@ -296,9 +297,42 @@ export function correctPantsKnees(m,solved){
  return {...m,stats:{...m.stats,pantsKnees:0,pantsKneeRejected:true,pantsKneeTrials:kneeTrials}};
 }
 
+// Pose-local seat gusset: the rear pelvis/crotch saddle is one continuous
+// garment, not two independent thigh caps. Extend only the shared rear
+// fabric bridge during bilateral hip flexion; do not deform the body bones,
+// waistband, knees, or cuffs. Safety checks keep the index topology intact.
+function correctRearSeat(m,solved){
+ if(!solved||!['pants','shorts'].includes(m.name))return m;
+ const s=solved.actorRig.skel,q=solved.bones3D.pelvisQuat,inv=q.clone().invert();
+ const flex=Math.min(...['left','right'].map(k=>Math.max(0,solved.legs[k].knee.clone().sub(solved.legs[k].hip).normalize().applyQuaternion(inv).z)));
+ const u=clamp((flex-.35)/.60,0,1),weight=u*u*(3-2*u);
+ if(weight<.001)return {...m,stats:{...m.stats,rearSeatCorrection:0,rearSeatVertices:0}};
+ const radius=s.hipSpread+s.thighW*.5,depth=Math.max(s.profileBack,s.profileChest)*.45;
+ const offsets=m.vertices.map(v=>{
+  const r=v.rest,h=s.legSpan-r.y;
+  if(h<=0||h>=33||r.z>=0)return new V();
+  const center=1-clamp(Math.abs(r.x)/radius,0,1),back=clamp(-r.z/depth,0,1),ring=clamp(1-Math.abs(h-13)/20,0,1);
+  return new V(0,-Math.min(12,s.legSpan*.095)*weight*center*back*ring,0).applyQuaternion(q);
+ });
+ const area=(a,b,c)=>b.clone().sub(a).cross(c.clone().sub(a)).length()*.5;
+ for(const factor of [1,.8,.6,.4,.2]){
+  const points=m.points.map((p,i)=>p.clone().addScaledVector(offsets[i],factor));
+  let min=Infinity,max=0,collapsed=0,minArea=Infinity,valid=true;
+  for(const t of m.triangles){
+   const [a,b,c]=t.map(i=>points[i]),[x,y,z]=t.map(i=>m.vertices[i].rest);
+   const ar=area(a,b,c),rest=area(x,y,z),prior=area(...t.map(i=>m.points[i]));
+   if(ar<Math.max(.05,Math.min(rest*.12,prior*.65))||ar>Math.max(rest*4,prior+rest*1.2)){valid=false;break;}
+   minArea=Math.min(minArea,ar);if(ar<.05)collapsed++;if(rest>.05){min=Math.min(min,ar/rest);max=Math.max(max,ar/rest);}
+  }
+  if(!valid||collapsed>m.stats.collapsed)continue;
+  return {...m,points,stats:{...m.stats,minAreaRatio:min,maxAreaRatio:max,minArea,collapsed,rearSeatCorrection:Math.max(...offsets.map(v=>v.length()))*factor,rearSeatVertices:offsets.filter(v=>v.length()*factor>.03).length}};
+ }
+ return {...m,stats:{...m.stats,rearSeatCorrection:0,rearSeatVertices:0,rearSeatRejected:true}};
+}
 export function correctCartoon9Cloth(m,solved=null){
  if(!m)return m;
  let adjusted=m.name==='pants'?correctPantsKnees(m,solved):m;
+ adjusted=correctRearSeat(adjusted,solved);
  if(solved&&m.name==='shirt'){
   const s=solved.actorRig.skel,q=solved.bones3D.pelvisQuat.clone(),inv=q.clone().invert(),flex=['left','right'].map(k=>Math.max(0,solved.legs[k].knee.clone().sub(solved.legs[k].hip).normalize().applyQuaternion(inv).z));
   const points=m.points.map(v=>v.clone()),smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};let maxLift=0;

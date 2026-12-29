@@ -916,7 +916,7 @@ export function renderHandRig3D(c, solved, debug = {}, opts = {}) {
   const propZ = opts.propDepthZ ?? palmCenterWorld.z;
 
   if(opts.surface!==false){
-    drawDepthHand(c,solved,fillBase,debug,opts.includeProp||false,layer,opts.upperDepth||null);
+    drawDepthHand(c,solved,fillBase,debug,opts.includeProp||false,layer,opts.upperDepth||null,opts.weldWrist===true);
     if(!debug.rig&&!debug.joints&&!debug.contacts)return;
   }
   // Build depth-sorted draw queue of palm + 5 fingers (each finger uses its true 3D depth!)

@@ -1721,7 +1721,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         const layer = isBackPass ? 'behindProp' : isFrontPass ? 'inFrontOfProp' : 'all';
         const propZ = (arm.hasGlass && solved.glassAnchorWorld) ? solved.glassAnchorWorld.z : (arm.hasPhone && solved.phoneAnchorWorld) ? solved.phoneAnchorWorld.z : shand.palmCenterWorld.z;
         renderHandRig3D(c, shand, { rig: !!debug.bones, contacts: !!debug.landmarks, occlusion: !!debug.occlusion }, {
-          skin: handCol, isFar: isFarFrag, layer, propDepthZ: propZ
+          skin: handCol, isFar: isFarFrag, layer, propDepthZ: propZ, upperDepth:artUpper&&meshGarment.longSleeve?solved._upperDepth:null,weldWrist:!!(artUpper&&meshGarment.longSleeve&&!arm.hasGeneric&&!arm.hasPhone&&!arm.hasGlass)
         });
       } else if (!isBackPass) {
         const isBack = Math.cos(chestYaw) < -0.5;
@@ -1865,6 +1865,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
     }
   }
   if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;}
+  if(cartoon9)solved.telemetry.wristWeld={left:hands.left?.telemetry?.weldWristLength||0,right:hands.right?.telemetry?.weldWristLength||0};
   // Wristwatch accessory anchored cleanly to anatomical left wrist (proj.armR)
   if (!debug.depth && spec.accessory === 'watch'&&!pose.anatomy) {
     const wPos = proj.armR.ha, ePos = proj.armR.el;
