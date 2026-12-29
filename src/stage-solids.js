@@ -1,5 +1,5 @@
 import {streetSolids,streets,doorSwing} from './exteriores.js';
-import {modularFurniture,diningTables,diningSeats} from './anchors.js';
+import {modularFurniture,movableChairs,diningTables,diningSeats} from './anchors.js';
 import {home} from './home-catalog.js';
 import {getActorWorldScale,getActorWidthFactor} from './character-v3.js';
 import {isSeriesRoom} from './zones.js';
@@ -35,9 +35,9 @@ export function stageSolids(set,state){
    }else add(o.id,x+.52*k*Math.cos(leaf),z-.52*k*Math.sin(leaf),1.04*k,2.14*k,.09*k,leaf,o.y);
    continue;
   }
-  const [w,h,d]=sizes[o.type]??(f?[f.w,f.h,f.d]:appliance?.[2]>=1.5?[appliance[3],appliance[2],1]:[]);
+  const chair=movableChairs[o.type]; const [w,h,d]=chair?[chair.w,chair.h,chair.d]:sizes[o.type]??(f?[f.w,f.h,f.d]:appliance?.[2]>=1.5?[appliance[3],appliance[2],1]:[]);
   if(!o.collider&&!w)continue;
-  add(o.id,o.x,o.z,(o.collider?.w??w)*k,(h??1)*k,(o.collider?.d??d)*k,(o.yaw||0)*Math.PI/180,o.y,o.type==='chair'?o.y+.515*k:undefined);
+  add(o.id,o.x,o.z,(o.collider?.w??w)*k,(h??1)*k,(o.collider?.d??d)*k,(o.yaw||0)*Math.PI/180,o.y,chair?o.y+chair.seatHeight*k:undefined);
  }
  // Built-in sets use baked meshes instead of editable world objects.
  if(streets[set.world])streetSolids(set.world,add);

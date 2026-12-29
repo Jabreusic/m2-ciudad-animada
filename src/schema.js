@@ -1,3 +1,4 @@
+import {validChairArrangement} from './animation-lab/rig3d/chair-arrangement.js';
 // M2 Universal JSON v2 Validator & Dynamic Capabilities Manifest.
 // Guarantees backward compatibility with v1 projects while validating references,
 // time ranges, overlaps, and unknown enum values with clear diagnostics.
@@ -39,7 +40,7 @@ export function buildCapabilitiesManifest(){
    actors:'ID de personajes; si se omite, todo el reparto elegible',
    versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (predeterminado para rig unificado; cabeza calibrada en reparto sitcom) | classic (opt-out explícito)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
    cartoonElasticity:{status:'experimental',scope:'Ciwa only; standing free reactions, no held props or contact',path:'metadata.m2UnifiedRig.cartoonElasticity.cues',cue:{actor:'ciwa',start:1,duration:1.6,strength:1},requires:{visualVersion:'cartoon9',garmentVersion:'mesh2',anatomyVersion:'v1'}},
-   tracks:['emotions','turns','acting','interactions','supports','socialContacts'], socialContacts:{status:'experimental',kinds:['handshake','cheekKiss','romanticKiss','hug'],lane:{kind:'romanticKiss',a:'japosai',b:'lia',start:0,contact:1.5,release:4,end:5.5},scope:'two visible free standing characters; anatomical contact, no bone stretch'},
+   tracks:['emotions','turns','acting','interactions','supports','socialContacts','chairArrangements'], socialContacts:{status:'experimental',kinds:['handshake','cheekKiss','romanticKiss','hug'],lane:{kind:'romanticKiss',a:'japosai',b:'lia',start:0,contact:1.5,release:4,end:5.5},scope:'two visible free standing characters; anatomical contact, no bone stretch'},
    eligibleActionScope:'Subconjunto base; anatomyActionCodes describe la aceptación por el guard con anatomyVersion v1, no validación universal.',
    eligibleActions:['auto','idle','right','left','runRight','runLeft','sit','standUp','talk','think','point','shrug','argue','carry','shock','sad','wave','crossed','eyebrowRaise','doubleTake','searchPocket','lean','crouch'],
    eligibleProps:['none','glass','phone','plate'],eligibleTops:['tee','plainTee','polo','jersey','shirt','blouse','doctor','sweater','hoodie','jacket'],
@@ -47,6 +48,7 @@ export function buildCapabilitiesManifest(){
    propConditions:{phone:'anatomyVersion v1, sostenido y lectura/escritura visual en casos ensayados; no prometer transferencia universal',plate:'anatomyVersion v1, sostenido; no transferencia fisica universal',glass:'agarre y pista interactions con objeto persistente; recogida experimental',guitar:'dos contactos calibrados para Japosai; otros actores necesitan revisión'},
    garmentConditions:{mesh1:'Ciwa short',mesh2:'vestuario ponderado del elenco; no todos los extremos visuales validados'},
    reachAuthoring:{status:'experimental',entry:'M2.compilePickupApproach',object:'glass',scope:'ultimo plano silencioso, un actor visible libre, devuelve copia',requiresContactValidation:true},
+   chairAuthoring:{status:'experimental',entry:'M2.compileChairApproach',editorControl:'Acomodar silla automaticamente',objects:['chair','plasticChair'],request:{actor:'yeya',objectId:'silla_blanca',lookAt:'ciwa',cueId:'setup'},scope:'escena silenciosa, silla libre modular, otros quietos; devuelve copia',phases:['approach','grasp','drag','release','around','align','sit','hold'],requiresVisualValidation:true},
    newActivationPreset:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh2',anatomyVersion:'v1',visualVersion:'cartoon9',naturalActing:true},
    caveats:['Rig unificado y Cartoon9 por defecto al importar, también si faltan flags antiguos; visualVersion classic desactiva el arte y enabled false desactiva el rig. GPU opcional. Actores/accesorios no calibrados conservan cabeza clásica; acciones no compatibles usan el render anterior.','Anatomia v1 admite las acciones del catalogo; vehiculos, combate, lectura/escritura de telefono y guitarra tienen pruebas de casos específicos, no certificacion de todas las combinaciones. La recogida y transferencia de vaso son experimentales.','No garantizar naturalidad ni exportacion de historias completas: verificar el encuadre y accion de cada escena.']
   },
@@ -149,7 +151,13 @@ export function validateProject(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)){
   return {ok:false,schemaVersion:SCHEMA_VERSION,errors:['El proyecto debe ser un objeto JSON.'],warnings};
  }
- const version=raw.schemaVersion?String(raw.schemaVersion):'1.0';
+ const chairLanes=raw.metadata?.m2UnifiedRig?.chairArrangements;
+ if(chairLanes!==undefined){
+  if(!Array.isArray(chairLanes))errors.push('chairArrangements debe ser una lista generada por el compilador.');
+  else for(const [i,lane] of chairLanes.entries()){
+   if(!validChairArrangement(lane)||!raw.characters?.some?.(a=>a.id===lane.actor)||!raw.objects?.some?.(o=>o.id===lane.chairId&&['chair','plasticChair'].includes(o.type))||lane.phases.approach.start<0||lane.phases.hold.end>Number(raw.duration)+1e-6)errors.push('Acomodo de silla #'+(i+1)+' inválido o fuera del proyecto. Regenera con el compilador.');
+  }
+ } const version=raw.schemaVersion?String(raw.schemaVersion):'1.0';
  for(const k of Object.keys(raw)){
   if(!KNOWN_ROOT_KEYS.has(k))warnings.push(`Campo desconocido en raíz del proyecto: "${k}".`);
  }

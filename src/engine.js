@@ -999,7 +999,7 @@ export class CityEngine {
    const listenerYaw=listenerTarget?.visible?wrapAngle(Math.atan2(listenerTarget.x-pose.x,listenerTarget.z-pose.z)-v.camYaw-relYaw):null;
    const managed=unifiedInteractions.managed.has(k),rigContacts=(unifiedInteractions.contacts.get(k)||[]).map(contact=>{
     const origin=p.sprite.position,world=new THREE.Vector3(contact.center.x,contact.center.y,contact.center.z),normal=this.camera.getWorldDirection(new THREE.Vector3()),right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion),ray=world.clone().sub(this.camera.position),den=ray.dot(normal),depth=origin.clone().sub(this.camera.position).dot(normal),plane=this.camera.position.clone().addScaledVector(ray,depth/Math.max(.05,den)),delta=plane.sub(origin),unit=2.79/512*scale,zRig=origin.clone().sub(world).dot(normal)/unit,persp=1/Math.max(.55,1-zRig*.00015),center=[delta.dot(right)/unit/persp,(delta.dot(up)/unit-(effectiveUnifiedRig?.baseVersion==='v2'&&pose.worldFeet?0:512-489))/persp,zRig];
-    return {...contact,centerRig:center,radiusRig:contact.radius?contact.radius/unit:0,halfHeightRig:contact.halfHeight?contact.halfHeight/unit:0,unit};
+    const Q=(x,y,z)=>[x*Math.cos(v.camYaw)-z*Math.sin(v.camYaw),y,x*Math.sin(v.camYaw)+z*Math.cos(v.camYaw)];return {...contact,centerRig:center,radiusRig:contact.radius?contact.radius/unit:0,halfHeightRig:contact.halfHeight?contact.halfHeight/unit:0,unit,...(contact.kind==="chairGrip"?{normalRig:Q(...contact.normal),distalRig:Q(...contact.distal)}:{})};
    });
    for(const h of pose.socialContactsWorld||[]){
     const unit=2.79/512*scale,origin=p.sprite.position,co=Math.cos(v.camYaw),si=Math.sin(v.camYaw);

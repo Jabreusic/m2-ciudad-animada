@@ -74,7 +74,8 @@
       "acting",
       "interactions",
       "supports",
-      "socialContacts"
+      "socialContacts",
+      "chairArrangements"
     ],
     "socialContacts": {
       "status": "experimental",
@@ -349,6 +350,33 @@
       "object": "glass",
       "scope": "ultimo plano silencioso, un actor visible libre, devuelve copia",
       "requiresContactValidation": true
+    },
+    "chairAuthoring": {
+      "status": "experimental",
+      "entry": "M2.compileChairApproach",
+      "editorControl": "Acomodar silla automaticamente",
+      "objects": [
+        "chair",
+        "plasticChair"
+      ],
+      "request": {
+        "actor": "yeya",
+        "objectId": "silla_blanca",
+        "lookAt": "ciwa",
+        "cueId": "setup"
+      },
+      "scope": "escena silenciosa, silla libre modular, otros quietos; devuelve copia",
+      "phases": [
+        "approach",
+        "grasp",
+        "drag",
+        "release",
+        "around",
+        "align",
+        "sit",
+        "hold"
+      ],
+      "requiresVisualValidation": true
     },
     "newActivationPreset": {
       "baseVersion": "v2",
@@ -2243,6 +2271,7 @@
     "sofa",
     "bed",
     "chair",
+    "plasticChair",
     "table",
     "remote",
     "lamp",
@@ -2379,6 +2408,7 @@
     "bed",
     "sofa",
     "chair",
+    "plasticChair",
     "stool",
     "bench",
     "table",

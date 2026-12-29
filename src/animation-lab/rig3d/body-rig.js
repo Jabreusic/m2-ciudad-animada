@@ -604,7 +604,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       const restingFree=restingWeight>.5;
       const requested=(guitarBinding&&side<0?guitarBinding.pickQ:null)??(headContact&&!solid?headContact.q:null)??opts?.frameQuat??(solid?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).q:null);
       best=solveLimb({start:shLocal,goal:goalLocal,lengths:[upperArmLen,lowerArmLen],side,gap,
-        grip:requested?invChestQuat.clone().multiply(requested):null,options:jointOptions(side,false)});
+        grip:requested?invChestQuat.clone().multiply(requested):null,options:{...jointOptions(side,false),...(opts?.positionPriority?{gripWeight:.012}:{})}});
       best.clavicle=clavicle;best.restingFree=restingFree;best.restingWeight=restingWeight;
       best.base=chestQuat.clone().multiply(neutralPalm(best.lower,side));
     }else{

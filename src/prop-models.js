@@ -1,11 +1,68 @@
 // M2 Extended 3D World Prop Models (Three.js).
 // Builds recognizable 3D models with smooth hinge/drawer/power hooks for all interactive objects.
 import * as THREE from '../vendor/three.module.js';
+import {movableChairs} from './anchors.js';
 
 const lam=color=>new THREE.MeshLambertMaterial({color});
 const bas=color=>new THREE.MeshBasicMaterial({color});
 const box=(w,h,d,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);return o;};
 const cyl=(rt,rb,h,m,x=0,y=0,z=0,s=12)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,s),m);o.position.set(x,y,z);return o;};
+
+// Beveled injection-molded rectangular shell. All pieces share a matte plastic
+// color, rounded edges and the same local dimensions as the chair registry.
+function moldedPlate(w,h,thickness,r,material){
+ const s=new THREE.Shape(),x=w*.5,y=h*.5;
+ s.moveTo(-x+r,-y);s.lineTo(x-r,-y);s.quadraticCurveTo(x,-y,x,-y+r);
+ s.lineTo(x,y-r);s.quadraticCurveTo(x,y,x-r,y);
+ s.lineTo(-x+r,y);s.quadraticCurveTo(-x,y,-x,y-r);
+ s.lineTo(-x,-y+r);s.quadraticCurveTo(-x,-y,-x+r,-y);
+ const geo=new THREE.ExtrudeGeometry(s,{depth:thickness,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:2,curveSegments:5});
+ return new THREE.Mesh(geo,material);
+}
+// Molded rail with a rounded rectangular section, aligned to end positions.
+function moldedRail(a,b,width,depth,material){
+ const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start),len=delta.length();
+ const m=moldedPlate(width,len,depth,Math.min(.012,width*.35),material);
+ m.geometry.translate(0,0,-depth*.5);
+ m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+ m.position.copy(start.add(end).multiplyScalar(.5));return m;
+}
+export function buildPlasticChair(obj={}){
+ const g=new THREE.Group(),def=movableChairs.plasticChair;
+ const mat=new THREE.MeshStandardMaterial({color:obj.color||'#f5f5f1',roughness:.62,metalness:0});
+ const add=(m,name)=>{m.name=name;g.add(m);return m;};
+ // Broad front edge and slightly smaller rounded shell at the rear.
+ const seat=add(moldedPlate(.468,.455,.028,.055,mat),'moldedSeat');seat.rotation.x=-Math.PI/2;seat.position.set(0,def.seatHeight-.034,0);
+ const apron=add(moldedPlate(.438,.055,.018,.020,mat),'frontApron');apron.position.set(0,.397,.207);
+ // Four tapered, splayed feet. The whole geometry remains inside the physical
+ // footprint; wide upper attachments blend into the seat molding.
+ for(const x of [-1,1])for(const z of [-1,1]){
+  const leg=add(moldedRail([x*.204,.424,z*.197],[x*.258,.035,z*.258],.047,.043,mat),'splayedLeg');
+    const pa=leg.geometry.attributes.position;let minY=Infinity,maxY=-Infinity;
+  for(let i=0;i<pa.count;i++){minY=Math.min(minY,pa.getY(i));maxY=Math.max(maxY,pa.getY(i));}
+  for(let i=0;i<pa.count;i++){const k=1-.27*(pa.getY(i)-minY)/(maxY-minY);pa.setXYZ(i,pa.getX(i)*k,pa.getY(i),pa.getZ(i)*k);}
+  pa.needsUpdate=true;leg.geometry.computeVertexNormals();
+  const foot=add(moldedPlate(.041,.028,.034,.006,mat),'foot');foot.position.set(x*.258,.020,z*.258-.017);
+ }
+ // Reclined fan back, taller in the center; the slatted vents are actual open
+ // geometry rather than a printed pattern. The top rail is a physical handhold.
+ for(const side of [-1,1]){
+  add(moldedRail([side*.205,.427,-.175],[side*.218,.866,-.255],.046,.036,mat),'backPost');
+  add(moldedRail([side*.215,.438,.155],[side*.258,.668,.157],.044,.040,mat),'armSupport');
+  add(moldedRail([side*.258,.674,.181],[side*.229,.674,-.195],.050,.045,mat),'armrest');
+  add(moldedRail([side*.23,.68,-.192],[side*.209,.74,-.23],.044,.035,mat),'armBackJoin');
+ }
+ for(let j=-2;j<=2;j++){
+  const x=j*.076;
+  add(moldedRail([x*.82,.477,-.181],[x,.867,-.259],.045,.027,mat),'ventSlat');
+ }
+ const rim=new THREE.Shape();rim.moveTo(-.222,-.031);rim.quadraticCurveTo(-.233,-.009,-.214,.009);rim.quadraticCurveTo(0,.045,.214,.009);rim.quadraticCurveTo(.233,-.009,.222,-.031);rim.quadraticCurveTo(0,-.004,-.222,-.031);
+ const top=add(new THREE.Mesh(new THREE.ExtrudeGeometry(rim,{depth:.032,bevelEnabled:true,bevelThickness:.006,bevelSize:.006,bevelSegments:3,curveSegments:12}),mat),'backGrip');
+ top.position.set(0,def.grip.y-.0035,def.grip.z-.016);top.rotation.x=.10;
+ // Separate cap is not necessary: this is a stackable one-piece monobloc.
+ g.userData.chairSpec=def;
+ return g;
+}
 
 export function buildExtendedPropModel(obj,mat){
  const g=new THREE.Group();
@@ -66,6 +123,7 @@ export function buildExtendedPropModel(obj,mat){
  }
 
  // ── Casa ───────────────────────────────────────────────────────────────────
+ if(t==='plasticChair')return buildPlasticChair(obj);
  if(t==='remote'){
   g.add(box(.07,.025,.22,mat,0,.014,0));
   g.add(box(.018,.01,.018,isOn?bas('#ff4444'):lam('#992a2a'),0,.03,-.07));

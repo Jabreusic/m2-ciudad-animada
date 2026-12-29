@@ -113,6 +113,7 @@ export const objectCatalog={
  sofa:spec('Sofá modular','home','#5e7894',{handheld:false,occupiable:true,material:'fabric'}),
  bed:spec('Cama modular','home','#6b82b8',{handheld:false,occupiable:true,material:'fabric'}),
  chair:spec('Silla','home','#9c663c',{handheld:false,occupiable:true,material:'wood'}),
+ plasticChair:spec('Silla plástica blanca','home','#f5f5f1',{handheld:false,occupiable:true,material:'plastic'}),
  table:spec('Mesa','home','#8c5a34',{handheld:false,occupiable:true,material:'wood'}),
  remote:spec('Control remoto','home','#262d38',{handheld:true,power:true,material:'electronic'}),
  lamp:spec('Lámpara','home','#f0c45a',{handheld:true,power:true,material:'glass'}),

@@ -128,7 +128,7 @@ export function solveLimb({start,goal,lengths,side,leg=false,options={},gap,grip
    cost+=(grip?.0005:.0014)*angles[2]**2+.035*extremeTwist*extremeTwist+elbowGravity;
    if(grip){
      const w=wristProjection(grip,neutralPalm(fk.lower,side),side,angles[3],options.limits?{limits:options.limits}:{});
-     cost+=.24*w.error*w.error;
+     cost+=(options.gripWeight??.24)*w.error*w.error;
    }
    return {...fk,angles,cost,gap:separation,error};
  }

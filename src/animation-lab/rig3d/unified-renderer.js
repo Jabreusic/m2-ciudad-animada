@@ -446,23 +446,24 @@ export function createUnifiedActorRenderer(spec,index){
    }
   }
   if(social?.drop>0){pelvisOffset[1]-=social.drop;pelvisOffset[2]-=social.drop*.13;seatOverride=Math.max(seatOverride,Math.min(.6,social.drop/s.legSpan));groundedOverride=[true,true];}
+  if(pose.chairArrangement?.stoop>0){const w=Math.min(1,pose.chairArrangement.stoop/.15);pelvisOffset[0]*=1-.82*w;pelvisOffset[1]-=pose.chairArrangement.stoop/(2.79/512*(pose.scale||1));pelvisOffset[2]+=5*w;}
   const glassHandSlot=slot;
   const heldPropSlot=slot||phoneSlot||plateSlot||genericSlot;
   const contactTargets={};
   const localToCam=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw),camToLocal=localToCam.clone().invert();
   for(const q of pose.rigContacts||[]){
-   const contactSlot=anatomicalToRigSlot(q.hand),hr=contactSlot==='left'?rig.handRigL:rig.handRigR,w=clamp(q.weight,0,1),point=new V(...q.centerRig);let pin,frame,solid=null,kind=q.kind==='glass'?'glass':q.kind==='phone'?'phone':'open';
+   const contactSlot=anatomicalToRigSlot(q.hand),hr=contactSlot==='left'?rig.handRigL:rig.handRigR,w=clamp(q.weight,0,1),point=new V(...q.centerRig);let pin,frame,solid=null,kind=q.kind==='glass'?'glass':q.kind==='phone'?'phone':q.kind==='chairGrip'?'grip':'open';
    if(q.kind==='glass'||q.kind==='phone'){
     const prop=buildPropSolid3D(q.kind,point,localToCam,{id:q.objectId,radius:q.radiusRig,halfHeight:q.halfHeightRig,wrapAngle:1.12});
     const gf=gripFrame(hr,prop,useAnatomy);pin=gf.pin;frame=gf.q;if(w>.999&&q.visible)solid=prop;
    }else{
-    const distal=q.kind==='socialPalm'?new V(...q.distalRig).normalize():new V(Math.sin(yaw),0,Math.cos(yaw)).normalize(),normal=q.kind==='socialPalm'?new V(...q.normalRig).normalize():new V(0,-1,0);normal.addScaledVector(distal,-normal.dot(distal)).normalize();const xAxis=new V().crossVectors(distal,normal).normalize();frame=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(xAxis,distal,normal));pin=point.clone().addScaledVector(distal,-hr.palmLen*.48);
+    const distal=(q.kind==='socialPalm'||q.kind==='chairGrip')?new V(...q.distalRig).normalize():new V(Math.sin(yaw),0,Math.cos(yaw)).normalize(),normal=(q.kind==='socialPalm'||q.kind==='chairGrip')?new V(...q.normalRig).normalize():new V(0,-1,0);normal.addScaledVector(distal,-normal.dot(distal)).normalize();const xAxis=new V().crossVectors(distal,normal).normalize();frame=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(xAxis,distal,normal));pin=point.clone().addScaledVector(distal,-hr.palmLen*.48);
    }
    const target=pin.clone().applyQuaternion(camToLocal).toArray();handTargets[contactSlot]=handTargets[contactSlot].map((v,i)=>lerp(v,target[i],w));handGestures[contactSlot]=kind;
    contactTargets[contactSlot]={...q,pin,point,frame,solid,handPose:q.kind==='socialPalm'?(q.handPose||'open'):kind};
   }
   const flatPlatePose={thumb:[0,1.15,-.15,-.2],index:[0,0,0,0],middle:[0,0,0,0],ring:[0,0,0,0],pinky:[0,0,0,0]};
-  const handOpts=(slot)=>{const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&slot!==heldPropSlot?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend,palmHintLocal:perfHands[slot].palmHintLocal||null,wristDofs:perfHands[slot].wristDofs||null,fingerOverrides:perfHands[slot].fingerOverrides||null}:null;};
+  const handOpts=(slot)=>{const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid,positionPriority:c.kind==="chairGrip"};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&slot!==heldPropSlot?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend,palmHintLocal:perfHands[slot].palmHintLocal||null,wristDofs:perfHands[slot].wristDofs||null,fingerOverrides:perfHands[slot].fingerOverrides||null}:null;};
   const body=perf?.body;
   const restWeight=wf&&!walking&&sit<.1&&!pose.speaking?(perf?.hold?.weightDrift??0):0;
   // Held contrapposto: rests naturally on one hip for several seconds, then shifts smoothly instead of pendulum sine!
@@ -512,7 +513,7 @@ export function createUnifiedActorRenderer(spec,index){
   }
   const elasticBlocked=walking||airborne||seatOverride>.05||!!vehicleMount||!!social||!!glass||!!phone||!!plate||!!propGeneric||Object.keys(contactTargets).length>0;
   const elasticD=useAnatomy&&baseV2&&config.visualVersion==='cartoon9'&&config.garmentVersion==='mesh2'&&canUseCartoonElasticity(action,upper,pose,elasticBlocked)?sampleCartoonElasticity(config.cartoonElasticity,spec.id,pt):0;
-  const solved=solveBodyRig3D(deformCartoonRig(rig,elasticD),{
+  const deformedRig=deformCartoonRig(rig,elasticD),solvePose={
    baseV2:baseV2&&!!wf,wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:1/24}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0),shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0),torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag,chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0),
    chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+(body?.chest??0)+crouch*.16+(action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+turnChestLead+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0),
    leftFootRoll:ground?.left.roll??(organic?gait.left.roll:0),rightFootRoll:ground?.right.roll??(organic?gait.right.roll:0),leftToeYaw:ground?.left.yaw??0,rightToeYaw:ground?.right.yaw??0,
@@ -522,7 +523,23 @@ export function createUnifiedActorRenderer(spec,index){
    gazeX:aimed?clamp((pose.attentionYaw*aimedEyeU-lookYaw)*5.1+turnEyeLead+(d?.look??0)*.7,-4.5,4.5):(d?.look??0)*4.4+(organic?clamp((pose.gazeX||0)+(naturalActing&&attentive?pose.listenerYaw*4.5*eyeLead:lookYaw*2.6+poiseOff.eyeLead)+turnEyeLead+panicLook*8,-4.5,4.5):0),gazeY:(d?.down??0)*3.3+(isPhoneAction?2.4:0)+(organic?clamp(pose.gazeY||0,-3.5,3.5):0),
    headContactWeight:useAnatomy&&upper==="handsOnHead"?smooth((pose.elapsed??1)/.4):0, facepalmContact:useAnatomy&&upper==='facepalm'?{slot:(perf?.profile?.dominantSide??1)<0?'left':'right',weight:actionSmooth}:null, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
    leftGesture:handGestures.left,rightGesture:handGestures.right,leftHandOpts:handOpts('left'),rightHandOpts:handOpts('right'),propGlass:glass,propPhone:phone,propPlate:plate,propGeneric
-  },{originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&wf?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015});
+  },solveCam={originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&wf?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015};
+  let solved=solveBodyRig3D(deformedRig,solvePose,solveCam);
+  const railContacts=Object.entries(contactTargets).filter(([,q])=>q.kind==='chairGrip'&&q.weight>.97);
+  if(railContacts.length){
+   const score=r=>railContacts.reduce((v,[slot,q])=>v+r.hands[slot].palmCenterWorld.distanceToSquared(q.point),0);
+   for(let pass=0;pass<3;pass++){
+    const trial={...solvePose};
+    for(const [slot,q] of railContacts){
+     const key=slot==='left'?'leftHandTarget':'rightHandTarget',old=solvePose[key],delta=q.point.clone().sub(solved.hands[slot].palmCenterWorld).applyQuaternion(camToLocal);
+     if(delta.length()>18)delta.setLength(18);
+     trial[key]=[old[0]+delta.x,old[1]+delta.y,old[2]+delta.z];
+    }
+    const candidate=solveBodyRig3D(deformedRig,trial,solveCam);if(score(candidate)>=score(solved)-.01)break;
+    solved=candidate;solvePose.leftHandTarget=trial.leftHandTarget;solvePose.rightHandTarget=trial.rightHandTarget;
+   }
+  }
+  if(railContacts.length)solved.telemetry.chairGrip=Object.fromEntries(railContacts.map(([slot,q])=>{const a=solved.arms[slot],h=solved.hands[slot];return [slot,{goal:a.goal.toArray(),wrist:a.hand.toArray(),palm:h.palmCenterWorld.toArray(),point:q.point.toArray(),reachError:a.error3D,gap:a.torsoGap3D,normalDot:h.palmNormalWorld.dot(new V(...q.normalRig)),angles:a.joint?.angles,shoulder:a.shoulder.toArray(),elbow:a.elbow.toArray()}];}));
   solved.telemetry.cartoonElasticity=elasticD;
   solved.evalHead.params.track=expr.track;
   solved.sceneLighting=pose.sceneLighting||null;solved.evalHead.sceneLighting=solved.sceneLighting;for(const h of Object.values(solved.hands))h.sceneLighting=solved.sceneLighting;

@@ -1,4 +1,5 @@
 import {knobPoint} from '../../exteriores.js';
+import {chairGripPoint} from './chair-arrangement.js';
 // Explicit opt-in contact lanes are visual continuations of real world-state events.
 // A tracked glass is rendered exactly once by the engine's world object mesh.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u;
@@ -93,11 +94,11 @@ export function evaluateInteractionTracks(project,scene,t){
  }
  for(const c of cfg.supports||[]){
   const cabinet=objects?.get(c.objectId);
-  const point=c.handle&&cabinet?.type==='drawerCabinet'?drawerPoint(cabinet,0,.92,.35)
+  const point=c.chairGrip?chairGripPoint(cabinet,c.hand):c.handle&&cabinet?.type==='drawerCabinet'?drawerPoint(cabinet,0,.92,.35)
    :c.handle&&cabinet?.type==='door'?knobPoint(cabinet):c.point;
   if(!validPoint(point)||!['left','right'].includes(c.hand))continue;
   const weight=activeWeight(c,t);if(weight<=0)continue;
-  add(actorIndex(project,c.actor),{kind:'palm',objectId:c.objectId||'surface',hand:c.hand,weight,center:point,normal:c.normal||[0,-1,0]});
+  const idx=actorIndex(project,c.actor);if(c.chairGrip){if(!scene.actors[idx]?.chairArrangement||scene.actors[idx].chairArrangement.chairId!==c.objectId)continue;result.managed.add(idx);add(idx,{kind:'chairGrip',objectId:c.objectId,hand:c.hand,weight,center:point,normal:point.normal,distal:point.distal});}else add(idx,{kind:'palm',objectId:c.objectId||'surface',hand:c.hand,weight,center:point,normal:c.normal||[0,-1,0]});
  }
  // A single wrist cannot satisfy two solids. Preserve a full grasp while
  // another action is still entering, irrespective of the order in the script.

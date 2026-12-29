@@ -1,4 +1,6 @@
 import {compilePickupApproach} from './animation-lab/rig3d/reach-compiler.js';
+import {compileChairApproach} from './animation-lab/rig3d/chair-compiler.js';
+import {movableChairs} from './anchors.js';
 import {DEFAULT_UNIFIED_RIG_CONFIG,UNIFIED_RIG_ID,resolveEffectiveUnifiedRig} from './animation-lab/rig3d/unified-renderer.js';
 import {prepareEpisode,insertIntro,nextChapter} from './series.js';
 import {homeEditor} from './home-editor.js';
@@ -78,7 +80,7 @@ function show(){
  for(const [id,key] of [['mixDialogue','dialogue'],['mixLaughs','laughs'],['mixSfx','sfx'],['mixAmbience','ambience'],['mixMusic','music']]){
   if($(id)){$(id).value=mix[key].gain;$(id+'Read').textContent=Math.round(mix[key].gain*100)+'%';}
  }
- $('scrub').max=project.duration;ui.show(project);
+ $('scrub').max=project.duration;ui.show(project);updateChairSetupPanel();
 }
 function read(normalized=true){
  const raw=structuredClone(project);
@@ -247,6 +249,26 @@ $('registerVoice').onclick=async()=>{
 };
 
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function updateChairSetupPanel(){
+ if(!$('chairSetupCue'))return;
+ const put=(id,rows)=>{const el=$(id),previous=el.value;el.replaceChildren(...rows.map(([v,label])=>new Option(label,v)));if(rows.some(r=>r[0]===previous))el.value=previous;};
+ put('chairSetupCue',project.captions.filter(q=>!q.text&&!q.subDialogue?.length&&q.end-q.start>=5).map(q=>[q.id,q.start.toFixed(1)+'–'+q.end.toFixed(1)+' s · '+(q.world||project.setting)]));
+ put('chairSetupActor',project.characters.map(c=>[c.id,c.name||c.id]));
+ put('chairSetupObject',project.objects.filter(o=>movableChairs[o.type]).map(o=>[o.id,o.label||o.id]));
+ const actor=$('chairSetupActor').value;put('chairSetupTarget',project.characters.filter(c=>c.id!==actor).map(c=>[c.id,c.name||c.id]));
+ $('chairSetupCompile').disabled=!$('chairSetupCue').value||!$('chairSetupObject').value||!$('chairSetupTarget').value;
+}
+$('chairSetupActor').onchange=updateChairSetupPanel;
+$('chairSetupCompile').onclick=()=>{
+ if(exporting)return;
+ pause();
+ try{
+  const r=compileChairApproach(read(),{actor:$('chairSetupActor').value,objectId:$('chairSetupObject').value,lookAt:$('chairSetupTarget').value,cueId:$('chairSetupCue').value});
+  if(!r.ok){const reason=({'chair-too-narrow':'La silla es demasiado estrecha para este personaje.','no-clear-chair-placement':'No hay espacio libre para girar la silla.','backrest-blocked':'No se puede llegar al respaldo sin chocar.','backrest-unreachable':'El respaldo está fuera del alcance.','no-safe-route-or-insufficient-time':'No hay un recorrido seguro o falta tiempo. Amplía la escena.','requires-quiet-setup-cue':'Selecciona una escena silenciosa y suficientemente larga.','other-actors-must-remain-still':'Los demás personajes deben permanecer en su lugar durante la preparación.'})[r.reason]||r.reason; $('chairSetupStatus').textContent=reason;return;}
+  const report=inspectProject(r.project);if(!showValidation(report,'Silla automática')){$('chairSetupStatus').textContent='No se ha aplicado: hay errores de validación.';return;}
+  setup(r.project);draw(r.plan.phases.approach.start);$('chairSetupStatus').textContent='Secuencia generada: '+r.plan.total.toFixed(1)+' segundos mínimos. Revisa el agarre y la silla en la vista previa.';
+ }catch(e){$('chairSetupStatus').textContent=e.message;}
+};
 $('apply').onclick=()=>refresh();
 $('format').onchange=()=>{if(exporting)return;pause();engine.resize(...previewSize());draw(current)};
 $('play').onclick=()=>{if(!exporting){if(playing||preparing)pause();else if(refresh())play()}};$('stop').onclick=()=>{if(!exporting){pause();draw(0)}};$('scrub').oninput=()=>{if(!exporting){pause();draw(+$('scrub').value)}};
@@ -559,7 +581,7 @@ previewCv.addEventListener('wheel',e=>{
  exploreCam.y=Math.max(1.5,Math.min(95,exploreCam.y+Math.sign(e.deltaY)*2.2));
 },{passive:false});
 
-try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,compilePickupApproach:(request)=>compilePickupApproach(project,request),validateProject,inspectProject,inspectProjectText,importProjectText,evaluateWorldState,analyzePacing,formatPacingReport,packVoiceTimeline,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,compilePickupApproach:(request)=>compilePickupApproach(project,request),compileChairApproach:(request)=>compileChairApproach(project,request),validateProject,inspectProject,inspectProjectText,importProjectText,evaluateWorldState,analyzePacing,formatPacingReport,packVoiceTimeline,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
 mountLibraryUI($('v3Library'),{
  getProject:()=>project,
  applyWorld:(id,opts={})=>{

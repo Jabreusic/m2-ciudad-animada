@@ -1,0 +1,1938 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Yeya acomoda una silla blanca",
+  "duration": 15,
+  "demo": false,
+  "crowd": 24,
+  "traffic": true,
+  "seed": 20261226,
+  "setting": "barrio",
+  "labels": true,
+  "showHud": false,
+  "place": 0,
+  "palette": {
+    "wall": "#df895c",
+    "roof": "#db986f",
+    "accent": "#28c6b5",
+    "sky": "#7194b6",
+    "road": "#374961"
+  },
+  "characters": [
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "gender": "male",
+      "build": "average",
+      "age": "adult",
+      "color": "#3AA7A7",
+      "skin": "#603921",
+      "cap": false,
+      "headwear": "none",
+      "hair": "#171319",
+      "style": "monkBald",
+      "facialHair": "stubble",
+      "outfit": "plainTee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "pants": "#45434E",
+      "glasses": false,
+      "eyewear": "none",
+      "earrings": false,
+      "freckles": false,
+      "accessory": "none",
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "profile": "studio-aguda",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      },
+      "anatomy": {
+        "height": 0.88,
+        "weight": 0.87,
+        "shoulders": 0.89,
+        "belly": 1.02,
+        "waist": 0.93,
+        "neckWidth": 0.85,
+        "neckLength": 0.94,
+        "legLength": 0.94,
+        "armLength": 0.95,
+        "muscle": 0.15,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 0.96,
+        "headHeight": 0.96,
+        "jawShape": "soft",
+        "jawWidth": 0.88,
+        "chinShape": "rounded",
+        "chinLength": 0.92,
+        "cheekFullness": 0.32,
+        "cheekbones": 0.35,
+        "doubleChin": 0,
+        "noseShape": "flat",
+        "noseWidth": 1.22,
+        "noseLength": 0.86,
+        "eyeShape": "wide",
+        "eyeSize": 1.1,
+        "eyeSpacing": 1.05,
+        "eyeTilt": 0.04,
+        "eyeColor": "#2c1a12",
+        "browShape": "arched",
+        "browThickness": 1.08,
+        "lipShape": "plump",
+        "lipFullness": 1.18,
+        "mouthWidth": 1.08,
+        "earShape": "protruding",
+        "earSize": 1.18,
+        "eyeBags": 0.3,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "hairConfig": {
+        "front": "none",
+        "sides": "short",
+        "back": "short",
+        "hairline": "receding",
+        "volume": 0.6
+      },
+      "role": "El que siempre anda moca",
+      "personality": "Descuidado, pierde pertenencias de forma insólita, debe dinero y anda moca."
+    },
+    {
+      "id": "yeya",
+      "name": "Doña Yeya",
+      "gender": "female",
+      "build": "stocky",
+      "age": "adult",
+      "color": "#DF7548",
+      "skin": "#A36D47",
+      "cap": false,
+      "headwear": "none",
+      "hair": "#251D26",
+      "style": "bun",
+      "facialHair": "none",
+      "outfit": "polo",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "pants": "#463344",
+      "glasses": false,
+      "eyewear": "none",
+      "earrings": true,
+      "freckles": false,
+      "accessory": "none",
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "profile": "studio-clara",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      },
+      "anatomy": {
+        "height": 0.97,
+        "weight": 1.18,
+        "shoulders": 1.16,
+        "belly": 1.12,
+        "waist": 1.24,
+        "neckWidth": 1.22,
+        "neckLength": 0.86,
+        "legLength": 0.94,
+        "armLength": 0.96,
+        "muscle": 0.3,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 1,
+        "headHeight": 1,
+        "jawShape": "soft",
+        "jawWidth": 1,
+        "chinShape": "rounded",
+        "chinLength": 1,
+        "cheekFullness": 0.25,
+        "cheekbones": 0.2,
+        "doubleChin": 0,
+        "noseShape": "button",
+        "noseWidth": 1,
+        "noseLength": 1,
+        "eyeShape": "hooded",
+        "eyeSize": 1,
+        "eyeSpacing": 1,
+        "eyeTilt": 0,
+        "eyeColor": "",
+        "browShape": "arched",
+        "browThickness": 1,
+        "lipShape": "classic",
+        "lipFullness": 0.35,
+        "mouthWidth": 1,
+        "earShape": "normal",
+        "earSize": 1,
+        "eyeBags": 0.19,
+        "wrinkles": 0.25,
+        "complexion": "smooth"
+      },
+      "role": "Dueña del colmado",
+      "personality": "Práctica, seca, apunta todo lo fiado y no se deja marear."
+    }
+  ],
+  "worlds": [],
+  "objects": [
+    {
+      "id": "silla_blanca",
+      "type": "plasticChair",
+      "label": "Silla plástica blanca",
+      "color": "#f5f5f1",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": 1.1,
+      "y": 0.15,
+      "z": 1.3,
+      "zone": -1,
+      "space": "inside",
+      "state": "intact"
+    }
+  ],
+  "vehicles": [],
+  "events": [
+    {
+      "type": "moveObject",
+      "at": 3.002618757646944,
+      "end": 4.341133157184165,
+      "objectId": "silla_blanca",
+      "actor": -1,
+      "to": -1,
+      "x": 1.1,
+      "y": 0.15,
+      "z": 1.3,
+      "endX": 1.2697056274847716,
+      "endY": 0.15,
+      "endZ": 1.1302943725152286,
+      "yaw": 0,
+      "endYaw": 82.04598204031008,
+      "vehicleId": "",
+      "seat": null,
+      "lights": null,
+      "anchorId": "",
+      "mode": null,
+      "outfit": null,
+      "bottom": null,
+      "shoes": null,
+      "headwear": null,
+      "eyewear": null,
+      "accessory": null,
+      "style": null,
+      "facialHair": null,
+      "color": null,
+      "pants": null,
+      "cap": null,
+      "glasses": null,
+      "earrings": null,
+      "freckles": null,
+      "direction": "exit",
+      "age": null,
+      "hair": null,
+      "size": null,
+      "id": "ev_1"
+    }
+  ],
+  "audioMarkers": [],
+  "lipSyncOffset": 0,
+  "cameraSpeed": 1,
+  "shake": 0.35,
+  "powerCut": 6.1,
+  "lightReturn": 11.2,
+  "captions": [
+    {
+      "id": "setup_chair_approach",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.3802282614148256e-13,
+          "endX": 1.099999999998986,
+          "z": 1.8999999999990425,
+          "endZ": 0.6085517254916761
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "right"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        null
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 0,
+      "end": 2.422618757646944,
+      "text": ""
+    },
+    {
+      "id": "setup_chair_grasp",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 1.1,
+          "endX": 1.1,
+          "z": 0.6085517254916221,
+          "endZ": 0.6085517254916221
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        null
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 2.422618757646944,
+      "end": 3.002618757646944,
+      "text": ""
+    },
+    {
+      "id": "setup_chair_drag",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 1.0999999999986263,
+          "endX": 0.5849094715287672,
+          "z": 0.6085517254913378,
+          "endZ": 1.0346129160629576
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "right"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        null
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 3.002618757646944,
+      "end": 4.341133157184165,
+      "text": ""
+    },
+    {
+      "id": "setup_chair_release",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.5849094715288219,
+          "endX": 0.5849094715288219,
+          "z": 1.0346129160643154,
+          "endZ": 1.0346129160643154
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        null
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 4.341133157184165,
+      "end": 4.821133157184166,
+      "text": ""
+    },
+    {
+      "id": "setup_chair_around",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.5849094715287592,
+          "endX": 1.9941169611018221,
+          "z": 1.0346129160650468,
+          "endZ": 1.2315109621057088
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "right"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        null
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 4.821133157184166,
+      "end": 8.090664456304587,
+      "text": ""
+    },
+    {
+      "id": "setup_chair_align",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 1.9941169611020055,
+          "endX": 1.9941169611020055,
+          "z": 1.2315109621049984,
+          "endZ": 1.2315109621049984
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        null
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 8.090664456304587,
+      "end": 8.640664456304588,
+      "text": ""
+    },
+    {
+      "id": "setup_chair_sit",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 1.9941169610985927,
+          "endX": 1.2697056274847716,
+          "z": 1.2315109621045217,
+          "endZ": 1.1302943725152286
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "sit"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        {
+          "target": "silla_blanca",
+          "mode": "sit"
+        }
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 8.640664456304588,
+      "end": 9.590664456304587,
+      "text": ""
+    },
+    {
+      "id": "setup_chair_hold",
+      "voiceGain": 1,
+      "screen": null,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.24,
+      "zone": -1,
+      "space": "outside",
+      "mapPoint": null,
+      "mapYaw": null,
+      "world": "restauranteComedor",
+      "light": "auto",
+      "lightTo": "auto",
+      "move": "still",
+      "fade": 0,
+      "zoom": 1,
+      "transition": "cut",
+      "transitionDur": 0.08,
+      "blur": 0,
+      "blurMode": "none",
+      "timeScale": 1,
+      "dof": 0,
+      "camYaw": 0,
+      "camPitch": 0,
+      "camRoll": 0,
+      "weather": "clear",
+      "filter": "none",
+      "fx": [],
+      "textStyle": "subtitle",
+      "sfx": "none",
+      "ambience": "none",
+      "sfxGain": 1,
+      "ambienceGain": 1,
+      "voiceStyle": "normal",
+      "sceneShake": 0,
+      "crowdOn": true,
+      "crowdMode": "normal",
+      "crowdDensity": 1,
+      "crowdSpeed": 1,
+      "crowdFocus": "actors",
+      "trafficOn": true,
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 3.2,
+          "endX": 3.2,
+          "z": 1.4,
+          "endZ": 1.4
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 1.2697056274847716,
+          "endX": 1.2697056274847716,
+          "z": 1.1302943725152286,
+          "endZ": 1.1302943725152286
+        }
+      ],
+      "rig": {
+        "fit": false,
+        "a": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "b": {
+          "yaw": 0,
+          "pitch": 6,
+          "radius": 6.5,
+          "fov": 44,
+          "x": 0,
+          "y": 1.55,
+          "z": -0.3,
+          "roll": 0
+        },
+        "animate": false,
+        "follow": -2
+      },
+      "speaker": -1,
+      "camera": "sitcomMaster",
+      "actions": [
+        "idle",
+        "sit"
+      ],
+      "angles": [
+        "auto",
+        "auto"
+      ],
+      "expressions": [
+        "auto",
+        "auto"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "emotes": [
+        "none",
+        "none"
+      ],
+      "anchors": [
+        null,
+        {
+          "target": "silla_blanca",
+          "mode": "sit"
+        }
+      ],
+      "crowdType": "mixed",
+      "subDialogue": [],
+      "frameMode": "auto",
+      "autoFrame": true,
+      "focusObject": "",
+      "focusVehicle": "",
+      "layers": [
+        null,
+        null
+      ],
+      "interactions": [],
+      "actionMode": "off",
+      "combat": [],
+      "start": 9.590664456304587,
+      "end": 15,
+      "text": ""
+    }
+  ],
+  "metadata": {
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "visualVersion": "cartoon9",
+      "naturalActing": true,
+      "chairArrangements": [
+        {
+          "ok": true,
+          "chairId": "silla_blanca",
+          "initial": {
+            "x": 1.1,
+            "z": 1.3
+          },
+          "final": {
+            "x": 1.2697056274847716,
+            "z": 1.1302943725152286
+          },
+          "startYaw": 0.82,
+          "yaw0": 0,
+          "yaw1": 1.4319725246355457,
+          "delta": 1.4319725246355457,
+          "rearDist": 0.691448274508378,
+          "frontDist": 0.7314482745083779,
+          "rear0": {
+            "x": 1.1,
+            "z": 0.6085517254916221
+          },
+          "rear1": {
+            "x": 0.5849094715288219,
+            "z": 1.0346129160643154
+          },
+          "front1": {
+            "x": 1.9941169611020055,
+            "z": 1.2315109621049984
+          },
+          "approach": {
+            "points": [
+              {
+                "x": 0,
+                "z": 1.9,
+                "d": 0
+              },
+              {
+                "x": 0.01471966311730357,
+                "z": 1.8583036334610539,
+                "d": 0.044218270712874395
+              },
+              {
+                "x": 0.02943932623460714,
+                "z": 1.8166072669221076,
+                "d": 0.08843654142574901
+              },
+              {
+                "x": 0.044158989351910705,
+                "z": 1.7749109003831616,
+                "d": 0.1326548121386234
+              },
+              {
+                "x": 0.05887865246921428,
+                "z": 1.7332145338442155,
+                "d": 0.1768730828514978
+              },
+              {
+                "x": 0.07359831558651785,
+                "z": 1.6915181673052695,
+                "d": 0.2210913535643722
+              },
+              {
+                "x": 0.08831797870382141,
+                "z": 1.6498218007663232,
+                "d": 0.2653096242772468
+              },
+              {
+                "x": 0.10303764182112497,
+                "z": 1.6081254342273772,
+                "d": 0.3095278949901212
+              },
+              {
+                "x": 0.11775730493842856,
+                "z": 1.5664290676884312,
+                "d": 0.3537461657029956
+              },
+              {
+                "x": 0.1324769680557321,
+                "z": 1.524732701149485,
+                "d": 0.3979644364158702
+              },
+              {
+                "x": 0.1471966311730357,
+                "z": 1.483036334610539,
+                "d": 0.4421827071287444
+              },
+              {
+                "x": 0.16191629429033927,
+                "z": 1.4413399680715928,
+                "d": 0.486400977841619
+              },
+              {
+                "x": 0.17663595740764282,
+                "z": 1.3996436015326466,
+                "d": 0.5306192485544936
+              },
+              {
+                "x": 0.19135562052494637,
+                "z": 1.3579472349937007,
+                "d": 0.5748375192673678
+              },
+              {
+                "x": 0.20607528364224995,
+                "z": 1.3162508684547545,
+                "d": 0.6190557899802425
+              },
+              {
+                "x": 0.22079494675955352,
+                "z": 1.2745545019158084,
+                "d": 0.6632740606931169
+              },
+              {
+                "x": 0.23551460987685713,
+                "z": 1.2328581353768624,
+                "d": 0.7074923314059913
+              },
+              {
+                "x": 0.2502342729941607,
+                "z": 1.1911617688379161,
+                "d": 0.751710602118866
+              },
+              {
+                "x": 0.2649539361114642,
+                "z": 1.14946540229897,
+                "d": 0.7959288728317404
+              },
+              {
+                "x": 0.2796735992287678,
+                "z": 1.107769035760024,
+                "d": 0.8401471435446148
+              },
+              {
+                "x": 0.2943932623460714,
+                "z": 1.066072669221078,
+                "d": 0.8843654142574893
+              },
+              {
+                "x": 0.30911292546337493,
+                "z": 1.024376302682132,
+                "d": 0.9285836849703637
+              },
+              {
+                "x": 0.32383258858067854,
+                "z": 0.9826799361431857,
+                "d": 0.9728019556832384
+              },
+              {
+                "x": 0.33855225169798203,
+                "z": 0.9409835696042398,
+                "d": 1.0170202263961126
+              },
+              {
+                "x": 0.35327191481528564,
+                "z": 0.8992872030652934,
+                "d": 1.0612384971089872
+              },
+              {
+                "x": 0.36799157793258924,
+                "z": 0.8575908365263474,
+                "d": 1.1054567678218616
+              },
+              {
+                "x": 0.38271124104989274,
+                "z": 0.8158944699874016,
+                "d": 1.1496750385347358
+              },
+              {
+                "x": 0.39743090416719634,
+                "z": 0.7741981034484553,
+                "d": 1.1938933092476105
+              },
+              {
+                "x": 0.4121505672844999,
+                "z": 0.7325017369095093,
+                "d": 1.238111579960485
+              },
+              {
+                "x": 0.42687023040180355,
+                "z": 0.690805370370563,
+                "d": 1.2823298506733596
+              },
+              {
+                "x": 0.44158989351910705,
+                "z": 0.649109003831617,
+                "d": 1.326548121386234
+              },
+              {
+                "x": 0.48182224158611625,
+                "z": 0.6415112477947154,
+                "d": 1.3674915912902523
+              },
+              {
+                "x": 0.5259777957585368,
+                "z": 0.6391569962016372,
+                "d": 1.411709862003127
+              },
+              {
+                "x": 0.5701333499309567,
+                "z": 0.6368027446085591,
+                "d": 1.455928132716001
+              },
+              {
+                "x": 0.6142889041033772,
+                "z": 0.634448493015481,
+                "d": 1.5001464034288756
+              },
+              {
+                "x": 0.6584444582757973,
+                "z": 0.6320942414224029,
+                "d": 1.5443646741417498
+              },
+              {
+                "x": 0.7026000124482177,
+                "z": 0.6297399898293249,
+                "d": 1.5885829448546243
+              },
+              {
+                "x": 0.7467555666206378,
+                "z": 0.6273857382362468,
+                "d": 1.6328012155674985
+              },
+              {
+                "x": 0.7909111207930581,
+                "z": 0.6250314866431687,
+                "d": 1.677019486280373
+              },
+              {
+                "x": 0.8350666749654786,
+                "z": 0.6226772350500905,
+                "d": 1.7212377569932475
+              },
+              {
+                "x": 0.8792222291378986,
+                "z": 0.6203229834570125,
+                "d": 1.7654560277061218
+              },
+              {
+                "x": 0.9233777833103188,
+                "z": 0.6179687318639344,
+                "d": 1.8096742984189962
+              },
+              {
+                "x": 0.9675333374827393,
+                "z": 0.6156144802708563,
+                "d": 1.8538925691318708
+              },
+              {
+                "x": 1.0116888916551594,
+                "z": 0.6132602286777783,
+                "d": 1.898110839844745
+              },
+              {
+                "x": 1.0558444458275797,
+                "z": 0.6109059770847002,
+                "d": 1.9423291105576195
+              },
+              {
+                "x": 1.1,
+                "z": 0.6085517254916221,
+                "d": 1.986547381270494
+              }
+            ],
+            "length": 1.986547381270494
+          },
+          "around": {
+            "points": [
+              {
+                "x": 0.5849094715288219,
+                "z": 1.0346129160643154,
+                "d": 0
+              },
+              {
+                "x": 0.581098867450145,
+                "z": 1.0790429574173064,
+                "d": 0.04459315281602007
+              },
+              {
+                "x": 0.5772882633714682,
+                "z": 1.1234729987702976,
+                "d": 0.08918630563204036
+              },
+              {
+                "x": 0.5734776592927913,
+                "z": 1.1679030401232886,
+                "d": 0.13377945844806044
+              },
+              {
+                "x": 0.5696670552141144,
+                "z": 1.2123330814762796,
+                "d": 0.1783726112640805
+              },
+              {
+                "x": 0.5658564511354376,
+                "z": 1.2567631228292708,
+                "d": 0.22296576408010077
+              },
+              {
+                "x": 0.5620458470567608,
+                "z": 1.3011931641822618,
+                "d": 0.2675589168961208
+              },
+              {
+                "x": 0.5582352429780839,
+                "z": 1.345623205535253,
+                "d": 0.3121520697121411
+              },
+              {
+                "x": 0.554424638899407,
+                "z": 1.390053246888244,
+                "d": 0.3567452225281612
+              },
+              {
+                "x": 0.5506140348207301,
+                "z": 1.434483288241235,
+                "d": 0.40133837534418126
+              },
+              {
+                "x": 0.5468034307420533,
+                "z": 1.478913329594226,
+                "d": 0.4459315281602013
+              },
+              {
+                "x": 0.5429928266633764,
+                "z": 1.5233433709472173,
+                "d": 0.4905246809762216
+              },
+              {
+                "x": 0.5391822225846995,
+                "z": 1.5677734123002085,
+                "d": 0.5351178337922419
+              },
+              {
+                "x": 0.5353716185060227,
+                "z": 1.6122034536531995,
+                "d": 0.5797109866082619
+              },
+              {
+                "x": 0.5315610144273458,
+                "z": 1.6566334950061905,
+                "d": 0.624304139424282
+              },
+              {
+                "x": 0.5401403690960065,
+                "z": 1.69118268485982,
+                "d": 0.6599026203760417
+              },
+              {
+                "x": 0.5843045108780927,
+                "z": 1.697353410807771,
+                "d": 0.7044957731920619
+              },
+              {
+                "x": 0.6284686526601788,
+                "z": 1.7035241367557223,
+                "d": 0.7490889260080821
+              },
+              {
+                "x": 0.672632794442265,
+                "z": 1.7096948627036734,
+                "d": 0.7936820788241022
+              },
+              {
+                "x": 0.716796936224351,
+                "z": 1.7158655886516248,
+                "d": 0.8382752316401223
+              },
+              {
+                "x": 0.7609610780064372,
+                "z": 1.722036314599576,
+                "d": 0.8828683844561425
+              },
+              {
+                "x": 0.8051252197885234,
+                "z": 1.7282070405475272,
+                "d": 0.9274615372721626
+              },
+              {
+                "x": 0.8492893615706095,
+                "z": 1.7343777664954785,
+                "d": 0.9720546900881828
+              },
+              {
+                "x": 0.8934535033526958,
+                "z": 1.7405484924434298,
+                "d": 1.0166478429042032
+              },
+              {
+                "x": 0.937617645134782,
+                "z": 1.746719218391381,
+                "d": 1.0612409957202233
+              },
+              {
+                "x": 0.9817817869168679,
+                "z": 1.7528899443393322,
+                "d": 1.1058341485362433
+              },
+              {
+                "x": 1.025945928698954,
+                "z": 1.7590606702872833,
+                "d": 1.1504273013522635
+              },
+              {
+                "x": 1.0701100704810402,
+                "z": 1.7652313962352346,
+                "d": 1.1950204541682836
+              },
+              {
+                "x": 1.1142742122631264,
+                "z": 1.771402122183186,
+                "d": 1.2396136069843038
+              },
+              {
+                "x": 1.1584383540452126,
+                "z": 1.777572848131137,
+                "d": 1.284206759800324
+              },
+              {
+                "x": 1.202602495827299,
+                "z": 1.7837435740790883,
+                "d": 1.3287999126163443
+              },
+              {
+                "x": 1.2467666376093849,
+                "z": 1.7899143000270397,
+                "d": 1.3733930654323643
+              },
+              {
+                "x": 1.290930779391471,
+                "z": 1.7960850259749908,
+                "d": 1.4179862182483844
+              },
+              {
+                "x": 1.335094921173557,
+                "z": 1.802255751922942,
+                "d": 1.4625793710644044
+              },
+              {
+                "x": 1.3792590629556434,
+                "z": 1.8084264778708932,
+                "d": 1.5071725238804248
+              },
+              {
+                "x": 1.4234232047377293,
+                "z": 1.8145972038188445,
+                "d": 1.5517656766964447
+              },
+              {
+                "x": 1.4675873465198157,
+                "z": 1.8207679297667958,
+                "d": 1.596358829512465
+              },
+              {
+                "x": 1.5117514883019016,
+                "z": 1.826938655714747,
+                "d": 1.640951982328485
+              },
+              {
+                "x": 1.5559156300839878,
+                "z": 1.8331093816626982,
+                "d": 1.6855451351445052
+              },
+              {
+                "x": 1.6000797718660742,
+                "z": 1.8392801076106495,
+                "d": 1.7301382879605256
+              },
+              {
+                "x": 1.6442439136481601,
+                "z": 1.8454508335586006,
+                "d": 1.7747314407765455
+              },
+              {
+                "x": 1.6884080554302465,
+                "z": 1.851621559506552,
+                "d": 1.819324593592566
+              },
+              {
+                "x": 1.7325721972123325,
+                "z": 1.857792285454503,
+                "d": 1.8639177464085859
+              },
+              {
+                "x": 1.7767363389944184,
+                "z": 1.8639630114024544,
+                "d": 1.9085108992246058
+              },
+              {
+                "x": 1.8209004807765048,
+                "z": 1.8701337373504057,
+                "d": 1.9531040520406262
+              },
+              {
+                "x": 1.8381004803208847,
+                "z": 1.8360062195115128,
+                "d": 1.9913208998720555
+              },
+              {
+                "x": 1.8492445146623935,
+                "z": 1.7928279868396184,
+                "d": 2.035914052688076
+              },
+              {
+                "x": 1.8603885490039018,
+                "z": 1.749649754167725,
+                "d": 2.080507205504096
+              },
+              {
+                "x": 1.8715325833454106,
+                "z": 1.7064715214958308,
+                "d": 2.1251003583201165
+              },
+              {
+                "x": 1.8826766176869192,
+                "z": 1.6632932888239373,
+                "d": 2.169693511136136
+              },
+              {
+                "x": 1.8938206520284278,
+                "z": 1.6201150561520434,
+                "d": 2.2142866639521563
+              },
+              {
+                "x": 1.9049646863699365,
+                "z": 1.5769368234801495,
+                "d": 2.2588798167681765
+              },
+              {
+                "x": 1.9161087207114451,
+                "z": 1.5337585908082556,
+                "d": 2.3034729695841967
+              },
+              {
+                "x": 1.9272527550529537,
+                "z": 1.490580358136362,
+                "d": 2.348066122400217
+              },
+              {
+                "x": 1.9383967893944622,
+                "z": 1.447402125464468,
+                "d": 2.392659275216237
+              },
+              {
+                "x": 1.949540823735971,
+                "z": 1.404223892792574,
+                "d": 2.437252428032257
+              },
+              {
+                "x": 1.9606848580774796,
+                "z": 1.3610456601206802,
+                "d": 2.4818455808482773
+              },
+              {
+                "x": 1.9718288924189882,
+                "z": 1.3178674274487863,
+                "d": 2.5264387336642975
+              },
+              {
+                "x": 1.982972926760497,
+                "z": 1.2746891947768924,
+                "d": 2.5710318864803177
+              },
+              {
+                "x": 1.9941169611020055,
+                "z": 1.2315109621049984,
+                "d": 2.615625039296338
+              }
+            ],
+            "length": 2.615625039296338
+          },
+          "dragLength": 0.7763383517315883,
+          "stoop": 0.21,
+          "times": {
+            "approach": 2.422618757646944,
+            "grasp": 0.58,
+            "drag": 1.3385143995372213,
+            "release": 0.48,
+            "around": 3.269531299120422,
+            "align": 0.55,
+            "sit": 0.95,
+            "hold": 0.65
+          },
+          "total": 10.240664456304588,
+          "clearanceSamples": true,
+          "candidateCount": 85,
+          "actor": "yeya",
+          "lookAt": "ciwa",
+          "phases": {
+            "approach": {
+              "start": 0,
+              "end": 2.422618757646944
+            },
+            "grasp": {
+              "start": 2.422618757646944,
+              "end": 3.002618757646944
+            },
+            "drag": {
+              "start": 3.002618757646944,
+              "end": 4.341133157184165
+            },
+            "release": {
+              "start": 4.341133157184165,
+              "end": 4.821133157184166
+            },
+            "around": {
+              "start": 4.821133157184166,
+              "end": 8.090664456304587
+            },
+            "align": {
+              "start": 8.090664456304587,
+              "end": 8.640664456304588
+            },
+            "sit": {
+              "start": 8.640664456304588,
+              "end": 9.590664456304587
+            },
+            "hold": {
+              "start": 9.590664456304587,
+              "end": 15
+            }
+          }
+        }
+      ],
+      "supports": [
+        {
+          "actor": "yeya",
+          "hand": "left",
+          "objectId": "silla_blanca",
+          "chairGrip": true,
+          "start": 2.422618757646944,
+          "contact": 3.002618757646944,
+          "release": 4.341133157184165,
+          "end": 4.821133157184166
+        },
+        {
+          "actor": "yeya",
+          "hand": "right",
+          "objectId": "silla_blanca",
+          "chairGrip": true,
+          "start": 2.422618757646944,
+          "contact": 3.002618757646944,
+          "release": 4.341133157184165,
+          "end": 4.821133157184166
+        }
+      ],
+      "visualBackend": "gpu"
+    }
+  },
+  "idleMode": "natural",
+  "dubTts": false
+}

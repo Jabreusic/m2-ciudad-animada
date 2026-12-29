@@ -5,7 +5,8 @@ import {screenSpec,screenAt} from './sitcom.js';
 import {actionModes,directAction} from './action.js';
 import {normalizeCombat,evaluateCombat} from './combat.js';
 import {evaluateVehicles,getSeatWorldPose} from './vehicles.js';
-import {getSetAnchors,resolveAnchorTarget} from './anchors.js';
+import {getSetAnchors,resolveAnchorTarget,movableChairs} from './anchors.js';
+import {applyChairArrangements} from './animation-lab/rig3d/chair-arrangement.js';
 import {getActorWorldScale} from './character-v3.js';
 import {getHandheldPropsMap} from './object-catalog.js';
 export const actions={
@@ -745,7 +746,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const anchorRef=cue?.anchors?.[i]??eventAnchors[i];
   let anchorPose=!seatPose?resolveAnchorTarget(setAnchors,anchorRef):null;
   // Modular chairs use the actual movable collider center rather than the legacy forward sprite marker.
-  if(anchorPose?.mode==='sit'&&worldState.objects.get(anchorPose.objectId)?.type==='chair'){const chair=seatSolid(solids,anchorPose);if(chair)anchorPose={...anchorPose,x:chair.x,z:chair.z};}
+  if(anchorPose?.mode==='sit'&&movableChairs[worldState.objects.get(anchorPose.objectId)?.type]){const chair=seatSolid(solids,anchorPose);if(chair)anchorPose={...anchorPose,x:chair.x,z:chair.z};}
   const exited=vehicleState.exitedPos.get(i);
 
   let actorY=0;
@@ -1029,6 +1030,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
    elapsed,jump,jumpPhase,speaking:isSpeakingNow,cueText:speakText,cueElapsed:speakElapsed,cueDuration:speakDur,clipId,distance:distance[i]
   };
  });
+ applyChairArrangements(c,actors,worldState,solids,t);
  idleDirection(c,cue,index,t,actors);
  if(blend)blendPerformance(c,{cue,actors},t,sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001,
   at=>direction(c,at,false,false).actors);

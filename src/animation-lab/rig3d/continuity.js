@@ -198,14 +198,15 @@ export function sampleContinuity(project,scene,t,sampler){
  const tracks=build(project,index,sampler);
  for(let k=0;k<scene.actors.length;k++){
   const a=scene.actors[k],q=tracks[k];if(!q?.opt||!a.visible||a.vehicleId)continue;
-  const elapsed=t-q.start,pos=atTime(q,t),isBridge=q.bridge>0&&elapsed<q.bridge;
+  const elapsed=t-q.start,pos=atTime(q,t),isBridge=!a.chairArrangement&&q.bridge>0&&elapsed<q.bridge;
+  if(a.chairArrangement){pos.x=a.x;pos.z=a.z;pos.y=a.y;pos.yaw=a.worldYaw;}
   const probe=atTime(q,Math.min(q.end-round,t+.045)),speed=dist(probe,pos)/.045;
   // Deterministic eyes->head->chest->pelvis turn overlap sampled purely from the track clock (100% scrub-safe)
   const tAhead=Math.min(q.end-round,t+.10),tBehind=Math.max(q.start+round,t-.08);
   const aheadPos=atTime(q,tAhead),behindPos=atTime(q,tBehind);
   const dtYaw=Math.max(.02,tAhead-tBehind);
   a.turnOverlap={headLead:wrap(aheadPos.yaw-pos.yaw),pelvisLag:wrap(behindPos.yaw-pos.yaw),yawVel:wrap(aheadPos.yaw-behindPos.yaw)/dtYaw};
-  const walking=q.steps?q.steps.walk:(a.walking||isBridge||speed>.045)&&speed>.018;
+  const walking=a.chairArrangement?a.chairArrangement.walking:q.steps?q.steps.walk:(a.walking||isBridge||speed>.045)&&speed>.018;
   const weight=q.steps&&walking?smooth(elapsed/.34)*smooth((q.end-t)/.43):walking?clamp(a.walkWeight||speed/.4,.15,1):0;
   a.x=pos.x;a.z=pos.z;a.y=pos.y;a.worldYaw=pos.yaw;a.distance=pos.d;
   if(q.motionV3){
@@ -232,7 +233,7 @@ export function sampleContinuity(project,scene,t,sampler){
    a.stageMotion={load,weight,speed,walk:walking,age:elapsed,span:q.span};
   }
   a.continuityRoot=true;a.continuityBridge=isBridge;a.walking=walking;a.walkWeight=weight;
-  if(a.action==='sit'&&q.bridge>0&&q.anchor!==q.prevAnchor){a.continuitySit=smooth((elapsed-q.bridge)/.42);if(isBridge){a.action='idle';a.upperAction=null;a.prop='none';a.chair=null;}}
+  if(a.action==='sit'&&!a.chairArrangement&&q.bridge>0&&q.anchor!==q.prevAnchor){a.continuitySit=smooth((elapsed-q.bridge)/.42);if(isBridge){a.action='idle';a.upperAction=null;a.prop='none';a.chair=null;}}
   const prevTrack=q.connected&&index>0?build(project,index-1,sampler)[k]:null;
   const prevPos=prevTrack?atTime(prevTrack,prevTrack.end-round):null;
   const prevFeet=prevTrack&&prevPos?{left:stanceFor(prevTrack,prevPos,prevTrack.end-round,-1,false,0),right:stanceFor(prevTrack,prevPos,prevTrack.end-round,1,false,0)}:null;

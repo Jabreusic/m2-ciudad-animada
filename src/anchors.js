@@ -18,10 +18,17 @@ export const anchorModes={
 
 // Modular furniture catalog with coherent real-world dimensions (meters) and anchor offsets.
 // Note: sprite feet sit at y = 0.15 + anchor.y, while seated hips sit ~0.68m above feet.
+// Physical bounds, seat tops and the two backrest grip positions of movable
+// chairs. Local meters; +Z is the seated actor's forward direction.
+export const movableChairs=Object.freeze({
+ chair:Object.freeze({w:.52,h:1.02,d:.52,seatHeight:.515,grip:Object.freeze({y:.99,z:-.22,halfSpan:.18})}),
+ plasticChair:Object.freeze({w:.60,h:.91,d:.60,seatHeight:.46,grip:Object.freeze({y:.88,z:-.255,halfSpan:.17})})
+});
 export const modularFurniture={
  bed:{label:'Cama',w:2.2,h:.78,d:1.6,anchor:{mode:'lie',dx:0,y:.52,dz:.05,yaw:0}},
  sofa:{label:'Sofá',w:2.6,h:.95,d:1.05,anchor:{mode:'sit',dx:0,y:.04,dz:.36,yaw:0}},
  chair:{label:'Silla',w:.56,h:.95,d:.56,anchor:{mode:'sit',dx:0,y:.02,dz:.18,yaw:0}},
+ plasticChair:{label:'Silla plástica blanca',...movableChairs.plasticChair,anchor:{mode:'sit',dx:0,y:.02,dz:0,yaw:0}},
  stool:{label:'Taburete / Banco',w:.44,h:.65,d:.44,anchor:{mode:'sit',dx:0,y:.08,dz:.12,yaw:0}},
  bench:{label:'Banca de parque',w:1.5,h:.85,d:.52,anchor:{mode:'sit',dx:0,y:.02,dz:.18,yaw:0}},
  table:{label:'Mesa',w:1.4,h:.78,d:.85,anchor:{mode:'lean',dx:0,y:0,dz:.68,yaw:Math.PI}},
