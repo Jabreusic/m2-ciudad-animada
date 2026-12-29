@@ -3,7 +3,8 @@ import {DEFAULT_UNIFIED_RIG_CONFIG,UNIFIED_RIG_ID} from './animation-lab/rig3d/u
 import {prepareEpisode,insertIntro,nextChapter} from './series.js';
 import {homeEditor} from './home-editor.js';
 import {editor} from './editor.js';
-import {parseProjectText,decodeProjectHash} from './project-import.js';
+import {decodeProjectHash} from './project-import.js';
+import {inspectProject,inspectProjectText,acceptsProject,formatProjectPreflight} from './project-preflight.js';
 import {exportDeterministic,exportSrt} from './export.js';
 import {defaults,normalize,getAudioMix,defaultAudioMix} from './project.js';
 import {validateProject,buildCapabilitiesManifest} from './schema.js';
@@ -79,7 +80,7 @@ function show(){
  }
  $('scrub').max=project.duration;ui.show(project);
 }
-function read(){
+function read(normalized=true){
  const raw=structuredClone(project);
  ui.read(raw);
  for(const key of fields)raw[key]=$(key).value;
@@ -106,7 +107,7 @@ function read(){
    ['dialogue','laughs','sfx','ambience','music'].some(k=>Math.abs(nextMix[k].gain-defaultAudioMix[k].gain)>1e-4);
   if(changed)raw.audioMix=nextMix;
  }
- return normalize(raw);
+ return normalized?normalize(raw):raw;
 }
 function refresh(t=current){
  if(exporting)return false;
@@ -251,18 +252,33 @@ $('apply').onclick=()=>refresh();
 $('format').onchange=()=>{if(exporting)return;pause();engine.resize(...previewSize());draw(current)};
 $('play').onclick=()=>{if(!exporting){if(playing||preparing)pause();else if(refresh())play()}};$('stop').onclick=()=>{if(!exporting){pause();draw(0)}};$('scrub').oninput=()=>{if(!exporting){pause();draw(+$('scrub').value)}};
 $('save').onclick=()=>{try{download(new Blob([JSON.stringify(read(),null,2)],{type:'application/json'}),'m2-proyecto.json')}catch(e){status(e.message)}};
+let lastValidation=null;
+function showValidation(report,context){
+ lastValidation=report;
+ $('jsonValidation').open=true;
+ const strict=$('strictJson').checked,accepted=acceptsProject(report,strict);
+ $('validationSummary').textContent=context+': '+report.errors.length+' error(es), '+report.warnings.length+' aviso(s), '+report.adjustments.length+' ajuste(s). '+(accepted?'Puede continuar.':'Bloqueado: revisa el informe.');
+ $('validationSummary').style.color=accepted?'#91dfcd':'#ff8ea8';
+ $('validationOutput').value=formatProjectPreflight(report);
+ $('downloadValidation').disabled=false;
+ return accepted;
+}
+function importParsedProject(parsed,report=inspectProject(parsed)){
+ if(!showValidation(report,'Importación')){const msg='Proyecto no cargado. Revisa el validador; el proyecto actual y los audios se conservan.';status(msg);$('pasteStatus').textContent=msg;return false;}
+ setup(parsed);dubbing.clearGeneratedClips();
+ const note=report.warnings.length||report.adjustments.length?' Revisa todos los avisos y ajustes del validador.':' Sin observaciones.';
+ status('Proyecto abierto.'+note);$('pasteStatus').textContent='Proyecto cargado.'+note;
+ void autoNaturalVoices();return true;
+}
 function importProjectText(raw){
  if(exporting)return false;
- try{
-  const parsed=parseProjectText(raw);
-  const check=validateProject(parsed);
-  dubbing.clearGeneratedClips();setup(parsed);
-  const warnNote=check.warnings.length?` (${check.warnings.length} aviso${check.warnings.length>1?'s':''}: ${check.warnings[0]})`:'';
-  status('Proyecto abierto.'+warnNote);
-  $('pasteStatus').textContent='Proyecto cargado correctamente.'+warnNote;
-  void autoNaturalVoices();return true;
- }catch(e){const msg='JSON inválido: '+e.message;status(msg);$('pasteStatus').textContent=msg;return false;}
+ const {raw:parsed,report}=inspectProjectText(raw);
+ try{return importParsedProject(parsed,report)}catch(e){const msg='No se pudo cargar: '+e.message;status(msg);$('pasteStatus').textContent=msg;return false;}
 }
+$('validateProjectText').onclick=()=>{if(!exporting){const {report}=inspectProjectText($('projectText').value);showValidation(report,'JSON pegado (sin cargar)');}};
+$('validateCurrent').onclick=()=>{if(!exporting)try{showValidation(inspectProject(read(false)),'Proyecto actual')}catch(e){showValidation({ok:false,schemaVersion:'3.0',errors:[e.message],warnings:[],adjustments:[]},'Proyecto actual')}};
+$('downloadValidation').onclick=()=>{if(lastValidation)download(new Blob([formatProjectPreflight(lastValidation)],{type:'text/plain;charset=utf-8'}),'m2-validacion.txt');};
+
 $('open').onclick=()=>{const file=$('file');file.value='';file.click()};
 $('file').onchange=async()=>{if(exporting||!$('file').files?.length)return;try{importProjectText(await $('file').files[0].text())}catch(e){const msg='No se pudo leer el archivo: '+e.message;status(msg);$('pasteStatus').textContent=msg;}};
 $('loadProjectText').onclick=()=>{if(importProjectText($('projectText').value))$('pasteProject').open=false;};
@@ -291,7 +307,7 @@ window.addEventListener('keydown',e=>{
 $('audioFile').onchange=async()=>{if(exporting)return;pause();if(audioUrl)URL.revokeObjectURL(audioUrl);const f=$('audioFile').files[0];if(!f){if(audio){audio.removeAttribute('src');audio.load()}if(audioContext){audioContext.close().catch(()=>{});audioContext=null;audioSource=null;mediaDest=null}audio=null;dubbing.clearMaster();drawWaveform();$('audioName').textContent='Sin audio';return}audioUrl=URL.createObjectURL(f);if(!audio){audio=new Audio();}audio.src=audioUrl;audio.preload='auto';$('audioName').textContent='Audio local: '+f.name;try{const m=await dubbing.loadMaster(f,$('viralMode').checked);if($('viralMode').checked)$('dubTts').checked=false;const dur=Math.min(300,Math.max(5,+m.duration.toFixed(2)));$('duration').value=dur;if(!refresh(0))draw(0);drawWaveform();status(`Audio original cargado (${m.duration.toFixed(2)} s${m.bpm?' · '+m.bpm+' BPM':''}). Sin doblaje involuntario.`);}catch(e){status('Audio vinculado; no se pudo analizar la onda: '+e.message);}};
 $('frame').onclick=()=>{if(!refresh())return;engine.resize(...captureSize());draw(current);$('preview').toBlob(b=>{download(b,'m2-fotograma.png');engine.resize(...previewSize());draw(current)},'image/png')};
 async function exportRange(start=0,end=null){
- if(exporting)return;pause();try{project=normalize(read());dubbing.pruneGenerated(project,voiceSignature);engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});}catch(e){status(e.message);return}
+ if(exporting)return;pause();try{const raw=read(false),report=inspectProject(raw);if(!showValidation(report,'Antes de exportar MP4')){status('Exportación bloqueada por validación JSON.');return;}project=normalize(raw);dubbing.pruneGenerated(project,voiceSignature);engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});}catch(e){status(e.message);return}
  exporting=true;const controls=[...document.querySelectorAll('input,select,textarea,button')];controls.forEach(e=>e.disabled=true);
  try{
   const dur=end!==null?Math.max(.2,end-start):project.duration;
@@ -544,7 +560,7 @@ previewCv.addEventListener('wheel',e=>{
  exploreCam.y=Math.max(1.5,Math.min(95,exploreCam.y+Math.sign(e.deltaY)*2.2));
 },{passive:false});
 
-try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,compilePickupApproach:(request)=>compilePickupApproach(project,request),validateProject,evaluateWorldState,analyzePacing,formatPacingReport,packVoiceTimeline,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
+try{engine=new CityEngine($('preview'),project);engine.setMouthSampler((cue,elapsed,voice,absTime)=>dubbing.sampleMouth(cue,elapsed,voice,absTime));show();draw(0);status('Listo.');window.M2={engine,dubbing,compilePickupApproach:(request)=>compilePickupApproach(project,request),validateProject,inspectProject,inspectProjectText,importProjectText,evaluateWorldState,analyzePacing,formatPacingReport,packVoiceTimeline,capabilities:buildCapabilitiesManifest(),renderAt:t=>engine.renderAt(t),resize:(w,h)=>engine.resize(w,h),setProject:p=>setup(p),generateVoices:generateNaturalVoices,voiceStatus:checkNaturalVoices,startExplore,stopExplore,ready:true}}catch(e){status('WebGL no disponible: '+e.message);throw e}
 mountLibraryUI($('v3Library'),{
  getProject:()=>project,
  applyWorld:(id,opts={})=>{
@@ -565,7 +581,7 @@ mountLibraryUI($('v3Library'),{
  addVehicle:veh=>{project.vehicles=[...(project.vehicles||[]),veh];refresh(current);}
 });
 if(location.hash.startsWith('#m2=')){
- try{const shared=await decodeProjectHash(location.hash);if(shared){dubbing.clearGeneratedClips();setup(shared);status('Proyecto abierto desde el enlace.');void autoNaturalVoices();}}
+ try{const shared=await decodeProjectHash(location.hash);if(shared){importParsedProject(shared);}}
  catch(e){status('No se pudo abrir el enlace: '+e.message);$('pasteProject').open=true;$('pasteStatus').textContent=e.message;}
 }
 

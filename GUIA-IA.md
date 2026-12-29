@@ -44,7 +44,7 @@ Adjunta esta guía a la IA y, si puedes, también el catálogo de la instalació
 
 > Crea una historia dominicana de 24 segundos para M2. Tito llega al colmado y le devuelve unas llaves a Luna. Raúl escucha, se acomoda los lentes y al final descubre que son las llaves equivocadas. Alterna un plano general, diálogo, entrega y reacción. Usa gestos naturales en las pausas, sin obligar a todos a gesticular. Entrega solamente el proyecto JSON completo conforme a la guía.
 
-En **Escenario** usa **Pegar JSON → Cargar JSON pegado** o **Abrir JSON** con un archivo UTF-8. Revisa los avisos, reproduce y guarda. El JSON conserva los parámetros. Vuelve a adjuntar los archivos de audio y las imágenes. El formato vertical, horizontal, cuadrado o cine se escoge en la interfaz.
+En **Escenario** usa **Pegar JSON → Cargar JSON pegado** o **Abrir JSON** con un archivo UTF-8. Usa Validar sin cargar para revisar el JSON pegado. El panel Validador JSON muestra todos los errores, avisos y ajustes de normalización con su ruta; los errores bloquean importación y exportación MP4. El modo estricto bloquea también los avisos y ajustes, excepto conversiones equivalentes de identificadores de actor y números. Descarga el informe y devuélvelo a la IA para corregir el guion. En modo normal se permiten advertencias y ajustes visibles. Los proyectos 1.0, 2.0 y 2.1 siguen siendo compatibles. Reproduce, revisa los planos y guarda. El JSON conserva los parámetros. Vuelve a adjuntar los archivos de audio y las imágenes. El formato vertical, horizontal, cuadrado o cine se escoge en la interfaz.
 
 **Proyectos para probar** · [Universo M2 · Locaciones Cap. 2](demos/universo-cap2-locaciones.json) · [Elenco V3 (Siluetas y Comedia)](demos/elenco-v3-siluetas.json) · [Cara Demo (Parecido Facial)](demos/cara-demo-parecido.json) · [Capítulo del Infierno (V3)](demos/capitulo-infierno.json) · [Ya te la sabes (V2.1)](demos/ya-te-la-sabes.json) · [Gestos de espera](demos/gestos-espera.json) · [Cruce y entrega](demos/prueba-movimiento.json) · [Hogar](demos/hogar.json) · [Cámara libre](demos/camara-libre.json) · [Mapa](demos/tour-barrio-3d.json) · [Sonido](demos/audio-cc0-demo.json).
 
@@ -58,7 +58,7 @@ Este ejemplo puede importarse directamente. La bolsa se representa por un único
 
 ```json
 {
-  "schemaVersion": "2.1",
+  "schemaVersion": "3.0",
   "title": "El encargo",
   "duration": 12,
   "demo": false,
@@ -430,3 +430,7 @@ Opt-in, no activada por defecto. Añadir a `metadata.m2UnifiedRig`:
 ```
 
 Requiere rig unificado v2, anatomyVersion v1, garmentVersion mesh2 y visualVersion cartoon9. Un cue de 0.75–4 segundos anticipa, comprime (hasta 80%), estira (hasta 124%), rebota y retorna a neutral. La geometría se recalcula antes de IK; cabeza, huesos de extremidades y objetivos originales de manos/pies se conservan. Usar únicamente con Ciwa de pie en reacción libre (sin objetos, interacción, asiento, salto, marcha, contacto social ni cambios de pose incompatibles). No superponer cues. Otros actores o escenas sin cues no se modifican. Las costuras aún requieren revisión visual; no se garantiza contacto con objetos durante deformación. Demo: demos/ciwa-elasticidad.json.
+
+### Validación desde terminal / automatizaciones
+
+Antes de renderizar, ejecutar `node validate-project.mjs guion.json --strict`. Devuelve código 0 si pasa, 2 si queda bloqueado y 1 si no puede leer el archivo. Añadir `--json` para informe legible por otra IA. El render local `python render.py --project guion.json --strict-json` bloquea los problemas antes de empezar los fotogramas; sin el flag permite avisos y ajustes, nunca errores. En el editor, `M2.inspectProjectText(texto)` valida sin cargar y `M2.importProjectText(texto)` respeta el modo estricto del panel. `M2.setProject` sigue disponible como API de bajo nivel para pruebas y compatibilidad: valida primero. El preflight no reemplaza la revisión visual.

@@ -18,6 +18,15 @@
     "2.0",
     "2.1"
   ],
+  "projectValidation": {
+    "editor": "Validador JSON",
+    "strictOption": "strictJson",
+    "api": "M2.inspectProjectText(text)",
+    "cli": "node validate-project.mjs proyecto.json --strict --json",
+    "render": "python render.py --project proyecto.json --strict-json",
+    "errorsAlwaysBlock": true,
+    "strictBlocksWarningsAndAdjustments": true
+  },
   "m2UnifiedRig": {
     "status": "experimental",
     "path": "metadata.m2UnifiedRig",

@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {normalize} from '../src/project.js';
@@ -11,7 +11,7 @@ const load=f=>parseProjectText(read('demos/'+f));
 test('guide example matches the importable project and current vocabulary',()=>{
  const text=read('GUIA-IA.md');
  const example=parseProjectText(text.split('```json')[1].split('```')[0]);
- assert.deepEqual(example,load('guia-21.json'));
+ assert.deepEqual(example,load('guia-30.json'));
  assert.equal(validateProject(example).ok,true);
  const cap=buildCapabilitiesManifest();
  for(const key of ['idleModes','cameras','actions','objectTypes','eventTypes','props','expressions','worldArchetypes']){

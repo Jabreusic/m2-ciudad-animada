@@ -1,11 +1,14 @@
 const MAX_TEXT = 1_000_000;
 const MAX_TOKEN = 60_000;
-export function parseProjectText(input) {
+export function parseProjectJson(input) {
   let text = String(input ?? '').replace(/^\uFEFF/, '').trim();
   const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   if (fence) text = fence[1].trim();
   if (text.length > MAX_TEXT) throw new Error('El JSON es demasiado grande.');
-  const p = JSON.parse(text);
+  return JSON.parse(text);
+}
+export function parseProjectText(input) {
+  const p = parseProjectJson(input);
   if (!p || typeof p !== 'object' || Array.isArray(p) ||
       !Array.isArray(p.characters) || !p.characters.length ||
       !Array.isArray(p.captions) || !p.captions.length ||

@@ -32,6 +32,7 @@ export function buildCapabilitiesManifest(){
   engine:'M2 Animation Engine V3',
   schemaVersion:SCHEMA_VERSION,
   backwardCompatibleWith:['1.0','2.0','2.1'],
+  projectValidation:{editor:'Validador JSON',strictOption:'strictJson',api:'M2.inspectProjectText(text)',cli:'node validate-project.mjs proyecto.json --strict --json',render:'python render.py --project proyecto.json --strict-json',errorsAlwaysBlock:true,strictBlocksWarningsAndAdjustments:true},
   m2UnifiedRig:{
    status:'experimental',path:'metadata.m2UnifiedRig',engine:'m2-unified-rig-v1',defaultEnabled:true,
    editorControl:'Proyecto y ciudad > Animación de personajes > Rig unificado experimental',

@@ -36,7 +36,7 @@ def compute_wav_envelope(wav_path,env_fps=30):
 
 def main():
  from playwright.sync_api import sync_playwright
- p=argparse.ArgumentParser();p.add_argument('--format',choices=('vertical','horizontal'),default='vertical');p.add_argument('--output',default='demo.mp4');p.add_argument('--fps',type=int,default=24);p.add_argument('--project');p.add_argument('--audio');p.add_argument('--wav-dir');p.add_argument('--preview',action='store_true');p.add_argument('--scale',type=float,default=1.0);p.add_argument('--chromium',default=os.environ.get('CHROMIUM_PATH'));p.add_argument('--gpu',choices=('auto','software'),default='auto',help='Use native browser GPU when available, or force SwiftShader');args=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('--format',choices=('vertical','horizontal'),default='vertical');p.add_argument('--output',default='demo.mp4');p.add_argument('--fps',type=int,default=24);p.add_argument('--project');p.add_argument('--audio');p.add_argument('--wav-dir');p.add_argument('--preview',action='store_true');p.add_argument('--scale',type=float,default=1.0);p.add_argument('--chromium',default=os.environ.get('CHROMIUM_PATH'));p.add_argument('--gpu',choices=('auto','software'),default='auto',help='Use native browser GPU when available, or force SwiftShader');p.add_argument('--strict-json',action='store_true',help='Reject all JSON warnings and normalization changes');args=p.parse_args()
  w,h=(1080,1920) if args.format=='vertical' else (1920,1080)
  rw,rh=[max(2,round(x*args.scale/2)*2) for x in (w,h)]
  class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -51,7 +51,14 @@ def main():
    page=browser.new_page(viewport={'width':1080,'height':900})
    page.on('pageerror',lambda exc:print('PAGE ERROR:',exc,flush=True))
    page.goto(f'http://127.0.0.1:{server.server_port}/',wait_until='load');page.wait_for_function('window.M2?.ready',timeout=30000)
-   if args.project:page.evaluate('(p)=>M2.setProject(p)',json.loads(pathlib.Path(args.project).read_text(encoding='utf8')))
+   if args.project:
+    raw=pathlib.Path(args.project).read_text(encoding='utf-8-sig')
+    inspection=page.evaluate('(text)=>M2.inspectProjectText(text)',raw)
+    report=inspection['report']
+    print('JSON preflight:',json.dumps(report,ensure_ascii=True),flush=True)
+    if not report['ok'] or (args.strict_json and (report['warnings'] or report['adjustments'])):
+     raise ValueError('JSON preflight blocked rendering. Correct the report before exporting.')
+    page.evaluate('(p)=>M2.setProject(p)',inspection['raw'])
    adapter=page.evaluate('() => { const g=document.createElement("canvas").getContext("webgl2"); const e=g?.getExtension("WEBGL_debug_renderer_info"); return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):"unknown adapter"; }')
    print('WebGL adapter:',adapter,flush=True)
    if args.wav_dir:
