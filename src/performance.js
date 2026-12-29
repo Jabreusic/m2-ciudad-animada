@@ -1,4 +1,4 @@
-﻿export const blendDefaults={poseSeconds:.32,faceSeconds:.24};
+export const blendDefaults={poseSeconds:.32,faceSeconds:.24};
 export function blendSettings(raw){
  const result={};
  for(const [key,value] of Object.entries(blendDefaults)){
@@ -36,6 +36,10 @@ export function blendPerformance(c,scene,t,continued,sample){
      if(edge<=t)start=Math.max(start,edge);
      else end=Math.min(end,edge);
     }
+   }
+   if(Number.isFinite(a.autoReactAt)&&a.autoReactAt>cue.start&&a.autoReactAt<cue.end){
+    if(a.autoReactAt<=t)start=Math.max(start,a.autoReactAt);
+    else end=Math.min(end,a.autoReactAt);
    }
    if(t-start>=seconds)return null;
    const weight=ease(t-start,seconds,end-start);

@@ -62,9 +62,22 @@ export const CHARACTER_PROFILES = {
 
 export function resolveActorProfile(idOrSpec) {
   const id = typeof idOrSpec === 'string' ? idOrSpec : (idOrSpec?.id || 'default');
-  return CHARACTER_PROFILES[id] || {
-    energyMul: 0.92, gestureScale: 0.90, weightScale: 6.8, breathPhase: 0.5,
-    breathRate: 1.85, blinkInterval: 2.5, headLead: 0.07, headLag: 0.105, stanceDrop: 4.0, dominantSide: -1
+  if (CHARACTER_PROFILES[id]) return CHARACTER_PROFILES[id];
+  // Deterministic per-character personality for custom cast IDs so characters never animate as clones
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  const f = (shift) => (((h >>> shift) & 255) / 255);
+  return {
+    energyMul: 0.84 + f(0) * 0.24,
+    gestureScale: 0.84 + f(5) * 0.22,
+    weightScale: 6.2 + f(10) * 2.2,
+    breathPhase: f(15) * Math.PI * 2,
+    breathRate: 1.66 + f(20) * 0.42,
+    blinkInterval: 2.35 + f(3) * 0.55,
+    headLead: 0.065 + f(8) * 0.02,
+    headLag: 0.095 + f(13) * 0.025,
+    stanceDrop: 3.6 + f(18) * 1.0,
+    dominantSide: (h & 1) ? 1 : -1
   };
 }
 

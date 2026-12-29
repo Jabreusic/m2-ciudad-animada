@@ -414,7 +414,8 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   const invChestQuat = chestQuat.clone().invert();
 
   // Semantic head contact: actual stylized head width, not a human-sized target.
-  // Use the head-local temples, a palm-size offset and the proper inward hand frame.
+  // Use the head-local temples (handsOnHead) or forehead (facepalm) with a palm-size offset so hands
+  // never clip inside the skull or eyeballs.
   const headContacts={};
   if(anatomy&&pose.headContactWeight>0){
     const w=clamp(pose.headContactWeight,0,1), m=headProxy.headM, scale=skel.headScale||1;
@@ -430,6 +431,28 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       headContacts[slot]={w,q,pin,palm,normal,temple};
     }
   }
+  if(anatomy&&pose.facepalmContact&&pose.facepalmContact.weight>0){
+    const w=clamp(pose.facepalmContact.weight,0,1), m=headProxy.headM, scale=skel.headScale||1;
+    const hq=new Quaternion().setFromEuler(new Euler(headPitch,bodyYaw+chestTwist+headYaw,-headRoll,'YXZ'));
+    const slot=pose.facepalmContact.slot==='left'?'left':'right', side=slot==='left'?-1:1;
+    const hr=slot==='left'?actorRig.handRigL:actorRig.handRigR;
+    const normal=new V(-side*.12,-.06,-1).normalize().applyQuaternion(hq);
+    const up=new V(-side*.14,.99,-.06).normalize().applyQuaternion(hq);
+    up.addScaledVector(normal,-up.dot(normal)).normalize();
+    const q=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(normal).normalize(),up,normal));
+    const forehead=new V(side*m.rx*.12,18,m.rx*.96+3).multiplyScalar(scale).applyQuaternion(hq).add(headCenter);
+    const palm=forehead.clone().addScaledVector(normal,-(hr.palmThick*.82+2.5));
+    const pin=palm.clone().addScaledVector(up,-hr.palmLen*.48);
+    headContacts[slot]={w,q,pin,palm,normal,temple:forehead,kind:'facepalm'};
+  }
+  // 3D Head solid in chest-local space so non-contact free hands/forearms never clip through the skull.
+  const headCenterLocal=headCenter.clone().sub(spineMid).applyQuaternion(invChestQuat);
+  const headSafeR=(headProxy.headM?.rx||52)*(skel.headScale||1)*.90;
+  const headCapsuleLocal=[
+    headCenterLocal.clone().add(new V(0,-headSafeR*.22,0)),
+    headCenterLocal.clone().add(new V(0,headSafeR*.28,0)),
+    headSafeR*.86
+  ];
   // 2. 3D Arms via spatial.js reach() solved in chest-local 3D space (full XYZ!)
   const shoulderYLocal = chestLen * 0.72;
   const shoulderX = skel.shoulderHalf * 0.94;
@@ -452,8 +475,12 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     phoneAnchorWorld = toWorld(a.position);
     const sideSign = propPhone.hand === 'left' ? -1 : 1;
     let pq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, propPhone.yaw ?? (-sideSign * 1.05), -(propPhone.tilt || 0), 'YXZ')));
-    if(anatomy&&propPhone.lookAtScreen){
-      const n=headCenter.clone().sub(phoneAnchorWorld).normalize();
+    if(anatomy){
+      // Always aim the held phone naturally toward the actor's face/upper-chest within comfortable anatomical
+      // wrist limits (prevents 103° snaps and +/-26° phoneRefit stuttering when lookAtScreen toggles off!).
+      const aimMix=propPhone.lookAtScreen?1:clamp(propPhone.screenAim??0,0,1);
+      const aimPoint=collar.clone().lerp(headCenter,.55+.45*aimMix);
+      const n=aimPoint.sub(phoneAnchorWorld).normalize();
       const up=new V(0,1,0).applyQuaternion(rootQuat),right=up.clone().cross(n);
       if(right.lengthSq()<1e-5)right.set(1,0,0).applyQuaternion(rootQuat);right.normalize();
       const y=n.clone().cross(right).normalize();
@@ -517,14 +544,26 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     } else if (localTargetArr) {
       goalWorld = toWorld(new V(...localTargetArr));
     } else {
-      // Natural relaxed hanging arm in 3D chest-local coordinates
-      const restLocal = new V(side * (shoulderX + 12), shoulderYLocal - (upperArmLen + lowerArmLen) * 0.86, 10);
+      // Natural relaxed hanging arm in 3D chest-local coordinates (clears ribcage/belly on stocky builds too)
+      const restX = Math.max(shoulderX + 12, torsoHalfW + skel.upperArmW * 0.38 + 4);
+      const restLocal = new V(side * restX, shoulderYLocal - (upperArmLen + lowerArmLen) * 0.86, 10);
       goalWorld = spineMid.clone().add(restLocal.applyQuaternion(chestQuat));
     }
 
     const headContact=headContacts[slotKey]; if(headContact&&!solid)goalWorld.lerp(headContact.pin,headContact.w);
     // Solve in chest-local 3D coordinates so elbow pole & torso clearance are 100% view-independent!
     const goalLocal = goalWorld.clone().sub(spineMid).applyQuaternion(invChestQuat);
+    // Keep non-contact free hand targets outside the 3D head volume so hands never pass through the head.
+    if(anatomy&&!solid&&!headContact){
+      const relH=goalLocal.clone().sub(headCenterLocal);
+      const minHeadDist=headSafeR+skel.upperArmW*.38+6;
+      const distH=relH.length();
+      if(distH<minHeadDist){
+        if(distH<1e-3)relH.set(side*.6,0,1);
+        else{relH.z=Math.max(relH.z,headSafeR*.35);relH.x+=side*4;}
+        goalLocal.copy(headCenterLocal).addScaledVector(relH.normalize(),minHeadDist);
+      }
+    }
     // Clavicle glide when a target exceeds the comfortable reach radius.
     if(base&&!anatomy){const delta=goalLocal.clone().sub(shLocal),lag=Math.max(0,delta.length()-(upperArmLen+lowerArmLen)*.88),amount=Math.min((upperArmLen+lowerArmLen)*.085,lag*.64);if(amount>0){const offset=delta.normalize().multiplyScalar(amount);offset.x=clamp(offset.x,-10,10);offset.y=clamp(offset.y,-6,13);offset.z=clamp(offset.z,-7,13);shLocal.add(offset);shWorld=spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));}}
     const armRadius = skel.upperArmW * 0.38;
@@ -549,14 +588,24 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
         const upper=shLocal.clone().lerp(joint,.30);
         let min=Math.min(clearance({position:upper,end:joint},armRadius,torsoSolidLocal),
           clearance({position:joint,end},armRadius,torsoSolidLocal));
+        if(!solid&&!headContact){
+          min=Math.min(min,capsuleGap([upper,joint,armRadius],headCapsuleLocal),
+            capsuleGap([joint,end,armRadius],headCapsuleLocal));
+        }
         for(const obstacle of others)min=Math.min(min,capsuleGap([upper,joint,armRadius],obstacle),
           capsuleGap([joint,end,armRadius],obstacle));
         return min;
       };
-      const restingFree=!solid&&!isPlateHand&&!opts?.frameQuat&&goalLocal.y<shLocal.y-(upperArmLen+lowerArmLen)*.60; const relaxedFrame=restingFree?buildHandFrame3D(goalLocal,shLocal,new V(-side,0,.05)):null; const requested=(guitarBinding&&side<0?guitarBinding.pickQ:null)??(headContact&&!solid?headContact.q:null)??opts?.frameQuat??(solid?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).q:relaxedFrame?chestQuat.clone().multiply(relaxedFrame):null);
+      // Smooth resting-hand weight (0..1) instead of a hard boolean cliff at 0.60*armLen.
+      // Never feed a synthetic relaxedFrame as a shoulder-wrenching IK `grip` constraint —
+      // that caused 40px+ elbow branch-snaps whenever a hand lowered past 60% of arm length!
+      const dropRatio=(shLocal.y-goalLocal.y)/(upperArmLen+lowerArmLen);
+      const restingWeight=(!solid&&!isPlateHand&&!opts?.frameQuat)?clamp((dropRatio-.52)/.20,0,1):0;
+      const restingFree=restingWeight>.5;
+      const requested=(guitarBinding&&side<0?guitarBinding.pickQ:null)??(headContact&&!solid?headContact.q:null)??opts?.frameQuat??(solid?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).q:null);
       best=solveLimb({start:shLocal,goal:goalLocal,lengths:[upperArmLen,lowerArmLen],side,gap,
         grip:requested?invChestQuat.clone().multiply(requested):null,options:jointOptions(side,false)});
-      best.clavicle=clavicle;best.restingFree=restingFree;
+      best.clavicle=clavicle;best.restingFree=restingFree;best.restingWeight=restingWeight;
       best.base=chestQuat.clone().multiply(neutralPalm(best.lower,side));
     }else{
     const poleCandidates = [
@@ -688,18 +737,46 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   const armL = solveArm3D(-1, leftHandTarget, leftGesture);
   const armR = solveArm3D(1, rightHandTarget, rightGesture);
   const balance=base?supportAndMass(pelvis,spineMid,collar,headCenter,[armL,armR],[legL,legR],skel,pose):null;
-  // Correct at the same hierarchy, then solve legs/arms again. Bound iteration and keep seated/airborne/reclining poses.
-  if(balance&&balance.support.length&&!(pose.seatWeight>.15)&&!airborne&&!reclining&&(pose.balancePass||0)<3){
-    const com=new V(...balance.com),nearest=new V(balance.nearest[0],com.y,balance.nearest[1]);
+  // Correct at the same hierarchy, then solve legs/arms again. Smoothly fade out across seat/crouch transitions
+  // and blend continuously between 2-foot and 1-foot support as a foot lifts/lands (prevents 20-48px pelvis slams
+  // when continuity flips groundedFeet on a 0.03px micro-lift).
+  const seatFade=1-clamp(((pose.seatWeight||0)-.05)/.20,0,1);
+  const balW=seatFade*seatFade*(3-2*seatFade);
+  if(balance&&balance.support.length&&balW>.001&&!airborne&&!reclining&&(pose.balancePass||0)<4){
+    const com=new V(...balance.com);
+    let nearX=balance.nearest[0],nearZ=balance.nearest[1],cenX=balance.center[0],cenZ=balance.center[2];
+    const gFeet=balance.feet.filter(f=>f.grounded);
+    if(gFeet.length===1&&balance.feet.length===2){
+      const lifted=balance.feet.find(f=>!f.grounded);
+      const uLift=clamp(Math.max(0,lifted.min)/16,0,1);
+      const singleW=uLift*uLift*(3-2*uLift);
+      if(singleW<.999){
+        const allPts=[];
+        for(const f of balance.feet){
+          for(const p of f.vertices)if(p[1]<=f.min+.9)allPts.push(new V(p[0],p[1],p[2]));
+        }
+        const bothHull=hullXZ(allPts);
+        if(bothHull.length){
+          const bothNear=nearestSupport(com,bothHull);
+          let bx=0,bz=0;for(const p of allPts){bx+=p.x;bz+=p.z;}
+          if(allPts.length){bx/=allPts.length;bz/=allPts.length;}
+          nearX=lerp(bothNear.point[0],nearX,singleW);
+          nearZ=lerp(bothNear.point[1],nearZ,singleW);
+          cenX=lerp(bx,cenX,singleW);
+          cenZ=lerp(bz,cenZ,singleW);
+        }
+      }
+    }
+    const nearest=new V(nearX,com.y,nearZ);
     const correction=nearest.sub(com);const dynamic=pose.walkingBase===true;
-    if(!dynamic){const center=new V(...balance.center);center.y=com.y;correction.addScaledVector(center.sub(com),.08);}
+    if(!dynamic){const center=new V(cenX,com.y,cenZ);correction.addScaledVector(center.sub(com),.08);}
     correction.applyQuaternion(rootQuat.clone().invert());
-    const off=[...pelvisOffset];off[0]+=clamp(correction.x*.72,-12,12);off[2]+=clamp(correction.z*.72,-12,12);
+    const off=[...pelvisOffset];off[0]+=clamp(correction.x*.72*balW,-12,12);off[2]+=clamp(correction.z*.72*balW,-12,12);
     // Reduce pelvis height if either ankle is outside the true two-bone reach.
     const maxReach=upperLegLen+lowerLegLen;
     let lower=0;for(const leg of [legL,legR]){const d=leg.goal.clone().sub(leg.hip);const horizontal=Math.hypot(d.x,d.z);const maxY=Math.sqrt(Math.max(0,(maxReach*.995)**2-horizontal**2));lower=Math.max(lower,-d.y-maxY);}
-    off[1]-=clamp(lower,0,10);
-    if(Math.abs(off[0]-pelvisOffset[0])+Math.abs(off[2]-pelvisOffset[2])+Math.abs(off[1]-pelvisOffset[1])>.25)return solveBodyRig3D(actorRig,{...originalPose,pelvisOffset:off,balancePass:(pose.balancePass||0)+1},camOpts);
+    off[1]-=clamp(lower*balW,0,10);
+    if(Math.abs(off[0]-pelvisOffset[0])+Math.abs(off[2]-pelvisOffset[2])+Math.abs(off[1]-pelvisOffset[1])>.04)return solveBodyRig3D(actorRig,{...originalPose,pelvisOffset:off,balancePass:(pose.balancePass||0)+1},camOpts);
   }
 
   // Keep the held phone at the achievable grip if anatomical IK clamped the wrist.
@@ -742,7 +819,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       fingerOverrides: customOpts?.fingerOverrides || null,
       tipTargetsWorld:customOpts?.tipTargetsWorld||null,
       frameBlend:anatomy?customOpts?.frameBlend:undefined,
-      fitGrip:false,frameQuat:!anatomy&&base&&customOpts?.frameQuat&&Number.isFinite(customOpts.frameBlend)?buildHandFrame3D(arm.hand,arm.elbow,palmHintWorld).slerp(customOpts.frameQuat,customOpts.frameBlend):customOpts?.frameQuat??(activeProp?gripFrame(handRig,activeProp,!!anatomy).q:anatomy&&arm.joint.restingFree?buildHandFrame3D(arm.hand,arm.elbow,new V(-arm.side,0,.05).applyQuaternion(chestQuat),{flexion:.04,deviation:0}):null),
+      fitGrip:false,frameQuat:!anatomy&&base&&customOpts?.frameQuat&&Number.isFinite(customOpts.frameBlend)?buildHandFrame3D(arm.hand,arm.elbow,palmHintWorld).slerp(customOpts.frameQuat,customOpts.frameBlend):customOpts?.frameQuat??(activeProp?gripFrame(handRig,activeProp,!!anatomy).q:anatomy&&(arm.joint.restingWeight||0)>.01?buildHandFrame3D(arm.hand,arm.elbow,palmHintWorld).slerp(buildHandFrame3D(arm.hand,arm.elbow,new V(-arm.side,0,.05).applyQuaternion(chestQuat),{flexion:.04,deviation:0}),arm.joint.restingWeight*arm.joint.restingWeight*(3-2*arm.joint.restingWeight)):null),
       propSolid: activeProp
     }, camera);
   }
@@ -784,14 +861,16 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     genericGripRefit={id,gripError:arm.hand.distanceTo(gripFrame(hr,genericSolidWorld,true).pin),palmGap:next.telemetry.palmGap,center:genericAnchorWorld.toArray(),quat:genericSolidWorld.quat.toArray(),maxTipGap:Math.max(...Object.values(next.telemetry.tips).filter(t=>t.active).map(t=>Math.abs(t.signedGap))),penetration:next.telemetry.maxPropPenetration};
     if(l)solvedHandL=next;else solvedHandR=next;
   }
-  // If a constrained wrist cannot hold the authored orientation, use the actual anatomical
-  // frame to fit a candidate phone, then accept it only when contact improves and screen
-  // remains aimed towards the actor. No joint stretch / no camera-dependent fit.
+  // If a constrained wrist cannot hold the authored orientation, fit the phone toward
+  // the solved anatomical wrist (keep proven 0.48 fit for lookAtScreen; smooth blend otherwise).
   let phoneRefit=false;
   if(anatomy&&phoneSolidWorld){
     const left=propPhone.hand==='left',current=left?solvedHandL:solvedHandR,arm=left?armL:armR,hr=current.handRig,priorSolid=phoneSolidWorld,priorAnchor=phoneAnchorWorld;
-    if(current.telemetry.maxPropPenetration>.25){
-      const ideal=current.handQuat.clone().multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),-hr.radialSign*Math.PI/2)),quat=priorSolid.quat.clone().slerp(ideal,.48);
+    const penLimit=propPhone.lookAtScreen?.25:.12;
+    if(current.telemetry.maxPropPenetration>penLimit){
+      const ideal=current.handQuat.clone().multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),-hr.radialSign*Math.PI/2));
+      const mixU=propPhone.lookAtScreen?.48:clamp((current.telemetry.maxPropPenetration-.12)/.55,0,.85);
+      const quat=priorSolid.quat.clone().slerp(ideal,mixU);
       const dims={halfW:priorSolid.halfExtents.x,halfH:priorSolid.halfExtents.y,halfD:priorSolid.halfExtents.z},zero=buildPropSolid3D('phone',new V(),quat,dims),offset=gripFrame(hr,zero,true).pin;
       const center=arm.hand.clone().sub(offset);const dot=new V(0,0,1).applyQuaternion(quat).dot(headCenter.clone().sub(center).normalize());
       if(!propPhone.lookAtScreen||dot>.80){
@@ -855,8 +934,34 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     generic: genericAnchorWorld ? P(genericAnchorWorld) : null
   };
 
-  // True per-fragment camera-space Z depths (each arm segment sorted INDEPENDENTLY!)
+  // True per-fragment camera-space Z depths (each arm segment sorted INDEPENDENTLY,
+  // with coherent torso/clothing occlusion so back-side hands/wrists never bleed through shirt/pants!).
   const torsoZ = (pelvis.z + spineMid.z + collar.z) / 3;
+  const behindClothZ = Math.min(torsoZ, pelvis.z - 1) - 1.25;
+  const torsoCenterX = (pelvis.x + collar.x) * 0.5;
+  const torsoScreenHalfW = Math.max(skel.chestHalf, skel.waistHalf) * 0.85 * Math.abs(Math.cos(bodyYaw)) + (skel.profileChest + skel.profileBack) * 0.48 * Math.abs(Math.sin(bodyYaw));
+  const armFragmentZ = (arm, hasHeld) => {
+    const uZ = (arm.shoulder.z + arm.elbow.z) * 0.5;
+    let fZ = (arm.elbow.z + arm.hand.z) * 0.5 + 0.4;
+    let hZ = arm.hand.z + 0.6;
+    if (!hasHeld) {
+      const overlapsTorso = Math.abs(arm.hand.x - torsoCenterX) < torsoScreenHalfW + 10 && arm.hand.y >= pelvis.y - 48 && arm.hand.y <= collar.y + 18;
+      // If arm is behind the torso and the hand has NOT clearly passed the front surface of the clothing,
+      // keep forearm & hand cleanly behind both torso AND lowerJoined pants so wrists never poke through from behind.
+      if ((uZ < torsoZ && fZ < torsoZ && arm.hand.z < torsoZ + torsoHalfD * 0.95) ||
+          (arm.shoulder.z < torsoZ - 4 && arm.elbow.z < torsoZ + 2 && overlapsTorso && arm.hand.z < torsoZ + torsoHalfD * 0.85)) {
+        fZ = Math.min(fZ, behindClothZ);
+        hZ = Math.min(hZ, behindClothZ + 0.15);
+      } else if (fZ < torsoZ && arm.hand.z < torsoZ + 6) {
+        hZ = Math.min(hZ, behindClothZ + 0.15);
+      }
+    }
+    return { uZ, fZ, hZ };
+  };
+  const hasHeldL = !!(armL.hasGlass || armL.hasPhone || armL.hasPlate || armL.hasGeneric);
+  const hasHeldR = !!(armR.hasGlass || armR.hasPhone || armR.hasPlate || armR.hasGeneric);
+  const zArmL = armFragmentZ(armL, hasHeldL);
+  const zArmR = armFragmentZ(armR, hasHeldR);
   const fragments = [
     { id: 'thighL', z: (legL.hip.z + legL.knee.z) * 0.5 },
     { id: 'shinL', z: (legL.knee.z + legL.ankle.z) * 0.5 },
@@ -869,14 +974,15 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     // The skull occludes its own neck even when bent backward or turned away.
     { id: 'neck', z: Math.min((collar.z + headBase.z) * 0.5 - 2, headCenter.z + 2 - 0.01) },
     { id: 'head', z: headCenter.z + 2 },
-    { id: 'upperArmL', z: (armL.shoulder.z + armL.elbow.z) * 0.5 },
-    { id: 'forearmL', z: (armL.elbow.z + armL.hand.z) * 0.5 + 1.5 },
-    { id: 'upperArmR', z: (armR.shoulder.z + armR.elbow.z) * 0.5 },
-    { id: 'forearmR', z: (armR.elbow.z + armR.hand.z) * 0.5 + 1.5 }
+    { id: 'upperArmL', z: zArmL.uZ },
+    { id: 'forearmL', z: zArmL.fZ },
+    { id: 'upperArmR', z: zArmR.uZ },
+    { id: 'forearmR', z: zArmR.fZ }
   ];
   if(guitarBinding)fragments.push({id:"propGeneric",z:guitarBinding.origin.z});
-  const heldPropL = armL.hasGlass ? { id: 'propGlass', z: glassAnchorWorld.z + 2.2 } : armL.hasPhone ? { id: 'propPhone', z: phoneAnchorWorld.z + 2.2 } : armL.hasPlate ? { id: 'propPlate', z: plateAnchorWorld.z + 2.4 } : armL.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armL.hand.z, armL.elbow.z) + 3.0 } : null;
-  const heldPropR = armR.hasGlass ? { id: 'propGlass', z: glassAnchorWorld.z + 2.2 } : armR.hasPhone ? { id: 'propPhone', z: phoneAnchorWorld.z + 2.2 } : armR.hasPlate ? { id: 'propPlate', z: plateAnchorWorld.z + 2.4 } : armR.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armR.hand.z, armR.elbow.z) + 3.0 } : null;
+  const propDepth = (anchorZ, bias) => anchorZ < torsoZ - 2 ? Math.min(anchorZ + bias, behindClothZ - 0.65) : anchorZ + bias;
+  const heldPropL = armL.hasGlass ? { id: 'propGlass', z: propDepth(glassAnchorWorld.z, 1.0) } : armL.hasPhone ? { id: 'propPhone', z: propDepth(phoneAnchorWorld.z, 1.0) } : armL.hasPlate ? { id: 'propPlate', z: propDepth(plateAnchorWorld.z, 1.4) } : armL.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armL.hand.z, armL.elbow.z) + 2.0 } : null;
+  const heldPropR = armR.hasGlass ? { id: 'propGlass', z: propDepth(glassAnchorWorld.z, 1.0) } : armR.hasPhone ? { id: 'propPhone', z: propDepth(phoneAnchorWorld.z, 1.0) } : armR.hasPlate ? { id: 'propPlate', z: propDepth(plateAnchorWorld.z, 1.4) } : armR.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armR.hand.z, armR.elbow.z) + 2.0 } : null;
   const tailKind = actorRig.spec?.anatomy?.tail || 'none';
   if (tailKind && tailKind !== 'none') {
     const tailDir = new V(0, 0, -1).applyQuaternion(pelvisQuat);
@@ -903,14 +1009,14 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     if (heldPropL.id === 'propPlate') fragments.push({ id: 'handL', z: heldPropL.z - 0.6 });
     else fragments.push({ id: 'handL_back', z: heldPropL.z - 0.6 }, { id: 'handL_front', z: heldPropL.z + 0.6 });
   } else {
-    fragments.push({ id: 'handL', z: armL.hand.z + 3.0 });
+    fragments.push({ id: 'handL', z: zArmL.hZ });
   }
   if (heldPropR) {
     fragments.push(heldPropR);
     if (heldPropR.id === 'propPlate') fragments.push({ id: 'handR', z: heldPropR.z - 0.6 });
     else fragments.push({ id: 'handR_back', z: heldPropR.z - 0.6 }, { id: 'handR_front', z: heldPropR.z + 0.6 });
   } else {
-    fragments.push({ id: 'handR', z: armR.hand.z + 3.0 });
+    fragments.push({ id: 'handR', z: zArmR.hZ });
   }
   if(actorRig.spec?.accessory==='watch'&&anatomy){const axis=armR.elbow.clone().sub(armR.hand).normalize(),center=armR.hand.clone().addScaledVector(axis,3.1);const d=solvedHandR.palmNormalWorld.clone().negate();d.addScaledVector(axis,-d.dot(axis));if(d.lengthSq()<1e-5)d.set(0,0,1);d.normalize();const hr=solvedHandR.handRig,wide=hr.palmWidth*.32,thin=hr.palmThick*.54+.25,z=center.z+d.z*thin;fragments.push({id:'watch',z,center,axis,d,wide,thin});}
   fragments.sort((a, b) => a.z - b.z);
@@ -1013,18 +1119,21 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   const foArmR = skel.forearmW * 0.5;
   const shortSleeve = ['tee', 'plainTee', 'polo', 'jersey', 'crop', 'tattered', 'tank', 'vest'].includes(outfit);
 
-  // Check whether each arm's upperArm and forearm are on the SAME side of the torso in Z order
-  // so we can draw a seamless unified cartoon arm without an elbow ring, while STILL splitting across torso when needed!
-  const fragIdx = (id) => fragments.findIndex((f) => f.id === id);
-  const idxTorso = fragIdx('torso');
+  // Check whether each arm's upperArm and forearm truly straddle the torso in Z with a clear margin (>4px)
+  // so near-planar arm swings never flicker between unified and split drawing modes frame-to-frame.
+  const straddlesTorso = (arm) => {
+    const uZ = (arm.shoulder.z + arm.elbow.z) * 0.5 - torsoZ;
+    const fZ = (arm.elbow.z + arm.hand.z) * 0.5 + 0.4 - torsoZ;
+    return (uZ < -4 && fZ > 4) || (uZ > 4 && fZ < -4);
+  };
   const armUnified = {
-    L: !debug.depth && ((fragIdx('upperArmL') < idxTorso) === (fragIdx('forearmL') < idxTorso)),
-    R: !debug.depth && ((fragIdx('upperArmR') < idxTorso) === (fragIdx('forearmR') < idxTorso))
+    L: !debug.depth && !straddlesTorso(arms.left),
+    R: !debug.depth && !straddlesTorso(arms.right)
   };
   const armDrawn = { L: false, R: false };
 
   const cartoon9=opts.visualVersion==='cartoon9'&&!debug.depth&&typeof document!=='undefined';
-  if(cartoon9){solved.cartoon9Quality=opts.visualQuality==='preview'?'preview':'full';evalHead.cartoon9Quality=solved.cartoon9Quality;evalHead.cartoon9Backend=opts.visualBackend==="gpu"?"gpu":"cpu";solved.telemetry.cartoon9Quality=solved.cartoon9Quality;}
+  if(cartoon9){solved.cartoon9Quality=opts.visualQuality==='preview'?'preview':'full';evalHead.cartoon9Quality=solved.cartoon9Quality;evalHead.cartoon9Backend=opts.visualBackend==="gpu"?"gpu":"cpu";solved.cartoon9Backend=evalHead.cartoon9Backend;solved.telemetry.cartoon9Quality=solved.cartoon9Quality;}
   const organic=opts.organicSurface===true&&!debug.depth;const joined=organic&&opts.joinedSurface===true;const meshGarment=joined&&(pose.garmentMesh==='all'||(pose.garmentMesh===true&&spec.id==='ciwa'&&bottom==='shorts'))?buildSkinnedGarments(solved,{cartoon9}):null;if(meshGarment)solved.telemetry.garmentMesh=meshGarment.stats;
   const artLower=cartoon9&&meshGarment&&!meshGarment.isSkirt&&['shorts','pants','joggers'].includes(bottom)&&(spec.shoes||'sneakers')==='sneakers';
   const artUpper=cartoon9&&meshGarment&&['plainTee','tee','polo','shirt','doctor','jersey','blouse'].includes(outfit);
@@ -1035,7 +1144,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   let drawOrder=organic ? fragments.filter(f=>!(/^(thigh|shin|foot)[LR]$/.test(f.id))).concat(['L','R'].map(k=>{const leg=k==='L'?legs.left:legs.right;return {id:'leg'+k,z:(leg.hip.z+2*leg.knee.z+leg.ankle.z)*.25};})).sort((a,b)=>a.z-b.z) : fragments;
   if(joined)drawOrder=drawOrder.filter(f=>!['legL','legR','pelvis'].includes(f.id)).concat([{id:'lowerJoined',z:Math.min(proj.pelvis.z,torsoZ)-.9}]).sort((a,b)=>a.z-b.z);
   function shoe(lp,leg,isFarFrag,dbgFill,roll=0){
-    if(pose.baseV2&&pose.wardrobeV4){
+    if(pose.wardrobeV4||pose.baseV2){
        const shoeKind=spec.shoes||'sneakers';
        const shinDir=leg.knee.clone().sub(leg.ankle).normalize();
        const g=sneakerGeometry(skel,leg.ankle,leg.toeDir,roll,shinDir),P=v=>solved.camera.project(v),colorS=isFarFrag?colorFar:color;
@@ -1055,6 +1164,10 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
            if(q.layer>=2){c.save();c.globalAlpha=clamp(.14+Math.abs(q.normal.x)*.07,0,.28);c.fillStyle=q.z<leg.ankle.z?'#14101a':'#ffefd6';c.fill(path(q.pts));c.restore();}
          }
          paint(path(g.detail.bootCuff.map(P)),mix(leather,INK,.22),INK,1.6);
+         // Boot laces & ankle buckle strap
+         if(leg.toeDir.z>.05){for(const pair of g.detail.laces.slice(0,3)){const [a,b]=pair.map(P);line([a.x,a.y],[b.x,b.y],1.3,'#8a6a4c');}}
+         const buckleP=P(leg.ankle.clone().addScaledVector(shinDir,12).addScaledVector(g.right,g.right.z>=0?g.half*.58:-g.half*.58));
+         oval(buckleP.x,buckleP.y,2.4,2.4,'#d9b56b',INK,1.0);
          if(roll>.05){const mc=g.detail.metatarsalCrease.map(P);c.save();c.globalAlpha=clamp(roll*2.2,0,.55);c.beginPath();c.moveTo(mc[0].x,mc[0].y);c.quadraticCurveTo(mc[1].x,mc[1].y,mc[2].x,mc[2].y);c.strokeStyle=INK;c.lineWidth=1.1;c.stroke();c.restore();}
          c.restore();return;
        }
@@ -1068,19 +1181,52 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
            c.fill(path(q.pts));
            if(q.layer>=2){c.save();c.globalAlpha=clamp(.12+Math.abs(q.normal.x)*.08,0,.28);c.fillStyle=q.z<leg.ankle.z?'#100e18':'#e8eef8';c.fill(path(q.pts));c.restore();}
          }
-         if(leg.toeDir.z>.05){const p=g.detail.toeCap.map(P);c.beginPath();c.moveTo(p[0].x,p[0].y);c.quadraticCurveTo(p[1].x,p[1].y,p[2].x,p[2].y);c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=1.4;c.stroke();}
+         if(leg.toeDir.z>.05){const p=g.detail.toeCap.map(P);c.beginPath();c.moveTo(p[0].x,p[0].y);c.quadraticCurveTo(p[1].x,p[1].y,p[2].x,p[2].y);c.strokeStyle='rgba(255,255,255,.38)';c.lineWidth=1.6;c.stroke();}
+         c.restore();return;
+       }
+       if(shoeKind==='heels'){
+         // Genuine articulated 3D high heels: arched sole, stiletto/block heel post, low-cut vamp showing skin instep!
+         const heelCol=isFarFrag?mix(color,'#261422',.48):mix(color,'#4a1428',.32);
+         const heelDark=mix(heelCol,INK,.36);
+         const footSkin=isFarFrag?skinFar:skin;
+         const cs=Math.cos(roll),sn=Math.sin(roll),rt=g.right,toe=leg.toeDir,hf=g.half*.88;
+         const atH=(x,y,z)=>leg.ankle.clone().addScaledVector(rt,x).addScaledVector(toe,z*cs+y*sn).add(new V(0,y*cs-z*sn,0));
+         // Skin ankle & instep visible above the low-cut pump opening
+         const skinAnkle=[atH(-hf*.52,9,-5),atH(hf*.52,9,-5),atH(hf*.64,0,10),atH(-hf*.64,0,10)];
+         detail(skinAnkle,footSkin,INK,1.4);
+         // Sculpted heel post (stiletto/block) anchored cleanly at ground sole y=-10!
+         const heelPost=[atH(-hf*.42,-10,-12.5),atH(hf*.42,-10,-12.5),atH(hf*.48,2,-11.5),atH(-hf*.48,2,-11.5)];
+         const heelSide=[atH(0,-10,-12.5),atH(0,-10,-8.5),atH(0,-1,-7.5),atH(0,2,-12.0)];
+         detail(heelSide,heelDark,INK,1.8);
+         detail(heelPost,heelDark,INK,1.8);
+         // Arched outsole connecting forefoot contact (z=8..23, y=-10) up into heel counter (z=-12, y=1)
+         const archSole=[atH(-hf*.72,-10,22),atH(hf*.72,-10,22),atH(hf*.88,-10,8),atH(hf*.66,-4,-3),atH(hf*.56,1,-12),atH(-hf*.56,1,-12),atH(-hf*.66,-4,-3),atH(-hf*.88,-10,8)];
+         detail(archSole,heelDark,INK,2.0);
+         // Low-cut pump toe vamp + heel cup
+         const vamp=[atH(-hf*.88,-8,7),atH(hf*.88,-8,7),atH(hf*.66,-7,22),atH(0,-5,23.5),atH(-hf*.66,-7,22)];
+         const vampTop=[atH(-hf*.82,-6,6),atH(0,-2,15),atH(hf*.82,-6,6),atH(hf*.62,-6,21),atH(0,-4,23),atH(-hf*.62,-6,21)];
+         const cup=[atH(-hf*.64,7,-12),atH(hf*.64,7,-12),atH(hf*.74,-2,-6),atH(-hf*.74,-2,-6)];
+         detail(cup,heelCol,INK,1.8);
+         detail(vamp,heelCol,INK,2.0);
+         detail(vampTop,mix(heelCol,CREAM,.16),INK,1.6);
+         // Subtle glossy highlight on toe vamp
+         const sh1=P(atH(-hf*.22,-3.5,14)),sh2=P(atH(hf*.18,-3.5,18));
+         line([sh1.x,sh1.y],[sh2.x,sh2.y],1.6,'rgba(255,255,255,.45)');
          c.restore();return;
        }
        if(shoeKind==='sandals'){
          const footSkin=isFarFrag?skinFar:skin;
-         const strapCol=isFarFrag?'#543d2a':'#7b593d';
-         const soleCol=isFarFrag?'#453428':'#694f3a';
+         const strapCol=isFarFrag?'#543d2a':'#8a5d3b';
+         const soleCol=isFarFrag?'#453428':'#6e5038';
          c.strokeStyle=INK;c.lineWidth=2.0;for(const q of all)c.stroke(path(q.pts));
          for(const q of all){
            c.fillStyle=q.layer===0?'#2b2528':q.layer===1?soleCol:footSkin;
            c.fill(path(q.pts));
          }
-         for(const st of g.detail.sandalStraps)detail(st,strapCol,INK,1.3);
+         for(const st of g.detail.sandalStraps)detail(st,strapCol,INK,1.5);
+         // Small metallic buckle on upper strap
+         const bk=P(g.detail.sandalStraps[1][1]);
+         oval(bk.x,bk.y,2.0,2.0,'#e8c670',INK,.9);
          c.restore();return;
        }
        // Default: articulated sneakers with sock/collar cuff bridging shin into sneaker mouth with zero gap!
@@ -1142,6 +1288,70 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       }else{
         renderSkinnedGarment(c,meshGarment.lower,solved.camera,pants,INK,pantsFar);
       }
+      // Crisp illustrated details on pants, joggers, shorts & skirts (waistband, pockets, drawstrings, side stripes, pleats)
+      if(!debug.depth&&!artLower&&outfit!=='dress'&&outfit!=='gown'){
+        const frontP=Math.max(0,Math.cos(solved.bodyYaw)),sinP=Math.sin(solved.bodyYaw);
+        const pw=Math.max(skel.waistHalf*.88,skel.hipSpread+skel.thighW*.32);
+        const seamCol=mix(pants,INK,.44), hiStripe=mix(pants,CREAM,.74);
+        c.save();
+        if(bottom==='joggers'){
+          // Sporty vertical side stripes along each leg + ribbed elastic ankle cuffs
+          for(const k of ['left','right']){
+            const side=k==='left'?-1:1, lp=k==='left'?proj.legL:proj.legR, leg=legs[k];
+            const outX=side*Math.cos(solved.bodyYaw)*(skel.thighW*.40);
+            const outK=side*Math.cos(solved.bodyYaw)*(skel.calfW*.38);
+            const outA=side*Math.cos(solved.bodyYaw)*(skel.calfW*.30);
+            if(Math.abs(Math.cos(solved.bodyYaw))>.22||side*sinP<0){
+              c.beginPath();c.moveTo(lp.hip.x+outX,lp.hip.y+6);c.quadraticCurveTo(lp.knee.x+outK,lp.knee.y,lp.ankle.x+outA,lp.ankle.y-6);
+              c.strokeStyle=hiStripe;c.lineWidth=2.6;c.stroke();
+            }
+            // Ribbed jogger ankle cuff
+            const cw=Math.max(6.5,skel.calfW*.38);
+            paint(`M${lp.ankle.x-cw} ${lp.ankle.y-9} Q${lp.ankle.x} ${lp.ankle.y-6} ${lp.ankle.x+cw} ${lp.ankle.y-9} V${lp.ankle.y-2} Q${lp.ankle.x} ${lp.ankle.y+1} ${lp.ankle.x-cw} ${lp.ankle.y-2}Z`,mix(pants,INK,.24),INK,1.6);
+          }
+          // Cream waist drawstring cords in front view
+          if(frontP>.20){
+            c.globalAlpha*=frontP;
+            const px=proj.pelvis.x+sinP*pw*.35, py=proj.pelvis.y-2;
+            line([px-3,py],[px-6,py+19],2.0,CREAM);line([px+3,py],[px+6,py+18],2.0,CREAM);
+            oval(px,py,3.2,2.4,CREAM,INK,1.0);
+          }
+        }else if(bottom==='skirt'||bottom==='longSkirt'){
+          // Waistband + soft vertical drape pleats clamped strictly to projected skirt mesh hem (never pokes out when seated!)
+          const px=proj.pelvis.x, py=proj.pelvis.y-4;
+          const hemRim=meshGarment.lower?.rims?.find(r=>r.name==='hem');
+          let maxHemY=py+(bottom==='longSkirt'?skel.legSpan*.70:skel.legSpan*.36);
+          if(hemRim?.ids?.length){
+            const hemYs=hemRim.ids.map(id=>solved.camera.project(meshGarment.lower.points[id]).y);
+            const avgHemY=hemYs.reduce((a,b)=>a+b,0)/hemYs.length;
+            maxHemY=Math.min(maxHemY,avgHemY-4);
+          }
+          const drop=Math.max(12,maxHemY-(py+7));
+          const bw=lerp(skel.profileChest*.8,pw,Math.abs(Math.cos(solved.bodyYaw)));
+          paint(`M${px-bw} ${py-3} Q${px} ${py+2} ${px+bw} ${py-3} V${py+6} Q${px} ${py+10} ${px-bw} ${py+6}Z`,mix(pants,INK,.24),INK,1.6);
+          c.strokeStyle=seamCol;c.lineWidth=1.5;c.globalAlpha*=.62;
+          for(const u of [-.52,-.18,.18,.52]){
+            c.beginPath();c.moveTo(px+u*bw*.88,py+7);c.quadraticCurveTo(px+u*bw*1.04,py+7+drop*.55,px+u*bw*1.12,py+7+drop);c.stroke();
+          }
+        }else if(frontP>.18){
+          // Pants & shorts: subtle waist seam, fly stitch, and curved front pocket arcs
+          c.globalAlpha*=frontP*.75;
+          const px=proj.pelvis.x+sinP*pw*.35, py=proj.pelvis.y-3;
+          const sw=pw*Math.max(.45,frontP);
+          // Fly stitch
+          c.beginPath();c.moveTo(px,py+2);c.lineTo(px,py+18);c.quadraticCurveTo(px+4,py+22,px,py+24);c.strokeStyle=seamCol;c.lineWidth=1.5;c.stroke();
+          // Curved side pockets
+          for(const sgn of [-1,1]){
+            c.beginPath();c.moveTo(px+sgn*sw*.88,py+4);c.quadraticCurveTo(px+sgn*sw*.64,py+16,px+sgn*sw*.44,py+18);c.strokeStyle=seamCol;c.lineWidth=1.5;c.stroke();
+          }
+          // Subtle trouser belt on formal/pants
+          if(bottom==='pants'&&['suit','tuxedo','shirt','polo','uniform','school','doctor'].includes(outfit)){
+            paint(`M${px-sw*.96} ${py-4} H${px+sw*.96} V${py+3} H${px-sw*.96}Z`,'#221e28',INK,1.3);
+            paint(`M${px-5} ${py-5} H${px+5} V${py+4} H${px-5}Z`,'#d9b56b',INK,1.1);
+          }
+        }
+        c.restore();
+      }
       if(!(artLower&&solved.telemetry.art4?.shoesIntegrated===2))for(const k of ['left','right'].sort((a,b)=>legs[a].ankle.z-legs[b].ankle.z)){const leg=legs[k],lp=k==='left'?proj.legL:proj.legR;shoe(lp,leg,leg.knee.z<torsoZ-4,null,k==='left'?pose.leftFootRoll||0:pose.rightFootRoll||0);}
     }else if(frag.id==='lowerJoined'){
       const pos=p=>[p.x,p.y],dp=buildDeformedTorsoGeometry({skel,bones:{pelvis:{pos:pos(proj.pelvis)},spineMid:{pos:pos(proj.spineMid)},collar:{pos:pos(proj.collar)}},pelvisYaw:solved.bodyYaw+(pose.pelvisTwist||0),chestYaw,squashX:pose.torsoSquash||1,squashY:1},pose.secondary||null);
@@ -1188,19 +1398,71 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         paint(`M${x-pelW} ${y-8} Q${x} ${y-16} ${x+pelW} ${y-8} L${x+pelW*.87} ${y+12} Q${x} ${y+3} ${x-pelW*.87} ${y+12}Z`,pants,null,0);
       }else oval(proj.pelvis.x, proj.pelvis.y + 4, pelW, 17, dbgFill || pants, INK, 4.4);
     } else if (frag.id === 'torso'&&meshGarment){
+      // Bare midriff skin behind crop tops so waist never shows a hollow background gap!
+      if(outfit==='crop'&&!debug.depth){
+        const mw=lerp((skel.profileChest+skel.profileBack)*.42,skel.waistHalf*.90,Math.abs(Math.cos(chestYaw)));
+        const px=proj.pelvis.x, py=proj.pelvis.y, my=lerp(proj.pelvis.y,proj.spineMid.y,.92);
+        paint(`M${px-mw} ${my} H${px+mw} L${px+mw*.96} ${py+4} Q${px} ${py+9} ${px-mw*.96} ${py+4}Z`,skin,INK,3.2);
+      }
       const garmentCol=outfit==='doctor'?mix(color,'#f6f8fc',.72):color;
       if(!(artUpper&&renderCartoon9Upper(c,meshGarment.shirt,solved,garmentCol,skin,INK,meshGarment.longSleeve)))renderSkinnedGarment(c,meshGarment.shirt,solved.camera,garmentCol,INK,colorFar);
       const frontVis=Math.max(0,Math.cos(chestYaw)),sinY=Math.sin(chestYaw),waW=Math.max(skel.waistHalf,skel.bellyHalf*.9);
       const torsoH=Math.max(40,Math.hypot(proj.pelvis.x-proj.collar.x,proj.pelvis.y-proj.collar.y));
+      const sc=clamp(skel.chestHalf/44,.82,1.38);
       if(!debug.depth&&frontVis>.12){
         c.save();c.globalAlpha*=frontVis;
         const shiftX=sinY*waW*.42;
-        c.translate(proj.collar.x+shiftX,proj.collar.y+4);c.scale(Math.max(.4,frontVis),1);
+        c.translate(proj.collar.x+shiftX,proj.collar.y+4);c.scale(Math.max(.4,frontVis)*sc,1);
         if(outfit==='polo'||outfit==='shirt'||outfit==='blouse'){
           const colFill=outfit==='shirt'||outfit==='blouse'?CREAM:color;
           paint('M-22 -2 Q-11 10 0 15 L-8 24 L-26 6Z M22 -2 Q11 10 0 15 L8 24 L26 6Z',colFill,INK,2.6);
           const btns=outfit==='polo'?[26,41]:[26,42,58];
           for(const by of btns)oval(0,by,2.6,2.6,CREAM,INK,1.6);
+        }else if(outfit==='tee'){
+          // Crisp ribbed crewneck collar + stitched chest pocket
+          paint('M-20 -1 Q0 14 20 -1 Q18 9 0 19 Q-18 9 -20 -1Z',mix(color,INK,.18),INK,2.0);
+          paint('M10 30 H24 V44 Q17 48 10 44Z',mix(color,INK,.10),INK,1.6);
+        }else if(outfit==='sweater'){
+          // Cozy ribbed crewneck + knit chest stripe band + ribbed bottom hem
+          const rib=mix(color,INK,.22), band=mix(color,CREAM,.58);
+          paint('M-22 -2 Q0 14 22 -2 Q20 11 0 21 Q-20 11 -22 -2Z',rib,INK,2.2);
+          paint(`M${-waW/sc*.84} 34 H${waW/sc*.84} V50 H${-waW/sc*.84}Z`,band,INK,1.7);
+          paint(`M${-waW/sc*.84} 40 H${waW/sc*.84} V44 H${-waW/sc*.84}Z`,rib,null,0);
+          const hy=torsoH-8;
+          paint(`M${-waW/sc*.82} ${hy} H${waW/sc*.82} V${hy+10} H${-waW/sc*.82}Z`,rib,INK,1.6);
+        }else if(outfit==='jersey'){
+          // Athletic contrast V-neck + chest sport number + side trim
+          const trim=CREAM;
+          paint('M-20 -1 L0 20 L20 -1 L14 -1 L0 12 L-14 -1Z',trim,INK,1.8);
+          c.save();c.fillStyle=trim;c.strokeStyle=INK;c.lineWidth=3.0;c.font='900 28px Montserrat,Arial';c.textAlign='center';c.textBaseline='middle';
+          const num=String(((actorRig.index||0)*7+10)%89+10);
+          c.strokeText(num,0,48);c.fillText(num,0,48);c.restore();
+        }else if(outfit==='dress'||outfit==='gown'){
+          // Sculpted sweetheart/V neckline + cinched waist ribbon/sash + soft skirt pleats
+          const sash=outfit==='gown'?'#f2d272':mix(color,INK,.28);
+          paint('M-18 -2 Q0 22 18 -2 Q0 8 -18 -2Z',skin,INK,2.0);
+          const wy=torsoH*.78;
+          paint(`M${-waW/sc*.78} ${wy} H${waW/sc*.78} V${wy+10} H${-waW/sc*.78}Z`,sash,INK,1.8);
+          oval(0,wy+5,5.5,5.0,outfit==='gown'?CREAM:mix(sash,CREAM,.35),INK,1.5);
+          const skDrop=outfit==='gown'?skel.legSpan*.88:skel.legSpan*.46;
+          c.save();c.strokeStyle=mix(color,INK,.34);c.lineWidth=1.6;c.globalAlpha*=.62;
+          for(const u of [-.48,-.16,.16,.48]){c.beginPath();c.moveTo(u*waW/sc*.7,wy+11);c.quadraticCurveTo(u*waW/sc*.95,wy+skDrop*.55,u*waW/sc*1.12,wy+skDrop);c.stroke();}
+          c.restore();
+        }else if(outfit==='tank'){
+          // Deep scoop neckline showing skin + ribbed athletic straps
+          paint('M-18 -3 Q0 28 18 -3Z',skin,INK,2.2);
+          line([-22,0],[-20,26],2.0,mix(color,INK,.26));
+          line([22,0],[20,26],2.0,mix(color,INK,.26));
+        }else if(outfit==='crop'){
+          paint('M-18 -1 Q0 13 18 -1 Q16 8 0 17 Q-16 8 -18 -1Z',mix(color,INK,.18),INK,1.8);
+          const cy=torsoH*.74;
+          paint(`M${-waW/sc*.82} ${cy} H${waW/sc*.82} V${cy+7} H${-waW/sc*.82}Z`,mix(color,INK,.22),INK,1.6);
+        }else if(outfit==='cloak'){
+          // Dramatic draped shoulder mantle + twin gold clasp chain
+          const mantle=mix(color,INK,.28);
+          paint('M-34 2 Q0 28 34 2 L28 36 Q0 52 -28 36Z',mantle,INK,2.2);
+          paint('M-16 14 Q0 26 16 14',null,'#f2c94c',2.6);
+          oval(-16,14,5,5,'#f2c94c',INK,1.6);oval(16,14,5,5,'#f2c94c',INK,1.6);
         }else if(outfit==='doctor'){
           // Lab coat inner shirt V, crisp lapels, front split down into coat skirt, chest pocket
           paint('M-15 0 L0 36 L15 0Z',color,INK,2.0);
@@ -1216,7 +1478,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           line([0,32],[0,torsoH+44],2.0,INK);
           for(const by of [42,60])for(const bx of [-7,7])oval(bx,by,2.3,2.3,INK,INK,1.2);
           const byBelt=torsoH*.74;
-          paint(`M${-waW*.84} ${byBelt} H${waW*.84} V${byBelt+9} H${-waW*.84}Z`,beltCol,INK,1.8);
+          paint(`M${-waW/sc*.84} ${byBelt} H${waW/sc*.84} V${byBelt+9} H${-waW/sc*.84}Z`,beltCol,INK,1.8);
           paint(`M-6 ${byBelt-1} H6 V${byBelt+10} H-6Z`,'#d9b56b',INK,1.5);
         }else if(outfit==='jacket'){
           // Open jacket center tee strip + collar lapels + vertical edge trim
@@ -1249,7 +1511,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
             oval(14,26,5.5,6.5,badgeCol,INK,1.5);
             paint('M-22 24 H-8 V36 H-22 Z',mix(color,INK,.15),INK,1.5);
           }
-          const byB=torsoH*.84;paint(`M${-waW*.84} ${byB} H${waW*.84} V${byB+8} H${-waW*.84} Z`,'#1f2430',INK,1.8);
+          const byB=torsoH*.84;paint(`M${-waW/sc*.84} ${byB} H${waW/sc*.84} V${byB+8} H${-waW/sc*.84} Z`,'#1f2430',INK,1.8);
           paint(`M-6 ${byB-1} H6 V${byB+9} H-6 Z`,'#d9b56b',INK,1.4);
         }else if(outfit==='armor'){
           paint('M-26 4 L0 18 L26 4 L22 46 L0 56 L-22 46 Z',mix(color,'#cbd6e2',.35),INK,2.2);
@@ -1257,7 +1519,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           line([-22,56],[22,56],2.4,INK);line([-18,70],[18,70],2.2,INK);
         }else if(outfit==='gi'){
           paint('M-20 0 L12 52 L22 48 L-8 -2 Z M20 0 L-12 52 L-22 48 L8 -2 Z',mix(color,INK,.12),INK,2.2);
-          const byB=torsoH*.74;paint(`M${-waW*.86} ${byB} H${waW*.86} V${byB+10} H${-waW*.86} Z`,'#1e1c24',INK,2.0);
+          const byB=torsoH*.74;paint(`M${-waW/sc*.86} ${byB} H${waW/sc*.86} V${byB+10} H${-waW/sc*.86} Z`,'#1e1c24',INK,2.0);
           paint(`M-6 ${byB+6} L-14 ${byB+30} H-6 L0 ${byB+12} L6 ${byB+30} H14 L6 ${byB+6} Z`,'#1e1c24',INK,1.8);
         }else if(outfit==='overalls'){
           const denim=mix(pants,'#3b6998',.45);
@@ -1281,7 +1543,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           paint('M-10 4 H10 L13 28 Q0 38 -13 28 Z','#a81d32',INK,2.0);
         }else if(outfit==='superhero'){
           paint('M0 16 L16 30 L0 48 L-16 30 Z','#f2c249',INK,2.2);
-          const byB=torsoH*.82;paint(`M${-waW*.84} ${byB} H${waW*.84} V${byB+9} H${-waW*.84} Z`,'#f2c249',INK,1.8);
+          const byB=torsoH*.82;paint(`M${-waW/sc*.84} ${byB} H${waW/sc*.84} V${byB+9} H${-waW/sc*.84} Z`,'#f2c249',INK,1.8);
         }else if(outfit==='tattered'){
           line([-18,32],[-6,40],2.2,INK);line([8,48],[20,56],2.2,INK);line([-12,68],[4,62],2.0,INK);
         }
@@ -1290,24 +1552,50 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         if(acc==='tie'){
           paint('M-5 10 H5 L7 22 L0 30 L-7 22 Z','#9e2a35',INK,1.8);
           paint('M-4 24 H4 L8 68 L0 78 L-8 68 Z','#b83240',INK,2.0);
+          line([-3,36],[4,42],1.8,'#f0c040');line([-5,52],[5,58],1.8,'#f0c040');
         }else if(acc==='bowtie'){
-          paint('M-15 8 L0 15 L-15 22 Z M15 8 L0 15 L15 22 Z','#b83240',INK,1.8);
-          oval(0,15,4.2,4.2,'#8f222d',INK,1.6);
+          paint('M-17 7 L0 15 L-17 23 Q-20 15 -17 7 Z M17 7 L0 15 L17 23 Q20 15 17 7 Z','#b83240',INK,1.9);
+          oval(0,15,4.6,4.6,'#8f222d',INK,1.7);
         }else if(acc==='chain'){
-          paint('M-16 6 Q0 36 16 6',null,'#f0c040',3.0);
-          oval(0,26,5.5,5.5,'#f7d35c',INK,1.6);
+          paint('M-18 4 Q0 40 18 4',null,INK,6.6);
+          paint('M-18 4 Q0 40 18 4',null,'#f0c040',3.6);
+          oval(0,26,6.8,6.8,'#f7d35c',INK,2.0);
+          oval(-2,24,2.0,2.0,'#fff8d6',null,0);
         }else if(acc==='backpack'){
-          const strapW=Math.max(16,skel.shoulderHalf*.66);
-          line([-strapW,2],[-strapW+3,torsoH*.78],5.5,'#2f4769');
-          line([strapW,2],[strapW-3,torsoH*.78],5.5,'#2f4769');
+          const strapW=Math.max(18,skel.shoulderHalf/sc*.62);
+          for(const sgn of [-1,1]){
+            paint(`M${sgn*(strapW-4)} 1 H${sgn*(strapW+4)} L${sgn*(strapW+1)} ${torsoH*.78} H${sgn*(strapW-7)} Z`,'#2f4769',INK,2.0);
+          }
+          paint(`M${-strapW+2} ${torsoH*.34} H${strapW-2} V${torsoH*.34+6} H${-strapW+2} Z`,'#22354f',INK,1.4);
+          paint(`M-5 ${torsoH*.34-1} H5 V${torsoH*.34+7} H-5 Z`,'#96a8bd',INK,1.2);
+        }
+        c.restore();
+      }
+      // Back-side details (hoodie back hood & chain neck arc at 180°)
+      if(!debug.depth&&Math.cos(chestYaw)<-.15){
+        const bVis=Math.max(0,-Math.cos(chestYaw));
+        c.save();c.globalAlpha*=bVis;c.translate(proj.collar.x,proj.collar.y+4);
+        if(outfit==='hoodie'){
+          const hw=skel.shoulderHalf*.62;
+          paint(`M${-hw} 0 Q0 -8 ${hw} 0 Q${hw*1.04} 28 0 38 Q${-hw*1.04} 28 ${-hw} 0 Z`,mix(color,INK,.18),INK,2.2);
+        }
+        if(spec.accessory==='chain'){
+          paint('M-16 2 Q0 12 16 2',null,INK,5.6);
+          paint('M-16 2 Q0 12 16 2',null,'#f0c040',2.8);
         }
         c.restore();
       }
       if(!debug.depth&&(spec.accessory==='scarf')){
         const frontS=Math.max(0,Math.cos(chestYaw)),shiftS=sinY*waW*.36;
         c.save();c.translate(proj.collar.x+shiftS,proj.collar.y+5);
-        paint(`M${-waW*.64} -4 Q0 10 ${waW*.64} -4 Q${waW*.68} 12 0 18 Q${-waW*.68} 12 ${-waW*.64} -4 Z`,'#c9404a',INK,2.4);
-        if(frontS>.12){c.globalAlpha*=frontS;paint('M6 12 H20 L22 52 H8 Z','#b5333d',INK,2.2);}
+        paint(`M${-waW*.66} -4 Q0 11 ${waW*.66} -4 Q${waW*.70} 14 0 20 Q${-waW*.70} 14 ${-waW*.66} -4 Z`,'#c9404a',INK,2.4);
+        paint(`M${-waW*.52} 4 Q0 14 ${waW*.52} 4`,null,'#f5d278',2.0);
+        if(frontS>.12){
+          c.globalAlpha*=frontS;
+          paint('M6 12 H22 L25 56 H9 Z','#b5333d',INK,2.2);
+          line([8,28],[23,28],2.4,'#f5d278');line([9,42],[24,42],2.4,'#f5d278');
+          for(let fx=11;fx<=23;fx+=4)line([fx,56],[fx,63],1.8,INK);
+        }
         c.restore();
       }
       upperDrawn=true;
@@ -1372,7 +1660,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         renderHeadFromProxy3D(c, evalHead, debug);
       } else {
         if(cartoon9&&supportsCartoon9Head(spec)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
-          evalHead.captureDepth=pose.headContactWeight>0;
+          evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0);
           solved.telemetry.cartoon9Head=renderCartoon9Head(c,evalHead);
           // Recompose only cloth that is physically in front of the skull. The
           // original far sleeve stays behind; a profile arm must not vanish.
@@ -1398,7 +1686,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       if (artUpper || (meshGarment && meshGarment.longSleeve && !debug.depth)) continue;
       const sideKey = frag.id.endsWith('L') ? 'L' : 'R';
       const ap = sideKey === 'L' ? proj.armL : proj.armR;
-      const shPt=meshGarment?[lerp(ap.sh.x,ap.el.x,.36),lerp(ap.sh.y,ap.el.y,.36)]:[ap.sh.x, ap.sh.y], elPt = [ap.el.x, ap.el.y], haPt = [ap.ha.x, ap.ha.y];
+      const shPt=meshGarment&&!meshGarment.isSleeveless?[lerp(ap.sh.x,ap.el.x,.16),lerp(ap.sh.y,ap.el.y,.16)]:[ap.sh.x, ap.sh.y], elPt = [ap.el.x, ap.el.y], haPt = [ap.ha.x, ap.ha.y];
       const baseCol = dbgFill || (shortSleeve ? (isFarFrag ? skinFar : skin) : (isFarFrag ? colorFar : color));
 
       if (armUnified[sideKey]) {
@@ -1522,9 +1810,12 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       const backVis = Math.abs(Math.cos(chestYaw));
       const bw = lerp(16, Math.max(24, skel.chestHalf * 0.88), backVis), bh = Math.max(36, skel.torsoLen * 0.56);
       c.save(); c.translate(bp.x, bp.y);
+      // Top carry handle
+      paint(`M-10 ${-bh * 0.58} Q0 ${-bh * 0.86} 10 ${-bh * 0.58}`, null, '#22354f', 4.0);
       paint(`M${-bw} ${-bh * 0.55} Q0 ${-bh * 0.72} ${bw} ${-bh * 0.55} L${bw * 1.06} ${bh * 0.52} Q0 ${bh * 0.64} ${-bw * 1.06} ${bh * 0.52} Z`, dbgFill || '#3b5b8a', INK, 3.2);
       if (!debug.depth && Math.cos(chestYaw) < 0.25) {
         paint(`M${-bw * 0.72} ${bh * 0.04} H${bw * 0.72} V${bh * 0.42} H${-bw * 0.72} Z`, '#2b4469', INK, 2.0);
+        line([-bw * 0.62, bh * 0.08], [bw * 0.62, bh * 0.08], 2.0, '#d8e2ec');
         paint(`M${-bw * 0.84} ${-bh * 0.24} Q0 ${-bh * 0.08} ${bw * 0.84} ${-bh * 0.24}`, null, INK, 2.2);
       }
       c.restore();

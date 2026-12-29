@@ -183,13 +183,16 @@ export function resolveActionDirective(action = 'idle', pose = {}, skel = null) 
     d.chestBend = 0.12;
     d.neckBend = -0.14;
   } else if (act === 'talk' || act === 'argue') {
-    const k = act === 'argue' ? 1.45 : 1.0;
-    const g = Math.sin(t * (act === 'argue' ? 6.8 : 4.6));
-    d.pelvisX = g * 4 * k;
-    d.weightBias = g * 0.25;
-    d.lumbarBend = (act === 'argue' ? 0.08 : 0.03) + g * 0.03 * k;
-    d.chestBend = 0.04 * k + Math.cos(t * 5.2) * 0.035;
-    d.headTilt = Math.sin(t * 3.8 - 0.4) * 0.06 * k;
+    const k = act === 'argue' ? 1.32 : 1.0;
+    const speechLive = pose.speaking === false ? 0.25 : (Number.isFinite(pose.mouth) ? (0.35 + 0.65 * clamp(pose.mouth * 1.4, 0, 1)) : 1.0);
+    // Slow organic phrasing sway instead of mechanical 5-7 rad/s metronome vibration
+    const phrase = Math.sin(t * (act === 'argue' ? 2.15 : 1.48)) * 0.65 + Math.sin(t * 0.72 + 0.9) * 0.35;
+    const emphasis = Math.tanh(phrase * 1.35) * speechLive;
+    d.pelvisX = emphasis * 3.0 * k;
+    d.weightBias = emphasis * 0.22;
+    d.lumbarBend = (act === 'argue' ? 0.065 : 0.024) + emphasis * 0.022 * k;
+    d.chestBend = 0.032 * k + Math.sin(t * 1.25 - 0.5) * 0.018 * speechLive;
+    d.headTilt = Math.sin(t * 1.55 - 0.35) * 0.038 * k * speechLive;
     d.handModeL = 'talk';
     d.handModeR = 'talk';
   } else if (act === 'shock' || act === 'dramaticGasp') {
@@ -233,16 +236,18 @@ export function resolveActionDirective(action = 'idle', pose = {}, skel = null) 
     d.handModeR = 'phone';
     d.handModeL = act === 'typePhone' ? 'type' : 'relaxed';
   } else if (act === 'laugh' || act === 'bellyLaugh') {
-    const k = act === 'bellyLaugh' ? 1.4 : 1.0;
-    const bounce = Math.sin(t * 11.0);
-    d.pelvisY = 3 * k + bounce * 2.5 * k;
-    d.lumbarBend = -0.07 * k + bounce * 0.03;
-    d.chestBend = -0.06 * k + bounce * 0.04;
-    d.neckBend = -0.08 * k;
-    d.headNod = -0.06 * k + bounce * 0.05;
-    d.shoulderLiftL = -4 * k - bounce * 3.5;
-    d.shoulderLiftR = -4 * k - bounce * 3.5;
-    d.squashY = 1 + bounce * 0.025;
+    const k = act === 'bellyLaugh' ? 1.3 : 1.0;
+    // Natural diaphragmatic chuckle bursts with breathing pauses instead of constant 11 rad/s buzz
+    const burst = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.65), 1.4);
+    const bounce = Math.sin(t * 7.2) * burst;
+    d.pelvisY = 2.6 * k + bounce * 2.0 * k;
+    d.lumbarBend = -0.06 * k + bounce * 0.024;
+    d.chestBend = -0.05 * k + bounce * 0.030;
+    d.neckBend = -0.065 * k;
+    d.headNod = -0.045 * k + bounce * 0.038;
+    d.shoulderLiftL = -3.4 * k - bounce * 2.8;
+    d.shoulderLiftR = -3.4 * k - bounce * 2.8;
+    d.squashY = 1 + bounce * 0.020;
   } else if (act === 'celebrate') {
     const jump = Math.abs(Math.sin(t * 5.2));
     d.pelvisY = -5 * jump;
@@ -265,22 +270,24 @@ export function resolveActionDirective(action = 'idle', pose = {}, skel = null) 
     d.shoulderLiftL = 3;
     d.shoulderLiftR = -4;
   } else if (act === 'panic') {
-    const dart = Math.sin(t * 10.5);
-    d.pelvisX = dart * 7.5;
-    d.pelvisY = Math.abs(dart) * 3;
-    d.weightBias = dart * 0.45;
-    d.lumbarBend = -0.04;
-    d.chestBend = -0.05;
-    d.shoulderLiftL = -9 + dart * 2;
-    d.shoulderLiftR = -9 - dart * 2;
-    d.headTilt = dart * 0.12;
-    d.squashY = 1.03;
+    const dart = Math.tanh(Math.sin(t * 4.4) * 1.8) * 0.78 + Math.sin(t * 8.2) * 0.22;
+    d.pelvisX = dart * 5.8;
+    d.pelvisY = Math.abs(dart) * 2.2;
+    d.weightBias = dart * 0.36;
+    d.lumbarBend = -0.035;
+    d.chestBend = -0.045;
+    d.shoulderLiftL = -7.5 + dart * 1.6;
+    d.shoulderLiftR = -7.5 - dart * 1.6;
+    d.headTilt = dart * 0.095;
+    d.squashY = 1.025;
   } else if (act === 'drink' || act === 'eat') {
-    const sip = 0.5 + 0.5 * Math.sin(t * (act === 'drink' ? 2.2 : 3.0));
-    d.lumbarBend = 0.03;
-    d.chestBend = 0.04;
-    d.neckBend = act === 'drink' ? -0.09 * sip : 0.07 * sip;
-    d.headNod = act === 'drink' ? -0.08 * sip : 0.05 * sip;
+    // Eased sip/bite cycle with natural brief hold at mouth & rest instead of uniform sine
+    const rawS = 0.5 + 0.5 * Math.sin(t * (act === 'drink' ? 1.85 : 2.55));
+    const sip = rawS * rawS * (3 - 2 * rawS);
+    d.lumbarBend = 0.025;
+    d.chestBend = 0.035;
+    d.neckBend = act === 'drink' ? -0.085 * sip : 0.065 * sip;
+    d.headNod = act === 'drink' ? -0.075 * sip : 0.045 * sip;
   } else if (act === 'hug') {
     d.lumbarBend = 0.10;
     d.chestBend = 0.12;

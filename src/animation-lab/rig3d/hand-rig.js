@@ -691,6 +691,12 @@ export function solveHandRig3D(handRig, opts = {}, camera) {
         if (ov.mcp !== undefined) ang[0] = ov.mcp;
         if (ov.pip !== undefined) ang[1] = ov.pip;
         if (ov.dip !== undefined) ang[2] = ov.dip;
+        if (ov.curlDelta) {
+          ang[0] += ov.curlDelta;
+          ang[1] += ov.curlDelta * 1.15;
+          ang[2] += ov.curlDelta * 0.72;
+        }
+        if (ov.spreadDelta) ang[3] += ov.spreadDelta;
       }
     }
     ang = clampFingerAngles(name, ang);

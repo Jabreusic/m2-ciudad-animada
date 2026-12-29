@@ -19,6 +19,17 @@ import {applyWeather,applyFilter,applyFx,applyBlur,applyTransition,drawIntertitl
 import {createWorld} from './world-builder.js';
 import * as THREE from '../vendor/three.module.js';
 
+// Test the actual camera-facing sprite quad, not the actor's root. Conservative
+// margin keeps AA, partial limbs and near-plane intersections in the draw path.
+export function isSpriteOutsideCamera(sprite,camera,margin=.10){
+ const v=sprite.position.clone().applyMatrix4(camera.matrixWorldInverse);
+ if(v.z>=-camera.near||v.z<=-camera.far)return false;
+ const w=sprite.scale.x,h=sprite.scale.y,c=sprite.center;
+ const bounds=[v.x-c.x*w,v.x+(1-c.x)*w,v.y-c.y*h,v.y+(1-c.y)*h];
+ const a=new THREE.Vector3(bounds[0],bounds[2],v.z).applyMatrix4(camera.projectionMatrix);
+ const b=new THREE.Vector3(bounds[1],bounds[3],v.z).applyMatrix4(camera.projectionMatrix);
+ return Math.max(a.x,b.x)<-1-margin||Math.min(a.x,b.x)>1+margin||Math.max(a.y,b.y)<-1-margin||Math.min(a.y,b.y)>1+margin;
+}
 // The horizon matches the fog. Vertex colors darken the zenith without
 // replacing the project's sky color or its animated lighting transitions.
 function addSky(scene) {
@@ -948,6 +959,8 @@ export class CityEngine {
    return {pose,scale,z,relYaw,pitch,camYaw};
   });
   const lit=torchHolder>=0&&Math.abs(torchRelYaw)<2.15;
+  this.camera.updateMatrixWorld();
+  this.gpuRenderStats={offscreenCulled:0};
   actorViews.forEach((v,k)=>{
    if(!v)return;
    const p=this.actors[k],{pose,scale,z,relYaw,pitch}=v;
@@ -993,6 +1006,11 @@ export class CityEngine {
     const Q=(x,y,z)=>[x*co-z*si,y,x*si+z*co];
     const centerRig=Q((h.center.x-origin.x)/unit,(h.center.y-origin.y)/unit,(h.center.z-origin.z)/unit);
     rigContacts.push({...h,centerRig,normalRig:Q(...h.normal),distalRig:Q(...h.distal),unit});
+   }
+   // Offscreen non-speakers with no contact or held objects need no sprite rasterization.
+   // Keep world state, shadows, camera targets and time deterministic; draw immediately on re-entry.
+   if(effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig.visualBackend==='gpu'&&!this.disableGpuOffscreenCulling&&!pose.speaking&&!managed&&!rigContacts.length&&(!pose.prop||pose.prop==='none')&&!Object.values(pose.heldHands||{}).some(Boolean)&&!scene.automatic?.shots?.length&&isSpriteOutsideCamera(p.sprite,this.camera)){
+    p.sprite.visible=false;this.gpuRenderStats.offscreenCulled++;return;
    }
    p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,
       sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,

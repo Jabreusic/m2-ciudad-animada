@@ -270,6 +270,7 @@ export function evaluateWorldState(project,t,set=null){
  const doorWalks=new Map(); // actorIdx -> {doorId, direction, u, x, z, startX, startZ, endX, endZ, visible}
  const HANDOVER_HALF=.85;
  const released=project.characters.map(()=>new Set());
+ const recentStores=new Array(count).fill(null);
  const recent=new Map();
  const transfers=[];
 
@@ -423,6 +424,7 @@ export function evaluateWorldState(project,t,set=null){
   }else if(ev.type==='store'){
    if(obj.state==='broken'||obj.state==='consumed')continue;
    if(ev.actor>=0&&previous>=0&&previous!==ev.actor)continue;
+   const prevHand=obj.hand==='left'||obj.hand==='right'?obj.hand:'right';
    if(ev.containerId){
     const container=objects.get(ev.containerId);
     if(!container||container.id===obj.id||!isContainerObject(container.type)||container.locked||container.state==='broken')continue;
@@ -430,6 +432,7 @@ export function evaluateWorldState(project,t,set=null){
     if(ev.actor>=0&&container.owner>=0&&container.owner!==ev.actor)continue;
     clearFromHands(obj);
     obj.lastOwner=previous>=0?previous:(ev.actor>=0?ev.actor:obj.lastOwner);
+    if(obj.lastOwner>=0&&obj.lastOwner<count)recentStores[obj.lastOwner]={at:ev.at,hand:prevHand,type:obj.type};
     obj.owner=-1;
     obj.containerId=container.id;
     reserveSlot(obj,container);
@@ -438,7 +441,7 @@ export function evaluateWorldState(project,t,set=null){
    }else{
     clearFromHands(obj);
     const holder=ev.actor>=0?ev.actor:previous;
-    if(holder>=0){obj.owner=holder;obj.lastOwner=holder;}
+    if(holder>=0){obj.owner=holder;obj.lastOwner=holder;if(holder<count)recentStores[holder]={at:ev.at,hand:prevHand,type:obj.type};}
     obj.containerId='';
     obj.hand='auto';
     obj.state='stored';
@@ -456,6 +459,7 @@ export function evaluateWorldState(project,t,set=null){
    obj.lastOwner=ev.actor;
    obj.containerId='';
    obj.state='intact';
+   obj.retrievedAt=ev.at;
    assignHand(ev.actor,obj,ev.hand||null);
   }else if(ev.type==='switchHand'){
    if(ev.actor<0||obj.owner!==ev.actor||['hidden','broken','stored','consumed'].includes(obj.state))continue;
@@ -562,5 +566,5 @@ export function evaluateWorldState(project,t,set=null){
   handovers.set(ev.to,{...motion,role:'receive',partner:ev.actor,hand:receiveHand,prop:t>=ev.at?obj.type:null});
  }
 
- return {objects,outfits,heldByActor,handsByActor,inventoryByActor,containedByObject,handovers,released,doorWalks};
+ return {objects,outfits,heldByActor,handsByActor,inventoryByActor,containedByObject,handovers,released,recentStores,doorWalks};
 }

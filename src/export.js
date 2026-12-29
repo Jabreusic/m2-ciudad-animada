@@ -66,11 +66,30 @@ async function encodeAudio(audioInput,duration){
  enc.configure(cfg);
  try{for(let start=0;start<total;start+=1024){if(error)throw error;const count=Math.min(1024,total-start),data=new Float32Array(2048);data.set(left.subarray(start,start+count),0);data.set(right.subarray(start,start+count),1024);const frame=new AudioData({format:'f32-planar',sampleRate:rate,numberOfFrames:1024,numberOfChannels:2,timestamp:Math.round(start*1e6/rate),data});enc.encode(frame);frame.close();if(enc.encodeQueueSize>16)await enc.flush()}await enc.flush();if(error)throw error;if(!samples.length)throw Error('Audio vacío');return {samples,config,rate}}finally{enc.close()}
 }
+async function chooseVideoConfig(canvas,base,preferGPU){
+ // Prove that the real dimensions produce ordered AVC before a long export.
+ if(preferGPU){
+  const candidate={...base,hardwareAcceleration:'prefer-hardware'};
+  let probe;
+  try{
+   if((await VideoEncoder.isConfigSupported(candidate)).supported){
+    const timestamps=[];let error=null,hasAvcc=false;
+    probe=new VideoEncoder({output:(chunk,meta)=>{timestamps.push(chunk.timestamp);if(meta?.decoderConfig?.description)hasAvcc=true;},error:e=>{error=e;}});
+    probe.configure(candidate);
+    for(let i=0;i<3;i++){const frame=new VideoFrame(canvas,{timestamp:Math.round(i*1e6/base.framerate)});try{probe.encode(frame,{keyFrame:i===0})}finally{frame.close()}}
+    await probe.flush();
+    if(!error&&hasAvcc&&timestamps.length===3&&timestamps.every((t,i)=>!i||t>timestamps[i-1]))return candidate;
+   }
+  }catch{}finally{if(probe&&probe.state!=='closed')probe.close()}
+ }
+ if(!(await VideoEncoder.isConfigSupported(base)).supported)throw Error('Encoder H.264 no disponible.');
+ return base;
+}
 export async function exportDeterministic(engine,duration,progress=()=>{},fps=24,audioFile=null,startTime=0){
  const canvas=engine.canvas,w=canvas.width,h=canvas.height;
  if(!globalThis.VideoEncoder)throw Error('WebCodecs no disponible; utiliza Chrome/Edge actualizado.');
- const config={codec:'avc1.42002a',width:w,height:h,framerate:fps,bitrate:6500000,latencyMode:'realtime',avc:{format:'avc'}};
- const supported=await VideoEncoder.isConfigSupported(config);if(!supported.supported)throw Error('Encoder H.264 no disponible.');
+ const base={codec:'avc1.42002a',width:w,height:h,framerate:fps,bitrate:6500000,latencyMode:'realtime',avc:{format:'avc'}};
+ const config=await chooseVideoConfig(canvas,base,engine.config?.metadata?.m2UnifiedRig?.visualBackend==='gpu');engine.lastExportEncoderPreference=config.hardwareAcceleration??'default';
  let avcc=null,error=null;const samples=[];
  const encoder=new VideoEncoder({output:(chunk,metadata)=>{const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);samples.push({data,key:chunk.type==='key',timestamp:chunk.timestamp});if(metadata?.decoderConfig?.description)avcc=new Uint8Array(metadata.decoderConfig.description)},error:e=>{error=e}});
  encoder.configure(config);const count=Math.max(1,Math.round(duration*fps));

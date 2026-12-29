@@ -2891,8 +2891,8 @@ export function model(c,spec,index,onMuzzle){
    function emotion(src,weight){
     const em=src.expression,inten=(src.intensity??1)*weight;
     if(em==='fear'||em==='anxious'||em==='nervous'||em==='terrified'){
-     bob+=Math.sin(t*(em==='terrified'?36:26)+index)*(em==='terrified'?2.4:1.4)*inten;
-     lean-=(em==='terrified'?.06:.03)*inten;
+     bob+=Math.sin(t*(em==='terrified'?16:12)+index)*(em==='terrified'?1.5:.85)*inten;
+     lean-=(em==='terrified'?.055:.028)*inten;
     }else if(em==='tired'){
      bob+=6*inten;lean+=.07*inten;headTilt+=.1*inten;
     }else if(em==='sarcastic'){
@@ -2922,7 +2922,7 @@ export function model(c,spec,index,onMuzzle){
    if(['readPhone','typePhone','openDrawer','searchPocket'].includes(source.upperAction||act))headTilt+=.19;
    if((source.upperAction||act)==='serveFood')lean+=.24*Math.sin(Math.PI*clamp(elapsed/1.7,0,1));
    else if(act==='think')headTilt-=.08;
-   else if(speaking||act==='talk')headTilt+=.035*Math.sin(t*5.6+index);
+   else if(speaking||act==='talk')headTilt+=.026*Math.sin(t*2.4+index);
    if(source.peek!=null){
     const duck=1-source.peek;
     bob=lerp(bob,108+hitPulse*9+Math.sin(t*3)*2,duck);
@@ -3214,7 +3214,7 @@ export function model(c,spec,index,onMuzzle){
   const headX=isProfile?4:isBack34?lerp(0,-4,backYaw):yaw*8;
   const talking=+(speaking||action==='talk');
   const talkWeight=prior?lerp(+(prior.speaking||prevAction==='talk'),talking,actionBlend):talking;
-  const headBob=(action==='sit'?0:bob*.32)+talkWeight*2.2*Math.sin(t*11+index)+pitch*7;
+  const headBob=(action==='sit'?0:bob*.32)+talkWeight*1.15*Math.sin(t*4.2+index)+pitch*7;
   c.translate(headX,skel.headY+headBob);
   c.rotate(headTilt);
   if(headScale!==1)c.scale(headScale,headScale/kidTorsoY);

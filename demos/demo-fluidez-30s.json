@@ -1,0 +1,799 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Demo Fluidez · La cuenta de Ciwa (30s)",
+  "duration": 30,
+  "demo": false,
+  "seed": 20261229,
+  "setting": "laia",
+  "place": 4,
+  "crowd": 0,
+  "traffic": false,
+  "labels": false,
+  "showHud": false,
+  "idleMode": "natural",
+  "characters": [
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "role": "El que siempre anda moca",
+      "personality": "Descuidado, pierde pertenencias de forma insólita, debe dinero y anda moca.",
+      "gender": "male",
+      "age": "adult",
+      "build": "average",
+      "skin": "#603921",
+      "color": "#3AA7A7",
+      "hair": "#171319",
+      "pants": "#45434E",
+      "style": "monkBald",
+      "hairConfig": {
+        "front": "none",
+        "sides": "short",
+        "back": "short",
+        "hairline": "receding",
+        "volume": 0.6
+      },
+      "facialHair": "stubble",
+      "outfit": "plainTee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": false,
+      "size": 1,
+      "anatomy": {
+        "height": 0.88,
+        "weight": 0.87,
+        "shoulders": 0.89,
+        "belly": 1.02,
+        "waist": 0.93,
+        "neckWidth": 0.85,
+        "neckLength": 0.94,
+        "legLength": 0.94,
+        "armLength": 0.95,
+        "muscle": 0.15,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 0.96,
+        "headHeight": 0.96,
+        "jawShape": "soft",
+        "jawWidth": 0.88,
+        "chinShape": "rounded",
+        "chinLength": 0.92,
+        "cheekFullness": 0.32,
+        "cheekbones": 0.35,
+        "doubleChin": 0,
+        "noseShape": "flat",
+        "noseWidth": 1.22,
+        "noseLength": 0.86,
+        "eyeShape": "wide",
+        "eyeSize": 1.1,
+        "eyeSpacing": 1.05,
+        "eyeTilt": 0.04,
+        "eyeColor": "#2c1a12",
+        "browShape": "arched",
+        "browThickness": 1.08,
+        "lipShape": "plump",
+        "lipFullness": 1.18,
+        "mouthWidth": 1.08,
+        "earShape": "protruding",
+        "earSize": 1.18,
+        "eyeBags": 0.3,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-aguda",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      },
+      "cap": false,
+      "glasses": false
+    },
+    {
+      "id": "joan",
+      "name": "Joan",
+      "role": "El hermano que vive trabajando",
+      "gender": "male",
+      "age": "adult",
+      "build": "slim",
+      "skin": "#A06645",
+      "color": "#B99B65",
+      "hair": "#1a1418",
+      "pants": "#2b2b34",
+      "style": "curlyFade",
+      "facialHair": "none",
+      "outfit": "polo",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "profile": "studio-neutral",
+        "pitch": 0.94,
+        "rate": 1,
+        "fx": "none"
+      },
+      "personality": "Serio, delgado, trabajador, sueña con pegar un tema.",
+      "hairConfig": {
+        "front": "curlyTop",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "straight",
+        "volume": 0.62
+      },
+      "anatomy": {
+        "height": 1.06,
+        "weight": 0.72,
+        "shoulders": 0.88,
+        "belly": 0.65,
+        "waist": 0.72,
+        "neckWidth": 0.86,
+        "neckLength": 1.08,
+        "legLength": 1.1,
+        "armLength": 1.03,
+        "muscle": 0.27
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 0.98,
+        "headHeight": 1.09,
+        "jawShape": "soft",
+        "jawWidth": 0.93,
+        "chinShape": "rounded",
+        "cheekFullness": 0.29,
+        "cheekbones": 0.36,
+        "noseShape": "broad",
+        "noseWidth": 1,
+        "noseLength": 1.01,
+        "eyeShape": "almond",
+        "eyeSize": 1.08,
+        "browShape": "natural",
+        "browThickness": 1.17,
+        "lipShape": "full",
+        "earShape": "protruding",
+        "eyeBags": 0.05,
+        "complexion": "smooth",
+        "chinLength": 1,
+        "eyeSpacing": 1,
+        "eyeTilt": 0.02,
+        "eyeColor": "#39251B",
+        "lipFullness": 1.13,
+        "mouthWidth": 1.02,
+        "earSize": 1.02
+      },
+      "earrings": false,
+      "cap": false,
+      "glasses": false
+    },
+    {
+      "id": "lia",
+      "name": "Lía",
+      "role": "Compañera de hospital",
+      "personality": "Directa y graciosa; intenta invitar a Japosai a salir.",
+      "gender": "female",
+      "age": "adult",
+      "build": "average",
+      "skin": "#B9845F",
+      "color": "#90C6CB",
+      "pants": "#334654",
+      "style": "ponytail",
+      "outfit": "doctor",
+      "bottom": "pants",
+      "size": 1,
+      "anatomy": {
+        "height": 1,
+        "weight": 0.95
+      },
+      "face": {
+        "headShape": "oval",
+        "eyeShape": "almond",
+        "browShape": "natural"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-clara",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      },
+      "headwear": "none",
+      "facialHair": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": false,
+      "freckles": false,
+      "hair": "#251D26",
+      "shoes": "sneakers",
+      "cap": false,
+      "glasses": false
+    }
+  ],
+  "objects": [
+    {
+      "id": "movil_joan",
+      "type": "phone",
+      "owner": 1,
+      "hand": "right",
+      "state": "stored",
+      "powered": true
+    }
+  ],
+  "events": [
+    {
+      "id": "sacar_movil",
+      "type": "retrieve",
+      "actor": "joan",
+      "objectId": "movil_joan",
+      "hand": "right",
+      "at": 8.6
+    },
+    {
+      "id": "leer_movil",
+      "type": "actorLayer",
+      "actor": "joan",
+      "start": 8.6,
+      "end": 11.8,
+      "upperAction": "readPhone"
+    },
+    {
+      "id": "guardar_movil",
+      "type": "store",
+      "actor": "joan",
+      "objectId": "movil_joan",
+      "at": 16.4
+    },
+    {
+      "id": "risa_joan",
+      "type": "audio",
+      "track": "laughs",
+      "sound": "laugh",
+      "start": 22,
+      "end": 23.6,
+      "gain": 0.75
+    }
+  ],
+  "captions": [
+    {
+      "id": "c1_llegada",
+      "start": 0,
+      "end": 4,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomMaster",
+      "poseSeconds": 0.42,
+      "faceSeconds": 0.3,
+      "speaker": 0,
+      "text": "¡Ey mi gente! Llegué con una noticia que no se la van a creer.",
+      "actions": [
+        "right",
+        "idle",
+        "idle"
+      ],
+      "angles": [
+        "auto",
+        "partner",
+        "partner"
+      ],
+      "expressions": [
+        "happy",
+        "neutral",
+        "happy"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -2.25,
+          "z": 0.22,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.72,
+          "z": -0.02,
+          "endX": 1.72,
+          "endZ": -0.02
+        }
+      ],
+      "layers": [
+        null,
+        {
+          "lookAt": "ciwa"
+        },
+        {
+          "lookAt": "ciwa"
+        }
+      ]
+    },
+    {
+      "id": "c2_pregunta",
+      "start": 4,
+      "end": 7.8,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcom",
+      "autoReact": true,
+      "poseSeconds": 0.4,
+      "faceSeconds": 0.28,
+      "speaker": 0,
+      "text": "¿Ustedes vieron quién pagó la cuenta de la mesa tres?",
+      "actions": [
+        "talk",
+        "idle",
+        "think"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "expressions": [
+        "happy",
+        "auto",
+        "confused"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -0.78,
+          "z": 0.26,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.72,
+          "z": -0.02,
+          "endX": 1.72,
+          "endZ": -0.02
+        }
+      ],
+      "layers": [
+        {
+          "lookAt": "joan"
+        },
+        {
+          "lookAt": "ciwa"
+        },
+        {
+          "lookAt": "ciwa"
+        }
+      ]
+    },
+    {
+      "id": "c3_movil",
+      "start": 7.8,
+      "end": 11.8,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomThree",
+      "poseSeconds": 0.42,
+      "faceSeconds": 0.3,
+      "speaker": 1,
+      "text": "Espérate... déjame revisar el recibo aquí mismo en el celular.",
+      "actions": [
+        "crossed",
+        "searchPocket",
+        "idle"
+      ],
+      "angles": [
+        "partner",
+        "front",
+        "partner"
+      ],
+      "expressions": [
+        "smirk",
+        "suspicious",
+        "neutral"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -0.78,
+          "z": 0.26,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.72,
+          "z": -0.02,
+          "endX": 1.72,
+          "endZ": -0.02
+        }
+      ],
+      "layers": [
+        {
+          "lookAt": "joan"
+        },
+        null,
+        {
+          "lookAt": "joan"
+        }
+      ]
+    },
+    {
+      "id": "c4_sorpresa",
+      "start": 11.8,
+      "end": 15.8,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomTwo",
+      "poseSeconds": 0.36,
+      "faceSeconds": 0.24,
+      "speaker": 1,
+      "text": "¡No puede ser! ¡Aquí dice que la pusieron a nombre de Ciwa!",
+      "actions": [
+        "doubleTake",
+        "shock",
+        "idle"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "expressions": [
+        "shock",
+        "shock",
+        "happy"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -0.78,
+          "z": 0.26,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.72,
+          "z": -0.02,
+          "endX": 1.72,
+          "endZ": -0.02
+        }
+      ],
+      "layers": [
+        {
+          "lookAt": "joan"
+        },
+        {
+          "lookAt": "ciwa"
+        },
+        {
+          "lookAt": "ciwa",
+          "headAction": "nod"
+        }
+      ]
+    },
+    {
+      "id": "c5_excusa",
+      "start": 15.8,
+      "end": 19.6,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomThree",
+      "poseSeconds": 0.4,
+      "faceSeconds": 0.28,
+      "speaker": 0,
+      "text": "¡Oye, tranquilo! Eso seguro fue un error del sistema... ¿verdad, Lía?",
+      "actions": [
+        "shrug",
+        "eyebrowRaise",
+        "idle"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "expressions": [
+        "nervous",
+        "sarcastic",
+        "smirk"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -0.78,
+          "z": 0.26,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.72,
+          "z": -0.02,
+          "endX": 1.72,
+          "endZ": -0.02
+        }
+      ],
+      "layers": [
+        {
+          "lookAt": "lia"
+        },
+        {
+          "lookAt": "ciwa"
+        },
+        {
+          "lookAt": "ciwa"
+        }
+      ]
+    },
+    {
+      "id": "c6_remate_lia",
+      "start": 19.6,
+      "end": 23.4,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomThree",
+      "poseSeconds": 0.38,
+      "faceSeconds": 0.26,
+      "speaker": 2,
+      "text": "Nada de error, Ciwa. ¡Tú mismo dijiste esta mañana que hoy invitabas!",
+      "actions": [
+        "shock",
+        "laugh",
+        "point"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "expressions": [
+        "confused",
+        "happy",
+        "smirk"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -0.78,
+          "z": 0.26,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.72,
+          "z": -0.02,
+          "endX": 1.24,
+          "endZ": 0.2
+        }
+      ],
+      "layers": [
+        {
+          "lookAt": "lia"
+        },
+        {
+          "lookAt": "ciwa"
+        },
+        {
+          "lookAt": "ciwa",
+          "upperAction": "point"
+        }
+      ]
+    },
+    {
+      "id": "c7_facepalm",
+      "start": 23.4,
+      "end": 26.8,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomSingle",
+      "poseSeconds": 0.44,
+      "faceSeconds": 0.3,
+      "speaker": 0,
+      "text": "Ay mi madre... yo y mi boca grande...",
+      "actions": [
+        "facepalm",
+        "idle",
+        "idle"
+      ],
+      "angles": [
+        "front",
+        "partner",
+        "partner"
+      ],
+      "expressions": [
+        "cringe",
+        "happy",
+        "happy"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -0.78,
+          "z": 0.26,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.24,
+          "z": 0.2,
+          "endX": 1.24,
+          "endZ": 0.2
+        }
+      ],
+      "layers": [
+        null,
+        {
+          "lookAt": "ciwa",
+          "headAction": "nod"
+        },
+        {
+          "lookAt": "ciwa"
+        }
+      ]
+    },
+    {
+      "id": "c8_cierre",
+      "start": 26.8,
+      "end": 30,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomMaster",
+      "poseSeconds": 0.42,
+      "faceSeconds": 0.3,
+      "fade": 0.35,
+      "speaker": 0,
+      "text": "Bueno, ¡siéntense todos que hoy invito yo de verdad!",
+      "actions": [
+        "wave",
+        "clap",
+        "idle"
+      ],
+      "angles": [
+        "front",
+        "partner",
+        "partner"
+      ],
+      "expressions": [
+        "happy",
+        "happy",
+        "happy"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": -0.78,
+          "z": 0.26,
+          "endX": -0.78,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0.58,
+          "z": 0.26,
+          "endX": 0.58,
+          "endZ": 0.26
+        },
+        {
+          "manual": true,
+          "visible": true,
+          "x": 1.24,
+          "z": 0.2,
+          "endX": 1.24,
+          "endZ": 0.2
+        }
+      ],
+      "layers": [
+        {
+          "lookAt": "camera"
+        },
+        {
+          "lookAt": "ciwa"
+        },
+        {
+          "lookAt": "ciwa",
+          "headAction": "nod"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "continuity": true,
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "naturalActing": true,
+      "visualVersion": "cartoon9",
+      "visualBackend": "gpu",
+      "sceneLighting": "subtle",
+      "actors": [
+        "ciwa",
+        "joan",
+        "lia"
+      ]
+    }
+  }
+}

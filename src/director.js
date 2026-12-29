@@ -410,7 +410,7 @@ export function computeSafeAutoFrame({camera,actors,characters,vehicles,shot,fra
   }
   const scale=getActorWorldScale(characters[i]);
   const widthF=getActorWidthFactor(characters[i]);
-  const baseY=.15+(a.y??0)+a.jump;
+  const baseY=.15+(a.y??0)+(a.jump>.12?a.jump:0);
   const h=2.79*scale;
   const topH=isGroup?h*1.08:h*1.04;
   const botH=isGroup?0:h*.56;

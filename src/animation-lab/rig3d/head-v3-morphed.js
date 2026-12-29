@@ -873,103 +873,277 @@ export function renderCalibratedV3Head(c, evalHead, debug = {}) {
     });
   }
 
-  // --- Fase 2: 3D-Anchored Eyewear & Headwear (0°..180° with true foreshortening & occlusion) ---
+  // --- Fase 2: 3D-Anchored Eyewear (all 5) & Headwear (all 20) with 0°..180° foreshortening & occlusion ---
   const eyewear = spec.eyewear || (spec.glasses ? 'glasses' : 'none');
   if (eyewear && eyewear !== 'none' && v.deg < 102) {
     const ewAlpha = v.deg <= 92 ? 1 : 1 - smoothstep((v.deg - 92) / 10);
     const isSun = eyewear === 'sunglasses';
     const isRound = eyewear === 'round';
-    const lensFill = isSun ? 'rgba(20,24,36,0.88)' : 'rgba(215,240,255,0.28)';
-    const frameCol = isSun ? '#1b1f2b' : '#262d3d';
+    const isVisor = eyewear === 'visor';
+    const isGoggles = eyewear === 'goggles';
+    const lensFill = isSun ? 'rgba(20,24,36,0.88)' : isVisor ? 'rgba(56,232,255,0.72)' : isGoggles ? 'rgba(255,210,115,0.58)' : 'rgba(215,240,255,0.28)';
+    const frameCol = isSun ? '#1b1f2b' : isVisor ? '#1e2c3d' : isGoggles ? '#4a3526' : '#262d3d';
     c.save();
     c.globalAlpha *= ewAlpha;
-    if (v.regime === 'profile' || v.deg >= 86) {
+    if (isVisor) {
+      // Sleek sci-fi wraparound visor
+      const u = v.regime === 'profile' ? 1 : (v.morphU || 0), yaw = v.regime === 'profile' ? 1 : v.yawV3, shift = yaw * 28;
+      const ey = 11 + pitchY;
+      const earX = lerp(-headM.cheekHalf * 0.96, -22, u);
+      if (v.regime === 'profile' || v.deg >= 86) {
+        const gx = 37 * clamp(headScaleX, 0.9, 1.12);
+        path(`M${earX} ${ey - 9} H${gx + 13} Q${gx + 18} ${ey} ${gx + 11} ${ey + 11} L${earX + 12} ${ey + 9} Z`, lensFill, frameCol, 3.4);
+        line([earX + 4, ey - 9], [gx + 13, ey - 9], 4.2, frameCol);
+        line([gx - 4, ey - 5], [gx + 7, ey + 6], 2.4, 'rgba(255,255,255,0.72)');
+      } else {
+        const lX = lerp(shift - headM.cheekHalf * 0.86, 12, u);
+        const rX = lerp(shift + headM.cheekHalf * 0.86, 48, u);
+        line([lX, ey - 4], [earX, 13], 4.2, frameCol);
+        path(`M${lX} ${ey - 12} Q${(lX + rX) * 0.5} ${ey - 16} ${rX} ${ey - 12} Q${rX + 4} ${ey + 2} ${rX - 4} ${ey + 12} Q${(lX + rX) * 0.5} ${ey + 15} ${lX + 4} ${ey + 12} Q${lX - 4} ${ey + 2} ${lX} ${ey - 12} Z`, lensFill, frameCol, 3.4);
+        line([lX + 8, ey - 7], [lX + 24, ey + 6], 2.8, 'rgba(255,255,255,0.68)');
+        line([rX - 24, ey - 6], [rX - 10, ey + 6], 2.0, 'rgba(255,255,255,0.45)');
+      }
+    } else if (v.regime === 'profile' || v.deg >= 86) {
       const gx = 37 * clamp(headScaleX, 0.9, 1.12), gy = 12 + pitchY;
-      line([gx - 8, gy - 2], [-22, 13], 3.2, frameCol);
-      if (isRound) oval(gx, gy, 12, 13, lensFill, frameCol, 3.2);
-      else path(`M${gx - 10} ${gy - 11} H${gx + 10} Q${gx + 13} ${gy - 11} ${gx + 12} ${gy + 9} Q${gx} ${gy + 13} ${gx - 10} ${gy + 9} Z`, lensFill, frameCol, 3.2);
+      line([gx - 8, gy - 2], [-headM.rx * 0.92, 11], isGoggles ? 7.5 : 3.2, isGoggles ? '#2c2529' : frameCol);
+      if (isGoggles) {
+        oval(gx, gy, 14, 15, lensFill, frameCol, 5.2);
+        oval(gx, gy, 14, 15, null, '#8f7254', 1.8);
+        line([gx - 5, gy - 6], [gx + 5, gy + 5], 2.4, 'rgba(255,255,255,0.65)');
+      } else if (isRound) {
+        oval(gx, gy, 12, 13, lensFill, frameCol, 3.2);
+      } else {
+        path(`M${gx - 10} ${gy - 11} H${gx + 10} Q${gx + 13} ${gy - 11} ${gx + 12} ${gy + 9} Q${gx} ${gy + 13} ${gx - 10} ${gy + 9} Z`, lensFill, frameCol, 3.2);
+      }
       if (isSun) line([gx - 5, gy - 6], [gx + 4, gy + 4], 2.0, 'rgba(255,255,255,0.42)');
     } else {
       const u = v.morphU, yaw = v.yawV3, shift = yaw * 28;
       const eyeSpacing = face.eyeSpacing || 1;
       const ey = 12 + pitchY;
-      const rxBase = isRound ? 15.5 : 17.5, ryBase = isRound ? 15.5 : 13.5;
+      const rxBase = isGoggles ? 18.5 : isRound ? 15.5 : 17.5, ryBase = isGoggles ? 17.0 : isRound ? 15.5 : 13.5;
       const lX = lerp(shift - 26 * eyeSpacing, 26, u);
       const rX = lerp(shift + 26 * eyeSpacing, 41, u);
       const foreshortL = lerp(1 - Math.max(0, yaw) * 0.28, 0.55, u);
       const foreshortR = lerp(1 - Math.max(0, -yaw) * 0.28, 0.72, u);
-      // Temple arm back to near ear
-      const earX = lerp(-headM.cheekHalf * 0.95, -22, u);
-      line([lX - rxBase * foreshortL, ey - 2], [earX, 14], 3.0, frameCol);
-      // Bridge
-      line([lX + rxBase * foreshortL * 0.85, ey - 1], [rX - rxBase * foreshortR * 0.85, ey - 1], 3.2, frameCol);
+      const earX = lerp(-headM.cheekHalf * 0.96, -22, u);
+      line([lX - rxBase * foreshortL, ey - 2], [earX, 14], isGoggles ? 6.8 : 3.0, isGoggles ? '#2c2529' : frameCol);
+      line([lX + rxBase * foreshortL * 0.85, ey - 1], [rX - rxBase * foreshortR * 0.85, ey - 1], isGoggles ? 5.2 : 3.2, frameCol);
       for (const [cx, fx, vis] of [[rX, foreshortR, 1 - smoothstep((u - 0.65) / 0.35)], [lX, foreshortL, 1]]) {
         if (vis < 0.05) continue;
         c.save(); c.globalAlpha *= vis;
         const rx = rxBase * fx, ry = ryBase;
-        if (isRound) oval(cx, ey, rx, ry, lensFill, frameCol, 3.2);
-        else path(`M${cx - rx} ${ey - ry} H${cx + rx} Q${cx + rx + 2} ${ey} ${cx + rx * 0.82} ${ey + ry} H${cx - rx * 0.82} Q${cx - rx - 2} ${ey} ${cx - rx} ${ey - ry} Z`, lensFill, frameCol, 3.2);
-        if (isSun) line([cx - rx * 0.45, ey - ry * 0.5], [cx + rx * 0.35, ey + ry * 0.45], 2.0, 'rgba(255,255,255,0.40)');
+        if (isGoggles) {
+          oval(cx, ey, rx, ry, lensFill, frameCol, 5.0);
+          oval(cx, ey, rx, ry, null, '#8f7254', 1.6);
+          line([cx - rx * 0.42, ey - ry * 0.48], [cx + rx * 0.35, ey + ry * 0.42], 2.4, 'rgba(255,255,255,0.62)');
+        } else if (isRound) {
+          oval(cx, ey, rx, ry, lensFill, frameCol, 3.2);
+          line([cx - rx * 0.4, ey - ry * 0.45], [cx - rx * 0.1, ey - ry * 0.15], 2.0, 'rgba(255,255,255,0.45)');
+        } else {
+          path(`M${cx - rx} ${ey - ry} H${cx + rx} Q${cx + rx + 2} ${ey} ${cx + rx * 0.82} ${ey + ry} H${cx - rx * 0.82} Q${cx - rx - 2} ${ey} ${cx - rx} ${ey - ry} Z`, lensFill, frameCol, 3.2);
+          if (isSun) line([cx - rx * 0.45, ey - ry * 0.5], [cx + rx * 0.35, ey + ry * 0.45], 2.0, 'rgba(255,255,255,0.40)');
+          else line([cx - rx * 0.52, ey - ry * 0.45], [cx - rx * 0.18, ey - ry * 0.1], 1.8, 'rgba(255,255,255,0.45)');
+        }
         c.restore();
       }
     }
     c.restore();
   }
 
-  if (headwear && headwear !== 'none' && headwear !== 'hijab') {
+  if (headwear && headwear !== 'none') {
     const hwCol = spec.color || '#d94a3d';
     const hwDark = mix(hwCol, INK, 0.28);
+    const hwLite = mix(hwCol, CREAM, 0.32);
     const cosY = Math.cos(v.deg * Math.PI / 180);
     const sinY = Math.sin(v.deg * Math.PI / 180);
     const topY = headM.topY;
+    const botY = headM.botY;
+    const rx = headM.rx;
     c.save();
     if (headwear === 'cap') {
-      // Crown dome + 3D perspective visor projecting forward (+X in profile/3/4, center in front, hidden in back)
-      path(`M${-headM.rx * 0.96} ${topY + 34} Q${-headM.rx * 0.98} ${topY - 22} 0 ${topY - 20} Q${headM.rx * 0.98} ${topY - 22} ${headM.rx * 0.96} ${topY + 34} Q0 ${topY + 24} ${-headM.rx * 0.96} ${topY + 34} Z`, hwCol, INK, 4.4);
-      oval(0, topY - 20, 6, 4, hwDark, INK, 2.2);
+      path(`M${-rx * 0.96} ${topY + 34} Q${-rx * 0.98} ${topY - 16} 0 ${topY - 14} Q${rx * 0.98} ${topY - 16} ${rx * 0.96} ${topY + 34} Q0 ${topY + 24} ${-rx * 0.96} ${topY + 34} Z`, hwCol, INK, 4.4);
+      oval(0, topY - 14, 5.5, 3.8, hwDark, INK, 2.2);
       if (v.deg < 145) {
-        const vx = sinY * 56, vw = lerp(headM.rx * 0.95, 58, sinY);
+        const vx = sinY * 54, vw = lerp(rx * 0.95, 56, sinY);
         const vy = topY + 32;
         path(`M${vx - vw * 0.86} ${vy} Q${vx + sinY * 22} ${vy + 16 + cosY * 10} ${vx + vw} ${vy + 2} Q${vx} ${vy - 6} ${vx - vw * 0.86} ${vy} Z`, hwDark, INK, 4.0);
       } else {
-        // Back snapback strap
         path(`M-18 ${topY + 28} Q0 ${topY + 18} 18 ${topY + 28} V${topY + 36} H-18 Z`, '#201d31', INK, 2.2);
       }
-    } else if (headwear === 'horns') {
-      // El Diablo 3D curved horns projecting with true yaw separation
-      const sep = Math.max(8, Math.abs(cosY) * 32);
+    } else if (headwear === 'propeller') {
+      path(`M${-rx * 0.94} ${topY + 34} Q${-rx * 0.94} ${topY - 14} 0 ${topY - 12} Q${rx * 0.94} ${topY - 14} ${rx * 0.94} ${topY + 34} Q0 ${topY + 24} ${-rx * 0.94} ${topY + 34} Z`, '#3b7dd8', INK, 4.2);
+      path(`M0 ${topY - 12} Q${-rx * 0.34} ${topY + 8} ${-rx * 0.36} ${topY + 30} L${rx * 0.36} ${topY + 30} Q${rx * 0.34} ${topY + 8} 0 ${topY - 12} Z`, '#e04f3e', INK, 2.4);
+      line([0, topY - 12], [0, topY - 22], 3.8, INK);
+      path(`M-28 ${topY - 22} Q0 ${topY - 29} 28 ${topY - 22} Q0 ${topY - 15} -28 ${topY - 22} Z`, '#f2c249', INK, 2.8);
+      oval(0, topY - 22, 4.5, 4.5, '#e04f3e', INK, 1.8);
+    } else if (headwear === 'beanie') {
+      // Cozy knit beanie with folded ribbed cuff & crown pom-pom
+      path(`M${-rx * 0.98} ${topY + 36} Q${-rx * 1.02} ${topY - 18} 0 ${topY - 16} Q${rx * 1.02} ${topY - 18} ${rx * 0.98} ${topY + 36} Z`, hwCol, INK, 4.4);
+      path(`M${-rx * 1.02} ${topY + 22} Q0 ${topY + 12} ${rx * 1.02} ${topY + 22} L${rx * 0.98} ${topY + 42} Q0 ${topY + 32} ${-rx * 0.98} ${topY + 42} Z`, hwDark, INK, 4.0);
+      for (let kx = -rx * 0.78; kx <= rx * 0.78; kx += 14) line([kx, topY + 21], [kx, topY + 38], 2.0, INK);
+      oval(0, topY - 18, 12, 10, hwLite, INK, 3.2);
+    } else if (headwear === 'hat') {
+      // Classic fedora / sombrero with pinched crown, dark band, and 3D oval brim
+      const brimW = rx * 1.42;
+      path(`M${-brimW} ${topY + 26} Q0 ${topY + 42 + cosY * 6} ${brimW} ${topY + 26} Q0 ${topY + 12} ${-brimW} ${topY + 26} Z`, hwDark, INK, 4.2);
+      path(`M${-rx * 0.88} ${topY + 24} L${-rx * 0.70} ${topY - 14} Q-14 ${topY - 22} 0 ${topY - 14} Q14 ${topY - 22} ${rx * 0.70} ${topY - 14} L${rx * 0.88} ${topY + 24} Q0 ${topY + 32} ${-rx * 0.88} ${topY + 24} Z`, hwCol, INK, 4.2);
+      path(`M${-rx * 0.86} ${topY + 12} Q0 ${topY + 20} ${rx * 0.86} ${topY + 12} L${rx * 0.88} ${topY + 24} Q0 ${topY + 32} ${-rx * 0.88} ${topY + 24} Z`, '#23202d', INK, 2.4);
+    } else if (headwear === 'ears') {
+      // Cute rounded bear/cat ears with pink inner ear & 3D yaw depth sorting
+      const sep = Math.max(12, Math.abs(cosY) * (rx * 0.64));
       const yBase = topY + 10;
+      const list = [{ x: -sep, s: -1, z: -sinY }, { x: sep, s: 1, z: sinY }].sort((a, b) => a.z - b.z);
+      for (const e of list) {
+        oval(e.x, yBase - 6, 17, 17, hwCol, INK, 4.0);
+        oval(e.x + sinY * 3, yBase - 5, 9.5, 9.5, '#f29cb8', INK, 2.0);
+      }
+    } else if (headwear === 'hijab') {
+      // Graceful draped headscarf wrapping skull crown, sides, and neck/chin with clean even-odd face opening!
+      const drapeW = rx * 1.12;
+      if (v.deg >= 120) {
+        path(`M${-drapeW} ${topY + 16} Q0 ${topY - 20} ${drapeW} ${topY + 16} L${drapeW * 1.06} ${botY + 18} Q0 ${botY + 28} ${-drapeW * 1.06} ${botY + 18} Z`, hwCol, INK, 4.6);
+        path(`M${-drapeW * 0.68} ${topY + 28} Q0 ${topY + 48} ${drapeW * 0.68} ${topY + 28}`, null, hwDark, 2.4);
+      } else {
+        const u = v.regime === 'profile' ? 1 : (v.morphU || 0), shiftX = (v.regime === 'profile' ? 28 : v.yawV3 * 28);
+        const cx = lerp(shiftX, 24, u), fw = lerp(headM.cheekHalf * 0.90, headM.cheekHalf * 0.72, u);
+        const outerP = `M${-drapeW} ${topY + 18} Q0 ${topY - 20} ${drapeW} ${topY + 18} Q${drapeW * 1.08} ${botY - 6} ${drapeW * 0.90} ${botY + 18} Q0 ${botY + 28} ${-drapeW * 0.90} ${botY + 18} Q${-drapeW * 1.08} ${botY - 6} ${-drapeW} ${topY + 18} Z`;
+        const hijabP = new Path2D(outerP);
+        hijabP.ellipse(cx, 16 + pitchY * 0.25, fw, (botY - topY) * 0.39, 0, 0, Math.PI * 2);
+        c.fillStyle = hwCol; c.fill(hijabP, 'evenodd');
+        c.strokeStyle = INK; c.lineWidth = 4.2; c.stroke(new Path2D(outerP));
+        c.beginPath(); c.ellipse(cx, 16 + pitchY * 0.25, fw, (botY - topY) * 0.39, 0, 0, Math.PI * 2); c.stroke();
+        // Chin/neck draped fold
+        path(`M${-rx * 0.92} ${botY - 2} Q0 ${botY + 14} ${rx * 0.92} ${botY - 2} L${rx * 0.84} ${botY + 20} Q0 ${botY + 28} ${-rx * 0.84} ${botY + 20} Z`, hwDark, INK, 3.4);
+      }
+    } else if (headwear === 'crown') {
+      // Royal gold 5-point crown with ruby/sapphire/emerald gems
+      const cw = rx * 0.76, cy = topY + 16;
+      path(`M${-cw} ${cy} L${-cw * 1.08} ${cy - 30} L${-cw * 0.52} ${cy - 14} L0 ${cy - 36} L${cw * 0.52} ${cy - 14} L${cw * 1.08} ${cy - 30} L${cw} ${cy} Q0 ${cy + 10} ${-cw} ${cy} Z`, '#f5c542', INK, 3.8);
+      path(`M${-cw} ${cy - 6} Q0 ${cy + 3} ${cw} ${cy - 6} L${cw} ${cy + 3} Q0 ${cy + 11} ${-cw} ${cy + 3} Z`, '#d99e26', INK, 2.2);
+      oval(0, cy - 11, 5.2, 5.2, '#e03131', INK, 1.8);
+      oval(-cw * 0.54, cy - 6, 4.0, 4.0, '#228be6', INK, 1.6);
+      oval(cw * 0.54, cy - 6, 4.0, 4.0, '#2f9e44', INK, 1.6);
+    } else if (headwear === 'helmet') {
+      // Rounded motorcycle / safety helmet with tinted flip visor & racing stripe
+      path(`M${-rx * 1.08} ${topY + 56} Q${-rx * 1.12} ${topY - 22} 0 ${topY - 20} Q${rx * 1.12} ${topY - 22} ${rx * 1.08} ${topY + 56} Q${rx * 0.96} ${topY + 72} ${rx * 0.72} ${topY + 54} Q0 ${topY + 40} ${-rx * 0.72} ${topY + 54} Q${-rx * 0.96} ${topY + 72} ${-rx * 1.08} ${topY + 56} Z`, hwCol, INK, 4.6);
+      path(`M-9 ${topY - 19} H9 L7 ${topY + 38} H-7 Z`, CREAM, INK, 2.0);
+      if (v.deg < 120) {
+        const vx = sinY * 26, vw = lerp(rx * 0.88, rx * 0.62, Math.abs(sinY));
+        path(`M${vx - vw} ${topY + 38} Q${vx} ${topY + 28} ${vx + vw} ${topY + 38} L${vx + vw * 0.92} ${topY + 62} Q${vx} ${topY + 70} ${vx - vw * 0.92} ${topY + 62} Z`, 'rgba(22,30,44,0.82)', INK, 3.6);
+        line([vx - vw * 0.45, topY + 43], [vx - vw * 0.1, topY + 56], 2.6, 'rgba(255,255,255,0.55)');
+      }
+    } else if (headwear === 'hood') {
+      // Dramatic dark hood wrapping crown, sides & casting a brow shadow
+      const hoodCol = '#252130', hoodShade = '#17141f';
+      const hdW = rx * 1.16;
+      path(`M${-hdW} ${botY + 8} Q${-hdW * 1.06} ${topY + 12} 0 ${topY - 22} Q${hdW * 1.06} ${topY + 12} ${hdW} ${botY + 8} Q${hdW * 0.86} ${botY + 16} ${hdW * 0.66} ${botY + 2} Q${rx * 0.84} ${topY + 32} 0 ${topY + 20} Q${-rx * 0.84} ${topY + 32} ${-hdW * 0.66} ${botY + 2} Q${-hdW * 0.86} ${botY + 16} ${-hdW} ${botY + 8} Z`, hoodCol, INK, 4.6);
+      if (v.deg < 120) {
+        path(`M${-rx * 0.84} ${topY + 34} Q0 ${topY + 18} ${rx * 0.84} ${topY + 34} Q0 ${topY + 46} ${-rx * 0.84} ${topY + 34} Z`, hoodShade, null, 0);
+      }
+    } else if (headwear === 'mask') {
+      // Stylized horror / hockey mask over face (visible 0°..105°) + elastic side strap
+      const earX = v.regime === 'profile' ? -22 : lerp(-headM.cheekHalf * 0.96, -22, v.morphU || 0);
+      line([earX, 12], [v.regime === 'profile' ? 38 : (v.yawV3 * 28), 12], 4.2, '#1e1c24');
+      if (v.deg < 105) {
+        const u = v.regime === 'profile' ? 1 : (v.morphU || 0);
+        const mx = v.regime === 'profile' ? 34 : lerp(v.yawV3 * 28, 34, u);
+        const mw = lerp(headM.cheekHalf * 0.92, 24, u);
+        c.save(); c.translate(mx, 18 + pitchY * 0.4);
+        path(`M${-mw} -42 Q0 -54 ${mw} -42 Q${mw * 1.04} 10 ${mw * 0.62} 44 Q0 56 ${-mw * 0.62} 44 Q${-mw * 1.04} 10 ${-mw} -42 Z`, '#f2efe6', INK, 4.0);
+        oval(-mw * 0.42, -6, mw * 0.22, 10, '#14121a', INK, 2.2);
+        oval(mw * 0.42, -6, mw * 0.22, 10, '#14121a', INK, 2.2);
+        // Red hockey chevrons & breathing holes
+        path(`M${-mw * 0.32} -28 L0 -36 L${mw * 0.32} -28 L0 -22 Z`, '#c92a2a', INK, 1.4);
+        for (const [hx, hy] of [[-mw * 0.26, 20], [0, 20], [mw * 0.26, 20], [-mw * 0.16, 30], [mw * 0.16, 30]]) oval(hx, hy, 2.4, 2.4, '#1c1a24');
+        c.restore();
+      }
+    } else if (headwear === 'tacticalHelmet') {
+      // Matte olive/charcoal FAST tactical helmet with side rail & front NVG bracket
+      const tacCol = '#3b4638', tacDark = '#262e24';
+      path(`M${-rx * 1.06} ${topY + 46} Q${-rx * 1.08} ${topY - 20} 0 ${topY - 18} Q${rx * 1.08} ${topY - 20} ${rx * 1.06} ${topY + 46} L${rx * 0.94} ${topY + 56} Q0 ${topY + 34} ${-rx * 0.94} ${topY + 56} Z`, tacCol, INK, 4.6);
+      // Side rail + front NVG mount
+      path(`M${-rx * 0.98} ${topY + 34} H${-rx * 0.56} V${topY + 44} H${-rx * 0.98} Z`, tacDark, INK, 2.2);
+      if (v.deg < 115) {
+        const nx = sinY * 46;
+        path(`M${nx - 11} ${topY + 12} H${nx + 11} V${topY + 30} H${nx - 11} Z`, '#1e2420', INK, 2.2);
+        oval(nx, topY + 21, 4.2, 4.2, '#5a685c', INK, 1.4);
+      }
+    } else if (headwear === 'balaclava') {
+      // Dark tactical ski mask covering skull, jaw & neck with oval eye cutout!
+      const skiCol = '#22252e';
+      const sx = v.regime === 'profile' ? 28 : (v.yawV3 * 28);
+      if (v.deg >= 115) {
+        oval(0, 2, rx * 1.02, (botY - topY) * 0.54, skiCol, INK, 4.8);
+      } else {
+        const u = v.regime === 'profile' ? 1 : (v.morphU || 0);
+        const cx = lerp(sx, 30, u), cw = lerp(rx * 0.62, 22, u), cy = 12 + pitchY;
+        // Full balaclava hood with clean eye-window cutout using even-odd path
+        const maskP = new Path2D();
+        maskP.ellipse(0, 2, rx * 1.04, (botY - topY) * 0.56, 0, 0, Math.PI * 2);
+        maskP.ellipse(cx, cy, cw, 18, 0, 0, Math.PI * 2);
+        c.fillStyle = skiCol; c.fill(maskP, 'evenodd');
+        c.strokeStyle = INK; c.lineWidth = 4.4;
+        c.beginPath(); c.ellipse(0, 2, rx * 1.04, (botY - topY) * 0.56, 0, 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.ellipse(cx, cy, cw, 18, 0, 0, Math.PI * 2); c.stroke();
+        // Ribbed mouth vent lines
+        for (const vy of [42, 49]) line([cx - cw * 0.42, vy], [cx + cw * 0.42, vy], 1.8, '#3a404f');
+      }
+    } else if (headwear === 'veil') {
+      // Delicate translucent white veil framing the sides cleanly (never fogging over eyes/mouth!) + pearl comb
+      const vx = -sinY * 18;
+      for (const sgn of [-1, 1]) {
+        path(`M${sgn * rx * 0.54} ${topY + 8} Q${sgn * rx * 1.24 + vx * 0.5} ${topY + 42} ${sgn * rx * 1.18 + vx} ${botY + 34} L${sgn * rx * 0.82 + vx * 0.8} ${botY + 30} Q${sgn * rx * 0.96 + vx * 0.4} ${topY + 44} ${sgn * rx * 0.42} ${topY + 14} Z`, 'rgba(255,252,248,0.58)', 'rgba(195,205,218,0.90)', 2.2);
+      }
+      // Pearl comb at crown
+      path(`M${-rx * 0.58} ${topY + 12} Q0 ${topY - 4} ${rx * 0.58} ${topY + 12}`, null, '#f2d272', 4.0);
+      for (const px of [-24, -12, 0, 12, 24]) oval(px, topY + 6 + Math.abs(px) * 0.14, 3.2, 3.2, '#ffffff', INK, 1.2);
+    } else if (headwear === 'tiara') {
+      // Elegant silver/gold filigree tiara with sparkling central gem
+      const tw = rx * 0.68, ty = topY + 20;
+      path(`M${-tw} ${ty} Q${-tw * 0.5} ${ty - 14} 0 ${ty - 24} Q${tw * 0.5} ${ty - 14} ${tw} ${ty} Q0 ${ty - 6} ${-tw} ${ty} Z`, '#e4ecf5', INK, 2.8);
+      path(`M${-tw * 0.72} ${ty - 2} L${-tw * 0.36} ${ty - 16} L0 ${ty - 4} L${tw * 0.36} ${ty - 16} L${tw * 0.72} ${ty - 2}`, null, '#f2d272', 2.2);
+      oval(0, ty - 14, 5.2, 6.2, '#66e3ff', INK, 1.6);
+      oval(-1.5, ty - 16, 1.8, 1.8, '#ffffff');
+      oval(-tw * 0.42, ty - 8, 3.2, 3.2, '#ffffff', INK, 1.2);
+      oval(tw * 0.42, ty - 8, 3.2, 3.2, '#ffffff', INK, 1.2);
+    } else if (headwear === 'horns') {
+      // El Diablo 3D curved horns projecting with true yaw separation (fitted cleanly inside top frame)
+      const sep = Math.max(8, Math.abs(cosY) * 30);
+      const yBase = topY + 14;
       const hornsList = [
         { x: -sep, s: -1, z: -sinY },
         { x: sep, s: 1, z: sinY }
       ].sort((a, b) => a.z - b.z);
       for (const h of hornsList) {
-        const bend = h.s * (26 * Math.abs(cosY) + 12) + sinY * 14;
-        path(`M${h.x - 10} ${yBase + 6} Q${h.x + bend * 0.6} ${yBase - 22} ${h.x + bend} ${yBase - 46} Q${h.x + bend * 0.25} ${yBase - 18} ${h.x + 10} ${yBase + 6} Z`, '#c92a2a', INK, 4.0);
+        const bend = h.s * (24 * Math.abs(cosY) + 10) + sinY * 14;
+        path(`M${h.x - 9} ${yBase + 6} Q${h.x + bend * 0.6} ${yBase - 18} ${h.x + bend} ${yBase - 36} Q${h.x + bend * 0.25} ${yBase - 14} ${h.x + 9} ${yBase + 6} Z`, '#c92a2a', INK, 3.8);
       }
     } else if (headwear === 'headband') {
-      path(`M${-headM.rx * 0.96} ${topY + 28} Q0 ${topY + 18} ${headM.rx * 0.96} ${topY + 28} L${headM.rx * 0.94} ${topY + 42} Q0 ${topY + 32} ${-headM.rx * 0.94} ${topY + 42} Z`, hwCol, INK, 3.6);
+      path(`M${-rx * 0.96} ${topY + 28} Q0 ${topY + 18} ${rx * 0.96} ${topY + 28} L${rx * 0.94} ${topY + 42} Q0 ${topY + 32} ${-rx * 0.94} ${topY + 42} Z`, hwCol, INK, 3.6);
+      path(`M${-rx * 0.92} ${topY + 35} Q0 ${topY + 25} ${rx * 0.92} ${topY + 35}`, null, CREAM, 2.2);
     } else if (headwear === 'beret') {
-      path(`M${-headM.rx * 1.04} ${topY + 22} Q${-headM.rx * 0.6} ${topY - 26} ${headM.rx * 0.35} ${topY - 18} Q${headM.rx * 1.15} ${topY - 6} ${headM.rx * 0.92} ${topY + 24} Q0 ${topY + 14} ${-headM.rx * 1.04} ${topY + 22} Z`, hwCol, INK, 4.2);
-      line([4, topY - 18], [10, topY - 29], 3.8, INK);
+      path(`M${-rx * 1.04} ${topY + 22} Q${-rx * 0.6} ${topY - 22} ${rx * 0.35} ${topY - 15} Q${rx * 1.15} ${topY - 4} ${rx * 0.92} ${topY + 24} Q0 ${topY + 14} ${-rx * 1.04} ${topY + 22} Z`, hwCol, INK, 4.2);
+      line([4, topY - 15], [10, topY - 25], 3.8, INK);
     } else if (headwear === 'bandana') {
-      path(`M${-headM.rx * 0.96} ${topY + 26} Q0 ${topY + 14} ${headM.rx * 0.96} ${topY + 26} L${headM.rx * 0.96} ${topY + 40} Q0 ${topY + 30} ${-headM.rx * 0.96} ${topY + 40} Z`, hwCol, INK, 3.8);
+      path(`M${-rx * 0.96} ${topY + 26} Q0 ${topY + 14} ${rx * 0.96} ${topY + 26} L${rx * 0.96} ${topY + 40} Q0 ${topY + 30} ${-rx * 0.96} ${topY + 40} Z`, hwCol, INK, 3.8);
       if (v.deg > 35) {
-        const kx = lerp(-headM.rx * 0.95, 0, Math.max(0, (v.deg - 90) / 90));
+        const kx = lerp(-rx * 0.95, 0, Math.max(0, (v.deg - 90) / 90));
         path(`M${kx} ${topY + 32} L${kx - 24} ${topY + 52} L${kx - 14} ${topY + 58} L${kx + 4} ${topY + 38} Z`, hwDark, INK, 3.2);
       }
     } else if (headwear === 'headset') {
-      path(`M${-headM.rx * 1.04} 14 Q${-headM.rx * 1.08} ${topY - 24} 0 ${topY - 22} Q${headM.rx * 1.08} ${topY - 24} ${headM.rx * 1.04} 14`, null, '#2b3242', 7.0);
-      if (v.deg < 110) oval(lerp(-headM.cheekHalf * 0.98, -22, v.morphU || (v.regime === 'profile' ? 1 : 0)), 16, 11, 17, hwCol, INK, 3.6);
+      path(`M${-rx * 1.04} 14 Q${-rx * 1.08} ${topY - 20} 0 ${topY - 18} Q${rx * 1.08} ${topY - 20} ${rx * 1.04} 14`, null, '#2b3242', 7.0);
+      const earX = lerp(-headM.cheekHalf * 0.98, -22, v.morphU || (v.regime === 'profile' ? 1 : 0));
+      if (v.deg < 110) {
+        oval(earX, 16, 11, 17, hwCol, INK, 3.6);
+        // Tactical boom microphone curving toward mouth
+        path(`M${earX + 4} 24 Q${earX + 26} 46 ${earX + 44} 46`, null, '#1e2430', 3.0);
+        oval(earX + 46, 46, 4.5, 3.5, '#1e2430', INK, 1.4);
+      }
       if (v.deg < 65) oval(headM.cheekHalf * 0.98, 16, 11, 17, hwCol, INK, 3.6);
     } else if (headwear === 'bow') {
-      const bx = sinY * 12, by = topY - 4;
+      const bx = sinY * 12, by = topY + 2;
       path(`M${bx} ${by} L${bx - 24} ${by - 14} Q${bx - 30} ${by} ${bx - 22} ${by + 12} Z M${bx} ${by} L${bx + 24} ${by - 14} Q${bx + 30} ${by} ${bx + 22} ${by + 12} Z`, hwCol, INK, 3.4);
       oval(bx, by, 7, 7, hwDark, INK, 2.8);
-    } else if (headwear === 'propeller') {
-      path(`M${-headM.rx * 0.94} ${topY + 32} Q0 ${topY - 24} ${headM.rx * 0.94} ${topY + 32} Z`, '#3b7dd8', INK, 4.2);
-      line([0, topY - 12], [0, topY - 24], 4.0, INK);
-      path(`M-28 ${topY - 24} Q0 ${topY - 30} 28 ${topY - 24} Q0 ${topY - 18} -28 ${topY - 24} Z`, '#f2c249', INK, 2.8);
     }
     c.restore();
   }

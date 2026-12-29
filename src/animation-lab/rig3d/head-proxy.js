@@ -210,10 +210,11 @@ function computeSmoothSilhouette3D(proxy, q, headWorldPos, scale, jawDropY, came
     const a = (i / steps) * Math.PI * 2;
     // Direction in the silhouette plane perpendicular to camera view
     const rimDir = uAxis.clone().multiplyScalar(Math.cos(a)).addScaledVector(vAxis, Math.sin(a)).normalize();
-    // Search slightly along viewLocal to capture the true outermost tangent (including nose/lip relief!)
-    let bestProj = null, bestR = -1;
+    // Search smoothly along viewLocal (coarse sweep + local refinement) to capture the true
+    // outermost tangent without discrete bucket popping during slow head turns.
+    let bestProj = null, bestR = -1, bestShift = 0;
     const centerP = camera.project(headWorldPos);
-    for (const shift of [-0.14, 0, 0.14, 0.28]) {
+    const probe = (shift) => {
       const dir = rimDir.clone().addScaledVector(viewLocal, shift).normalize();
       const phi = Math.asin(clamp(dir.y, -0.995, 0.995));
       const theta = Math.atan2(dir.x, dir.z);
@@ -221,7 +222,13 @@ function computeSmoothSilhouette3D(proxy, q, headWorldPos, scale, jawDropY, came
       const wp = lp.multiplyScalar(scale).applyQuaternion(q).add(headWorldPos);
       const pr = camera.project(wp);
       const r = Math.hypot(pr.x - centerP.x, pr.y - centerP.y);
-      if (r > bestR) { bestR = r; bestProj = [pr.x, pr.y]; }
+      if (r > bestR) { bestR = r; bestProj = [pr.x, pr.y]; bestShift = shift; }
+    };
+    for (const shift of [-0.18, -0.09, 0, 0.09, 0.18, 0.27]) probe(shift);
+    for (const step of [0.04, 0.015]) {
+      const c0 = bestShift;
+      probe(c0 - step);
+      probe(c0 + step);
     }
     pts.push(bestProj);
   }

@@ -69,15 +69,15 @@ function tee(s,F,longSleeve=false,outfit='polo'){
  }
  if(!isSleeveless){
   const sleeveStops=longSleeve
-   ? [[.18,1.08,{arm:.64,chest:.36}],[.44,1.03,{arm:.92,chest:.08}],[.74,.96,{arm:.88,fore:.12}],[1.0,.90,{arm:.50,fore:.50}],[1.32,.84,{arm:.14,fore:.86}],[1.68,.76,{fore:1}],[1.92,.70,{fore:1}]]
-   : [[.18,1.08,{arm:.64,chest:.36}],[.36,1.04,{arm:.89,chest:.11}],[.52,1.00,{arm:1}]];
+   ? [[.18,1.02,{arm:.64,chest:.36}],[.44,.98,{arm:.92,chest:.08}],[.74,.93,{arm:.88,fore:.12}],[1.0,.88,{arm:.50,fore:.50}],[1.32,.83,{arm:.14,fore:.86}],[1.68,.76,{fore:1}],[1.92,.70,{fore:1}]]
+   : [[.16,1.02,{arm:.64,chest:.36}],[.34,.98,{arm:.89,chest:.11}],[.50,.95,{arm:1}]];
   for(const [k,side,start] of [['left',-1,11],['right',1,3]]){
    const root=[ring[3][start],ring[3][start+1],ring[3][start+2],ring[4][start+2],ring[5][start+2],ring[5][start+1],ring[5][start],ring[4][start]],sh=F['arm'+k].rest;
    let old=root;for(const [t,rad,wt] of sleeveStops){
     const rr=[];
     const yOff=t<=1?-s.upperArmLen*t:-s.upperArmLen-s.lowerArmLen*(t-1);
     const wObj={};if(wt.chest)wObj.chest=wt.chest;if(wt.arm)wObj['arm'+k]=wt.arm;if(wt.fore)wObj['forearm'+k]=wt.fore;
-    for(let i=0;i<8;i++){const th=(i-1)*Math.PI/4,rx=-side*Math.cos(th),rz=Math.sin(th),r=(t<=1?s.upperArmW:s.forearmW)*.54*rad+2.0,v=sh.clone().add(new V(side*4+rx*r,yOff,rz*r*.92));rr.push(m.add(v,wObj));}m.bridge(old,rr);old=rr;
+    for(let i=0;i<8;i++){const th=(i-1)*Math.PI/4,rx=-side*Math.cos(th),rz=Math.sin(th),r=(t<=1?s.upperArmW:s.forearmW)*.53*rad+1.4,v=sh.clone().add(new V(side*1.2+rx*r,yOff,rz*r*.92));rr.push(m.add(v,wObj));}m.bridge(old,rr);old=rr;
    }m.rims.push({name:'sleeve',ids:old});
   }
  }
@@ -258,11 +258,11 @@ export function renderSkinnedGarment(c,m,camera,col,ink,shadow){
  // Facing-normal alignment is for stylized projection; shared vertex smoothing avoids
  // triangular ink and abrupt flat faceting near sleeve/hip deformation.
  if(n.z<0)n.negate();for(const i of tri)normals[i].add(n);const p=new Path2D(),[x,y,z]=tri.map(i=>pts[i]);p.moveTo(x.x,x.y);p.lineTo(y.x,y.y);p.lineTo(z.x,z.y);p.closePath();return {tri,p,z:(a.z+b.z+d.z)/3};}).sort((a,b)=>a.z-b.z);
- const shades=normals.map(n=>clamp(.91+.19*n.normalize().dot(light),.78,1.09));
- c.save();c.lineJoin='round';c.lineCap='round';c.strokeStyle=ink;c.lineWidth=3.5;for(const f of faces)c.stroke(f.p);
+ const shades=normals.map(n=>clamp(.94+.13*n.normalize().dot(light),.84,1.06));
+ c.save();c.lineJoin='round';c.lineCap='round';c.strokeStyle=ink;c.lineWidth=3.6;for(const f of faces)c.stroke(f.p);
  for(const f of faces){const sorted=[...f.tri].sort((a,b)=>shades[a]-shades[b]),a=pts[sorted[0]],b=pts[sorted[2]],low=shades[sorted[0]],high=shades[sorted[2]];let k=tint(col,(low+high)*.5);
- if(Math.hypot(a.x-b.x,a.y-b.y)>1&&high-low>.025){const grad=c.createLinearGradient(a.x,a.y,b.x,b.y);grad.addColorStop(0,tint(col,low));grad.addColorStop(1,tint(col,high));k=grad;}
- c.fillStyle=k;c.strokeStyle=k;c.lineWidth=1.15;c.fill(f.p);c.stroke(f.p);}
+ if(Math.hypot(a.x-b.x,a.y-b.y)>1&&high-low>.02){const grad=c.createLinearGradient(a.x,a.y,b.x,b.y);grad.addColorStop(0,tint(col,low));grad.addColorStop(1,tint(col,high));k=grad;}
+ c.fillStyle=k;c.strokeStyle=k;c.lineWidth=1.2;c.fill(f.p);c.stroke(f.p);}
  // Visible hem / neckline / sleeve boundary follows the same skinned vertices without internal crisscross seams.
  for(const rim of m.rims){
   if(rim.name==='waist')continue;

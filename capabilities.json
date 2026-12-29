@@ -22,7 +22,7 @@
     "status": "experimental",
     "path": "metadata.m2UnifiedRig",
     "engine": "m2-unified-rig-v1",
-    "defaultEnabled": false,
+    "defaultEnabled": true,
     "editorControl": "Proyecto y ciudad > Animación de personajes > Rig unificado experimental",
     "actors": "ID de personajes; si se omite, todo el reparto elegible",
     "versionFlags": {
@@ -32,14 +32,14 @@
       "wardrobeVersion": "v4",
       "garmentVersion": "mesh1 (Ciwa) | mesh2 (reparto)",
       "visualVersion": "cartoon9 (reparto de sitcom, experimental y opt-in)",
-      "visualBackend": "gpu (aceleracion de rostro Cartoon9 experimental y opt-in; CPU fallback)",
+      "sceneLighting": "subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)",
+      "visualBackend": "gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)",
       "anatomyVersion": "v1",
       "naturalActing": true,
       "surfaceVersion": "v1 desactiva superficie organica",
       "qualityVersion": "v1 desactiva actuacion restaurada",
       "continuityVersion": "v1 desactiva continuidad nueva",
-      "interactionVersion": "v1 desactiva contactos nuevos",
-      "sceneLighting": "subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)"
+      "interactionVersion": "v1 desactiva contactos nuevos"
     },
     "tracks": [
       "emotions",
@@ -137,7 +137,7 @@
       "naturalActing": true
     },
     "caveats": [
-      "Configuracion opt-in; acciones, prendas u objetos no compatibles usan el render anterior.",
+      "Rig unificado por defecto cuando falta metadata; Cartoon9 y GPU opt-in. Acciones, prendas u objetos no compatibles usan el render anterior.",
       "Telefono y plato sostenidos admitidos con anatomia v1; solo el vaso tiene pista de transferencia fisica. Vehiculos, combate, instrumentos y escritura de telefono no validados.",
       "No garantizar naturalidad ni exportacion de historias completas: verificar el encuadre y accion de cada escena."
     ]
@@ -2237,6 +2237,16 @@
   ],
   "sitcom": {
     "name": "M2 Sitcom Director V4",
+    "studioExample": "demos/sitcom-studio-camera.json",
+    "studioShots": [
+      "sitcomMaster",
+      "sitcomTwo",
+      "sitcomThree",
+      "sitcomSingle",
+      "sitcomReaction",
+      "sitcomOTS",
+      "sitcomInsert"
+    ],
     "screenTypes": [
       "chat",
       "notification",
@@ -2284,17 +2294,7 @@
       "demos/astra-v4.json",
       "demos/episodio-v4.json"
     ],
-    "voiceZip": "<id>.wav",
-    "studioShots": [
-      "sitcomMaster",
-      "sitcomTwo",
-      "sitcomThree",
-      "sitcomSingle",
-      "sitcomReaction",
-      "sitcomOTS",
-      "sitcomInsert"
-    ],
-    "studioExample": "demos/sitcom-studio-camera.json"
+    "voiceZip": "<id>.wav"
   },
   "eventTypes": [
     "turnOn",

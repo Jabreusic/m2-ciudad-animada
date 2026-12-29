@@ -96,17 +96,23 @@ function planSteps(q,previous,cue,k){
  const delay=Math.min(.14,duration*.08),interval=(duration-delay*2)/count;
  const first=Math.abs(lateral)>.04?Math.sign(lateral):turn<0?1:-1;
  const steps={left:[],right:[],interval,first,start:start+delay,walk,count};
+ const beatTime=(idx)=>{
+  const u=clamp(idx/count,0,1);
+  // Subtle start/stop cadence easing on multi-step walks (first & closing steps breathe slightly longer than mid-stride)
+  const warped=walk&&count>=4?lerp(u,u*u*(3-2*u),.12):u;
+  return steps.start+(duration-delay*2)*warped;
+ };
  for(const side of [-1,1]){
   const key=side<0?'left':'right',old=previous?.steps?.[key].at(-1)?.to;
   // Initial stagger shares the first stride instead of leaving the rear foot at the origin.
   const a=atTime(q,start),lead=!from&&walk&&side!==first;
-  const pin=lead?atTime(q,start+delay+interval*.5):from||a;
+  const pin=lead?atTime(q,beatTime(.5)):from||a;
   const p=old??offset(pin,side,lead?stance:width,yaw0);
   steps[key].push({to:p,id:'pin:'+start+':'+side});
  }
  for(let j=0;j<count;j++){
   const side=first*(j%2?-1:1),lane=steps[side<0?'left':'right'];
-  const begin=steps.start+interval*(j+.19),land=steps.start+interval*(j+(walk?.75:.81));
+  const begin=beatTime(j+.19),land=beatTime(j+(walk?.75:.81));
   const final=j>=count-2;
   const p=atTime(q,final?end:Math.min(end,land+interval*.75));
   const to=offset(p,side,final?width:stance,p.yaw);
@@ -124,17 +130,25 @@ function stepPhase(q,t,side){
 }
 function stepFoot(q,t,side){
  const lane=q.steps[side<0?'left':'right'],phase=stepPhase(q,t,side);
- let pin=lane[0];
+ let pin=lane[0],nextStep=null;
  for(const step of lane.slice(1)){
-  if(t<=step.begin)break;
+  if(t<=step.begin){nextStep=step;break;}
   if(t>=step.land){pin=step;continue;}
   const u=(t-step.begin)/(step.land-step.begin),a=step.from,b=step.to;
   const h=Math.sin(Math.PI*u)**2,f=smooth(u);
   const yaw=yawMix(a.yaw,b.yaw,f),arc=side*h*.022*q.scale;
+  // Smooth swing foot roll: continues from toe-off (+0.17) into heel-strike preparation (-0.13)
+  const roll=q.steps.walk?lerp(.17,-.13,smooth(u)):.15*Math.sin(2*Math.PI*u)*h;
   return {x:lerp(a.x,b.x,f)+arc*Math.cos(yaw),z:lerp(a.z,b.z,f)-arc*Math.sin(yaw),
-   yaw,y:step.lift*h,phase,roll:.15*Math.sin(2*Math.PI*u)*h,grounded:false,contactId:step.id};
+   yaw,y:step.lift*h,phase,roll,grounded:false,contactId:step.id};
  }
- return {...pin.to,y:0,phase,roll:0,grounded:true,contactId:pin.id};
+ // Articulated grounded heel-strike settling & toe-off peel (keeps sole locked at y=0 via ankleForSole!)
+ let roll=0;
+ if(q.steps.walk){
+  if(pin.land!=null&&t-pin.land<.10)roll=-.13*(1-smooth((t-pin.land)/.10));
+  if(nextStep&&nextStep.begin-t<.11)roll=Math.max(roll,.17*smooth((.11-(nextStep.begin-t))/.11));
+ }
+ return {...pin.to,y:0,phase,roll,grounded:true,contactId:pin.id};
 }
 function atTime(q,t){
  const u=clamp((t-q.start)/(q.end-q.start),0,1)*(q.samples.length-1),i=Math.min(q.samples.length-2,Math.floor(u)),a=q.samples[i],b=q.samples[i+1],f=u-i;
@@ -186,6 +200,11 @@ export function sampleContinuity(project,scene,t,sampler){
   const a=scene.actors[k],q=tracks[k];if(!q?.opt||!a.visible||a.vehicleId)continue;
   const elapsed=t-q.start,pos=atTime(q,t),isBridge=q.bridge>0&&elapsed<q.bridge;
   const probe=atTime(q,Math.min(q.end-round,t+.045)),speed=dist(probe,pos)/.045;
+  // Deterministic eyes->head->chest->pelvis turn overlap sampled purely from the track clock (100% scrub-safe)
+  const tAhead=Math.min(q.end-round,t+.10),tBehind=Math.max(q.start+round,t-.08);
+  const aheadPos=atTime(q,tAhead),behindPos=atTime(q,tBehind);
+  const dtYaw=Math.max(.02,tAhead-tBehind);
+  a.turnOverlap={headLead:wrap(aheadPos.yaw-pos.yaw),pelvisLag:wrap(behindPos.yaw-pos.yaw),yawVel:wrap(aheadPos.yaw-behindPos.yaw)/dtYaw};
   const walking=q.steps?q.steps.walk:(a.walking||isBridge||speed>.045)&&speed>.018;
   const weight=q.steps&&walking?smooth(elapsed/.34)*smooth((q.end-t)/.43):walking?clamp(a.walkWeight||speed/.4,.15,1):0;
   a.x=pos.x;a.z=pos.z;a.y=pos.y;a.worldYaw=pos.yaw;a.distance=pos.d;

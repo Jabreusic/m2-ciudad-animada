@@ -33,10 +33,10 @@ export function buildCapabilitiesManifest(){
   schemaVersion:SCHEMA_VERSION,
   backwardCompatibleWith:['1.0','2.0','2.1'],
   m2UnifiedRig:{
-   status:'experimental',path:'metadata.m2UnifiedRig',engine:'m2-unified-rig-v1',defaultEnabled:false,
+   status:'experimental',path:'metadata.m2UnifiedRig',engine:'m2-unified-rig-v1',defaultEnabled:true,
    editorControl:'Proyecto y ciudad > Animación de personajes > Rig unificado experimental',
    actors:'ID de personajes; si se omite, todo el reparto elegible',
-   versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (reparto de sitcom, experimental y opt-in)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (aceleracion de rostro Cartoon9 experimental y opt-in; CPU fallback)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
+   versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (reparto de sitcom, experimental y opt-in)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
    tracks:['emotions','turns','acting','interactions','supports','socialContacts'], socialContacts:{status:'experimental',kinds:['handshake','cheekKiss','romanticKiss','hug'],lane:{kind:'romanticKiss',a:'japosai',b:'lia',start:0,contact:1.5,release:4,end:5.5},scope:'two visible free standing characters; anatomical contact, no bone stretch'},
    eligibleActions:['auto','idle','right','left','runRight','runLeft','sit','standUp','talk','think','point','shrug','argue','carry','shock','sad','wave','crossed','eyebrowRaise','doubleTake','searchPocket','lean','crouch'],
    eligibleProps:['none','glass','phone','plate'],eligibleTops:['tee','plainTee','polo','jersey','shirt','blouse','doctor','sweater','hoodie','jacket'],
@@ -44,7 +44,7 @@ export function buildCapabilitiesManifest(){
    garmentConditions:{mesh1:'Ciwa short',mesh2:'vestuario ponderado del elenco; no todos los extremos visuales validados'},
    reachAuthoring:{status:'experimental',entry:'M2.compilePickupApproach',object:'glass',scope:'ultimo plano silencioso, un actor visible libre, devuelve copia',requiresContactValidation:true},
    newActivationPreset:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh2',anatomyVersion:'v1',naturalActing:true},
-   caveats:['Configuracion opt-in; acciones, prendas u objetos no compatibles usan el render anterior.','Telefono y plato sostenidos admitidos con anatomia v1; solo el vaso tiene pista de transferencia fisica. Vehiculos, combate, instrumentos y escritura de telefono no validados.','No garantizar naturalidad ni exportacion de historias completas: verificar el encuadre y accion de cada escena.']
+   caveats:['Rig unificado por defecto cuando falta metadata; Cartoon9 y GPU opt-in. Acciones, prendas u objetos no compatibles usan el render anterior.','Telefono y plato sostenidos admitidos con anatomia v1; solo el vaso tiene pista de transferencia fisica. Vehiculos, combate, instrumentos y escritura de telefono no validados.','No garantizar naturalidad ni exportacion de historias completas: verificar el encuadre y accion de cada escena.']
   },
   limits:{maxActors:MAX_ACTORS,minDuration:5,maxDuration:600,maxTextLength:320},
   settings:['laia','barrio','downtown','costero',...Object.keys(worldArchetypes)],

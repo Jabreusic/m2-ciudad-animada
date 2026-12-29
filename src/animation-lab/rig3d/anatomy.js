@@ -99,15 +99,33 @@ export function solveLimb({start,goal,lengths,side,leg=false,options={},gap,grip
    const fk=limbFK(start,lengths,side,leg,angles);
    const separation=gap?.(fk)??Infinity;
    const error=fk.end.distanceTo(goal);
-   // Hard zero-penetration wall below 0, gentle cushion in [0, 0.15] so grazing a hip/torso never locks the solver 25px off-target.
-   const pen=separation<0?1e6*separation*separation:separation<.15?280*(.15-separation)**2:0;
+   // Hard zero-penetration wall below 0, plus a C1-smooth cubic repulsion cushion
+   // over [0, 3.0] for free limbs so the redundant elbow swivel steers cleanly around
+   // the ribcage BEFORE hitting gap=0 instead of popping between local minima frame-to-frame.
+   // When gripping an authored prop (`grip`), keep exact contact priority (minimal cushion).
+   const cushion=separation<0?0:(!grip&&separation<3.0?(leg?0.004:0.008)*((3.0-separation)**3):0);
+   const pen=separation<0?1e6*separation*separation:cushion;
    let cost=error*error+pen;
    for(let i=0;i<4;i++){
      const [a,b]=limits[i],x=angles[i];
      cost+=.018*Math.max(0,cfg.margin-Math.min(x-a,b-x))**2;
      if(prior)cost+=.005*(x-prior[i])**2;
    }
-   cost+=.0005*angles[2]**2;
+   // Allow natural internal shoulder rotation (down to -76°) when the elbow is bent in front of chest/face
+   // (think, facepalm, shock, crossed), while still preventing awkward twist on hanging arms or external twist >45°.
+   const bendEase=clamp((angles[3]-40)/35,0,1);
+   const intLimit=45+31*bendEase;
+   const extremeTwist=!leg&&!grip?Math.max(0,angles[2]>0?angles[2]-45:-angles[2]-intLimit):0;
+   // Natural elbow gravity & anterior preference: keep free elbows below shoulder (no chicken-wing flips on shrug/talk)
+   // and prevent behind-the-back flips when reaching forward; also add a gentle gravity tie-breaker on gripped arms
+   // (e.g. holding phone during turns/shock) without compromising rigid prop contact accuracy.
+   const frontTarget=clamp(dir.z*2.5,0,1);
+   const elbowGravity=!leg
+    ?(grip
+      ?0.0022*Math.max(0,fk.joint.y-start.y+18)**2
+      :(0.011*Math.max(0,fk.joint.y-start.y+22)**2+(.0025+.0085*frontTarget)*Math.max(0,-fk.joint.z-(24-7*frontTarget))**2))
+    :0;
+   cost+=(grip?.0005:.0014)*angles[2]**2+.035*extremeTwist*extremeTwist+elbowGravity;
    if(grip){
      const w=wristProjection(grip,neutralPalm(fk.lower,side),side,angles[3],options.limits?{limits:options.limits}:{});
      cost+=.24*w.error*w.error;
@@ -118,7 +136,8 @@ export function solveLimb({start,goal,lengths,side,leg=false,options={},gap,grip
  const offer=a=>{const p=evaluate(a);if(p.cost<best.cost)best=p};
  offer(seed);
  // For fixed twist the target triangle has an analytic inverse. Sample
- // swivel about the upper bone without ever changing the hinge's sign.
+ // swivel about the upper bone continuously so the solver always lands on the
+ // global smooth minimum without frame-to-frame branch flips.
  function exact(t){
    const z=(leg?-1:1)*r*Math.sin(h*D),L=l+r*Math.cos(h*D);
    const x=z*Math.sin(t*D),w=z*Math.cos(t*D);
@@ -127,9 +146,16 @@ export function solveLimb({start,goal,lengths,side,leg=false,options={},gap,grip
    return [f,a/D,t,h];
  }
  offer(exact(prior?.[2]??0));
- if(grip||best.error>.05||best.gap<0){
-   const stepT=grip?4:(prior?4:10);
+ const reachable=distance<(l+r)*.999;
+ if(grip||reachable||best.error>.05||best.gap<0){
+   const stepT=grip?4:(prior?4:5);
    for(let t=box[2][0];t<=box[2][1];t+=stepT)offer(exact(t));
+   // Fine 1D swivel refinement on the analytic manifold prevents grid quantization jitter.
+   for(const dt of [2.5,1.0,0.35,0.12]){
+     const c=best.angles[2];
+     offer(exact(clamp(c-dt,...box[2])));
+     offer(exact(clamp(c+dt,...box[2])));
+   }
  }
  // Escape seeds around ribcage/hip obstacles AND natural boundary reach for unreachable posterior/overhead goals.
  if(!leg){

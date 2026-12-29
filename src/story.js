@@ -876,6 +876,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const nextWalking=sameSetNext&&(nextSign!==0||!!(nextManual?.manual&&Math.hypot(nextManual.endX-nextManual.x,nextManual.endZ-nextManual.z)>.01));
 
   // Smooth deterministic angular turn at scene boundaries (same set) or end of demo walk.
+  let turnOverlap=null;
   const turnTime=cue?Math.min(.28,cue.poseSeconds,(cue.end-cue.start)*.8):0;
   if(!cov?.directed&&sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001&&elapsed<turnTime&&prevCue.blocking[i]?.visible!==false){
    let prevYaw=resolveWorldYaw(prevAngle,prevAction,prevWalking,isRunningAction(prevAction),prevSign,towards);
@@ -883,9 +884,17 @@ export function direction(c,t,sampleDrops=true,blend=true){
    // Sample the actual previous authored pose once, never a guessed partner angle.
    // No dependency on playback history; unblended samples do not recursively sample.
    if(blend){priorActorPoses??=direction(c,Math.max(0,prevCue.end-1e-6),false,false).actors;const prior=priorActorPoses[i];if(prior?.visible&&Number.isFinite(prior.worldYaw))prevYaw=prior.worldYaw;}
-   worldYaw=lerpAngle(prevYaw,worldYaw,smooth(elapsed/turnTime));
+   const targetYaw=worldYaw,uNow=smooth(elapsed/turnTime);
+   const uAhead=smooth((elapsed+.09)/turnTime),uBehind=smooth((elapsed-.07)/turnTime);
+   const deltaYaw=wrapAngle(targetYaw-prevYaw);
+   worldYaw=lerpAngle(prevYaw,targetYaw,uNow);
+   if(Math.abs(deltaYaw)>.05)turnOverlap={headLead:deltaYaw*(uAhead-uNow),pelvisLag:deltaYaw*(uBehind-uNow),yawVel:deltaYaw*(uAhead-uBehind)/.16};
   }else if(angle==='auto'&&action==='auto'&&endWalk>0&&t>=endWalk&&t<endWalk+.32){
-   worldYaw=lerpAngle(1.34,worldYaw,smooth((t-endWalk)/.32));
+   const targetYaw=worldYaw,uNow=smooth((t-endWalk)/.32);
+   const uAhead=smooth((t-endWalk+.09)/.32),uBehind=smooth((t-endWalk-.07)/.32);
+   const deltaYaw=wrapAngle(targetYaw-1.34);
+   worldYaw=lerpAngle(1.34,targetYaw,uNow);
+   if(Math.abs(deltaYaw)>.05)turnOverlap={headLead:deltaYaw*(uAhead-uNow),pelvisLag:deltaYaw*(uBehind-uNow),yawVel:deltaYaw*(uAhead-uBehind)/.16};
   }
 
   // Eye target is independent of body orientation, including intentional seated/profile poses.
@@ -957,11 +966,14 @@ export function direction(c,t,sampleDrops=true,blend=true){
 
   const business=finalUpperAction||action;
   if(['typePhone','readPhone','searchPocket','openDrawer'].includes(business)&&layer?.lookAt==null)gazeY=4;
+  let autoReactAt=null;
   if(narrative.interrupt&&cue.autoReact&&i!==activeSpeaker&&i!==narrative.interrupt.target&&
      !finalUpperAction&&expression==='auto'&&business==='auto'){
    const listeners=visibleFlags.map((v,k)=>v&&k!==activeSpeaker&&k!==narrative.interrupt.target?k:-1).filter(k=>k>=0);
    const rank=listeners.indexOf(i);
-   if(rank>=0&&t-activeSpeakStart>=.06+rank*.065){
+   const triggerAt=activeSpeakStart+.06+rank*.065;
+   if(rank>=0&&t>=triggerAt){
+    autoReactAt=triggerAt;
     finalUpperAction=['doubleTake','facepalm','shrug','eyebrowRaise','dramaticGasp','think','crossed','slowClap'][(rank+index)%8];
     expression=['suspicious','deadpan','confused','shock'][(rank+index)%4];
    }
@@ -972,6 +984,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
      ['auto','idle'].includes(action)&&expression==='auto'&&!finalUpperAction&&!finalHeadAction&&!walking&&!running&&!handover&&cov?.phase===undefined){
    const uSpeak=clamp((t-activeSpeakStart)/Math.max(.2,activeSpeakDur),0,1);
    if(uSpeak>=.58){
+    autoReactAt=activeSpeakStart+.58*Math.max(.2,activeSpeakDur);
     const spExpr=layerState[activeSpeaker]?.expression||cue?.expressions?.[activeSpeaker]||'auto';
     const txt=activeText||'';
     if(['angry','battleCry'].includes(spExpr)||txt.includes('!')){
@@ -995,17 +1008,17 @@ export function direction(c,t,sampleDrops=true,blend=true){
   return {
    chair:(anchorPose?seatSolid(solids,anchorPose):support[i])||null,
    peek:cov?.peek,shotAge:cov?.shotAge,visible:visibleFlags[i],z:finalZ[i],x:finalX[i],y:actorY,walking,running,walkWeight,
-   worldYaw,lookCamera,lookAway,interactionFacing,directedLook:layer?.lookAt!=null||!!interactionFacing,attentionYaw,attentionPitch,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
+   worldYaw,turnOverlap,lookCamera,lookAway,interactionFacing,directedLook:layer?.lookAt!=null||!!interactionFacing,attentionYaw,attentionPitch,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,autoReactAt,
    leftProp,rightProp,
    leftPropColor:leftObj?.color??null,rightPropColor:rightObj?.color??null,
    leftPropState:leftObj?.state??'intact',rightPropState:rightObj?.state??'intact',
    leftPropPowered:leftObj?.powered===true,rightPropPowered:rightObj?.powered===true,
    heldHands:{
-    left:leftObj?{id:leftObj.id,type:leftObj.type,color:leftObj.color,state:leftObj.state,powered:leftObj.powered}:null,
-    right:rightObj?{id:rightObj.id,type:rightObj.type,color:rightObj.color,state:rightObj.state,powered:rightObj.powered}:null
+    left:leftObj?{id:leftObj.id,type:leftObj.type,color:leftObj.color,state:leftObj.state,powered:leftObj.powered,retrievedAt:leftObj.retrievedAt??null}:null,
+    right:rightObj?{id:rightObj.id,type:rightObj.type,color:rightObj.color,state:rightObj.state,powered:rightObj.powered,retrievedAt:rightObj.retrievedAt??null}:null
    },
    outfit,handover,propColor:handover?.color??(heldObj?.type===prop?heldObj.color:null),
-   released:worldState.released[i],auraColor:cov?.auraColor??null,smearColor:cov?.smearColor??null,combatPhase:cov?.phase??-1,hitPulse:cov?.hitPulse??0,
+   released:worldState.released[i],recentStore:worldState.recentStores?.[i]??null,auraColor:cov?.auraColor??null,smearColor:cov?.smearColor??null,combatPhase:cov?.phase??-1,hitPulse:cov?.hitPulse??0,
    vehicleId:vehBind?.vehicleId??null,vehicleType:vehObj?.type??null,seat:vehBind?.seat??-1,anchorId:anchorPose?.id??null,
    elapsed,jump,jumpPhase,speaking:isSpeakingNow,cueText:speakText,cueElapsed:speakElapsed,cueDuration:speakDur,clipId,distance:distance[i]
   };

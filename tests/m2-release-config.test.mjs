@@ -6,14 +6,14 @@ import {normalize} from '../src/project.js';
 import {parseProjectText} from '../src/project-import.js';
 const manifest=JSON.parse(fs.readFileSync(new URL('../capabilities.json',import.meta.url),'utf8'));
 const guide=fs.readFileSync(new URL('../GUIA-IA.md',import.meta.url),'utf8');
-test('capabilities on disk match the generated manifest and advertise the rig as experimental opt-in',()=>{
+test('capabilities on disk match the generated manifest and advertise the unified default and experimental Cartoon9',()=>{
  assert.deepEqual(manifest,buildCapabilitiesManifest());
- assert.equal(manifest.m2UnifiedRig.defaultEnabled,false);
+ assert.equal(manifest.m2UnifiedRig.defaultEnabled,true);
  assert.equal(manifest.m2UnifiedRig.status,'experimental');
  assert.equal(manifest.m2UnifiedRig.engine,'m2-unified-rig-v1');assert.equal(manifest.m2UnifiedRig.newActivationPreset.anatomyVersion,'v1');assert.equal(manifest.m2UnifiedRig.newActivationPreset.garmentVersion,'mesh2');assert.ok(manifest.m2UnifiedRig.eligibleProps.includes('plate'));
  for(const key of Object.keys(manifest.m2UnifiedRig.versionFlags))assert.ok(guide.includes(key),key);
 });
-test('legacy project stays legacy, experimental project retains the configured metadata on import and second normalization',()=>{
+test('legacy metadata stays unchanged, experimental project retains the configured metadata on import and second normalization',()=>{
  const base={schemaVersion:'3.0',duration:5,title:'QA local',characters:[{id:'qa',name:'QA'}],captions:[{start:0,end:5,speaker:0,text:'Prueba'}]};
  assert.equal(normalize(base).metadata?.m2UnifiedRig,undefined);
  const cfg={enabled:true,engine:'m2-unified-rig-v1',actors:['qa'],baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1'};

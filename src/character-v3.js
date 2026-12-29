@@ -387,31 +387,48 @@ export function getActorWidthFactor(spec={}){
  return clamp(Math.max(a.shoulders,a.waist,a.belly*.92,a.weight*.92),.75,1.95);
 }
 
-// Deterministic text-driven procedural lip-sync viseme sampler.
-// Gives every speaking character distinct syllable shapes & pauses from the actual dialogue text.
+// Deterministic text-driven procedural lip-sync viseme sampler with coarticulation.
+// Blends smoothly across neighboring phonemes (syllable flow) instead of slamming shut on every letter.
 export function sampleTextViseme(text,elapsed,duration,mood='auto',actorIndex=0){
  const str=String(text||'').trim();
  if(!str||duration<=.05)return null;
- const u=clamp(elapsed/Math.max(.2,duration),0,1);
+ const dur=Math.max(.2,duration);
+ const u=clamp(elapsed/dur,0,1);
+ const phraseEnv=clamp(elapsed/.09,0,1)*clamp((dur-elapsed)/.12,0,1);
+ const smoothPhrase=phraseEnv*phraseEnv*(3-2*phraseEnv);
  // Subtle per-character speech cadence offset so two characters never look identical
  const rate=1+((actorIndex%3)-1)*.08;
  const pos=u*str.length*rate;
  const idx=Math.floor(pos);
- if(idx<0||idx>=str.length)return {open:.06,viseme:'closed',energy:0};
- const ch=str[idx].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
- const frac=pos-idx;
- const env=Math.sin(Math.PI*clamp(frac,0,1));
- const moodBoost=mood==='angry'||mood==='battleCry'||mood==='shock'||mood==='laugh'||mood==='jawDrop'?1.28:
-  mood==='sad'||mood==='tired'||mood==='deadpan'||mood==='exhausted'?.62:1;
+ if(idx<0||idx>=str.length)return {open:.04,viseme:'closed',energy:0};
+ const moodBoost=mood==='angry'||mood==='battleCry'||mood==='shock'||mood==='laugh'||mood==='jawDrop'?1.24:
+  mood==='sad'||mood==='tired'||mood==='deadpan'||mood==='exhausted'?.64:1;
 
- if(/[\s,.;:!?…]/.test(ch))return {open:.04,viseme:'closed',energy:0};
- if(/[mbp]/.test(ch))return {open:.05,viseme:'closed',energy:.15};
- if(/[fv]/.test(ch))return {open:clamp(.26*env*moodBoost,.08,.5),viseme:'FV',energy:.45*env};
- if(/[ou]/.test(ch))return {open:clamp((.48+.42*env)*moodBoost,.25,1),viseme:'O',energy:.85*env};
- if(/[a]/.test(ch))return {open:clamp((.56+.44*env)*moodBoost,.3,1),viseme:'A',energy:1*env};
- if(/[ei]/.test(ch))return {open:clamp((.34+.38*env)*moodBoost,.18,.88),viseme:'E',energy:.7*env};
- // Consonants produce medium transitional movement
- return {open:clamp((.22+.32*env)*moodBoost,.12,.75),viseme:idx%2?'E':'A',energy:.5*env};
+ const evalChar=(k)=>{
+  if(k<0||k>=str.length)return {open:.04,viseme:'closed',energy:0,close:true};
+  const ch=str[k].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(/[\s,.;:!?…]/.test(ch))return {open:.04,viseme:'closed',energy:0,close:true};
+  if(/[mbp]/.test(ch))return {open:.05,viseme:'closed',energy:.15,close:true};
+  if(/[fv]/.test(ch))return {open:.26,viseme:'FV',energy:.45,close:false};
+  if(/[ou]/.test(ch))return {open:.76,viseme:'O',energy:.85,close:false};
+  if(/[a]/.test(ch))return {open:.88,viseme:'A',energy:1.0,close:false};
+  if(/[ei]/.test(ch))return {open:.58,viseme:'E',energy:.72,close:false};
+  return {open:.34,viseme:k%2?'E':'A',energy:.48,close:false};
+ };
+
+ const cur=evalChar(idx),prev=evalChar(idx-1),next=evalChar(idx+1);
+ const frac=clamp(pos-idx,0,1);
+ // True C1 quadratic B-spline kernel across [prev, cur, next]: value AND slope match
+ // identically at every character boundary (zero jaw-chatter discontinuity!).
+ const om=1-frac;
+ const wPrev=.5*om*om;
+ const wCur=.75-(frac-.5)*(frac-.5);
+ const wNext=.5*frac*frac;
+ const coOpen=prev.open*wPrev+cur.open*wCur+next.open*wNext;
+ const coEnergy=prev.energy*wPrev+cur.energy*wCur+next.energy*wNext;
+ const open=clamp(coOpen*moodBoost*(.22+.78*smoothPhrase),.04,1);
+ const viseme=open<.10?'closed':cur.close?(frac<.5?prev.viseme:next.viseme):cur.viseme;
+ return {open,viseme,energy:clamp(coEnergy*smoothPhrase,0,1)};
 }
 
 // Signature V3 Test Cast + Likeness Demo Preset (100% original procedural parameters, zero copyrighted assets)

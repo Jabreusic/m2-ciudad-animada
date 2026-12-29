@@ -434,6 +434,24 @@ export function createDubbing(){
   }
  }
 
+ // Smooth fractional sampling + gentle 3-tap low-pass prevents 30Hz-vs-24fps aliasing and jaw chatter.
+ function sampleEnvSmooth(envelope,fPos,floorGate=0){
+  const n=envelope.length;
+  if(!n||fPos<0||fPos>=n)return null;
+  const tap=(arr,i,def=0)=>{
+   if(!arr||!arr.length)return def;
+   const c=Math.max(0,Math.min(arr.length-1,i));
+   const l=Math.max(0,c-1),r=Math.min(arr.length-1,c+1);
+   return arr[l]*.18+arr[c]*.64+arr[r]*.18;
+  };
+  const i0=Math.floor(fPos),i1=Math.min(n-1,i0+1),u=fPos-i0;
+  const s=u*u*(3-2*u);
+  const rawOpen=tap(envelope,i0,0)*(1-s)+tap(envelope,i1,0)*s;
+  const open=floorGate>0&&rawOpen<floorGate?0:rawOpen;
+  const z=envelope.zcr?(tap(envelope.zcr,i0,.08)*(1-s)+tap(envelope.zcr,i1,.08)*s):.08;
+  return {open,viseme:classifyViseme(open,z)};
+ }
+
  // Returns {open, viseme} from scene/interrupt clip OR master viral audio envelope
  function sampleMouth(cueOrId,elapsed,voice={},absTime=null){
   const clipId=typeof cueOrId==='string'?cueOrId:cueOrId?.id;
@@ -441,16 +459,12 @@ export function createDubbing(){
   if(clipId&&clips.has(clipId)){
    const clip=clips.get(clipId);
    const rate=clipRate(clip,voice);
-   const idx=Math.floor(elapsed*rate*ENV_FPS);
-   if(idx<0||idx>=clip.envelope.length)return {open:0,viseme:'closed'};
-   const open=clip.envelope[idx], z=clip.envelope.zcr?.[idx]??.08;
-   return {open,viseme:classifyViseme(open,z)};
+   const res=sampleEnvSmooth(clip.envelope,elapsed*rate*ENV_FPS,0);
+   return res||{open:0,viseme:'closed'};
   }
   if(master&&master.isViral&&Number.isFinite(absTime)){
-   const idx=Math.floor(absTime*ENV_FPS);
-   if(idx<0||idx>=master.envelope.length)return {open:0,viseme:'closed'};
-   const v=master.envelope[idx], open=v<.09?0:v, z=master.envelope.zcr?.[idx]??.08;
-   return {open,viseme:classifyViseme(open,z)};
+   const res=sampleEnvSmooth(master.envelope,absTime*ENV_FPS,.09);
+   return res||{open:0,viseme:'closed'};
   }
   return null;
  }

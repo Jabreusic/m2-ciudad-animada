@@ -349,7 +349,7 @@ Usa exactamente estos códigos. Los nombres de la izquierda identifican el campo
 
 ## Rig unificado experimental (opt-in)
 
-La ruta de animación anterior sigue siendo el valor predeterminado. Para probar el rig cuerpo/cabeza/dedos XYZ en personajes concretos, añade al **proyecto** (no a cada plano):
+El rig 3D unificado es el valor predeterminado cuando no hay metadata explícita. Se puede apagar con enabled:false para conservar la ruta clásica. El arte Cartoon9 y la GPU se activan por separado. Para configurar el rig cuerpo/cabeza/dedos XYZ en personajes concretos, añade al **proyecto** (no a cada plano):
 
 ```json
 {"metadata":{"m2UnifiedRig":{"enabled":true,"engine":"m2-unified-rig-v1","actors":["actora"],"emotions":{"actora":[{"at":0,"mood":"angry"},{"at":3,"mood":"deadpan","blend":0.25}]},"turns":[{"actor":"actora","start":2,"end":3,"from":-1,"to":0.1}]}}}
@@ -386,7 +386,7 @@ En un proyecto con rig unificado activado, añadir `metadata.m2UnifiedRig.visual
 Cartoon9 rendimiento: durante Reproducir, el editor usa muestreo interno 1x; al solicitar fotogramas deterministas o exportar, usa 2x automáticamente. El rig, articulaciones, contacto de suela y geometría no cambian entre ambos. En pantalones/joggers Cartoon9 hay anillos adicionales de rodilla y corrección local ligada a fémur/tibia, con limitador de áreas. El modo anterior mantiene su topología y el proyecto original no se modifica.
 
 ## Cartoon9 GPU (experimental, 2026-12-29)
-En metadata.m2UnifiedRig, visualVersion: cartoon9 y visualBackend: gpu habilitan rasterizado de profundidad y sombreado facial WebGL2. Sin visualBackend se usa CPU, y si WebGL2/EXT_color_buffer_float no funciona vuelve a CPU. El esqueleto, animación y ropa no cambian. El editor tiene casilla independiente en Proyecto y ciudad. No asumir 24 FPS ni cambiar diseños; validar el equipo destino. Prueba GTX 1070: 35 poses CPU 90.2 ms/actor vs GPU 66.5 ms/actor; once tramos EP4 257.3 vs 204.9 ms/cuadro (1080p, solo renderAt). No es una medición de exportación completa.
+En metadata.m2UnifiedRig, visualVersion: cartoon9 y visualBackend: gpu habilitan rasterizado de profundidad, contorno y sombreado WebGL2 en rostro, camiseta, pantalón y tenis. Si WebGL2/EXT_color_buffer_float no funciona vuelve a CPU; los huesos, costuras, oclusión entre prendas y contactos conservan el mismo cálculo. La iluminación ambiental sutil sigue en CPU. La casilla del editor permite activar o apagar la GPU. La exportación MP4 prueba primero H.264 con preferencia por hardware y conserva la configuración original si no funciona; no garantiza NVENC ni 24 FPS. En render.py se usa el adaptador nativo por defecto cuando esté disponible, con --gpu software para forzar SwiftShader. Verifica el equipo y cada toma.
 
 
 ## Continuidad, mirada, teléfono y videollamada (2026-12-29)

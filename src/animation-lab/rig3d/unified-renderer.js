@@ -30,7 +30,55 @@ export function resolveEffectiveUnifiedRig(raw){
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u)};
+const smoother=x=>{const u=clamp(x,0,1);return u*u*u*(u*(u*6-15)+10)};
 const lerp=(a,b,u)=>a+(b-a)*u;
+// Deterministic hash in [0, 1) for organic non-metronomic timing (blinks, fixations, nods).
+const hash01=n=>{let x=Math.imul((n|0)^0x9e3779b9,0x45d9f3b);x=Math.imul(x^(x>>>16),0x45d9f3b);return ((x^(x>>>16))>>>0)/4294967296;};
+// Organic asymmetric blink: quick close (~62ms), brief hold (~24ms), soft open (~132ms),
+// irregular natural intervals + occasional double blink + turn-triggered blink.
+function evalOrganicBlink(pt,index,turnImpulse=0){
+ const basePeriod=2.95+(index%4)*.38;
+ const slot=Math.floor((pt+index*.73)/basePeriod);
+ const cycleStart=slot*basePeriod-index*.73;
+ const jitter=(hash01(slot*37+index*131+7)-.5)*basePeriod*.36;
+ const blinkAt=cycleStart+basePeriod*.58+jitter;
+ const pulse=(dt)=>{
+  if(dt<-.062||dt>.156)return 0;
+  if(dt<0)return smoother((dt+.062)/.062);
+  if(dt<.024)return 1;
+  return 1-smoother((dt-.024)/.132);
+ };
+ let b=pulse(pt-blinkAt);
+ // Occasional natural double-blink (~18% of cycles)
+ if(hash01(slot*91+index*53+19)<.18)b=Math.max(b,pulse(pt-(blinkAt+.23))*.88);
+ if(turnImpulse>0)b=Math.max(b,turnImpulse);
+ return clamp(b,0,1);
+}
+// Saccadic eye/head fixation: holds comfortably on a point, then shifts cleanly instead of continuous sine drifting.
+function evalOffCameraPoise(pt,index){
+ const span=3.4+(index%3)*.55;
+ const s0=Math.floor((pt+index*1.37)/span);
+ const local=(pt+index*1.37)-s0*span;
+ const pick=k=>{
+  const r=hash01(k*67+index*193+11);
+  const bias=index%2?-.085:.085;
+  return clamp(bias+(r-.5)*.20,-.19,.19);
+ };
+ const prev=pick(s0-1),cur=pick(s0);
+ const uHead=smoother(local/.34);
+ const uEye=smoother(local/.10);
+ return {head:lerp(prev,cur,uHead),eyeLead:(cur-lerp(prev,cur,uHead))*uEye*3.2};
+}
+// Punctual attentive listening micro-nods at natural intervals (replaces constant sine bobbing).
+function evalListenMicroNod(pt,index){
+ const span=2.85+(index%3)*.45;
+ const s0=Math.floor((pt+index*1.11)/span);
+ const local=(pt+index*1.11)-s0*span;
+ const at=.42+hash01(s0*41+index*89+5)*(span-.95);
+ const dt=local-at;
+ if(dt<0||dt>.46)return 0;
+ return Math.sin(Math.PI*(dt/.46))**2*(.034+.018*hash01(s0*17+index*29));
+}
 const legitMood=m=>typeof m==='string'&&m!=='auto'&&Object.hasOwn(expressions,m);
 const validMood=m=>legitMood(m)?m:'neutral';
 const supportActions=new Set(['auto','idle','right','left','runRight','runLeft','sit','standUp','talk','think','point','shrug','argue','carry','shock','sad','wave','crossed','eyebrowRaise','doubleTake','searchPocket','lean','crouch']);
@@ -61,16 +109,20 @@ export function unsupportedUnifiedReason(pose,spec,config=null){
  return null;
 }
 // Explicit lanes persist after keyframes. No invalid enum may select the smiling "auto" default.
+// When no explicit emotion lane is authored, honor story.js previousFace/faceBlend so facial expressions blend smoothly.
 export function resolvePersistentMood(config,id,t,pose){
  const states=(config?.emotions?.[id]||[]).filter(k=>k&&Number.isFinite(k.at)&&legitMood(k.mood)).sort((a,b)=>a.at-b.at);
  let j=-1;for(let i=0;i<states.length;i++)if(states[i].at<=t)j=i;
  const cur=states[j],prior=states[j-1];
  const mood=cur?.mood||validMood(pose.expression);
- const from=prior?.mood||mood;
- const u=cur&&prior?smooth((t-cur.at)/clamp(cur.blend??.22,.08,.8)):1;
+ const hasFaceBlend=!cur&&pose.previousFace&&Number.isFinite(pose.faceBlend)&&pose.faceBlend<1;
+ const from=cur?(prior?.mood||mood):(hasFaceBlend?validMood(pose.previousFace.expression):mood);
+ const u=cur?(prior?smooth((t-cur.at)/clamp(cur.blend??.22,.08,.8)):1):(hasFaceBlend?smoother(pose.faceBlend):1);
  const speaker=pose.speaking===true;
  const action=speaker?(pose.upperAction||pose.action||'talk'):'idle';
- return {mood,track:{from:{mood:from,action,speaking:speaker},to:{mood,action,speaking:speaker},u}};
+ const prevSpeaker=hasFaceBlend?pose.previousFace.speaking===true:speaker;
+ const prevAction=hasFaceBlend?(prevSpeaker?(pose.previousFace.upperAction||pose.previousFace.action||'talk'):'idle'):action;
+ return {mood,track:{from:{mood:from,action:prevAction,speaking:prevSpeaker},to:{mood,action,speaking:speaker},u}};
 }
 function configState(config){
  if(checked.has(config))return checked.get(config);
@@ -149,8 +201,9 @@ export function createUnifiedActorRenderer(spec,index){
   const drop=s.legSpan*.46*sit;
   const pelvisOffset=[(lock.pelvisPos[0]-160)*.52,(organic&&!walking&&!sit?-.8:-6)-drop+stepBob+breath*.65+(baseV2&&wf?10:0),-11*sit];
   // Pose gestures from the existing acting director, with legacy action directives as fallback.
+  // Skip redundant sine accent when performance-channels is already driving speech prosody.
   const cueAge=pose.cueElapsed??pose.elapsed??0;
-  const accent=organic&&pose.speaking?smooth(cueAge/.24)*(1-smooth((cueAge-(pose.cueDuration??3)+.25)/.25))*(.5+.5*Math.sin(cueAge*4.1+index*.7)):0;
+  const accent=!perf&&organic&&pose.speaking?smooth(cueAge/.24)*(1-smooth((cueAge-(pose.cueDuration??3)+.25)/.25))*(.5+.5*Math.sin(cueAge*2.6+index*.7)):0;
   const open=clamp((d?.open??(pose.speaking?.40:upper==='point'?.55:upper==='shrug'?.72:upper==='argue'?.76:.08))+(organic&&pose.speaking?accent*.22-.11:0),0,1);
   const gesture=d?.gesture||(['point','shrug','wave'].includes(upper)?upper:pose.speaking?'open':'neutral');
   const shY=s.legSpan+s.torsoLen*.70+pelvisOffset[1],shX=s.shoulderHalf;
@@ -183,7 +236,16 @@ export function createUnifiedActorRenderer(spec,index){
   const genericHand=rawGenericProp?(held.left?.type===rawGenericProp?'left':'right'):null;
   const genericSlot=genericHand?anatomicalToRigSlot(genericHand):null,genericSide=genericSlot==='left'?-1:1;
   const genericArch=rawGenericProp?resolvePropArchetype(rawGenericProp):null;
-  const propGeneric=genericSlot&&genericArch?{id:rawGenericProp,hand:genericSlot,localPos:genericArch.offset(s,genericSide,pelvisOffset[1]),tilt:rawGenericProp==='guitar'?Math.sin(pt*5)*.04:0,guitarFit:rawGenericProp==='guitar'?pose.guitarFit:null}:null;
+  const blendRetrieve=(handName,slotName,targetPos)=>{
+   const hObj=handName?held[handName]:null;
+   if(!hObj||!Number.isFinite(hObj.retrievedAt))return targetPos;
+   const age=pt-hObj.retrievedAt;
+   if(age<0||age>=.38)return targetPos;
+   const u=smoother(age/.38);
+   const start=handTargets[slotName]||targetPos;
+   return [lerp(start[0],targetPos[0],u),lerp(start[1],targetPos[1],u),lerp(start[2],targetPos[2],u)];
+  };
+  const propGeneric=genericSlot&&genericArch?{id:rawGenericProp,hand:genericSlot,localPos:blendRetrieve(genericHand,genericSlot,genericArch.offset(s,genericSide,pelvisOffset[1])),tilt:rawGenericProp==='guitar'?Math.sin(pt*5)*.04:0,guitarFit:rawGenericProp==='guitar'?pose.guitarFit:null}:null;
   if(genericSlot&&genericArch){
    handGestures[genericSlot]=genericArch.gripPose;
    if(genericArch.twoHanded){
@@ -193,62 +255,96 @@ export function createUnifiedActorRenderer(spec,index){
     handGestures[otherSlot]=rawGenericProp==='guitar'?'guitar':'cylinder';
    }
   }
-  const drinkSip=useAnatomy&&upper==='drink'?(.5+.5*Math.sin(pt*2.2)):0;
-  const glass=slot?{hand:slot,localPos:[side*lerp(shX+8,12,drinkSip),s.legSpan+pelvisOffset[1]+s.torsoLen*.48+drinkSip*38,lerp(45,42,drinkSip)],tilt:drinkSip*.22}:null;
-  const phone=phoneSlot?{hand:phoneSlot,localPos:isPhoneAction?[phoneSide*(shX*.42),s.legSpan+pelvisOffset[1]+s.torsoLen*(upper==='typePhone'?.65:.80),58]:[phoneSide*(shX*.52),s.legSpan+pelvisOffset[1]+s.torsoLen*.54,54],tilt:upper==='typePhone'?.18:.08,lookAtScreen:isPhoneAction}:null;
-  const plate=plateSlot?{hand:plateSlot,localPos:[plateSide*(shX+16),s.legSpan+pelvisOffset[1]+s.torsoLen*.46,58],radius:25}:null;
+  const drinkRaw=useAnatomy&&upper==='drink'?(.5+.5*Math.sin(pt*1.85)):0;
+  const drinkSip=drinkRaw*drinkRaw*(3-2*drinkRaw);
+  const glass=slot?{hand:slot,localPos:blendRetrieve(glassHand,slot,[side*lerp(shX+8,12,drinkSip),s.legSpan+pelvisOffset[1]+s.torsoLen*.48+drinkSip*38,lerp(45,42,drinkSip)]),tilt:drinkSip*.22}:null;
+  const phoneReadGoal=[phoneSide*(shX*.44),s.legSpan+pelvisOffset[1]+s.torsoLen*(upper==='typePhone'?.65:.74),62];
+  const phoneHoldGoal=[phoneSide*(shX*.52),s.legSpan+pelvisOffset[1]+s.torsoLen*.56,58];
+  const priorUpper=pose.previousPose?.upperAction||prior;
+  const wasPhoneAction=useAnatomy&&(priorUpper==='phone'||priorUpper==='readPhone'||priorUpper==='typePhone');
+  const phoneAimBlend=isPhoneAction?1:(wasPhoneAction&&pose.previousPose&&Number.isFinite(pose.actionBlend)?1-smoother(pose.actionBlend):0);
+  const phoneGoal=[lerp(phoneHoldGoal[0],phoneReadGoal[0],phoneAimBlend),lerp(phoneHoldGoal[1],phoneReadGoal[1],phoneAimBlend),lerp(phoneHoldGoal[2],phoneReadGoal[2],phoneAimBlend)];
+  const phone=phoneSlot?{hand:phoneSlot,localPos:blendRetrieve(phoneHand,phoneSlot,phoneGoal),tilt:upper==='typePhone'?.18:.08,lookAtScreen:isPhoneAction,screenAim:phoneAimBlend}:null;
+  const plate=plateSlot?{hand:plateSlot,localPos:blendRetrieve(plateHand,plateSlot,[plateSide*(shX+16),s.legSpan+pelvisOffset[1]+s.torsoLen*.46,58]),radius:25}:null;
   if(slot)handGestures[slot]='glass';
   if(phoneSlot)handGestures[phoneSlot]='phone';
   if(plateSlot)handGestures[plateSlot]='open';
+  // Smoothly return the hand from its prior hold position after a `store` event (prevents 20+ cm 1-frame wrist pop).
+  const rs=useAnatomy?pose.recentStore:null;
+  if(rs&&Number.isFinite(rs.at)){
+   const sAge=pt-rs.at;
+   const sSlot=anatomicalToRigSlot(rs.hand||'right');
+   const sSide=sSlot==='left'?-1:1;
+   const slotFree=sSlot!==slot&&sSlot!==phoneSlot&&sSlot!==plateSlot&&sSlot!==genericSlot;
+   if(slotFree&&sAge>=0&&sAge<.36&&handTargets[sSlot]){
+    const u=smoother(sAge/.36);
+    const rsArch=rs.type&&!['glass','phone','plate'].includes(rs.type)?resolvePropArchetype(rs.type):null;
+    const prevPos=rs.type==='phone'?[sSide*(shX*.52),s.legSpan+pelvisOffset[1]+s.torsoLen*.56,58]
+     :rs.type==='glass'?[sSide*(shX+8),s.legSpan+pelvisOffset[1]+s.torsoLen*.48,45]
+     :rs.type==='plate'?[sSide*(shX+16),s.legSpan+pelvisOffset[1]+s.torsoLen*.46,58]
+     :rsArch?rsArch.offset(s,sSide,pelvisOffset[1]):[sSide*(shX*.65),s.legSpan+pelvisOffset[1]+s.torsoLen*.42,46];
+    handTargets[sSlot]=[lerp(prevPos[0],handTargets[sSlot][0],u),lerp(prevPos[1],handTargets[sSlot][1],u),lerp(prevPos[2],handTargets[sSlot][2],u)];
+   }
+  }
   const sampled=pose.speaking&&pose.mouth==null&&pose.cueText?sampleTextViseme(pose.cueText,pose.cueElapsed||0,pose.cueDuration||3,expr.mood,index):null;
-  const eatChew=!pose.speaking&&upper==='eat'?(.10+.16*Math.abs(Math.sin(pt*7.5))):0;
-  const laughMouth=!pose.speaking&&(upper==='laugh'||upper==='bellyLaugh')?(.36+.24*Math.abs(Math.sin(pt*11.0))):0;
+  const eatChew=!pose.speaking&&upper==='eat'?(.10+.15*Math.abs(Math.sin(pt*6.4))):0;
+  const laughBurst=.4+.6*Math.pow(.5+.5*Math.sin(pt*1.65),1.4);
+  const laughMouth=!pose.speaking&&(upper==='laugh'||upper==='bellyLaugh')?(.30+.24*Math.abs(Math.sin(pt*7.2))*laughBurst):0;
   const battleShout=!pose.speaking&&(upper==='powerUp'||upper==='uppercut'||upper==='kick'||upper==='clash')?(.52+.18*Math.abs(Math.sin(pt*14))):0;
   const gaspMouth=!pose.speaking&&(upper==="handsOnHead"||upper==='dramaticGasp'||upper==='hitReact'||upper==='knockback')?.52:0;
   const voice=pose.speaking?clamp(Number(pose.mouth??sampled?.open??0),0,1):Math.max(eatChew,laughMouth,battleShout,gaspMouth);
-  const panicLook=upper==='panic'?Math.sin(pt*8.5)*.22:upper==='whisper'?.20:0;
+  const panicLook=upper==='panic'?Math.tanh(Math.sin(pt*4.6)*1.8)*.20:upper==='whisper'?.20:0;
   const phoneLookPitch=isPhoneAction?.14:0;
   const browExtraL=upper==='eyebrowRaise'?-.08:0, browExtraR=upper==='eyebrowRaise'?.30:0;
   const attentive=organic&&!pose.speaking&&Number.isFinite(pose.listenerYaw)&&!pose.directedLook;
   const authoredNod=organic&&pose.headAction==='nod'?Math.sin(Math.PI*clamp((pose.elapsed??0)/.7,0,1))*.105:0;
-  // Natural acting: eyes lead interlocutor before head turn, active listening micro-nods, never robotic dead-center camera stare!
-  const eyeLead=naturalActing&&attentive?smooth((pose.elapsed??1)/.20):0;
-  const attention=attentive?smooth((pose.elapsed??1)/.35):0;
-  const offCameraPoise=naturalActing&&!pose.lookCamera&&!attentive&&!pose.directedLook?Math.sin(pt*.42+index*1.9)*.11+(index%2?-0.08:0.08):0;
-  const aimed=naturalActing&&Number.isFinite(pose.attentionYaw)&&!pose.lookCamera&&!pose.lookAway;const lookYaw=aimed?clamp(pose.attentionYaw,-.64,.64)*.78+(d?.look??0)*.04:attentive?clamp(pose.listenerYaw,-.60,.60)*attention+(d?.look??0)*.10:(d?.look??0)*.19+offCameraPoise;
-  const listenNod=naturalActing&&attentive?Math.sin(pt*2.3+index)*0.032*attention:0;
+  // Natural acting with hierarchical overlap: eyes saccade first (~0.11s), head follows (~0.28s),
+  // chest follows (~0.42s), punctual micro-nods instead of constant sine bobbing, and saccadic off-camera poise.
+  const eyeLead=naturalActing&&attentive?smoother((pose.elapsed??1)/.12):0;
+  const attention=attentive?smoother((pose.elapsed??1)/.32):0;
+  const chestAttention=attentive?smoother((pose.elapsed??1)/.46):0;
+  const poiseOff=naturalActing&&!pose.lookCamera&&!attentive&&!pose.directedLook?evalOffCameraPoise(pt,index):{head:0,eyeLead:0};
+  const aimed=naturalActing&&Number.isFinite(pose.attentionYaw)&&!pose.lookCamera&&!pose.lookAway;
+  const aimedU=aimed?smoother((pose.elapsed??1)/.26):1;
+  const aimedEyeU=aimed?smoother((pose.elapsed??1)/.10):1;
+  const lookYaw=aimed?clamp(pose.attentionYaw,-.64,.64)*.78*aimedU+(d?.look??0)*.04:attentive?clamp(pose.listenerYaw,-.60,.60)*attention+(d?.look??0)*.10:(d?.look??0)*.19+poiseOff.head;
+  const listenNod=naturalActing&&attentive?evalListenMicroNod(pt,index)*attention:0;
   const reaction=attentive?Math.sin(Math.PI*clamp((pose.elapsed??0)-.25,0,1))*.038+listenNod:0;
-  const crouch=action==='crouch'?blend:0;
+  // Smooth blend factor for Fase 3 full-body posture switches (prevents 1-frame teleports on shot/action transitions).
+  const actionSmooth=pose.previousPose&&Number.isFinite(pose.actionBlend)?smoother(pose.actionBlend):(prior&&prior!==action?smoother((pose.elapsed??1)/.34):1);
+  const crouch=action==='crouch'?actionSmooth:0;
   if(crouch>0){pelvisOffset[1]-=s.legSpan*.34*crouch;pelvisOffset[2]-=14*crouch;}
   // Fase 3 full-body kinematics: jump, kneel, lie, fall, faint, dance, bow, sneak, limp, ride/vehicles
   let bodyPitch=0,bodyRoll=0,airborne=false,kneeFlare=.14,vehicleMount=null;
   let seatOverride=Math.max(sit,crouch);
   let groundedOverride=wf?[wf.left.grounded,wf.right.grounded]:null;
   const gFlat=ankleForSole(s,0);
+  const blendFoot=(cur,tgt,u)=>{for(let i=0;i<3;i++)cur[i]=lerp(cur[i],tgt[i],u);};
   if(useAnatomy){
+   const uA=actionSmooth;
    if(action==='jump'){
     const ju=(pt*.95)%1;
     if(ju>=.22&&ju<.78){
      const arc=Math.sin(Math.PI*((ju-.22)/.56));
      airborne=true;groundedOverride=[false,false];
-     pelvisOffset[1]=58*arc;
-     footL[1]=gFlat.lift+34*arc;footR[1]=gFlat.lift+28*arc;
-     footL[2]=16*arc;footR[2]=-14*arc;
+     pelvisOffset[1]=lerp(pelvisOffset[1],58*arc,uA);
+     blendFoot(footL,[footL[0],gFlat.lift+34*arc,16*arc],uA);
+     blendFoot(footR,[footR[0],gFlat.lift+28*arc,-14*arc],uA);
     }else{
      const sq=ju<.22?Math.sin(Math.PI*(ju/.22)):Math.sin(Math.PI*((ju-.78)/.22));
-     pelvisOffset[1]=-24*sq;seatOverride=Math.max(seatOverride,sq*.5);
-     footL[1]=gFlat.lift;footR[1]=gFlat.lift;
+     pelvisOffset[1]=lerp(pelvisOffset[1],-24*sq,uA);seatOverride=Math.max(seatOverride,sq*.5*uA);
+     footL[1]=lerp(footL[1],gFlat.lift,uA);footR[1]=lerp(footR[1],gFlat.lift,uA);
     }
    }else if(action==='kneel'){
-    seatOverride=1;groundedOverride=[true,true];
-    pelvisOffset[1]=-s.legSpan*.48;pelvisOffset[2]=-8;
+    seatOverride=Math.max(seatOverride,uA);groundedOverride=[true,true];
+    pelvisOffset[1]=lerp(pelvisOffset[1],-s.legSpan*.48,uA);pelvisOffset[2]=lerp(pelvisOffset[2],-8,uA);
     const gToe=ankleForSole(s,.24);
-    footL.splice(0,3,-s.footSpread,gFlat.lift,48);
-    footR.splice(0,3,s.footSpread,gToe.lift,-48+gToe.pivot);
+    blendFoot(footL,[-s.footSpread,gFlat.lift,48],uA);
+    blendFoot(footR,[s.footSpread,gToe.lift,-48+gToe.pivot],uA);
    }else if(action==='lie'){
-    bodyPitch=-Math.PI*.48;groundedOverride=[false,false];seatOverride=1;
-    pelvisOffset[0]=0;pelvisOffset[1]=-(s.footY-s.hipY-26);pelvisOffset[2]=0;
-    footL.splice(0,3,-s.footSpread,0,0);footR.splice(0,3,s.footSpread,0,0);
+    bodyPitch=-Math.PI*.48*uA;groundedOverride=uA>.4?[false,false]:groundedOverride;seatOverride=Math.max(seatOverride,uA);
+    pelvisOffset[0]=lerp(pelvisOffset[0],0,uA);pelvisOffset[1]=lerp(pelvisOffset[1],-(s.footY-s.hipY-26),uA);pelvisOffset[2]=lerp(pelvisOffset[2],0,uA);
+    blendFoot(footL,[-s.footSpread,0,0],uA);blendFoot(footR,[s.footSpread,0,0],uA);
    }else if(action==='fall'){
     const fu=smooth(clamp((pose.elapsed??.65)/.65,0,1));
     bodyPitch=-Math.PI*.44*fu;bodyRoll=.28*fu;groundedOverride=[fu<.2,fu<.2];seatOverride=fu;
@@ -262,23 +358,23 @@ export function createUnifiedActorRenderer(spec,index){
     footL.splice(0,3,-s.footSpread*1.15,gFlat.lift*(1-fu),12*fu);
     footR.splice(0,3,s.footSpread*1.2,gFlat.lift*(1-fu),-8*fu);
    }else if(action==='sneak'||action==='sneakLeft'){
-    pelvisOffset[1]-=22;seatOverride=Math.max(seatOverride,.4);
+    pelvisOffset[1]-=22*uA;seatOverride=Math.max(seatOverride,.4*uA);
    }else if(action==='limp'){
     const lp=Math.max(0,Math.sin(((pt*.85)%1)*Math.PI*2));
     footR[2]*=.52;footR[1]*=.65;pelvisOffset[1]-=lp*9;
    }else if(action==='dance'){
     const dp=pt*5.4,bounce=Math.abs(Math.sin(dp));
-    pelvisOffset[1]-=12*(1-bounce);
-    footL[0]=-s.footSpread*1.18;footR[0]=s.footSpread*1.18;
-    footL[1]=gFlat.lift+Math.max(0,Math.sin(dp))*8;footR[1]=gFlat.lift+Math.max(0,-Math.sin(dp))*8;
+    pelvisOffset[1]-=12*(1-bounce)*uA;
+    blendFoot(footL,[-s.footSpread*1.18,gFlat.lift+Math.max(0,Math.sin(dp))*8,footL[2]],uA);
+    blendFoot(footR,[s.footSpread*1.18,gFlat.lift+Math.max(0,-Math.sin(dp))*8,footR[2]],uA);
    }else if(action==='bow'){
-    pelvisOffset[2]-=14;pelvisOffset[1]-=10;
+    pelvisOffset[2]-=14*uA;pelvisOffset[1]-=10*uA;
    }else if(action==='kick'){
-    const k=Math.sin(Math.PI*clamp(((pt*2.0)%1)/.72,0,1));
+    const k=Math.sin(Math.PI*clamp(((pt*2.0)%1)/.72,0,1))*uA;
     groundedOverride=[true,k<.1];
     pelvisOffset[0]-=10*k;pelvisOffset[1]-=4*k;
-    footL.splice(0,3,-s.footSpread,gFlat.lift,0);
-    footR.splice(0,3,s.footSpread+12*k,gFlat.lift+s.legSpan*.64*k,86*k);
+    blendFoot(footL,[-s.footSpread,gFlat.lift,0],uA);
+    blendFoot(footR,[s.footSpread+12*k,gFlat.lift+s.legSpan*.64*k,86*k],uA);
    }else if(action==='knockback'){
     const ku=smooth(clamp((pose.elapsed??.45)/.45,0,1));
     airborne=true;groundedOverride=[false,false];seatOverride=ku;
@@ -287,23 +383,23 @@ export function createUnifiedActorRenderer(spec,index){
     footL.splice(0,3,-s.footSpread*1.2,44*ku,38*ku);
     footR.splice(0,3,s.footSpread*1.3,30*ku,20*ku);
    }else if(action==='takeCover'){
-    seatOverride=1;groundedOverride=[true,true];
-    pelvisOffset[1]-=s.legSpan*.46;pelvisOffset[2]-=14;
-    footL.splice(0,3,-s.footSpread*1.1,gFlat.lift,56);
-    footR.splice(0,3,s.footSpread*1.1,gFlat.lift,44);
+    seatOverride=Math.max(seatOverride,uA);groundedOverride=[true,true];
+    pelvisOffset[1]-=s.legSpan*.46*uA;pelvisOffset[2]-=14*uA;
+    blendFoot(footL,[-s.footSpread*1.1,gFlat.lift,56],uA);
+    blendFoot(footR,[s.footSpread*1.1,gFlat.lift,44],uA);
    }else if(action==='dash'){
-    pelvisOffset[1]-=22;seatOverride=.4;
+    pelvisOffset[1]-=22*uA;seatOverride=Math.max(seatOverride,.4*uA);
     const gToe=ankleForSole(s,.24);
-    footL.splice(0,3,-s.footSpread,gFlat.lift,46);
-    footR.splice(0,3,s.footSpread,gToe.lift,-48+gToe.pivot);
+    blendFoot(footL,[-s.footSpread,gFlat.lift,46],uA);
+    blendFoot(footR,[s.footSpread,gToe.lift,-48+gToe.pivot],uA);
    }else if(action==='powerUp'||action==='clash'||action==='grapple'||action==='block'){
-    pelvisOffset[1]-=16;seatOverride=.35;
-    footL.splice(0,3,-s.footSpread*1.38,gFlat.lift,14);
-    footR.splice(0,3,s.footSpread*1.38,gFlat.lift,-14);
+    pelvisOffset[1]-=16*uA;seatOverride=Math.max(seatOverride,.35*uA);
+    blendFoot(footL,[-s.footSpread*1.38,gFlat.lift,14],uA);
+    blendFoot(footR,[s.footSpread*1.38,gFlat.lift,-14],uA);
    }else if(action==='punch'||action==='combo'||action==='uppercut'||action==='shove'||action==='dodge'||action==='parry'||action==='aim'||action==='shoot'){
-    pelvisOffset[1]-=8;
-    footL.splice(0,3,-s.footSpread*1.22,gFlat.lift,22);
-    footR.splice(0,3,s.footSpread*1.22,gFlat.lift,-18);
+    pelvisOffset[1]-=8*uA;
+    blendFoot(footL,[-s.footSpread*1.22,gFlat.lift,22],uA);
+    blendFoot(footR,[s.footSpread*1.22,gFlat.lift,-18],uA);
    }else if(action==='ride'||pose.vehicleId){
     const isCar=/car|sedan|suv|truck|van|taxi|auto|concho|bus|guagua/i.test(String(pose.vehicleType||pose.vehicleId||''));
     const isDriver=(pose.seat??0)<=0;
@@ -355,13 +451,24 @@ export function createUnifiedActorRenderer(spec,index){
    contactTargets[contactSlot]={...q,pin,point,frame,solid,handPose:q.kind==='socialPalm'?(q.handPose||'open'):kind};
   }
   const flatPlatePose={thumb:[0,1.15,-.15,-.2],index:[0,0,0,0],middle:[0,0,0,0],ring:[0,0,0,0],pinky:[0,0,0,0]};
-  const handOpts=(slot)=>{const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&slot!==heldPropSlot?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend}:null;};
+  const handOpts=(slot)=>{const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&slot!==heldPropSlot?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend,palmHintLocal:perfHands[slot].palmHintLocal||null,wristDofs:perfHands[slot].wristDofs||null,fingerOverrides:perfHands[slot].fingerOverrides||null}:null;};
   const body=perf?.body;
   const restWeight=wf&&!walking&&sit<.1&&!pose.speaking?(perf?.hold?.weightDrift??0):0;
-  const contrapposto=naturalActing&&!walking&&sit<.1?(Math.sin(pt*.55+index*1.7)*.5+.5*(index%2?1:-1)):0;
-  const naturalChestTwist=naturalActing&&attentive?clamp(pose.listenerYaw,-.45,.45)*.22*attention:naturalActing&&!walking?contrapposto*.055:0;
+  // Held contrapposto: rests naturally on one hip for several seconds, then shifts smoothly instead of pendulum sine!
+  // Keep torso square to two-handed instruments (e.g. guitar) so fret & strum contacts stay locked.
+  const contrapposto=naturalActing&&!walking&&sit<.1&&!genericArch?.twoHanded?(Math.tanh(Math.sin(pt*.28+index*1.9)*2.4)*.55+(index%2?.32:-.32)):0;
+  const naturalChestTwist=rawGenericProp==='guitar'?-.015:naturalActing&&attentive?clamp(pose.listenerYaw,-.45,.45)*.22*chestAttention:naturalActing&&!walking?contrapposto*.052:0;
   const garmentOpt=config.garmentVersion==='mesh2'?'all':(baseV2&&config.garmentVersion==='mesh1');
-  const blinkPeriod=naturalActing?(2.7+(index%4)*.45):3.0;
+  // Natural turn-lead hierarchical overlap: eyes lead -> blink on fast turns -> head leads -> chest follows -> pelvis trails!
+  const tov=naturalActing&&!social&&pose.turnOverlap?pose.turnOverlap:null;
+  const turnHeadLead=tov?clamp(tov.headLead*.52,-.30,.30):0;
+  const turnEyeLead=tov?clamp(tov.headLead*7.2,-3.0,3.0):0;
+  const turnChestLead=tov&&rawGenericProp!=='guitar'?clamp(tov.headLead*.18,-.14,.14):0;
+  const turnPelvisLag=tov&&rawGenericProp!=='guitar'?clamp(tov.pelvisLag*.24,-.16,.16):0;
+  const bigShift=naturalActing&&pose.elapsed!=null&&pose.elapsed<.24&&(Math.abs(pose.listenerYaw||0)>.42||Math.abs(pose.attentionYaw||0)>.42);
+  const velBlink=tov&&Math.abs(tov.yawVel)>1.2?smooth((Math.abs(tov.yawVel)-1.2)/1.4)*.92:0;
+  const turnBlink=Math.max(velBlink,bigShift?Math.sin(Math.PI*clamp(pose.elapsed/.18,0,1))*.92:0);
+  const organicBlink=naturalActing?evalOrganicBlink(pt,index,turnBlink):Math.max(0,1-Math.abs((pt+index*.47)%3.0-1.86)*16);
   // Fase 4: Generic world interactions & handovers (give, pickup, drop, useDoor, open, close, store, retrieve, switchHand)
   if(useAnatomy&&(pose.handover||pose.worldInteraction)){
    const ho=typeof pose.handover==='object'?pose.handover:null;
@@ -393,14 +500,14 @@ export function createUnifiedActorRenderer(spec,index){
    }
   }
   const solved=solveBodyRig3D(rig,{
-   baseV2:baseV2&&!!wf,wardrobeV4:baseV2&&config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:1/24}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0),shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0),torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0),chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0),
-   chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+(body?.chest??0)+crouch*.16+(action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0),
+   baseV2:baseV2&&!!wf,wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:1/24}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0),shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0),torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag,chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0),
+   chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+(body?.chest??0)+crouch*.16+(action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+turnChestLead+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0),
    leftFootRoll:ground?.left.roll??(organic?gait.left.roll:0),rightFootRoll:ground?.right.roll??(organic?gait.right.roll:0),leftToeYaw:ground?.left.yaw??0,rightToeYaw:ground?.right.yaw??0,
-   headYaw:social?social.yawOffset||0:lookYaw+panicLook,headPitch:social?social.pitch||0:(d?.down??0)*.20+clamp(pose.pitch||0,-.3,.5)*.2+reaction+authoredNod+phoneLookPitch+(aimed&&Number.isFinite(pose.attentionPitch)?pose.attentionPitch*.36:organic?clamp(pose.gazeY||0,-3.5,3.5)*.025:0)+(body?.headPitch??0),
-   headRoll:social?social.roll||0:(d?.weight??0)*.045+(d?.lag??0)*.04+(body?.headRoll??0)+(naturalActing&&attentive?clamp(pose.listenerYaw,-.4,.4)*.08*attention:0),browRaiseL:(body?.browL??0)+browExtraL,browRaiseR:(body?.browR??0)+browExtraR,blink:social?.blink??d?.blink??Math.max(0,1-Math.abs((pt+index*.47)%blinkPeriod-(blinkPeriod*.62))*16),
+   headYaw:social?social.yawOffset||0:lookYaw+turnHeadLead+panicLook,headPitch:social?social.pitch||0:(d?.down??0)*.20+clamp(pose.pitch||0,-.3,.5)*.2+reaction+authoredNod+phoneLookPitch+(aimed&&Number.isFinite(pose.attentionPitch)?pose.attentionPitch*.36:organic?clamp(pose.gazeY||0,-3.5,3.5)*.025:0)+(body?.headPitch??0),
+   headRoll:social?social.roll||0:(d?.weight??0)*.045+(d?.lag??0)*.04+(body?.headRoll??0)+(naturalActing&&attentive?clamp(pose.listenerYaw,-.4,.4)*.08*attention:0),browRaiseL:(body?.browL??0)+browExtraL,browRaiseR:(body?.browR??0)+browExtraR,blink:social?.blink??d?.blink??organicBlink,
    expression:expr.mood,speaking:social?.kiss?false:pose.speaking===true||voice>.08,jawOpen:social?.kiss?0:voice,viseme:pose.speaking?(pose.viseme||sampled?.viseme||'A'):((upper==='dramaticGasp'||upper==='handsOnHead')?'O':upper==='laugh'||upper==='bellyLaugh'?'A':upper==='eat'?'E':'closed'),
-   gazeX:aimed?clamp((pose.attentionYaw-lookYaw)*5.1+(d?.look??0)*.7,-4.5,4.5):(d?.look??0)*4.4+(organic?clamp((pose.gazeX||0)+(naturalActing&&attentive?pose.listenerYaw*4.5*eyeLead:lookYaw*3)+panicLook*8,-3.5,3.5):0),gazeY:(d?.down??0)*3.3+(isPhoneAction?2.4:0)+(organic?clamp(pose.gazeY||0,-3.5,3.5):0),
-   headContactWeight:useAnatomy&&upper==="handsOnHead"?smooth((pose.elapsed??1)/.4):0, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
+   gazeX:aimed?clamp((pose.attentionYaw*aimedEyeU-lookYaw)*5.1+turnEyeLead+(d?.look??0)*.7,-4.5,4.5):(d?.look??0)*4.4+(organic?clamp((pose.gazeX||0)+(naturalActing&&attentive?pose.listenerYaw*4.5*eyeLead:lookYaw*2.6+poiseOff.eyeLead)+turnEyeLead+panicLook*8,-4.5,4.5):0),gazeY:(d?.down??0)*3.3+(isPhoneAction?2.4:0)+(organic?clamp(pose.gazeY||0,-3.5,3.5):0),
+   headContactWeight:useAnatomy&&upper==="handsOnHead"?smooth((pose.elapsed??1)/.4):0, facepalmContact:useAnatomy&&upper==='facepalm'?{slot:(perf?.profile?.dominantSide??1)<0?'left':'right',weight:actionSmooth}:null, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
    leftGesture:handGestures.left,rightGesture:handGestures.right,leftHandOpts:handOpts('left'),rightHandOpts:handOpts('right'),propGlass:glass,propPhone:phone,propPlate:plate,propGeneric
   },{originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&wf?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015});
   solved.evalHead.params.track=expr.track;
