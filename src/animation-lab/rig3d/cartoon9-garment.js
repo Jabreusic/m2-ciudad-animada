@@ -136,9 +136,22 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  // The wrist is not a hollow tube: close its anatomical skin at the solved hand.
  if(capWrist){const ring=(stations.length-1)*N,center=pts.length;pts.push(stations.at(-1)[0].clone());for(let j=0;j<N;j++)tris.push([ring+j,ring+(j+1)%N,center]);}
  add(pts,tris,mat,side);return pts;}
- const depths=[solved.bones3D.spineMid.z,0,0,0];
+ const depths=[solved.bones3D.spineMid.z,0,0,0];let shortSleeveTrimmed=0;
  for(const [k,side] of [['left',1],['right',2]]){const ar=solved.arms[k],sh=ar.shoulder,el=ar.elbow,ha=ar.hand,d1=el.clone().sub(sh).normalize(),d2=ha.clone().sub(el).normalize(),mid=d1.clone().add(d2);if(mid.lengthSq()<.01)mid.copy(d2);mid.normalize();const ur=s.upperArmW*.48,fr=s.forearmW*.48;
   const stations=[[sh.clone().lerp(el,.24),d1,ur*.96],[sh.clone().lerp(el,.48),d1,ur*.95],[sh.clone().lerp(el,.76),d1,fr*1.02],[sh.clone().lerp(el,.92),d1,fr*.91],[el,mid,fr*.92],[el.clone().lerp(ha,.22),d2,fr],[el.clone().lerp(ha,.55),d2,fr*.90],[el.clone().lerp(ha,.84),d2,fr*.72],[ha.clone().addScaledVector(d2,1.2),d2,Math.max(4.4,fr*.66)]];
+  // The skin of a sleeved upper arm begins inside its actual garment cuff.
+  // Eliminate impossible shoulder breakthroughs without masking a hand or exposed forearm.
+  if(!longSleeve){
+    const rim=m.rims.find(r=>r.name==='sleeve'&&Math.sign(r.ids.reduce((sum,i)=>sum+m.vertices[i].rest.x,0))===(side===1?-1:1));
+    if(rim){
+      shortSleeveTrimmed++;
+      const center=rim.ids.reduce((v,i)=>v.add(m.points[i]),new V()).divideScalar(rim.ids.length);
+      const cuffT=clamp(center.clone().sub(sh).dot(d1)/sh.distanceTo(el),.40,.60);
+      const radius=Math.min(...rim.ids.map(i=>{const v=m.points[i].clone().sub(center);return v.addScaledVector(d1,-v.dot(d1)).length();}));
+      const inset=Math.min(2,sh.distanceTo(el)*.035);
+      stations.splice(0,2,[center.clone().addScaledVector(d1,-inset),d1,Math.min(ur*.88,radius*.78)],[sh.clone().lerp(el,cuffT+.075),d1,ur*.94]);
+    }
+  }
   const hand=solved.hands[k],hr=hand.handRig,normal=hand.palmNormalWorld.clone();normal.addScaledVector(d2,-normal.dot(d2));if(normal.lengthSq()<1e-5)normal.copy(cross(d2)[0]);normal.normalize();
   const radial=d2.clone().cross(normal).normalize(),wristThickness=Math.max(3.1,hr.palmThick*.51),wristWidth=Math.max(4.0,hr.palmWidth*.31),basis=[radial,normal];
   const terminal=[ha.clone().addScaledVector(d2,1.5),d2,wristThickness,wristWidth/wristThickness,basis];
@@ -204,7 +217,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
  const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
  if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
- solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
+ solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,shortSleeveTrimmed,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
  return true;
 }
 
