@@ -57,3 +57,22 @@ test('scene override, held objects and directed gaze take priority',()=>{
   if(i/24>=3.28)assert.ok(Math.abs(a[1].worldYaw-Math.atan2(2-a[1].x,1-a[1].z))<1e-6);
  }
 });
+
+import {syncGuideCatalog} from '../sync-guide-catalog.mjs';
+import {cameraTarget} from '../src/story.js';
+import {getActorWorldScale} from '../src/character-v3.js';
+import {modularFurniture} from '../src/anchors.js';
+import {objectTypes} from '../src/world-state.js';
+test('catalog rows are generated from the real capability registry, not incidental mentions',()=>{
+ const text=read('GUIA-IA.md');
+ assert.equal(syncGuideCatalog(text),text.replace(/\r\n/g,'\n'));
+ const c=buildCapabilitiesManifest();
+ assert.deepEqual(c.dynamicActorCameras,['actor2','actor3','actor4','actor5','actor6','actor7']);
+ for(const [i,key] of c.dynamicActorCameras.entries()){assert.equal(cameraTarget(key,8),i+2);assert.equal(cameraTarget(key,i+2),-1);}
+ assert.ok(Object.hasOwn(objectTypes,'drawerCabinet')&&!Object.hasOwn(modularFurniture,'drawerCabinet'));
+ assert.ok(Object.hasOwn(objectTypes,'domino'));
+ assert.ok(Math.abs(getActorWorldScale({size:1.2,anatomy:{height:1.1}})-1.188)<1e-8);
+ const p=JSON.parse(read('demos/animation-lab/cap03.json'));
+ assert.equal(p.characters.find(x=>x.name==='Cris').id,'chris');
+ assert.ok(text.lastIndexOf('### Revisión final antes de entregar')>text.lastIndexOf('## Elasticidad expresiva Cartoon9'));
+});
