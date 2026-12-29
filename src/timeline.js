@@ -2,7 +2,7 @@
 // independent per-actor performance layers, chained reactions, interruptions,
 // dramatic silences, and mid-scene camera alternation.
 import {resolveActorIndex,normalizeInteraction,interactionTypes} from './world-state.js';
-import {crowdModes} from './zones.js';
+import {crowdModes,roomBounds} from './zones.js';
 
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 
@@ -101,10 +101,11 @@ export function normalizeEvents(rawEvents,characters,duration,captions=[]){
    }else if(e.type==='actorLayer'){
     const actor=resolveActorIndex(characters,e.actor);
     if(actor>=0){
+     const bounds=roomBounds(captions.find(q=>q.start<=start&&start<q.end)?.world);
      const toPt=Array.isArray(e.moveTo)&&e.moveTo.length>=2&&Number.isFinite(+e.moveTo[0])&&Number.isFinite(+e.moveTo[1])
-      ?[+clamp(+e.moveTo[0],-6,5.6).toFixed(3),+clamp(+e.moveTo[1],-1.22,2.96).toFixed(3)]:null;
+      ?[+clamp(+e.moveTo[0],-(bounds?.width??6),bounds?.width??5.6).toFixed(3),+clamp(+e.moveTo[1],bounds?.back??-1.22,2.96).toFixed(3)]:null;
      const fromPt=Array.isArray(e.moveFrom)&&e.moveFrom.length>=2&&Number.isFinite(+e.moveFrom[0])&&Number.isFinite(+e.moveFrom[1])
-      ?[+clamp(+e.moveFrom[0],-6,5.6).toFixed(3),+clamp(+e.moveFrom[1],-1.22,2.96).toFixed(3)]:null;
+      ?[+clamp(+e.moveFrom[0],-(bounds?.width??6),bounds?.width??5.6).toFixed(3),+clamp(+e.moveFrom[1],bounds?.back??-1.22,2.96).toFixed(3)]:null;
      norm={
       id:item.id,
       type:'actorLayer',

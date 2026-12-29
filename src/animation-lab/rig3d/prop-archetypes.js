@@ -83,7 +83,7 @@ const PROP_MAP = {
   magnifying: ['handle', 'magnifying'], detonator: ['handle', 'remote'],
 
   // 4. Pinch / Small handheld
-  keys: ['pinch', 'keys'], money: ['pinch', 'money'], pencil: ['pinch', 'pencil'],
+  domino: ['pinch', 'domino'], keys: ['pinch', 'keys'], money: ['pinch', 'money'], pencil: ['pinch', 'pencil'],
   crayon: ['pinch', 'pencil'], cutlery: ['pinch', 'cutlery'], thermometer: ['pinch', 'pencil'],
   medicine: ['pinch', 'bottle'], rose: ['pinch', 'rose'], flower: ['pinch', 'rose'],
   bouquet: ['pinch', 'bouquet'], ring: ['pinch', 'ring'], apple: ['pinch', 'apple'],
@@ -211,7 +211,7 @@ export function drawArchetypeProp(c, propId, px, py, opts = {}) {
       break;
     case 'guitar': {
       // Acoustic guitar tilted naturally across torso (fretting hand left, strumming hand right)
-      c.rotate(-0.18);
+      if(!opts.planeAligned)c.rotate(-0.18);
       paint('M-22 -2 H78 V7 H-22 Z', '#6e4022', INK, 2.6);
       paint('M76 -5 H92 V10 H76 Z', '#4d2b16', INK, 2.4);
       paint('M-52 -24 Q-30 -32 -16 -18 Q-4 -26 12 -18 Q24 -6 14 14 Q2 28 -18 22 Q-34 32 -52 22 Q-64 2 -52 -24 Z', '#d98834', INK, 3.0);

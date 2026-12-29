@@ -1,4 +1,7 @@
+import {isSitcomCoverage,resolveSitcomCoverage} from './sitcom-camera.js';
+import {streetHeight,doorSwing,frontDoor} from './exteriores.js';
 import {drawScreen} from './sitcom.js';
+import {renderCallPortrait} from './video-call-portrait.js';
 import {createActionStage,drawShots} from './action-stage.js';
 import {evaluateRig} from './camera-rig.js';
 import {chooseAutoShot,chooseConversationShot,resolveCinematicShot,computeSafeAutoFrame,clampInteriorCamera,lightingPresets} from './director.js';
@@ -8,7 +11,10 @@ import {neighborhood} from './neighborhood.js';
 import {direction,wrapAngle,cameraTarget} from './story.js';
 import {sampleContinuity} from './animation-lab/rig3d/continuity.js';
 import {evaluateInteractionTracks} from './animation-lab/rig3d/interaction-track.js';
-import {resolveEffectiveUnifiedRig} from './animation-lab/rig3d/unified-renderer.js';
+import {applySocialContacts} from './animation-lab/rig3d/social-contact.js';
+import {resolveEffectiveUnifiedRig,createUnifiedActorRenderer,wantsUnifiedRig} from './animation-lab/rig3d/unified-renderer.js';
+import {sampleActorLight} from './animation-lab/rig3d/scene-lighting.js';
+import {civilianGrips} from './animation-lab/rig3d/civilian-grip.js';
 import {applyWeather,applyFilter,applyFx,applyBlur,applyTransition,drawIntertitle,drawSpeechBubble} from './vfx.js';
 import {createWorld} from './world-builder.js';
 import * as THREE from '../vendor/three.module.js';
@@ -42,7 +48,7 @@ import {createBarrio3D,BARRIO_SCALE} from './barrio-3d.js';
 import {zones,nearestZone} from './zones.js';
 import {evaluateCrowdEvent} from './timeline.js';
 import {character,SPRITE_W,SPRITE_H} from './characters.js';
-import {armClearance} from './stage-solids.js';
+import {armClearance,slidingDoor} from './stage-solids.js';
 import {getActorWorldScale} from './character-v3.js';
 import {isHome} from './home-catalog.js';
 import {homeModel} from './home-models.js';
@@ -240,6 +246,10 @@ export class CityEngine {
    const inSpace=obj.space==='any'||obj.space===set.space;
    const inWorld=!obj.world||obj.world===set.world||obj.world===set.customWorld?.id;
    const visual=unifiedVisuals?.get(obj.id);
+   const parent=visual?.parent;
+   if(parent&&((parent.world&&parent.world!==set.world&&parent.world!==set.customWorld?.id)||
+    (parent.setting&&parent.setting!==set.setting)||(parent.zone>=0&&parent.zone!==set.place)||
+    (parent.space!=='any'&&parent.space!==set.space)))continue;
    const visible=(!obj.setting||obj.setting===set.setting)&&(visual?visual.visible:(obj.owner<0&&obj.state!=='hidden'&&obj.state!=='stored'&&obj.state!=='consumed'))&&inZone&&inSpace&&inWorld;
    if(!visible)continue;
    activeIds.add(obj.id);
@@ -289,10 +299,18 @@ export class CityEngine {
      const leaf=new THREE.Mesh(new THREE.BoxGeometry(1.04,2.14,.09),mat);leaf.position.set(.52,1.07,0);pivot.add(leaf);
      const knob=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshLambertMaterial({color:'#f2c94c'}));
      knob.position.set(.88,1.02,.07);pivot.add(knob);
-     pivot.rotation.y=(obj.opening??(obj.state==='open'?1:0))*-1.42;
-     g.userData.doorPivot=pivot;
+     if(slidingDoor(obj)){
+      pivot.position.z=-.15;
+      g.userData.slidingPanel=pivot;
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(2.32,.07,.1),frameMat);
+      rail.position.set(-.54,2.16,-.15);g.add(rail);
+     }else g.userData.doorPivot=pivot;
+     if(obj.world&&obj.z< -3.5&&set.inside){
+      const opening=new THREE.Mesh(new THREE.BoxGeometry(1.04,2.14,.03),new THREE.MeshLambertMaterial({color:'#201d20'}));
+      opening.position.set(0,1.07,-.26);g.add(opening);
+     }
      g.add(pivot);
-     if(obj.label&&obj.label!=='Puerta'&&typeof document!=='undefined'){
+     if(!frontDoor(obj)&&obj.label&&obj.label!=='Puerta'&&typeof document!=='undefined'){
       const cv=document.createElement('canvas');cv.width=256;cv.height=64;
       const cx=cv.getContext('2d');
       cx.fillStyle='#1b1418';cx.fillRect(0,0,256,64);
@@ -560,13 +578,14 @@ export class CityEngine {
    entry.mesh.visible=true;
    entry.mesh.position.set(visual?.x??obj.x,visual?.y??obj.y,visual?.z??obj.z);
    entry.mesh.scale.setScalar(obj.scale??1);
-   entry.mesh.rotation.y=(obj.yaw??0)*Math.PI/180;
+   entry.mesh.rotation.set(0,(obj.yaw??0)*Math.PI/180,0);if(visual?.quaternion)entry.mesh.quaternion.fromArray(visual.quaternion);
    if(model){
     const interlock=['washer','microwave'].includes(obj.type)&&obj.opening>0;
     entry.mesh.updateHome(t,power>.08&&obj.powered&&!interlock,obj.opening);
    }else{
     const op=obj.opening??(obj.state==='open'?1:0);
-    if(entry.mesh.userData.doorPivot)entry.mesh.userData.doorPivot.rotation.y=op*-1.42;
+    if(entry.mesh.userData.doorPivot)entry.mesh.userData.doorPivot.rotation.y=doorSwing(obj,op);
+    if(entry.mesh.userData.slidingPanel)entry.mesh.userData.slidingPanel.position.x=-.52-op*1.09;
     if(entry.mesh.userData.lidPivot)entry.mesh.userData.lidPivot.rotation.x=op*-1.35;
     if(entry.mesh.userData.bookPivot)entry.mesh.userData.bookPivot.rotation.z=op*2.1;
     if(entry.mesh.userData.drawerMesh)entry.mesh.userData.drawerMesh.position.z=op*.28;
@@ -686,7 +705,7 @@ export class CityEngine {
   this.camera.near=.09;
   const portrait=this.camera.aspect<1;this.camera.fov=portrait?51:44;this.camera.updateProjectionMatrix();
   const scene=this.sceneState=sampleContinuity(c,direction(c,t),t,at=>direction(c,at,false,false));
-  const {cue,set}=scene;
+  const {cue,set}=scene;scene.socialContactReports=applySocialContacts(c,scene,t,resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig));
   const unifiedInteractions=scene.unifiedInteractions=evaluateInteractionTracks(c,scene,t);
   const rawAnimT=cue&&cue.timeScale!==1?cue.start+(t-cue.start)*cue.timeScale:t;
   const animT=scene.hitstop&&Number.isFinite(scene.hitstopT)?scene.hitstopT:rawAnimT;
@@ -876,6 +895,15 @@ export class CityEngine {
     }
    }
   }
+  // Explicit sitcom lenses, and the existing automatic sitcom mode for
+  // interiors, use the final studio framing instead of the generic retreat.
+  if(isSitcomCoverage(rawShot,set.inside)){
+   const studio=resolveSitcomCoverage({raw:rawShot,pick:shot,scene,characters:c.characters,targetActor:narTarget,aspect:this.camera.aspect,cue:cineCue});
+   if(studio){
+    this.camera.position.set(...studio.pos);this.camera.lookAt(vec(studio.look));this.camera.fov=studio.fov;this.camera.zoom=1;this.camera.updateProjectionMatrix();
+    scene.sitcomCamera=studio;
+   }
+  }
   let power=!scripted||t<c.powerCut?1:0.03;
   if(scripted&&t>=c.powerCut-.37&&t<c.powerCut)power=.2+.8*(Math.sin(t*127)>0?1:0);
   const second=scene.actors[1];
@@ -923,7 +951,8 @@ export class CityEngine {
   actorViews.forEach((v,k)=>{
    if(!v)return;
    const p=this.actors[k],{pose,scale,z,relYaw,pitch}=v;
-   const elev=pose.y??0;
+   const pavement=streetHeight(set.world,pose.x,z);
+   const elev=(pose.y??0)+pavement;
    const liftScale=1-Math.min(.36,(pose.jump+elev*.3)*.55);
    p.sprite.scale.set(SPRITE_W*scale,SPRITE_H*scale,1);
    // When riding a 2-wheeler (motorcycle/scooter/bicycle), nudge the rider sprite slightly toward
@@ -946,19 +975,27 @@ export class CityEngine {
    p.sprite.position.set(sx,.15+elev+pose.jump,sz);
    p.shadow.visible=pose.visible&&!pose.vehicleId&&elev<.35;
    const wF=p.widthFactor??1;
-   p.shadow.position.set(pose.x,set.world?.length?.147:.14,z);p.shadow.scale.set(scale*liftScale*Math.max(.85,wF*.95),.55*scale*liftScale*Math.max(.85,wF*.85),1);
+   p.shadow.position.set(pose.x,set.world ? .147+pavement : .14,z);p.shadow.scale.set(scale*liftScale*Math.max(.85,wF*.95),.55*scale*liftScale*Math.max(.85,wF*.85),1);
    const mouthTarget=pose.clipId?{id:pose.clipId}:(scene.activeSpeaker===k&&scene.activeClipId?{id:scene.activeClipId}:null);
    const mouthSample=pose.speaking&&mouthTarget&&this.mouthSampler?this.mouthSampler(mouthTarget,pose.cueElapsed,c.characters[k]?.voice,t+(c.lipSyncOffset||0)):null;
    const mouth=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.open:mouthSample;
    const viseme=typeof mouthSample==='object'&&mouthSample!==null?mouthSample.viseme:null;
    const listenerTarget=scene.activeSpeaker>=0&&scene.activeSpeaker!==k?scene.actors[scene.activeSpeaker]:null;
    const listenerYaw=listenerTarget?.visible?wrapAngle(Math.atan2(listenerTarget.x-pose.x,listenerTarget.z-pose.z)-v.camYaw-relYaw):null;
-   const effectiveUnifiedRig=resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig);
+   const configuredRig=resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig);
+   const effectiveUnifiedRig=configuredRig?.visualVersion==='cartoon9'?{...configuredRig,visualQuality:this.cartoon9PreviewDuringPlayback?'preview':'full'}:configuredRig;
    const managed=unifiedInteractions.managed.has(k),rigContacts=(unifiedInteractions.contacts.get(k)||[]).map(contact=>{
     const origin=p.sprite.position,world=new THREE.Vector3(contact.center.x,contact.center.y,contact.center.z),normal=this.camera.getWorldDirection(new THREE.Vector3()),right=new THREE.Vector3(1,0,0).applyQuaternion(this.camera.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(this.camera.quaternion),ray=world.clone().sub(this.camera.position),den=ray.dot(normal),depth=origin.clone().sub(this.camera.position).dot(normal),plane=this.camera.position.clone().addScaledVector(ray,depth/Math.max(.05,den)),delta=plane.sub(origin),unit=2.79/512*scale,zRig=origin.clone().sub(world).dot(normal)/unit,persp=1/Math.max(.55,1-zRig*.00015),center=[delta.dot(right)/unit/persp,(delta.dot(up)/unit-(effectiveUnifiedRig?.baseVersion==='v2'&&pose.worldFeet?0:512-489))/persp,zRig];
     return {...contact,centerRig:center,radiusRig:contact.radius?contact.radius/unit:0,halfHeightRig:contact.halfHeight?contact.halfHeight/unit:0,unit};
    });
+   for(const h of pose.socialContactsWorld||[]){
+    const unit=2.79/512*scale,origin=p.sprite.position,co=Math.cos(v.camYaw),si=Math.sin(v.camYaw);
+    const Q=(x,y,z)=>[x*co-z*si,y,x*si+z*co];
+    const centerRig=Q((h.center.x-origin.x)/unit,(h.center.y-origin.y)/unit,(h.center.z-origin.z)/unit);
+    rigContacts.push({...h,centerRig,normalRig:Q(...h.normal),distalRig:Q(...h.distal),unit});
+   }
    p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,
+      sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,
       m2UnifiedRig:effectiveUnifiedRig,performanceTime:t,
     clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)});
   });
@@ -969,6 +1006,26 @@ export class CityEngine {
   }
   this.lamp.intensity=lit?12+Math.sin(animT*8)*.6:0;
   this.flashGlow.position.copy(this.lamp.position);this.flashGlow.visible=lit;
+  // A release samples the last held pose deterministically, not the last
+  // displayed frame. Authored world-interaction tracks retain precedence.
+  const rcfg=resolveEffectiveUnifiedRig(c.metadata?.m2UnifiedRig);
+  for(const obj of scene.worldState?.objects?.values()??[]){
+    const release=obj.release;
+    if(!release||(obj.type!=='glass'&&obj.type!=='phone'&&obj.type!=='guitar'&&!civilianGrips[obj.type])||unifiedInteractions.visuals.has(obj.id)||!rcfg?.enabled||rcfg.anatomyVersion!=='v1')continue;
+    const spec=c.characters[release.actor];if(!spec||!wantsUnifiedRig(rcfg,spec))continue;
+    const at=Math.max(0,release.at-.0001),prior=sampleContinuity(c,direction(c,at,false,false),at,q=>direction(c,q,false,false));
+    const a=prior.actors[release.actor];if(!a||!Object.values(a.heldHands||{}).some(h=>h?.id===obj.id||h?.type===obj.type)&&a.prop!==obj.type)continue;
+    const scale=getActorWorldScale(spec),baseY=.15+(a.y??0)+streetHeight(prior.set.world,a.x,a.z)+(a.jump||0),unit=2.79/512*scale;
+    const report=createUnifiedActorRenderer(spec,release.actor)(null,at,{...a,solveOnly:true,relYaw:a.worldYaw,cameraYaw:0,scale,spriteWorld:{x:a.x,y:baseY,z:a.z},performanceTime:at},rcfg);
+    const grip=obj.type==='glass'?report.telemetry?.glassGripRefit:obj.type==='phone'?report.telemetry?.phoneReleasePose:obj.type==='guitar'?report.telemetry?.guitarContact:report.telemetry?.genericGripRefit;if(!grip||civilianGrips[obj.type]&&grip.id!==obj.type)continue;
+    const [gx,gy,gz]=grip.center,from={x:a.x+gx*unit,y:baseY+gy*unit-((obj.type==="glass"||civilianGrips[obj.type]?.cylinder)? .08 : obj.type==="guitar" ? .16 : .015)*(obj.scale??1),z:a.z+gz*unit};
+    const floor=release.y??.15,height=Math.max(0,from.y-floor),dur=Math.sqrt(2*height/9.81);
+    const u=release.settled?1:dur?Math.min(1,Math.max(0,t-release.at)/dur):1;
+    const rot=new THREE.Quaternion(...grip.quat).slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),(obj.yaw??0)*Math.PI/180),u);
+    const pos={x:from.x+((release.x??from.x)-from.x)*u,y:floor+height*(1-u*u),z:from.z+((release.z??from.z)-from.z)*u,visible:true,quaternion:rot.toArray()};
+    unifiedInteractions.visuals.set(obj.id,pos);
+    obj.x=pos.x;obj.y=pos.y;obj.z=pos.z;
+  }
   this.syncWorldObjects(scene.worldState,set,animT,power,unifiedInteractions.visuals);
   this.syncVehicles(scene.vehicleState,set,animT);
   const rendered3dFx=this.syncWorldFx(cue?.fx,animT,cue,visibleActors,center);
@@ -1019,7 +1076,7 @@ export class CityEngine {
   const fade=clamp((2.4-t)/.7,0,1);
   if(t<2.4&&this.config.title){g.globalAlpha=fade;if(aerial||!showHud){g.shadowColor='#111';g.shadowBlur=7*s;}g.fillStyle='#fff2d0';g.font='700 '+Math.round(43*s)+'px Montserrat,Arial';g.fillText(this.config.title.toUpperCase().slice(0,28),margin,showHud?top+77*s:top, w-2*margin);g.globalAlpha=1;g.shadowBlur=0;}
   const cue=this.sceneState.cue;
-  drawScreen(g,this.sceneState.screen);
+  drawScreen(g,this.sceneState.screen,{characters:this.config.characters,sceneState:this.sceneState,activeSpeaker:this.sceneState.activeSpeaker,unifiedRig:this.config.metadata?.m2UnifiedRig,renderPortrait:renderCallPortrait,mouthSampler:this.mouthSampler,lipSyncOffset:this.config.lipSyncOffset||0,time:t});
   // Render overlapping sub-dialogues / comic interjections as secondary speech bubbles
   if(cue?.subDialogue?.length){
    for(const sd of cue.subDialogue){
@@ -1064,5 +1121,3 @@ export class CityEngine {
   g.fillStyle='#fff8eb';g.textAlign='center';lines.forEach((l,i)=>g.fillText(l,w/2,y+19*s+i*row,widest-35*s));g.textAlign='left';
  }
 }
-
-

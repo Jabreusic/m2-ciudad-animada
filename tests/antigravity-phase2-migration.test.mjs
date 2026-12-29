@@ -39,7 +39,7 @@ function mockCtx() {
   return {
     save: noop, restore: noop, beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop,
     quadraticCurveTo: noop, bezierCurveTo: noop, arc: noop, ellipse: noop, rect: noop, roundRect: noop,
-    fill: noop, stroke: noop, clip: noop, translate: noop, rotate: noop, scale: noop, setTransform: noop,
+    fill: noop, stroke: noop, clip: noop, translate: noop, rotate: noop, scale: noop, transform: noop, setTransform: noop,
     setLineDash: noop, fillRect: noop, clearRect: noop, fillText: noop, strokeText: noop,
     drawImage: noop, putImageData: noop,
     createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),

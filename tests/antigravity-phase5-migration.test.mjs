@@ -56,13 +56,13 @@ const FASE5_ACTIONS = [
   'hitReact', 'knockback', 'takeCover', 'aim', 'shoot', 'grapple', 'clash', 'dash', 'powerUp'
 ];
 
-test('Fase 5 · Paridad 100%: 74/74 acciones, 114/114 props, 31/31 tops, 5/5 bottoms y todos los JSON de demos sin fallback bajo opt-in', () => {
+test('Fase 5 · Paridad 100%: 75/75 acciones, 115/115 props, 31/31 tops, 5/5 bottoms y todos los JSON de demos sin fallback bajo opt-in', () => {
   const allActions = Object.keys(storyActions);
   const allProps = Object.keys(storyProps);
   const allOutfits = Object.keys(storyOutfits);
   const allBottoms = Object.keys(storyBottoms);
-  assert.equal(allActions.length, 74);
-  assert.equal(allProps.length, 114);
+  assert.equal(allActions.length, 75);
+  assert.equal(allProps.length, 115);
   assert.equal(allOutfits.length, 31);
   assert.equal(allBottoms.length, 5);
 

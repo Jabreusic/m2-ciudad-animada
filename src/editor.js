@@ -435,7 +435,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
   if(b>q.end&&b>+$('duration').value)$('duration').value=b;
   const screenText=$('screenJSON').value.trim();
   const screen=screenText?JSON.parse(screenText):null;
-  if(screenText&&!screenSpec(screen))throw Error('Usa chat, notification, call, post o tv en type.');
+  if(screenText&&!screenSpec(screen))throw Error('Usa chat, notification, call, post, tv o videoCall en type.');
   q.screen=screenSpec(screen);
   stage.read(q);desk.save(q);
   Object.assign(q,{start:a,end:b,text:$('dialogue').value,speaker:+$('speaker').value,camera:$('camera').value,

@@ -451,7 +451,7 @@ export function segmentGaps(fk,solid,iterations=14){
 }
 export const activeDigits={
   glass:FINGER_NAMES,handlebar:FINGER_NAMES,knob:FINGER_NAMES,
-  guitar:['thumb','index','middle','ring'],phone:['thumb','index','middle','ring']
+  guitar:['thumb','index','middle','ring'],phone:['thumb','index','middle','ring'],pinchFlat:['thumb','index']
 };
 function solveFingerContactIK(rig,name,init,solid,target,active){
   const thumb=name==='thumb';
@@ -467,7 +467,7 @@ function solveFingerContactIK(rig,name,init,solid,target,active){
           cost+=((tip.y-solid.center.y-y)**2+(tip.z-solid.center.z+4+fk.radii[3])**2)*14;
         }
         const opposition=(thumb?-1:1)*(tip.y-solid.center.y);
-        if(!solid.strings||thumb)cost+=Math.max(0,2-opposition)**2*2;
+        if((!solid.strings||thumb)&&solid.propType!=="pinchFlat")cost+=Math.max(0,2-opposition)**2*2;
       }
       for(const g of segmentGaps(fk,solid,5))cost+=Math.min(0,g-.015)**2*450;
     }
@@ -496,6 +496,7 @@ function solveFingerContactIK(rig,name,init,solid,target,active){
 export function gripFrame(rig,solid,anatomical=false){
   const type=solid.propType;
   const q=solid.quat.clone();
+  if(type==="pinchFlat"){const c=new V(rig.radialSign*rig.palmWidth*.22,rig.palmLen*1.38,rig.palmThick*.9);return {pin:solid.center.clone().sub(c.applyQuaternion(q)),q};}
   if(solid.strings){
     const pin=new V(solid.slide,-26,20).applyQuaternion(q).add(solid.center);
     q.multiply(new Quaternion().setFromAxisAngle(new V(0,1,0),Math.PI));
@@ -504,7 +505,7 @@ export function gripFrame(rig,solid,anatomical=false){
   if(type==='glass')q.multiply(new Quaternion().setFromAxisAngle(new V(0,1,0),rig.radialSign*(solid.wrapAngle??1.12)));
   if(type==='glass'||type==='phone')q.multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),(anatomical?1:-1)*rig.radialSign*Math.PI/2));
   const radius=solid.radius??solid.halfExtents.z;
-  const depth=radius+Math.max(rig.palmThick*.5,rig.fingerR*1.28+rig.palmThick*.24)+.18;
+  const depth=radius+Math.max(rig.palmThick*.5,rig.fingerR*1.28+rig.palmThick*.24)+.18+((type==="phone"||type==="glass")?Math.max(0,solid.gripClearance||0):0);
   const center=new V(0,type==='phone'?solid.halfExtents.x+rig.palmLen*.48:rig.palmLen*(type==='knob'?.87:.82),depth);
   const pin=solid.center.clone().sub(center.clone().applyQuaternion(q));
   return {pin,q};
@@ -537,13 +538,13 @@ export function buildPropSolid3D(kind, posWorld, quatWorld = new Quaternion(), o
     return {
       id: a.id, kind: 'cylinder', propType: 'glass', center,wrapAngle:opts.wrapAngle,
       axis: new V(0, 1, 0).applyQuaternion(q).normalize(),
-      radius: opts.radius ?? 12.2, halfHeight: opts.halfHeight ?? 23, quat: q, anchor: a
+      radius: opts.radius ?? 12.2, halfHeight: opts.halfHeight ?? 23, gripClearance:Math.max(0,opts.gripClearance??0), quat: q, anchor: a
     };
   }
   if (kind === 'phone') {
     return {
       id: a.id, kind: 'box', propType: 'phone', center,
-      halfExtents: new V(opts.halfW ?? 10.5, opts.halfH ?? 19.5, opts.halfD ?? 3.2),
+      halfExtents: new V(opts.halfW ?? 10.5, opts.halfH ?? 19.5, opts.halfD ?? 3.2), gripClearance: Math.max(0,opts.gripClearance??0),
       quat: q, anchor: a
     };
   }
@@ -909,7 +910,7 @@ export function renderHandRig3D(c, solved, debug = {}, opts = {}) {
   const propZ = opts.propDepthZ ?? palmCenterWorld.z;
 
   if(opts.surface!==false){
-    drawDepthHand(c,solved,fillBase,debug,!!opts.includeProp,layer);
+    drawDepthHand(c,solved,fillBase,debug,opts.includeProp||false,layer,opts.upperDepth||null);
     if(!debug.rig&&!debug.joints&&!debug.contacts)return;
   }
   // Build depth-sorted draw queue of palm + 5 fingers (each finger uses its true 3D depth!)

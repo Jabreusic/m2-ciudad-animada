@@ -5,7 +5,7 @@ import {solveLimb,neutralPalm,capsuleGap,ankleProjection} from './anatomy.js';
 // to 2D and composites every anatomical fragment by its true camera-space 3D depth Z
 // (no single boolean isFar for an entire arm!).
 
-import { Vector3 as V, Quaternion, Euler } from '../../../vendor/three.module.js';
+import { Vector3 as V, Quaternion, Euler, Matrix4 } from '../../../vendor/three.module.js';
 import { computeSkeleton } from '../../character-v3.js';
 import { drawArticulatedHand, handSlotForSide } from '../../character-body.js';
 import { reach } from '../spatial.js';
@@ -14,10 +14,13 @@ import { createCamera2D } from './camera.js';
 import { buildHeadProxy3D, evaluateHeadProxy3D, renderHeadFromProxy3D } from './head-proxy.js';
 import { renderCalibratedV3Head } from './head-v3-morphed.js';
 import {buildSkinnedGarments,renderSkinnedGarment} from './garment-skin.js';
+import {supportsCartoon9Head,renderCartoon9Head} from './cartoon9-head.js';
+import {renderCartoon9Lower,renderCartoon9Upper,correctCartoon9Cloth} from './cartoon9-garment.js';
 import { buildDeformedTorsoGeometry } from '../../performance-engine/deform.js';
 import { drawOrganicLegV4, drawOrganicArmV4, drawJoinedLowerGarment } from '../../character-limbs-v4.js';
 import { buildHandFrame3D, gripFrame, createHandRig3D, solveHandRig3D, renderHandRig3D, buildPropSolid3D } from './hand-rig.js';
 import { resolvePropArchetype, drawArchetypeProp } from './prop-archetypes.js';
+import {civilianGrips,civilianSolid,bindCivilianSolid} from './civilian-grip.js';
 
 const INK = '#201d31';
 const CREAM = '#fff4db';
@@ -410,6 +413,23 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   };
   const invChestQuat = chestQuat.clone().invert();
 
+  // Semantic head contact: actual stylized head width, not a human-sized target.
+  // Use the head-local temples, a palm-size offset and the proper inward hand frame.
+  const headContacts={};
+  if(anatomy&&pose.headContactWeight>0){
+    const w=clamp(pose.headContactWeight,0,1), m=headProxy.headM, scale=skel.headScale||1;
+    const hq=new Quaternion().setFromEuler(new Euler(headPitch,bodyYaw+chestTwist+headYaw,-headRoll,'YXZ'));
+    for(const [slot,side,hr] of [['left',-1,actorRig.handRigL],['right',1,actorRig.handRigR]]){
+      const normal=new V(-side*.94,0,-.22).normalize().applyQuaternion(hq);
+      const up=new V(-side*.13,.99,-.05).normalize().applyQuaternion(hq);
+      up.addScaledVector(normal,-up.dot(normal)).normalize();
+      const q=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(normal).normalize(),up,normal));
+      const temple=new V(side*(m.rx+8)*.99,14,10).multiplyScalar(scale).applyQuaternion(hq).add(headCenter);
+      const palm=temple.clone().addScaledVector(normal,-hr.palmThick*.62);
+      const pin=palm.clone().addScaledVector(up,-hr.palmLen*.48);
+      headContacts[slot]={w,q,pin,palm,normal,temple};
+    }
+  }
   // 2. 3D Arms via spatial.js reach() solved in chest-local 3D space (full XYZ!)
   const shoulderYLocal = chestLen * 0.72;
   const shoulderX = skel.shoulderHalf * 0.94;
@@ -422,7 +442,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     const a = anchor({ id: 'glass', kind: 'grip', position: propGlass.localPos });
     glassAnchorWorld = toWorld(a.position);
   }
-  const glassSolidWorld = glassAnchorWorld
+  let glassSolidWorld = glassAnchorWorld
     ? buildPropSolid3D('glass', glassAnchorWorld, rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, 0, -(propGlass.tilt || 0)))))
     : null;
 
@@ -431,7 +451,14 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     const a = anchor({ id: 'phone', kind: 'grip', position: propPhone.localPos });
     phoneAnchorWorld = toWorld(a.position);
     const sideSign = propPhone.hand === 'left' ? -1 : 1;
-    const pq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, propPhone.yaw ?? (-sideSign * 1.05), -(propPhone.tilt || 0), 'YXZ')));
+    let pq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, propPhone.yaw ?? (-sideSign * 1.05), -(propPhone.tilt || 0), 'YXZ')));
+    if(anatomy&&propPhone.lookAtScreen){
+      const n=headCenter.clone().sub(phoneAnchorWorld).normalize();
+      const up=new V(0,1,0).applyQuaternion(rootQuat),right=up.clone().cross(n);
+      if(right.lengthSq()<1e-5)right.set(1,0,0).applyQuaternion(rootQuat);right.normalize();
+      const y=n.clone().cross(right).normalize();
+      pq=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right,y,n));
+    }
     phoneSolidWorld = buildPropSolid3D('phone', phoneAnchorWorld, pq);
   }
 
@@ -449,24 +476,42 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       genericAnchorWorld = toWorld(a.position);
       const sideSign = propGeneric.hand === 'left' ? -1 : 1;
       const gq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, propGeneric.yaw ?? (-sideSign * 0.45), -(propGeneric.tilt || 0), 'YXZ')));
-      genericSolidWorld = buildPropSolid3D(genericInfo.solidKind, genericAnchorWorld, gq, { radius: genericInfo.radius, halfHeight: genericInfo.halfHeight });
+      genericSolidWorld = anatomy&&civilianGrips[propGeneric.id]?civilianSolid(propGeneric.id,genericAnchorWorld,gq):buildPropSolid3D(genericInfo.solidKind, genericAnchorWorld, gq, { radius: genericInfo.radius, halfHeight: genericInfo.halfHeight });
     }
   }
 
+  // Guitar is a single rigid instrument with distinct string and fret anchors.
+  // The right hand strums; the left hand grips the fretboard. No stretching the model.
+  let guitarBinding=null;
+  if(anatomy&&propGeneric?.id==='guitar'){
+    const q=rootQuat.clone().multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),.18));
+    const fit=propGeneric.guitarFit||({japosai:{x:-12,y:12,z:10,fret:55},ciwa:{x:-12,y:12,z:0,fret:55},chris:{x:12,y:12,z:0,fret:55}}[spec.id]||{}),y=skel.legSpan+pelvisOffset[1]+skel.torsoLen*.42+(fit.y||0);
+    const origin=toWorld(new V(-6+(fit.x||0),y,Math.max(38,skel.profileChest+23+(fit.z||0))));
+    const P=(x,y,z=0)=>new V(x,y,z).applyQuaternion(q).add(origin);
+    const fret=P(fit.fret??45,0,2),sound=P(-16,4+5*Math.sin((propGeneric.tilt||0)*25),4);
+    const neckSolid=buildPropSolid3D('guitar',fret,q,{radius:4.6,halfHeight:14});
+    const forward=new V(0,0,-1).applyQuaternion(q),down=new V(.12,-.99,0).normalize().applyQuaternion(q);
+    const pickQ=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(down.clone().cross(forward).normalize(),down,forward));
+    const pick=solveHandRig3D(actorRig.handRigL,{pose:'pinch',wristPos:new V(),frameQuat:pickQ},camera);
+    const pickPin=sound.clone().sub(pick.fingers.index.jointsWorld[3]);
+    guitarBinding={q,origin,P,fret,sound,neckSolid,pickQ,pickPin};
+    genericAnchorWorld=origin;
+  }
   function solveArm3D(side, localTargetArr, gesture) {
     // side = -1 is character's anatomical RIGHT (screen-left in front view); +1 is character's LEFT
     const slotKey = side < 0 ? 'left' : 'right';
     const isGlassHand = propGlass && propGlass.hand === slotKey;
     const isPhoneHand = propPhone && propPhone.hand === slotKey;
     const isPlateHand = propPlate && propPlate.hand === slotKey;
-    const isGenericHand = propGeneric && genericAnchorWorld && propGeneric.hand === slotKey;
+    const isGenericHand = !guitarBinding&&propGeneric && genericAnchorWorld && propGeneric.hand === slotKey;
     const shLocal = new V(side * shoulderX, shoulderYLocal+(side<0?shoulderLiftL:shoulderLiftR), 0);
     let shWorld = spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));
 
     let goalWorld;
-    const solid=(side<0?leftHandOpts:rightHandOpts)?.propSolid||(isGlassHand?glassSolidWorld:isPhoneHand?phoneSolidWorld:isGenericHand?genericSolidWorld:null);
+    const solid=(guitarBinding&&side>0?guitarBinding.neckSolid:null)||(side<0?leftHandOpts:rightHandOpts)?.propSolid||(isGlassHand?glassSolidWorld:isPhoneHand?phoneSolidWorld:isGenericHand?genericSolidWorld:null);
     if (solid) {
       goalWorld=gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).pin;
+    } else if(guitarBinding&&side<0){goalWorld=guitarBinding.pickPin.clone();
     } else if (isPlateHand && plateAnchorWorld) {
       goalWorld = plateAnchorWorld.clone().add(new V(0, -10, -10).applyQuaternion(rootQuat));
     } else if (localTargetArr) {
@@ -477,6 +522,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       goalWorld = spineMid.clone().add(restLocal.applyQuaternion(chestQuat));
     }
 
+    const headContact=headContacts[slotKey]; if(headContact&&!solid)goalWorld.lerp(headContact.pin,headContact.w);
     // Solve in chest-local 3D coordinates so elbow pole & torso clearance are 100% view-independent!
     const goalLocal = goalWorld.clone().sub(spineMid).applyQuaternion(invChestQuat);
     // Clavicle glide when a target exceeds the comfortable reach radius.
@@ -490,7 +536,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       const d=goalLocal.clone().sub(shLocal),extension=d.length()/(upperArmLen+lowerArmLen);
       const lift=clamp(d.y/(upperArmLen+lowerArmLen),0,1);
       const clavicle=d.normalize().multiplyScalar(clamp((extension-.81)*28,0,10));
-      clavicle.y+=lift*6;
+      clavicle.y+=lift*6; if(headContact){clavicle.y+=headContact.w*10;clavicle.x+=side*headContact.w*5;clavicle.z+=headContact.w*2;}
       const old=anatomy.previous?.arms?.[slot]?.joint?.clavicle;
       const stride=90*clamp(anatomy.dt??1/24,0,.1);
       if(old)for(const k of ['x','y','z'])clavicle[k]=clamp(clavicle[k],old[k]-stride,old[k]+stride);
@@ -507,10 +553,10 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
           capsuleGap([joint,end,armRadius],obstacle));
         return min;
       };
-      const requested=opts?.frameQuat??(solid?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).q:null);
+      const restingFree=!solid&&!isPlateHand&&!opts?.frameQuat&&goalLocal.y<shLocal.y-(upperArmLen+lowerArmLen)*.60; const relaxedFrame=restingFree?buildHandFrame3D(goalLocal,shLocal,new V(-side,0,.05)):null; const requested=(guitarBinding&&side<0?guitarBinding.pickQ:null)??(headContact&&!solid?headContact.q:null)??opts?.frameQuat??(solid?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).q:relaxedFrame?chestQuat.clone().multiply(relaxedFrame):null);
       best=solveLimb({start:shLocal,goal:goalLocal,lengths:[upperArmLen,lowerArmLen],side,gap,
         grip:requested?invChestQuat.clone().multiply(requested):null,options:jointOptions(side,false)});
-      best.clavicle=clavicle;
+      best.clavicle=clavicle;best.restingFree=restingFree;
       best.base=chestQuat.clone().multiply(neutralPalm(best.lower,side));
     }else{
     const poleCandidates = [
@@ -557,7 +603,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     return {
       side,
       ...(anatomy?{joint:best}:{}),
-      shoulder: shWorld,
+      shoulder: shWorld, clavicleRoot: spineMid.clone().add(new V(side*skel.neckWidth*.28,shoulderYLocal,0).applyQuaternion(chestQuat)),
       elbow: elbowWorld,
       hand: handWorld,
       goal: goalWorld,
@@ -656,8 +702,21 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     if(Math.abs(off[0]-pelvisOffset[0])+Math.abs(off[2]-pelvisOffset[2])+Math.abs(off[1]-pelvisOffset[1])>.25)return solveBodyRig3D(actorRig,{...originalPose,pelvisOffset:off,balancePass:(pose.balancePass||0)+1},camOpts);
   }
 
+  // Keep the held phone at the achievable grip if anatomical IK clamped the wrist.
+  let phoneGripCorrection=0;
+  if(anatomy&&phoneSolidWorld){
+    const holder=propPhone.hand==='left'?armL:armR,hr=propPhone.hand==='left'?actorRig.handRigL:actorRig.handRigR;
+    const frame=gripFrame(hr,phoneSolidWorld,true),delta=holder.hand.clone().sub(frame.pin);
+    phoneGripCorrection=delta.length();
+    if(phoneGripCorrection>.001){
+      phoneAnchorWorld=phoneAnchorWorld.clone().add(delta);
+      phoneSolidWorld=buildPropSolid3D('phone',phoneAnchorWorld,phoneSolidWorld.quat,{halfW:phoneSolidWorld.halfExtents.x,halfH:phoneSolidWorld.halfExtents.y,halfD:phoneSolidWorld.halfExtents.z});
+    }
+  }
   // 3b. Phase 2 Invisible 3D Hand & Finger Rigs (21 anatomical joints per hand, zero thumb flip!)
   function solveHandForArm(arm, handRig, customOpts) {
+    if(guitarBinding){customOpts=arm.side>0?{pose:"guitar",propSolid:guitarBinding.neckSolid,frameQuat:gripFrame(handRig,guitarBinding.neckSolid,true).q}:{pose:"pinch",frameQuat:guitarBinding.pickQ,tipTargetsWorld:{index:guitarBinding.sound}};}
+    const hc=headContacts[arm.side<0?"left":"right"]; if(hc&&!arm.hasPhone&&!arm.hasGlass&&!arm.hasGeneric&&!arm.hasPlate){customOpts={...customOpts,pose:"open",poseTo:null,frameQuat:hc.q,frameBlend:hc.w};}
     const poseName = customOpts?.pose || (arm.hasGlass ? 'glass' : arm.hasPhone ? 'phone' : arm.hasPlate ? 'open' : arm.hasGeneric ? (genericInfo?.gripPose || 'cylinder') : arm.gesture);
     const localHint = customOpts?.palmHintLocal
       ? new V(...customOpts.palmHintLocal)
@@ -681,22 +740,89 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       blend: customOpts?.blend || 0,
       wristDofs: customOpts?.wristDofs || {},
       fingerOverrides: customOpts?.fingerOverrides || null,
+      tipTargetsWorld:customOpts?.tipTargetsWorld||null,
       frameBlend:anatomy?customOpts?.frameBlend:undefined,
-      fitGrip:false,frameQuat:!anatomy&&base&&customOpts?.frameQuat&&Number.isFinite(customOpts.frameBlend)?buildHandFrame3D(arm.hand,arm.elbow,palmHintWorld).slerp(customOpts.frameQuat,customOpts.frameBlend):customOpts?.frameQuat??(activeProp?gripFrame(handRig,activeProp,!!anatomy).q:null),
+      fitGrip:false,frameQuat:!anatomy&&base&&customOpts?.frameQuat&&Number.isFinite(customOpts.frameBlend)?buildHandFrame3D(arm.hand,arm.elbow,palmHintWorld).slerp(customOpts.frameQuat,customOpts.frameBlend):customOpts?.frameQuat??(activeProp?gripFrame(handRig,activeProp,!!anatomy).q:anatomy&&arm.joint.restingFree?buildHandFrame3D(arm.hand,arm.elbow,new V(-arm.side,0,.05).applyQuaternion(chestQuat),{flexion:.04,deviation:0}):null),
       propSolid: activeProp
     }, camera);
   }
 
-  const solvedHandL = solveHandForArm(armL, actorRig.handRigL, leftHandOpts);
-  const solvedHandR = solveHandForArm(armR, actorRig.handRigR, rightHandOpts);
+  let solvedHandL = solveHandForArm(armL, actorRig.handRigL, leftHandOpts);
+  let solvedHandR = solveHandForArm(armR, actorRig.handRigR, rightHandOpts);
 
+  // Rigid grasp: first solve the reachable arm and anatomical wrist, then bind
+  // the glass to that wrist with the inverse of its authored grip transform.
+  // The object cannot continue along an independent impossible target.
+  let glassGripRefit=null;
+  if(anatomy&&glassSolidWorld){
+    const left=propGlass.hand==='left',arm=left?armL:armR,hand=left?solvedHandL:solvedHandR,hr=hand.handRig;
+    const before=glassSolidWorld,frame=gripFrame(hr,before,true),requestedError=arm.hand.distanceTo(frame.pin);
+    const relative=before.quat.clone().invert().multiply(frame.q),quat=hand.handQuat.clone().multiply(relative.invert()).normalize();
+    const dimensions={radius:before.radius,halfHeight:before.halfHeight,wrapAngle:before.wrapAngle};
+    const bind=(clearance)=>{
+      const opts={...dimensions,gripClearance:clearance};
+      const zero=buildPropSolid3D('glass',new V(),quat,opts);
+      const offset=gripFrame(hr,zero,true).pin;
+      glassAnchorWorld=arm.hand.clone().sub(offset);
+      glassSolidWorld=buildPropSolid3D('glass',glassAnchorWorld,quat,opts);
+      return solveHandForArm(arm,hr,{...(left?leftHandOpts:rightHandOpts),pose:'glass',poseTo:null,blend:0,frameQuat:hand.handQuat});
+    };
+    let next=bind(0);
+    if(next.telemetry.palmGap<-.12)next=bind(Math.min(8,-next.telemetry.palmGap+.15));
+    glassGripRefit={requestedError,gripError:arm.hand.distanceTo(gripFrame(hr,glassSolidWorld,true).pin),palmGap:next.telemetry.palmGap,upDot:glassSolidWorld.axis.y,center:glassAnchorWorld.toArray(),quat:glassSolidWorld.quat.toArray()};
+    if(left)solvedHandL=next;else solvedHandR=next;
+  }
+  let genericGripRefit=null;
+  if(anatomy&&genericSolidWorld?.civilianId){
+    const l=propGeneric.hand==='left',arm=l?armL:armR,hand=l?solvedHandL:solvedHandR,hr=hand.handRig,id=genericSolidWorld.civilianId,old=genericSolidWorld;
+    const bind=clearance=>{
+      genericSolidWorld=bindCivilianSolid(id,old,hand,arm,clearance);genericAnchorWorld=genericSolidWorld.center;
+      return solveHandForArm(arm,hr,{...(l?leftHandOpts:rightHandOpts),pose:civilianGrips[id].cylinder?'glass':'pinch',poseTo:null,blend:0,frameQuat:hand.handQuat});
+    };
+    let next=bind(0);
+    if(civilianGrips[id].cylinder&&next.telemetry.palmGap<-.12)next=bind(Math.min(8,-next.telemetry.palmGap+.15));
+    genericGripRefit={id,gripError:arm.hand.distanceTo(gripFrame(hr,genericSolidWorld,true).pin),palmGap:next.telemetry.palmGap,center:genericAnchorWorld.toArray(),quat:genericSolidWorld.quat.toArray(),maxTipGap:Math.max(...Object.values(next.telemetry.tips).filter(t=>t.active).map(t=>Math.abs(t.signedGap))),penetration:next.telemetry.maxPropPenetration};
+    if(l)solvedHandL=next;else solvedHandR=next;
+  }
+  // If a constrained wrist cannot hold the authored orientation, use the actual anatomical
+  // frame to fit a candidate phone, then accept it only when contact improves and screen
+  // remains aimed towards the actor. No joint stretch / no camera-dependent fit.
+  let phoneRefit=false;
+  if(anatomy&&phoneSolidWorld){
+    const left=propPhone.hand==='left',current=left?solvedHandL:solvedHandR,arm=left?armL:armR,hr=current.handRig,priorSolid=phoneSolidWorld,priorAnchor=phoneAnchorWorld;
+    if(current.telemetry.maxPropPenetration>.25){
+      const ideal=current.handQuat.clone().multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),-hr.radialSign*Math.PI/2)),quat=priorSolid.quat.clone().slerp(ideal,.48);
+      const dims={halfW:priorSolid.halfExtents.x,halfH:priorSolid.halfExtents.y,halfD:priorSolid.halfExtents.z},zero=buildPropSolid3D('phone',new V(),quat,dims),offset=gripFrame(hr,zero,true).pin;
+      const center=arm.hand.clone().sub(offset);const dot=new V(0,0,1).applyQuaternion(quat).dot(headCenter.clone().sub(center).normalize());
+      if(!propPhone.lookAtScreen||dot>.80){
+        phoneSolidWorld=buildPropSolid3D('phone',center,quat,dims);phoneAnchorWorld=center;
+        let candidate=solveHandForArm(arm,hr,left?leftHandOpts:rightHandOpts);
+        if(candidate.telemetry.palmGap<-.18){
+          const previousCandidate=candidate,previousSolid=phoneSolidWorld,previousCenter=phoneAnchorWorld,clearance=Math.min(3.5,-candidate.telemetry.palmGap+.2),nextDims={...dims,gripClearance:clearance};
+          const off=gripFrame(hr,buildPropSolid3D('phone',new V(),quat,nextDims),true).pin,nextCenter=arm.hand.clone().sub(off);
+          phoneSolidWorld=buildPropSolid3D('phone',nextCenter,quat,nextDims);phoneAnchorWorld=nextCenter;
+          const second=solveHandForArm(arm,hr,left?leftHandOpts:rightHandOpts);
+          if(second.telemetry.maxPropPenetration<candidate.telemetry.maxPropPenetration)candidate=second;
+          else{candidate=previousCandidate;phoneSolidWorld=previousSolid;phoneAnchorWorld=previousCenter;}
+        }
+        if(candidate.telemetry.maxPropPenetration<current.telemetry.maxPropPenetration){if(left)solvedHandL=candidate;else solvedHandR=candidate;phoneRefit=true;}
+        else {phoneSolidWorld=priorSolid;phoneAnchorWorld=priorAnchor;}
+      }
+    }
+  }
   // 4. Phase A Invisible 3D Head Proxy anchored directly to the 3D headCenter bone!
-  const totalHeadYaw = bodyYaw + chestTwist + headYaw;
+  let totalHeadYaw = bodyYaw + chestTwist + headYaw;let effectivePitch=headPitch,effectiveGX=gazeX,effectiveGY=gazeY;let phoneAttention=null;
+  if(anatomy&&propPhone?.lookAtScreen&&phoneAnchorWorld){
+    const delta=phoneAnchorWorld.clone().sub(headCenter),yawTarget=Math.atan2(delta.x,delta.z),rel=Math.atan2(Math.sin(yawTarget-(bodyYaw+chestTwist)),Math.cos(yawTarget-(bodyYaw+chestTwist))),p=Math.atan2(-delta.y,Math.hypot(delta.x,delta.z)),turn=clamp(rel,-.58,.58)*.82;
+    totalHeadYaw=bodyYaw+chestTwist+turn;effectivePitch=clamp(p*.72,.08,.62);
+    effectiveGX=clamp((rel-turn)*5.4,-5.2,5.2);effectiveGY=clamp((p-effectivePitch)*9.2,1.2,5.2);
+    phoneAttention={targetYaw:yawTarget,headYaw:totalHeadYaw,targetPitch:p,headPitch:effectivePitch,gazeX:effectiveGX,gazeY:effectiveGY,screenDot:new V(0,0,1).applyQuaternion(phoneSolidWorld.quat).dot(delta.clone().negate().normalize())};
+  }
   const reclineRoll = reclining ? (bodyRoll + Math.sin(bodyYaw) * bodyPitch) : 0;
   const evalHead = evaluateHeadProxy3D(headProxy, {
     headWorldPos: headCenter,
     yaw: totalHeadYaw,
-    pitch: headPitch + chestLeanZ * 0.4 + (reclining ? Math.cos(bodyYaw) * bodyPitch * 0.35 : 0),
+    pitch: effectivePitch + chestLeanZ * 0.4 + (reclining ? Math.cos(bodyYaw) * bodyPitch * 0.35 : 0),
     roll: headRoll + chestLeanX * 0.3 + reclineRoll,
     jawOpen,
     viseme,
@@ -704,8 +830,8 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     smile,
     blink,
     squint,
-    gazeX,
-    gazeY,
+    gazeX: effectiveGX,
+    gazeY: effectiveGY,
     browRaiseL,
     browRaiseR,
     speaking
@@ -748,6 +874,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     { id: 'upperArmR', z: (armR.shoulder.z + armR.elbow.z) * 0.5 },
     { id: 'forearmR', z: (armR.elbow.z + armR.hand.z) * 0.5 + 1.5 }
   ];
+  if(guitarBinding)fragments.push({id:"propGeneric",z:guitarBinding.origin.z});
   const heldPropL = armL.hasGlass ? { id: 'propGlass', z: glassAnchorWorld.z + 2.2 } : armL.hasPhone ? { id: 'propPhone', z: phoneAnchorWorld.z + 2.2 } : armL.hasPlate ? { id: 'propPlate', z: plateAnchorWorld.z + 2.4 } : armL.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armL.hand.z, armL.elbow.z) + 3.0 } : null;
   const heldPropR = armR.hasGlass ? { id: 'propGlass', z: glassAnchorWorld.z + 2.2 } : armR.hasPhone ? { id: 'propPhone', z: phoneAnchorWorld.z + 2.2 } : armR.hasPlate ? { id: 'propPlate', z: plateAnchorWorld.z + 2.4 } : armR.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armR.hand.z, armR.elbow.z) + 3.0 } : null;
   const tailKind = actorRig.spec?.anatomy?.tail || 'none';
@@ -785,6 +912,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   } else {
     fragments.push({ id: 'handR', z: armR.hand.z + 3.0 });
   }
+  if(actorRig.spec?.accessory==='watch'&&anatomy){const axis=armR.elbow.clone().sub(armR.hand).normalize(),center=armR.hand.clone().addScaledVector(axis,3.1);const d=solvedHandR.palmNormalWorld.clone().negate();d.addScaledVector(axis,-d.dot(axis));if(d.lengthSq()<1e-5)d.set(0,0,1);d.normalize();const hr=solvedHandR.handRig,wide=hr.palmWidth*.32,thin=hr.palmThick*.54+.25,z=center.z+d.z*thin;fragments.push({id:'watch',z,center,axis,d,wide,thin});}
   fragments.sort((a, b) => a.z - b.z);
 
   return {
@@ -801,7 +929,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     glassSolidWorld,
     genericAnchorWorld,
     genericSolidWorld,
-    genericInfo,
+    genericInfo, guitarBinding,
     phoneAnchorWorld,
     phoneSolidWorld,
     plateAnchorWorld,
@@ -809,12 +937,13 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     proj,
     fragments,
     telemetry: {
-      balance,
+      balance, headContacts:Object.fromEntries(Object.entries(headContacts).map(([slot,h])=>{const a=slot==="left"?armL:armR,hand=slot==="left"?solvedHandL:solvedHandR;return [slot,{weight:h.w,target:h.palm.toArray(),palm:hand.palmCenterWorld.toArray(),error:hand.palmCenterWorld.distanceTo(h.palm),normalDot:hand.palmNormalWorld.dot(h.normal),clavicle:a.joint?.clavicle?.toArray(),shoulder:a.shoulder.toArray(),elbow:a.elbow.toArray()}]})),
       maxArmLenError3D: Math.max(armL.lenError3D, armR.lenError3D),
       maxLegLenError3D: Math.max(legL.lenError3D, legR.lenError3D),
       maxFingerLenError3D: Math.max(solvedHandL.telemetry.maxBoneLenError, solvedHandR.telemetry.maxBoneLenError),
       maxFingerPropPenetration3D: Math.max(solvedHandL.telemetry.maxPropPenetration, solvedHandR.telemetry.maxPropPenetration),
-      glassContactError3D: propGlass ? (armL.hasGlass ? armL.error3D : armR.error3D) : 0,
+      phoneAttention,phoneGripCorrection,phoneRefit,phoneHandDiagnostics:phoneSolidWorld?{palmGap:(propPhone.hand==='left'?solvedHandL:solvedHandR).telemetry.palmGap,tipGaps:Object.fromEntries(Object.entries((propPhone.hand==='left'?solvedHandL:solvedHandR).telemetry.tips).map(([k,v])=>[k,v.signedGap]))}:null,phoneGripError3D:phoneSolidWorld&&anatomy? (propPhone.hand==='left'?armL:armR).hand.distanceTo(gripFrame(propPhone.hand==='left'?actorRig.handRigL:actorRig.handRigR,phoneSolidWorld,true).pin):null,
+      phoneReleasePose:phoneSolidWorld?{center:phoneSolidWorld.center.toArray(),quat:phoneSolidWorld.quat.toArray()}:null, guitarContact:guitarBinding?{center:guitarBinding.origin.toArray(),quat:guitarBinding.q.toArray(),strumError:solvedHandL.fingers.index.jointsWorld[3].distanceTo(guitarBinding.sound),fretGripError:armR.hand.distanceTo(gripFrame(actorRig.handRigR,guitarBinding.neckSolid,true).pin),fretGap:Math.max(...Object.values(solvedHandR.telemetry.tips).filter(q=>q.active).map(q=>Math.abs(q.signedGap)))}:null, genericGripRefit, glassGripRefit, glassContactError3D: propGlass ? (glassGripRefit?.gripError??(armL.hasGlass ? armL.error3D : armR.error3D)) : 0,
       minArmTorsoGap3D: Math.min(armL.torsoGap3D, armR.torsoGap3D),
       fragmentOrder: fragments.map((f) => f.id)
     }
@@ -894,7 +1023,13 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   };
   const armDrawn = { L: false, R: false };
 
-  const organic=opts.organicSurface===true&&!debug.depth;const joined=organic&&opts.joinedSurface===true;const meshGarment=joined&&(pose.garmentMesh==='all'||(pose.garmentMesh===true&&spec.id==='ciwa'&&bottom==='shorts'))?buildSkinnedGarments(solved):null;if(meshGarment)solved.telemetry.garmentMesh=meshGarment.stats;
+  const cartoon9=opts.visualVersion==='cartoon9'&&!debug.depth&&typeof document!=='undefined';
+  if(cartoon9){solved.cartoon9Quality=opts.visualQuality==='preview'?'preview':'full';evalHead.cartoon9Quality=solved.cartoon9Quality;evalHead.cartoon9Backend=opts.visualBackend==="gpu"?"gpu":"cpu";solved.telemetry.cartoon9Quality=solved.cartoon9Quality;}
+  const organic=opts.organicSurface===true&&!debug.depth;const joined=organic&&opts.joinedSurface===true;const meshGarment=joined&&(pose.garmentMesh==='all'||(pose.garmentMesh===true&&spec.id==='ciwa'&&bottom==='shorts'))?buildSkinnedGarments(solved,{cartoon9}):null;if(meshGarment)solved.telemetry.garmentMesh=meshGarment.stats;
+  const artLower=cartoon9&&meshGarment&&!meshGarment.isSkirt&&['shorts','pants','joggers'].includes(bottom)&&(spec.shoes||'sneakers')==='sneakers';
+  const artUpper=cartoon9&&meshGarment&&['plainTee','tee','polo','shirt','doctor','jersey','blouse'].includes(outfit);
+  if(artLower){meshGarment.lower=correctCartoon9Cloth(meshGarment.lower,solved);solved.telemetry.garmentMesh.lower=meshGarment.lower.stats;}
+  if(artUpper){meshGarment.shirt=correctCartoon9Cloth(meshGarment.shirt,solved);solved.telemetry.garmentMesh.shirt=meshGarment.shirt.stats;}
   // Group a trouser leg into a single contour with its shoe, while preserving inter-leg Z order.
   // This avoids drawing black rings at anatomical knee joints. The old fragment renderer remains available.
   let drawOrder=organic ? fragments.filter(f=>!(/^(thigh|shin|foot)[LR]$/.test(f.id))).concat(['L','R'].map(k=>{const leg=k==='L'?legs.left:legs.right;return {id:'leg'+k,z:(leg.hip.z+2*leg.knee.z+leg.ankle.z)*.25};})).sort((a,b)=>a.z-b.z) : fragments;
@@ -987,12 +1122,19 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   c.lineJoin = 'round';
   c.lineCap = 'round';
 
+  let pendingPhone=null,pendingGlass=null,pendingGeneric=null,upperDrawn=false;
+  function drawPhoneShared(h,col){
+    renderHandRig3D(c,h,{}, {skin:col,includeProp:'compact',layer:'all',upperDepth:solved._upperDepth||null});
+    solved.telemetry.phoneDepthComposite=h.telemetry.upperDepthComposite||null;
+  }
+  function drawGenericShared(h,col){renderHandRig3D(c,h,{}, {skin:col,includeProp:"compact",layer:"all",upperDepth:solved._upperDepth||null});solved.telemetry.genericDepthComposite=h.telemetry.upperDepthComposite||null;}
+  function drawGlassShared(h,col){renderHandRig3D(c,h,{}, {skin:col,includeProp:"compact",layer:"all",upperDepth:solved._upperDepth||null});solved.telemetry.glassDepthComposite=h.telemetry.upperDepthComposite||null;}
   for (const frag of drawOrder) {
     const isFarFrag = frag.z < torsoZ - 4;
     const dbgFill = debug.depth ? depthColor(frag.z) : null;
 
     if(frag.id==='lowerJoined'&&meshGarment){
-      if(meshGarment.isShorts||meshGarment.isSkirt||outfit==='dress'||outfit==='gown'){
+      if(artLower&&renderCartoon9Lower(c,meshGarment.lower,solved,pants,skin,INK,sneakerGeometry,color)){}else if(meshGarment.isShorts||meshGarment.isSkirt||outfit==='dress'||outfit==='gown'){
         for(const k of ['left','right'].sort((a,b)=>legs[a].ankle.z-legs[b].ankle.z)){const leg=legs[k],lp=k==='left'?proj.legL:proj.legR,far=leg.knee.z<torsoZ-4;drawOrganicLegV4(c,{hip:[lp.hip.x,lp.hip.y],knee:[lp.knee.x,lp.knee.y],foot:[lp.ankle.x,lp.ankle.y+2.5],side:k==='left'?-1:1,isFar:far,isProfile:Math.abs(Math.sin(solved.bodyYaw))>.7,yaw:solved.bodyYaw,skel,upperCol:far?skinFar:skin,lowerCol:far?skinFar:skin,pantsCol:pants,pantsHi:CREAM,pantsDark:pantsFar,skinShadowCol:shade,pantsShadowCol:pantsFar,ink:INK,silMode:false,bareUpper:true,bareLower:true,bottom:'bare'});}
         if(meshGarment.isShorts)renderSkinnedGarment(c,meshGarment.shorts,solved.camera,pants,INK,pantsFar);
         else if(meshGarment.isSkirt)renderSkinnedGarment(c,meshGarment.skirt,solved.camera,pants,INK,pantsFar);
@@ -1000,7 +1142,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       }else{
         renderSkinnedGarment(c,meshGarment.lower,solved.camera,pants,INK,pantsFar);
       }
-      for(const k of ['left','right'].sort((a,b)=>legs[a].ankle.z-legs[b].ankle.z)){const leg=legs[k],lp=k==='left'?proj.legL:proj.legR;shoe(lp,leg,leg.knee.z<torsoZ-4,null,k==='left'?pose.leftFootRoll||0:pose.rightFootRoll||0);}
+      if(!(artLower&&solved.telemetry.art4?.shoesIntegrated===2))for(const k of ['left','right'].sort((a,b)=>legs[a].ankle.z-legs[b].ankle.z)){const leg=legs[k],lp=k==='left'?proj.legL:proj.legR;shoe(lp,leg,leg.knee.z<torsoZ-4,null,k==='left'?pose.leftFootRoll||0:pose.rightFootRoll||0);}
     }else if(frag.id==='lowerJoined'){
       const pos=p=>[p.x,p.y],dp=buildDeformedTorsoGeometry({skel,bones:{pelvis:{pos:pos(proj.pelvis)},spineMid:{pos:pos(proj.spineMid)},collar:{pos:pos(proj.collar)}},pelvisYaw:solved.bodyYaw+(pose.pelvisTwist||0),chestYaw,squashX:pose.torsoSquash||1,squashY:1},pose.secondary||null);
       const waist=[dp.leftPts[0],dp.rightPts[0]].map(p=>[p[0],p[1]-3]);
@@ -1047,7 +1189,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       }else oval(proj.pelvis.x, proj.pelvis.y + 4, pelW, 17, dbgFill || pants, INK, 4.4);
     } else if (frag.id === 'torso'&&meshGarment){
       const garmentCol=outfit==='doctor'?mix(color,'#f6f8fc',.72):color;
-      renderSkinnedGarment(c,meshGarment.shirt,solved.camera,garmentCol,INK,colorFar);
+      if(!(artUpper&&renderCartoon9Upper(c,meshGarment.shirt,solved,garmentCol,skin,INK,meshGarment.longSleeve)))renderSkinnedGarment(c,meshGarment.shirt,solved.camera,garmentCol,INK,colorFar);
       const frontVis=Math.max(0,Math.cos(chestYaw)),sinY=Math.sin(chestYaw),waW=Math.max(skel.waistHalf,skel.bellyHalf*.9);
       const torsoH=Math.max(40,Math.hypot(proj.pelvis.x-proj.collar.x,proj.pelvis.y-proj.collar.y));
       if(!debug.depth&&frontVis>.12){
@@ -1168,6 +1310,9 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         if(frontS>.12){c.globalAlpha*=frontS;paint('M6 12 H20 L22 52 H8 Z','#b5333d',INK,2.2);}
         c.restore();
       }
+      upperDrawn=true;
+      if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;}
+      if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;}
     } else if (frag.id === 'torso') {
       const cosY = Math.abs(Math.cos(chestYaw));
       const sinY = Math.sin(chestYaw);
@@ -1226,10 +1371,31 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       } else if (headMode === 'proxy') {
         renderHeadFromProxy3D(c, evalHead, debug);
       } else {
-        renderCalibratedV3Head(c, evalHead, debug);
+        if(cartoon9&&supportsCartoon9Head(spec)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
+          evalHead.captureDepth=pose.headContactWeight>0;
+          solved.telemetry.cartoon9Head=renderCartoon9Head(c,evalHead);
+          // Recompose only cloth that is physically in front of the skull. The
+          // original far sleeve stays behind; a profile arm must not vanish.
+          const hd=evalHead.depthSurface,up=solved._upperDepth;
+          if(hd&&up?.canvas){
+            const cv=document.createElement('canvas');cv.width=up.w;cv.height=up.h;
+            const g=cv.getContext('2d');g.drawImage(up.canvas,0,0);const im=g.getImageData(0,0,up.w,up.h);
+            const cs=Math.cos(hd.roll),sn=Math.sin(hd.roll);let shown=0;
+            for(let y=0;y<up.h;y++)for(let x=0;x<up.w;x++){
+              const i=y*up.w+x,p=i*4,dx=up.x0+(x+.5)/up.S-hd.centerX,dy=up.y0+(y+.5)/up.S-hd.centerY;
+              const X=Math.floor(((cs*dx+sn*dy)/hd.scale-hd.x0)*hd.S),Y=Math.floor(((-sn*dx+cs*dy)/hd.scale-hd.y0)*hd.S);
+              const k=Y*hd.w+X,inside=X>=0&&X<hd.w&&Y>=0&&Y<hd.h&&hd.id[k]!==0;
+              if(!inside||!up.ids[i]||up.zbuf[i]<=hd.centerZ+hd.zbuf[k]*hd.worldScale+.4)im.data[p+3]=0;
+              else if(im.data[p+3])shown++;
+            }
+            g.putImageData(im,0,0);c.drawImage(cv,up.x0,up.y0,up.w/up.S,up.h/up.S);
+            solved.telemetry.headContactSleevePixels=shown;
+          }
+        }
+        else renderCalibratedV3Head(c, evalHead, debug);
       }
     } else if (frag.id === 'upperArmL' || frag.id === 'upperArmR' || frag.id === 'forearmL' || frag.id === 'forearmR') {
-      if (meshGarment && meshGarment.longSleeve && !debug.depth) continue;
+      if (artUpper || (meshGarment && meshGarment.longSleeve && !debug.depth)) continue;
       const sideKey = frag.id.endsWith('L') ? 'L' : 'R';
       const ap = sideKey === 'L' ? proj.armL : proj.armR;
       const shPt=meshGarment?[lerp(ap.sh.x,ap.el.x,.36),lerp(ap.sh.y,ap.el.y,.36)]:[ap.sh.x, ap.sh.y], elPt = [ap.el.x, ap.el.y], haPt = [ap.ha.x, ap.ha.y];
@@ -1263,6 +1429,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       const handCol = dbgFill || (isFarFrag ? skinFar : skin);
       if (handMode === 'rig3d' && shand && !debug.depth) {
         if(opts.skipHand===(isL?'left':'right'))continue;
+        if((arm.hasPhone&&solved.phoneSolidWorld||arm.hasGlass&&solved.glassSolidWorld||arm.hasGeneric&&solved.genericSolidWorld?.civilianId)&&pose.anatomy&&!debug.bones&&!debug.landmarks&&!debug.occlusion)continue;
         const layer = isBackPass ? 'behindProp' : isFrontPass ? 'inFrontOfProp' : 'all';
         const propZ = (arm.hasGlass && solved.glassAnchorWorld) ? solved.glassAnchorWorld.z : (arm.hasPhone && solved.phoneAnchorWorld) ? solved.phoneAnchorWorld.z : shand.palmCenterWorld.z;
         renderHandRig3D(c, shand, { rig: !!debug.bones, contacts: !!debug.landmarks, occlusion: !!debug.occlusion }, {
@@ -1288,6 +1455,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         oval(ap.ha.x + faU[0] * 3.0, ap.ha.y + faU[1] * 3.0, weldR * 0.92, weldR * 0.92, handCol, null, 0);
       }
     } else if (frag.id === 'propGlass' && proj.glass) {
+      if(solved.glassSolidWorld&&pose.anatomy&&!debug.depth&&!debug.bones&&!debug.landmarks&&!debug.occlusion){const hand=pose.propGlass.hand==="left"?hands.left:hands.right,col=isFarFrag?skinFar:skin;if(artUpper&&!upperDrawn)pendingGlass={hand,col};else drawGlassShared(hand,col);continue;}
       c.save();
       c.translate(proj.glass.x, proj.glass.y - 10);
       c.rotate(pose.propGlass?.tilt || 0);
@@ -1299,6 +1467,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       }
       c.restore();
     } else if (frag.id === 'propPhone' && proj.phone) {
+      if(solved.phoneSolidWorld&&pose.anatomy&&!debug.depth&&!debug.bones&&!debug.landmarks&&!debug.occlusion){const left=pose.propPhone?.hand==='left',hand=left?hands.left:hands.right,col=isFarFrag?skinFar:skin;if(artUpper&&!upperDrawn)pendingPhone={hand,col};else drawPhoneShared(hand,col);continue;}
       c.save();
       c.translate(proj.phone.x, proj.phone.y);
       c.rotate(pose.propPhone?.tilt || 0);
@@ -1309,6 +1478,13 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         oval(0, 19.5, 1.8, 1.8, '#dce8f2', null, 0);
       }
       c.restore();
+    } else if(frag.id==='watch'&&!debug.depth){
+      // Wrap band around forearm, dorsal face visible only from the appropriate direction.
+      const center=frag.center,axis=frag.axis,normal=frag.d,u=axis.clone().cross(normal).normalize(),rad=frag.thin||Math.max(3.9,skel.forearmW*.31),wide=frag.wide||rad,N=14,faces=[];
+      const project=v=>solved.camera.project(v),ring=(t,h)=>center.clone().addScaledVector(axis,h).addScaledVector(normal,Math.cos(t)*rad).addScaledVector(u,Math.sin(t)*wide);
+      for(let j=0;j<N;j++){const a=j*2*Math.PI/N,b=(j+1)*2*Math.PI/N,pts=[ring(a,-2.1),ring(b,-2.1),ring(b,2.1),ring(a,2.1)];faces.push({pts,z:pts.reduce((a,v)=>a+v.z,0)/4,col:'#302939'});}
+      for(const q of faces.sort((a,b)=>a.z-b.z)){const p=q.pts.map(project);paint('M'+p.map(v=>v.x+' '+v.y).join(' L')+' Z',q.col,null,0);}
+      if(normal.z>.08){const p=center.clone().addScaledVector(normal,rad+1.2),verts=[p.clone().addScaledVector(axis,-3.7).addScaledVector(u,-3.7),p.clone().addScaledVector(axis,3.7).addScaledVector(u,-3.7),p.clone().addScaledVector(axis,3.7).addScaledVector(u,3.7),p.clone().addScaledVector(axis,-3.7).addScaledVector(u,3.7)].map(project);paint('M'+verts.map(v=>v.x+' '+v.y).join(' L')+' Z','#edce80',INK,1.1);}
     } else if (frag.id === 'tail') {
       const tailKind = spec.anatomy?.tail || 'devil';
       const backDir = new V(0, 0, -1).applyQuaternion(bones3D.pelvisQuat);
@@ -1386,6 +1562,8 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       }
       c.restore();
     } else if (frag.id === 'propGeneric' && proj.generic && pose.propGeneric) {
+      if(solved.guitarBinding){const b=solved.guitarBinding,A=solved.camera.project(b.origin),X=solved.camera.project(b.P(1,0)),Y=solved.camera.project(b.P(0,-1));c.save();c.transform(X.x-A.x,X.y-A.y,Y.x-A.x,Y.y-A.y,A.x,A.y);drawArchetypeProp(c,"guitar",0,0,{planeAligned:true});c.restore();continue;}
+      if(solved.genericSolidWorld?.civilianId&&pose.anatomy&&!debug.depth&&!debug.bones&&!debug.landmarks&&!debug.occlusion){const hand=pose.propGeneric.hand==="left"?hands.left:hands.right,col=isFarFrag?skinFar:skin;if(artUpper&&!upperDrawn)pendingGeneric={hand,col};else drawGenericShared(hand,col);continue;}
       const isFirearm = pose.propGeneric.id === 'gun' || pose.propGeneric.id === 'rifle';
       drawArchetypeProp(c, pose.propGeneric.id, proj.generic.x, proj.generic.y, {
         dbgFill,
@@ -1395,8 +1573,9 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       });
     }
   }
+  if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;}
   // Wristwatch accessory anchored cleanly to anatomical left wrist (proj.armR)
-  if (!debug.depth && spec.accessory === 'watch') {
+  if (!debug.depth && spec.accessory === 'watch'&&!pose.anatomy) {
     const wPos = proj.armR.ha, ePos = proj.armR.el;
     const ang = Math.atan2(wPos.y - ePos.y, wPos.x - ePos.x);
     c.save(); c.translate(wPos.x, wPos.y); c.rotate(ang);

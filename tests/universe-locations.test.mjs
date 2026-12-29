@@ -116,5 +116,5 @@ test('Chapter 2 showcase demo validates cleanly and executes doors, pickups, mov
  // Capabilities manifest exposes universeLocations
  const cap=buildCapabilitiesManifest();
  assert.equal(cap.universeLocations.length,9);
- assert.equal(cap.universeLocations.filter(l=>l.status==='ready').length,3);
+ assert.equal(cap.universeLocations.filter(l=>l.status==='ready').length,5);
 });

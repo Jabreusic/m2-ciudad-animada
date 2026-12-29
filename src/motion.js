@@ -1,3 +1,4 @@
+import {roomBounds} from './zones.js';
 ﻿const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u)};
 
@@ -79,8 +80,9 @@ export function stageContacts(cast,cue,world,bindings,combat,visible,x,z){
    const weight=fixed[i]?0:fixed[j]?1:movingI===movingJ?.5:movingI?1:0;
    for(const [k,f] of [[i,-weight],[j,1-weight]]){
     if(!f)continue;
-    x[k]=clamp(x[k]+nx*f*push,-6,5.6);
-    z[k]=clamp(z[k]+nz*f*push,-1.22,2.96);
+    const bounds=roomBounds(cue?.world);
+    x[k]=clamp(x[k]+nx*f*push,-(bounds?.width??6),bounds?.width??5.6);
+    z[k]=clamp(z[k]+nz*f*push,bounds?.back??-1.22,2.96);
    }
    changed=true;
   }

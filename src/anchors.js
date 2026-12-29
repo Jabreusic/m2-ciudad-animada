@@ -1,3 +1,4 @@
+import {streets,terraceSeats} from './exteriores.js';
 // M2 Physical Stage Anchors & Modular Furniture Registry.
 // Provides exact non-clipping anchor points (sit, lie, lean, stand) for beds,
 // sofas, chairs, stools, benches, tables, counters, and vehicles across all sets.
@@ -33,19 +34,28 @@ export const modularFurniture={
 };
 
 // Built-in physical anchors matching exact coordinates in interiors.js & world-builder.js.
+export const diningTables=[{n:1,x:-3.6,z:-1.7},{n:2,x:.1,z:-1.4}];
+export const diningSeats=diningTables.flatMap(({n,x,z})=>[-1,1].map(side=>({
+ id:'rest_mesa'+n+(side<0?'_izq':'_der'),label:'Mesa '+n+(side<0?' izq.':' der.'),
+ mode:'sit',x:x+side*1.28,y:.04,z,yaw:-side*Math.PI/2
+})));
 export function getSetAnchors(set,worldState){
  const list=[];
  if(set?.world){
   const w=set.world;
+  const street=streets[w];
+  if(street?.bench)list.push({id:w+'_banco',label:'Banco del porche',mode:'sit',x:street.bench,y:.04,z:-2.54,yaw:0});
   if(w==='casaCrisExt'){
+   list.push({id:'cris_mailbox',label:'Correo de Cris',mode:'stand',x:3.4,y:0,z:-1.08,yaw:Math.PI});
    list.push({id:'cris_porch',label:'Porche Casa de Cris',mode:'stand',x:0,y:0,z:-1.8,yaw:0});
    list.push({id:'cris_sidewalk',label:'Acera Casa de Cris',mode:'stand',x:-2.2,y:0,z:-.2,yaw:0});
   }else if(w==='casaCrisInt'){
-   list.push({id:'cris_sofa_left',label:'Sofá Cris izq.',mode:'sit',x:-1.5,y:.06,z:-2.0,yaw:0});
-   list.push({id:'cris_sofa_center',label:'Sofá Cris centro',mode:'sit',x:-.4,y:.06,z:-2.0,yaw:0});
-   list.push({id:'cris_sofa_right',label:'Sofá Cris der.',mode:'sit',x:.7,y:.06,z:-2.0,yaw:0});
-   list.push({id:'cris_sofa_lie',label:'Acostado en sofá Cris',mode:'lie',x:-.4,y:.44,z:-2.55,yaw:0});
-   list.push({id:'cris_meds_cabinet',label:'Gabinete medicamentos',mode:'stand',x:-3.4,y:0,z:-2.6,yaw:Math.PI});
+   list.push({id:'cris_coffee_table',label:'Mesa de centro',mode:'lean',x:-.4,y:0,z:-.26,yaw:Math.PI});
+   list.push({id:'cris_sofa_left',label:'Sofá Cris izq.',mode:'sit',x:-1.5,y:.06,z:-2.32,yaw:0});
+   list.push({id:'cris_sofa_center',label:'Sofá Cris centro',mode:'sit',x:-.4,y:.06,z:-2.32,yaw:0});
+   list.push({id:'cris_sofa_right',label:'Sofá Cris der.',mode:'sit',x:.7,y:.06,z:-2.32,yaw:0});
+   list.push({id:'cris_sofa_lie',label:'Acostado en sofá Cris',mode:'lie',x:-.4,y:.44,z:-2.87,yaw:0});
+   list.push({id:'cris_meds_cabinet',label:'Gabinete medicamentos',mode:'stand',x:-3.25,y:0,z:-2.62,yaw:Math.PI});
    list.push({id:'cris_gym_bench',label:'Banco de pesas Cris',mode:'lie',x:4.6,y:.44,z:-2.35,yaw:0});
    list.push({id:'cris_weights_rack',label:'Rack de pesas',mode:'stand',x:3.0,y:0,z:-2.45,yaw:Math.PI});
   }else if(w==='casaCiwaExt'){
@@ -56,24 +66,55 @@ export function getSetAnchors(set,worldState){
    list.push({id:'ciwa_sofa_center',label:'Sofá Ciwa centro',mode:'sit',x:-1.2,y:.06,z:-2.0,yaw:0});
    list.push({id:'ciwa_sofa_right',label:'Sofá Ciwa der.',mode:'sit',x:-.2,y:.06,z:-2.0,yaw:0});
    list.push({id:'ciwa_sofa_lie',label:'Acostado en sofá Ciwa',mode:'lie',x:-1.2,y:.44,z:-2.55,yaw:0});
-   list.push({id:'ciwa_bills_table',label:'Mesa cuentas pendientes',mode:'lean',x:2.5,y:0,z:-1.2,yaw:Math.PI});
-   list.push({id:'ciwa_shelf',label:'Estantería desordenada',mode:'stand',x:4.1,y:0,z:-2.6,yaw:Math.PI});
+   list.push({id:'ciwa_bills_table',label:'Mesa cuentas pendientes',mode:'lean',x:1.55,y:0,z:-1.02,yaw:Math.PI});
+   list.push({id:'ciwa_shelf',label:'Estantería desordenada',mode:'stand',x:3.55,y:0,z:-2.94,yaw:Math.PI});
+  }else if(w==='casaJabreuExt'){
+   list.push({id:'jabreu_porch',label:'Porche Casa de Jabreu',mode:'stand',x:0,y:0,z:-1.85,yaw:0});
+   list.push({id:'jabreu_intercom',label:'Timbre / Intercomunicador',mode:'stand',x:2.45,y:0,z:-1.3,yaw:Math.PI});
+   list.push({id:'jabreu_sidewalk',label:'Acera Casa de Jabreu',mode:'stand',x:-2.4,y:0,z:-.2,yaw:0});
+  }else if(w==='estudioJabreuInt'){
+   list.push({id:'jabreu_desk_seat',label:'Silla del productor (DAW)',mode:'sit',x:-.35,y:.04,z:-2.22,yaw:Math.PI});
+   list.push({id:'jabreu_vocal_booth',label:'Cabina vocal (micrófono)',mode:'stand',x:4.02,y:.04,z:-2.78,yaw:-.35});
+   list.push({id:'jabreu_sofa_left',label:'Sofá del coro izq.',mode:'sit',x:-4.65,y:.06,z:-2.18,yaw:0});
+   list.push({id:'jabreu_sofa_right',label:'Sofá del coro der.',mode:'sit',x:-3.45,y:.06,z:-2.18,yaw:0});
+   list.push({id:'jabreu_sofa_lie',label:'Acostado en sofá estudio',mode:'lie',x:-4.05,y:.44,z:-2.78,yaw:0});
+   list.push({id:'jabreu_coffee_table',label:'Mesa baja del coro',mode:'lean',x:-4.05,y:0,z:-.62,yaw:Math.PI});
+   list.push({id:'jabreu_guitar_corner',label:'Rincón de guitarra',mode:'stand',x:1.75,y:0,z:-2.45,yaw:Math.PI});
+  }else if(w==='parqueCancha'){
+   list.push({id:'parque_banca_izq',label:'Banca glorieta',mode:'sit',x:-5.2,y:.04,z:-1.55,yaw:0});
+   list.push({id:'parque_banca_centro',label:'Banca central',mode:'sit',x:-.6,y:.04,z:-1.55,yaw:0});
+   list.push({id:'parque_banca_der',label:'Banca cancha',mode:'sit',x:5.4,y:.04,z:-1.08,yaw:0});
+   list.push({id:'parque_glorieta',label:'Glorieta del parque',mode:'stand',x:-5.6,y:.15,z:-4.2,yaw:0});
+   list.push({id:'parque_cancha_tiro',label:'Línea de tiro cancha',mode:'stand',x:5.1,y:.03,z:-4.2,yaw:Math.PI/2});
+   list.push({id:'parque_paseo_oeste',label:'Paseo oeste',mode:'stand',x:-7.8,y:.03,z:.55,yaw:Math.PI/2});
+   list.push({id:'parque_paseo_este',label:'Paseo este',mode:'stand',x:7.8,y:.03,z:.55,yaw:-Math.PI/2});
+  }else if(w==='paseoBarrio'){
+   list.push({id:'paseo_parada_banca',label:'Banca parada de guaguas',mode:'sit',x:-5.8,y:.06,z:-2.52,yaw:0});
+   list.push({id:'paseo_banca_izq',label:'Banca café',mode:'sit',x:-1.8,y:.06,z:-2.58,yaw:0});
+   list.push({id:'paseo_banca_der',label:'Banca avenida este',mode:'sit',x:6.2,y:.06,z:-2.58,yaw:0});
+   list.push({id:'paseo_cruce',label:'Paso peatonal',mode:'stand',x:0,y:0,z:.6,yaw:0});
+   list.push({id:'paseo_acera_oeste',label:'Acera oeste',mode:'stand',x:-9.5,y:.06,z:-1.4,yaw:Math.PI/2});
+   list.push({id:'paseo_acera_este',label:'Acera este',mode:'stand',x:9.5,y:.06,z:-1.4,yaw:-Math.PI/2});
+  }else if(w==='street'){
+   list.push({id:'street_banca_izq',label:'Banca calle izq.',mode:'sit',x:-5.4,y:.06,z:-2.98,yaw:0});
+   list.push({id:'street_banca_der',label:'Banca calle der.',mode:'sit',x:5.4,y:.06,z:-2.98,yaw:0});
+   list.push({id:'street_cruce',label:'Cruce peatonal',mode:'stand',x:0,y:0,z:.5,yaw:0});
   }else if(w==='restauranteExt'){
    list.push({id:'rest_ext_door',label:'Entrada Restaurante',mode:'stand',x:0,y:0,z:-2.1,yaw:0});
-   list.push({id:'rest_ext_table',label:'Mesa exterior',mode:'sit',x:2.5,y:.04,z:-2.0,yaw:Math.PI/2});
+   for(const seat of terraceSeats)list.push({...seat});
+   list.push({id:'rest_ext_service',label:'Servir en terraza',mode:'lean',x:3.4,y:0,z:-.91,yaw:Math.PI});
+   list.push({id:'rest_ext_menu',label:'Leer la pizarra',mode:'stand',x:-2.25,y:0,z:-1.35,yaw:Math.PI});
   }else if(w==='restauranteComedor'){
-   list.push({id:'rest_mesa1_izq',label:'Mesa 1 izq.',mode:'sit',x:-4.58,y:.04,z:-1.7,yaw:Math.PI/2});
-   list.push({id:'rest_mesa1_der',label:'Mesa 1 der.',mode:'sit',x:-2.62,y:.04,z:-1.7,yaw:-Math.PI/2});
-   list.push({id:'rest_mesa2_izq',label:'Mesa 2 izq.',mode:'sit',x:-.88,y:.04,z:-1.4,yaw:Math.PI/2});
-   list.push({id:'rest_mesa2_der',label:'Mesa 2 der.',mode:'sit',x:1.08,y:.04,z:-1.4,yaw:-Math.PI/2});
-   list.push({id:'rest_caja_staff',label:'Detrás de la caja',mode:'stand',x:3.8,y:0,z:-3.25,yaw:0});
-   list.push({id:'rest_caja_cliente',label:'Frente a la caja',mode:'lean',x:3.8,y:0,z:-1.65,yaw:Math.PI});
+   for(const seat of diningSeats)list.push({...seat});
+   for(const {n,x,z} of diningTables)list.push({id:'rest_servir_'+n,label:'Servir mesa '+n,mode:'lean',x,y:0,z:z+1.28,yaw:Math.PI});
+   list.push({id:'rest_caja_staff',label:'Detrás de la caja',mode:'stand',x:3.8,y:0,z:-3.42,yaw:0});
+   list.push({id:'rest_caja_cliente',label:'Frente a la caja',mode:'lean',x:3.8,y:0,z:-1.48,yaw:Math.PI});
   }else if(w==='restauranteCocina'){
-   list.push({id:'rest_cocina_isla',label:'Isla de cocina',mode:'lean',x:0,y:0,z:-.65,yaw:Math.PI});
+   list.push({id:'rest_cocina_isla',label:'Isla de cocina',mode:'lean',x:0,y:0,z:-.4,yaw:Math.PI});
    list.push({id:'rest_cocina_estufa',label:'Frente a la estufa',mode:'stand',x:2.2,y:0,z:-2.4,yaw:Math.PI});
    list.push({id:'rest_cocina_pase',label:'Ventana de pase',mode:'lean',x:-.3,y:0,z:-2.5,yaw:Math.PI});
   }else if(w==='restauranteAlmacen'){
-   list.push({id:'rest_almacen_mesa',label:'Mesa de inventario',mode:'lean',x:1.0,y:0,z:-1.65,yaw:Math.PI});
+   list.push({id:'rest_almacen_mesa',label:'Mesa de inventario',mode:'lean',x:1.0,y:0,z:-1.53,yaw:Math.PI});
    list.push({id:'rest_almacen_estante',label:'Estantes almacén',mode:'stand',x:-2.4,y:0,z:-2.65,yaw:Math.PI});
   }else if(w==='hospital'){
    list.push({id:'hospital_bed',label:'Cama de hospital',mode:'lie',x:.2,y:.60,z:-2.55,yaw:0});
@@ -152,6 +193,25 @@ export function getSetAnchors(set,worldState){
   }else if(w==='carInterior'){
    list.push({id:'car_driver',label:'Asiento conductor',mode:'sit',x:-1.6,y:.06,z:-.65,yaw:0});
    list.push({id:'car_passenger',label:'Asiento copiloto',mode:'sit',x:1.6,y:.06,z:-.65,yaw:0});
+  }else if(w==='carroConchoInt'){
+   // 1 chofer + 2 pasajeros delante + 4 pasajeros atrás = 7 anclajes reales
+   list.push({id:'concho_chofer',label:'Chofer (volante)',mode:'sit',x:-1.55,y:.04,z:-.55,yaw:0});
+   list.push({id:'concho_delante_1',label:'Pasajero delante 1 (medio)',mode:'sit',x:-.08,y:.04,z:-.55,yaw:0});
+   list.push({id:'concho_delante_2',label:'Pasajero delante 2 (puerta)',mode:'sit',x:1.35,y:.04,z:-.55,yaw:0});
+   list.push({id:'concho_atras_1',label:'Pasajero atrás 1 (izq.)',mode:'sit',x:-2.4,y:.26,z:-2.35,yaw:0});
+   list.push({id:'concho_atras_2',label:'Pasajero atrás 2 (centro-izq.)',mode:'sit',x:-.8,y:.26,z:-2.35,yaw:0});
+   list.push({id:'concho_atras_3',label:'Pasajero atrás 3 (centro-der.)',mode:'sit',x:.8,y:.26,z:-2.35,yaw:0});
+   list.push({id:'concho_atras_4',label:'Pasajero atrás 4 (der.)',mode:'sit',x:2.4,y:.26,z:-2.35,yaw:0});
+  }else if(w==='guaguaInt'){
+   list.push({id:'guagua_chofer',label:'Chofer de la guagua',mode:'sit',x:-5.1,y:.08,z:-1.92,yaw:.35});
+   list.push({id:'guagua_asiento_1',label:'Asiento 1 (izq.)',mode:'sit',x:-2.5,y:.06,z:-2.35,yaw:0});
+   list.push({id:'guagua_asiento_2',label:'Asiento 2',mode:'sit',x:-.8,y:.06,z:-2.35,yaw:0});
+   list.push({id:'guagua_asiento_3',label:'Asiento 3 (centro)',mode:'sit',x:.9,y:.06,z:-2.35,yaw:0});
+   list.push({id:'guagua_asiento_4',label:'Asiento 4',mode:'sit',x:2.6,y:.06,z:-2.35,yaw:0});
+   list.push({id:'guagua_asiento_5',label:'Asiento 5 (der.)',mode:'sit',x:4.3,y:.06,z:-2.35,yaw:0});
+   list.push({id:'guagua_cobrador',label:'Cobrador (puerta lateral)',mode:'stand',x:5.45,y:.04,z:-1.25,yaw:-.35});
+   list.push({id:'guagua_pasillo_1',label:'Pasajero de pie izq.',mode:'stand',x:-1.65,y:0,z:-.75,yaw:0});
+   list.push({id:'guagua_pasillo_2',label:'Pasajero de pie der.',mode:'stand',x:1.75,y:0,z:-.75,yaw:0});
   }else if(w==='busInterior'){
    list.push({id:'bus_seat_left',label:'Asiento guagua izq.',mode:'sit',x:-3.4,y:.06,z:-2.1,yaw:0});
    list.push({id:'bus_seat_center',label:'Asiento guagua centro',mode:'sit',x:0,y:.06,z:-2.1,yaw:0});
@@ -226,7 +286,20 @@ export function getSetAnchors(set,worldState){
  // Also generate dynamic anchors for every placed modular furniture or custom-anchor object in worldState
  if(worldState?.objects){
   for(const obj of worldState.objects.values()){
-   if(obj.owner>=0||obj.state==='hidden'||obj.state==='broken')continue;
+   if(obj.owner>=0||obj.containerId||['hidden','broken','consumed','stored'].includes(obj.state)||
+      obj.world&&obj.world!==set?.world&&obj.world!==set?.customWorld?.id||
+      obj.setting&&obj.setting!==set?.setting||obj.zone>=0&&obj.zone!==set?.place||
+      obj.space&&obj.space!=='any'&&obj.space!==set?.space)continue;
+   const legacyDrawer=obj.id==='gaveta_ciwa'&&obj.anchor?.dx===.96&&obj.anchor?.dz===0;
+   if((obj.type==='drawerCabinet'||obj.type==='door')&&(!obj.anchor||legacyDrawer)){
+    const angle=(obj.yaw||0)*Math.PI/180,scale=obj.scale??1;
+    const front=obj.type==='door' ? .68 : .57*scale+.39;
+    const side=obj.type==='door' ? .22*scale : 0;
+    list.push({id:obj.id,objectId:obj.id,label:obj.label,mode:'stand',
+     x:obj.x+side*Math.cos(angle)+front*Math.sin(angle),
+     z:obj.z-side*Math.sin(angle)+front*Math.cos(angle),y:0,yaw:Math.atan2(-Math.sin(angle),-Math.cos(angle))});
+    continue;
+   }
    if(obj.anchor&&typeof obj.anchor==='object'){
     list.push({
      id:obj.id,

@@ -31,20 +31,43 @@
       "skinVersion": "v3",
       "wardrobeVersion": "v4",
       "garmentVersion": "mesh1 (Ciwa) | mesh2 (reparto)",
+      "visualVersion": "cartoon9 (reparto de sitcom, experimental y opt-in)",
+      "visualBackend": "gpu (aceleracion de rostro Cartoon9 experimental y opt-in; CPU fallback)",
       "anatomyVersion": "v1",
       "naturalActing": true,
       "surfaceVersion": "v1 desactiva superficie organica",
       "qualityVersion": "v1 desactiva actuacion restaurada",
       "continuityVersion": "v1 desactiva continuidad nueva",
-      "interactionVersion": "v1 desactiva contactos nuevos"
+      "interactionVersion": "v1 desactiva contactos nuevos",
+      "sceneLighting": "subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)"
     },
     "tracks": [
       "emotions",
       "turns",
       "acting",
       "interactions",
-      "supports"
+      "supports",
+      "socialContacts"
     ],
+    "socialContacts": {
+      "status": "experimental",
+      "kinds": [
+        "handshake",
+        "cheekKiss",
+        "romanticKiss",
+        "hug"
+      ],
+      "lane": {
+        "kind": "romanticKiss",
+        "a": "japosai",
+        "b": "lia",
+        "start": 0,
+        "contact": 1.5,
+        "release": 4,
+        "end": 5.5
+      },
+      "scope": "two visible free standing characters; anatomical contact, no bone stretch"
+    },
     "eligibleActions": [
       "auto",
       "idle",
@@ -134,6 +157,12 @@
     "casaCrisInt",
     "casaCiwaExt",
     "casaCiwaInt",
+    "casaJabreuExt",
+    "estudioJabreuInt",
+    "parqueCancha",
+    "paseoBarrio",
+    "carroConchoInt",
+    "guaguaInt",
     "restauranteExt",
     "restauranteComedor",
     "restauranteCocina",
@@ -201,6 +230,12 @@
     "casaCrisInt",
     "casaCiwaExt",
     "casaCiwaInt",
+    "casaJabreuExt",
+    "estudioJabreuInt",
+    "parqueCancha",
+    "paseoBarrio",
+    "carroConchoInt",
+    "guaguaInt",
     "restauranteExt",
     "restauranteComedor",
     "restauranteCocina",
@@ -280,6 +315,9 @@
         "puerta_cris_int"
       ],
       "props": [
+        "carta_cris",
+        "cajon_cris",
+        "llaves_cris",
         "mancuerna_cris_1",
         "mancuerna_cris_2",
         "mancuerna_cris_suelo",
@@ -333,6 +371,8 @@
         "billetera_ciwa",
         "llaves_perdidas_ciwa",
         "ropa_tirada_ciwa",
+        "vaso_ciwa",
+        "gaveta_ciwa",
         "caja_ciwa_1",
         "caja_ciwa_2",
         "plato_ciwa",
@@ -393,6 +433,10 @@
         "puerta_almacen_salida"
       ],
       "props": [
+        "jugo_terraza",
+        "menu_terraza",
+        "registradora_rest",
+        "cambio_rest",
         "dinero_caja",
         "comanda_caja",
         "plato_comedor_1",
@@ -431,27 +475,49 @@
     },
     {
       "id": "estudio_jabreu",
-      "name": "Estudio de Jabreu",
-      "status": "planned",
+      "name": "Casa y Estudio de Jabreu",
+      "status": "ready",
       "priority": "upcoming",
-      "identity": "Cabina, computadora, micrófono y sofá. Aventuras musicales.",
+      "identity": "Casa moderna de barrio y estudio casero con cabina vocal de cristal, DAW doble monitor, guitarra y sofá del coro.",
       "spaces": [
         {
           "id": "exterior",
-          "label": "Exterior / Entrada",
-          "world": "street",
+          "label": "Exterior / Casa de Jabreu",
+          "world": "casaJabreuExt",
           "inside": false
         },
         {
           "id": "interior",
-          "label": "Estudio y Cabina",
-          "world": "library",
+          "label": "Estudio Casero y Cabina",
+          "world": "estudioJabreuInt",
           "inside": true
         }
       ],
-      "doors": [],
-      "props": [],
-      "anchors": []
+      "doors": [
+        "puerta_jabreu_ext",
+        "puerta_estudio_jabreu"
+      ],
+      "props": [
+        "audifonos_jabreu",
+        "taza_estudio",
+        "letras_jabreu",
+        "mic_mano_jabreu",
+        "guitarra_jabreu",
+        "cables_jabreu"
+      ],
+      "anchors": [
+        "casaJabreuExt_banco",
+        "jabreu_porch",
+        "jabreu_intercom",
+        "jabreu_sidewalk",
+        "jabreu_desk_seat",
+        "jabreu_vocal_booth",
+        "jabreu_sofa_left",
+        "jabreu_sofa_right",
+        "jabreu_sofa_lie",
+        "jabreu_coffee_table",
+        "jabreu_guitar_corner"
+      ]
     },
     {
       "id": "casa_joan",
@@ -521,21 +587,46 @@
     },
     {
       "id": "parque_cancha",
-      "name": "Parque o cancha",
-      "status": "planned",
+      "name": "Parque, Cancha y Avenida",
+      "status": "ready",
       "priority": "upcoming",
-      "identity": "Coro de amigos, deportes y nuevos personajes.",
+      "identity": "Coro de amigos, media cancha de baloncesto, glorieta, paseo peatonal y avenida del barrio para escenas de desplazamiento.",
       "spaces": [
         {
           "id": "exterior",
-          "label": "Cancha y Bancas",
-          "world": "patio",
+          "label": "Parque y Cancha",
+          "world": "parqueCancha",
+          "inside": false
+        },
+        {
+          "id": "avenida",
+          "label": "Avenida del Barrio (Desplazamiento)",
+          "world": "paseoBarrio",
           "inside": false
         }
       ],
       "doors": [],
-      "props": [],
-      "anchors": []
+      "props": [
+        "pelota_cancha",
+        "agua_cancha",
+        "mochila_parque",
+        "radio_parque"
+      ],
+      "anchors": [
+        "parque_banca_izq",
+        "parque_banca_centro",
+        "parque_banca_der",
+        "parque_glorieta",
+        "parque_cancha_tiro",
+        "parque_paseo_oeste",
+        "parque_paseo_este",
+        "paseo_parada_banca",
+        "paseo_banca_izq",
+        "paseo_banca_der",
+        "paseo_cruce",
+        "paseo_acera_oeste",
+        "paseo_acera_este"
+      ]
     },
     {
       "id": "discoteca_barrio",
@@ -918,6 +1009,7 @@
     "think",
     "crossed",
     "celebrate",
+    "handsOnHead",
     "shock",
     "laugh",
     "sad",
@@ -1048,6 +1140,7 @@
     "bucket",
     "clothes",
     "towel",
+    "domino",
     "creditBook",
     "pencil",
     "shoppingBag",
@@ -1168,6 +1261,13 @@
   "cameras": [
     "free",
     "director",
+    "sitcomMaster",
+    "sitcomTwo",
+    "sitcomThree",
+    "sitcomSingle",
+    "sitcomReaction",
+    "sitcomOTS",
+    "sitcomInsert",
     "sitcom",
     "auto",
     "map",
@@ -1905,6 +2005,7 @@
     "clothes",
     "towel",
     "wardrobe",
+    "drawerCabinet",
     "desk",
     "counter",
     "workbench",
@@ -1912,6 +2013,7 @@
     "lock",
     "stairs",
     "elevator",
+    "domino",
     "creditBook",
     "pencil",
     "cashRegister",
@@ -2045,10 +2147,12 @@
     "scooter",
     "bicycle",
     "car",
+    "carroConcho",
     "taxi",
     "policeCar",
     "suv",
     "pickup",
+    "guagua",
     "bus"
   ],
   "anchorModes": [
@@ -2138,7 +2242,8 @@
       "notification",
       "call",
       "post",
-      "tv"
+      "tv",
+      "videoCall"
     ],
     "continuity": "metadata.continuity",
     "intro": {
@@ -2158,11 +2263,38 @@
         }
       ]
     },
+    "videoCall": {
+      "type": "videoCall",
+      "thread": "llamada-demo",
+      "viewer": "ciwa",
+      "participants": [
+        {
+          "actor": "ciwa",
+          "background": "room"
+        },
+        {
+          "actor": "chris",
+          "background": "office"
+        }
+      ],
+      "state": "connected"
+    },
+    "videoCallExample": "demos/video-call.json",
     "examples": [
       "demos/astra-v4.json",
       "demos/episodio-v4.json"
     ],
-    "voiceZip": "<id>.wav"
+    "voiceZip": "<id>.wav",
+    "studioShots": [
+      "sitcomMaster",
+      "sitcomTwo",
+      "sitcomThree",
+      "sitcomSingle",
+      "sitcomReaction",
+      "sitcomOTS",
+      "sitcomInsert"
+    ],
+    "studioExample": "demos/sitcom-studio-camera.json"
   },
   "eventTypes": [
     "turnOn",

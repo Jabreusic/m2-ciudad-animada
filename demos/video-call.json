@@ -1,0 +1,499 @@
+{
+  "schemaVersion": "3.0",
+  "title": "M2 - Prueba de videollamada",
+  "duration": 14,
+  "setting": "city",
+  "demo": false,
+  "showHud": false,
+  "traffic": false,
+  "crowd": 0,
+  "metadata": {
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "naturalActing": true,
+      "visualVersion": "cartoon9",
+      "visualBackend": "gpu"
+    }
+  },
+  "characters": [
+    {
+      "id": "japosai",
+      "name": "Japosai",
+      "role": "El guitarrista casero",
+      "personality": "Guitarrista casero, anime, hospital; no entiende señales románticas.",
+      "gender": "male",
+      "age": "adult",
+      "build": "obese",
+      "skin": "#C99A78",
+      "color": "#F4F1E9",
+      "hair": "#1e181d",
+      "pants": "#303A49",
+      "style": "curlyFade",
+      "hairConfig": {
+        "front": "curlyTop",
+        "sides": "curls",
+        "back": "short",
+        "hairline": "high",
+        "volume": 0.84
+      },
+      "facialHair": "chinCurtain",
+      "outfit": "shirt",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "watch",
+      "size": 1,
+      "anatomy": {
+        "height": 1.02,
+        "weight": 1.7,
+        "shoulders": 1.23,
+        "belly": 1.88,
+        "waist": 1.55,
+        "neckWidth": 1.31,
+        "neckLength": 0.72,
+        "legLength": 0.98,
+        "armLength": 0.94,
+        "muscle": 0.12,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 1.11,
+        "headHeight": 1.13,
+        "jawShape": "heavy",
+        "jawWidth": 1.19,
+        "chinShape": "rounded",
+        "chinLength": 0.96,
+        "cheekFullness": 0.77,
+        "cheekbones": 0.12,
+        "doubleChin": 0.45,
+        "noseShape": "broad",
+        "noseWidth": 1.14,
+        "noseLength": 1.04,
+        "eyeShape": "almond",
+        "eyeSize": 0.93,
+        "eyeSpacing": 1.02,
+        "eyeTilt": -0.04,
+        "eyeColor": "#4a3020",
+        "browShape": "thick",
+        "browThickness": 1.42,
+        "lipShape": "full",
+        "lipFullness": 1.08,
+        "mouthWidth": 1.04,
+        "earShape": "small",
+        "earSize": 0.78,
+        "eyeBags": 0.08,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-grave",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    },
+    {
+      "id": "chris",
+      "name": "Cris",
+      "role": "El atleta temperamental",
+      "personality": "Atlético, temperamental, se enferma con frecuencia.",
+      "gender": "male",
+      "age": "adult",
+      "build": "tall",
+      "skin": "#A96F49",
+      "color": "#779A55",
+      "hair": "#1a161c",
+      "pants": "#252D39",
+      "style": "lowFade",
+      "hairConfig": {
+        "front": "buzz",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "straight",
+        "volume": 0.75
+      },
+      "facialHair": "none",
+      "outfit": "plainTee",
+      "bottom": "joggers",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "size": 1,
+      "anatomy": {
+        "height": 1.12,
+        "weight": 1.04,
+        "shoulders": 1.41,
+        "belly": 0.73,
+        "waist": 0.83,
+        "neckWidth": 1.1,
+        "neckLength": 1.05,
+        "legLength": 1.07,
+        "armLength": 1.06,
+        "muscle": 0.82,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 0.98,
+        "headHeight": 1.1,
+        "jawShape": "square",
+        "jawWidth": 1.08,
+        "chinShape": "square",
+        "chinLength": 1.02,
+        "cheekFullness": 0.18,
+        "cheekbones": 0.68,
+        "doubleChin": 0,
+        "noseShape": "broad",
+        "noseWidth": 1.03,
+        "noseLength": 0.97,
+        "eyeShape": "almond",
+        "eyeSize": 1.03,
+        "eyeSpacing": 0.98,
+        "eyeTilt": 0.05,
+        "eyeColor": "#3a2518",
+        "browShape": "natural",
+        "browThickness": 1.05,
+        "lipShape": "bow",
+        "lipFullness": 0.98,
+        "mouthWidth": 0.96,
+        "earShape": "normal",
+        "earSize": 0.92,
+        "eyeBags": 0.08,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-calma",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    }
+  ],
+  "objects": [],
+  "events": [],
+  "captions": [
+    {
+      "id": "call0",
+      "start": 0,
+      "end": 2,
+      "world": "hospital",
+      "space": "inside",
+      "camera": "medium",
+      "speaker": -1,
+      "text": "",
+      "actions": [
+        "readPhone",
+        "idle"
+      ],
+      "props": [
+        "phone",
+        "none"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "front"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ],
+      "screen": {
+        "type": "videoCall",
+        "thread": "japo-cris",
+        "viewer": "japosai",
+        "participants": [
+          {
+            "actor": "japosai",
+            "background": "office"
+          },
+          {
+            "actor": "chris",
+            "background": "room",
+            "camera": true,
+            "muted": false
+          }
+        ],
+        "state": "ringing"
+      }
+    },
+    {
+      "id": "call2",
+      "start": 2,
+      "end": 6,
+      "world": "casaCrisInt",
+      "space": "inside",
+      "camera": "medium",
+      "speaker": 1,
+      "text": "Japo, dime que hoy no me vas a poner a trabajar. Estoy de licencia.",
+      "actions": [
+        "idle",
+        "readPhone"
+      ],
+      "props": [
+        "none",
+        "phone"
+      ],
+      "expressions": [
+        "neutral",
+        "angry"
+      ],
+      "angles": [
+        "front",
+        "front"
+      ],
+      "blocking": [
+        {
+          "visible": false,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ],
+      "screen": {
+        "type": "videoCall",
+        "thread": "japo-cris",
+        "viewer": "japosai",
+        "participants": [
+          {
+            "actor": "japosai",
+            "background": "office"
+          },
+          {
+            "actor": "chris",
+            "background": "room",
+            "camera": true,
+            "muted": false
+          }
+        ],
+        "state": "connected"
+      }
+    },
+    {
+      "id": "call6",
+      "start": 6,
+      "end": 10,
+      "world": "hospital",
+      "space": "inside",
+      "camera": "medium",
+      "speaker": 0,
+      "text": "Tranquilo, hermano. Solo quiero saber si te llevaste mi guitarra.",
+      "actions": [
+        "readPhone",
+        "idle"
+      ],
+      "props": [
+        "phone",
+        "none"
+      ],
+      "expressions": [
+        "happy",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "front"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ],
+      "screen": {
+        "type": "videoCall",
+        "thread": "japo-cris",
+        "viewer": "japosai",
+        "participants": [
+          {
+            "actor": "japosai",
+            "background": "office"
+          },
+          {
+            "actor": "chris",
+            "background": "room",
+            "camera": true,
+            "muted": false
+          }
+        ],
+        "state": "connected"
+      }
+    },
+    {
+      "id": "call10",
+      "start": 10,
+      "end": 12,
+      "world": "hospital",
+      "space": "inside",
+      "camera": "medium",
+      "speaker": 0,
+      "text": "¿Cris? ¿Por qué apagaste la cámara?",
+      "actions": [
+        "readPhone",
+        "idle"
+      ],
+      "props": [
+        "phone",
+        "none"
+      ],
+      "expressions": [
+        "happy",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "front"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ],
+      "screen": {
+        "type": "videoCall",
+        "thread": "japo-cris",
+        "viewer": "japosai",
+        "participants": [
+          {
+            "actor": "japosai",
+            "background": "office"
+          },
+          {
+            "actor": "chris",
+            "background": "room",
+            "camera": false,
+            "muted": true
+          }
+        ],
+        "state": "connected"
+      }
+    },
+    {
+      "id": "call12",
+      "start": 12,
+      "end": 14,
+      "world": "hospital",
+      "space": "inside",
+      "camera": "medium",
+      "speaker": -1,
+      "text": "",
+      "actions": [
+        "readPhone",
+        "idle"
+      ],
+      "props": [
+        "phone",
+        "none"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "front"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false,
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ],
+      "screen": {
+        "type": "videoCall",
+        "thread": "japo-cris",
+        "viewer": "japosai",
+        "participants": [
+          {
+            "actor": "japosai",
+            "background": "office"
+          },
+          {
+            "actor": "chris",
+            "background": "room",
+            "camera": false,
+            "muted": true
+          }
+        ],
+        "state": "ended"
+      }
+    }
+  ]
+}

@@ -122,6 +122,7 @@ export const objectCatalog={
  clothes:spec('Ropa / Prenda doblada','home','#5a82b8',{handheld:true,defaultHand:'left',breakable:false,material:'fabric'}),
  towel:spec('Toalla','home','#e8f0f5',{handheld:true,defaultHand:'left',breakable:false,material:'fabric'}),
  wardrobe:spec('Armario / Clóset','home','#734a2d',{handheld:false,openable:true,lockable:true,container:true,hinge:true,material:'wood'}),
+ drawerCabinet:spec('Cómoda con gaveta','home','#985932',{handheld:false,openable:true,lockable:true,container:true,material:'wood'}),
  desk:spec('Escritorio modular','home','#8a5d3b',{handheld:false,occupiable:true,material:'wood'}),
  counter:spec('Mostrador modular','home','#a8764c',{handheld:false,occupiable:true,material:'wood'}),
  workbench:spec('Banco de taller','home','#7d5232',{handheld:false,occupiable:true,material:'wood'}),
@@ -131,6 +132,7 @@ export const objectCatalog={
  elevator:spec('Ascensor / Puerta elevador','home','#aeb8c2',{handheld:false,openable:true,lockable:true,hinge:true,breakable:false,material:'metal'}),
 
  // ── 3. COLMADO ─────────────────────────────────────────────────────────────
+ domino:spec('Ficha de domino','colmado','#f3eedf',{handheld:true,breakable:false,material:'plastic'}),
  creditBook:spec('Libreta de fiado','colmado','#2d6a8e',{handheld:true,defaultHand:'left',openable:true,material:'paper'}),
  pencil:spec('Lápiz','colmado','#f2c138',{handheld:true,material:'wood'}),
  cashRegister:spec('Caja registradora','colmado','#3c4754',{handheld:false,openable:true,lockable:true,power:true,container:true,hinge:true,material:'metal'}),

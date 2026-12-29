@@ -6,6 +6,7 @@ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const smooth=x=>{const u=clamp(x,0,1);return u*u*(3-2*u)};
 
 import {home,isHome,hasDoor} from './home-catalog.js';
+import {frontDoor} from './exteriores.js';
 import {
  getObjectSpec,
  getObjectTypesMap,
@@ -73,7 +74,7 @@ export function normalizeObject(raw={},index=0,characters=[]){
  const owner=(isHome(type)||!isHandheldObject(type))?-1:rawOwner;
  const hand=raw.hand==='left'||raw.hand==='right'?raw.hand:'auto';
  const containerId=typeof raw.containerId==='string'?raw.containerId.trim().slice(0,40):'';
- const defaultState=containerId?'stored':(type==='door'||type==='elevator'||type==='wardrobe'?'closed':'intact');
+ const defaultState=containerId?'stored':(type==='door'||type==='elevator'||type==='wardrobe'||type==='drawerCabinet'?'closed':'intact');
  const state=['intact','open','closed','broken','hidden','occupied','stored','consumed'].includes(raw.state)?raw.state:defaultState;
  const parts=Array.isArray(raw.parts)?raw.parts.slice(0,32).filter(p=>p&&typeof p==='object').map(p=>({
   shape:['box','cylinder','cone','sphere'].includes(p.shape)?p.shape:'box',
@@ -187,9 +188,21 @@ function collectInteractions(project){
  return list;
 }
 
-export function evaluateWorldState(project,t){
+export function evaluateWorldState(project,t,set=null){
  const count=project.characters.length;
  const objects=new Map();
+ // Preserve each item's position if a neighbour is removed or time is scrubbed.
+ function reserveSlot(obj,container){
+  if(!['drawerCabinet','cashRegister'].includes(container?.type))return;
+  const taken=new Set();
+  for(const other of objects.values())if(other!==obj&&other.containerId===container.id) taken.add(other.traySlot);
+  let i=0;
+  while(taken.has(i))i++;
+  obj.traySlot=i;
+  obj.world=container.world;
+ }
+ const inaccessible=(container,at)=>['drawerCabinet','cashRegister'].includes(container?.type)
+  &&(container.state!=='open'||doorAt(container,at)<.95);
  const handsByActor=Array.from({length:count},()=>({left:null,right:null}));
 
  function clearFromHands(obj){
@@ -245,6 +258,7 @@ export function evaluateWorldState(project,t){
   }
  }
 
+ for(const obj of objects.values())if(obj.containerId)reserveSlot(obj,objects.get(obj.containerId));
  const outfits=project.characters.map(c=>({
   outfit:c.outfit,bottom:c.bottom,shoes:c.shoes,headwear:c.headwear,eyewear:c.eyewear,
   accessory:c.accessory,style:c.style,facialHair:c.facialHair,age:c.age,hair:c.hair,size:c.size,
@@ -262,24 +276,30 @@ export function evaluateWorldState(project,t){
  for(const ev of interactions){
   if(ev.type==='useDoor'){
    const door=objects.get(ev.objectId);
+   // An entrance must not hide the actor in the following interior shot.
+   if(set&&door?.world&&door.world!==set.world&&door.world!==set.customWorld?.id)continue;
    if(door&&ev.actor>=0&&!door.locked&&canPerformAction(door.type,'useDoor')){
     const dur=Math.max(.6,(ev.end??ev.at)-ev.at);
     const endT=ev.at+dur;
     const rad=(door.yaw||0)*Math.PI/180;
     const fx=Math.sin(rad), fz=Math.cos(rad);
-    const insideX=door.x-fx*.65, insideZ=door.z-fz*.65;
+    const depth=frontDoor(door)?1.55:.65;
+    const insideX=door.x-fx*depth, insideZ=door.z-fz*depth;
     const outsideX=ev.endX!==null?ev.endX:(door.x+fx*1.45);
     const outsideZ=ev.endZ!==null?ev.endZ:(door.z+fz*1.45);
     if(t<ev.at){
      if(ev.direction==='exit')doorWalks.set(ev.actor,{doorId:door.id,direction:'exit',u:0,x:insideX,z:insideZ,visible:false,active:false});
     }else if(t<=endT){
-     const u=smooth((t-ev.at)/dur);
+     const phase=(t-ev.at)/dur;
+     const u=frontDoor(door)?smooth((phase-.08)/.84):smooth(phase);
      const sx=ev.direction==='exit'?insideX:outsideX, sz=ev.direction==='exit'?insideZ:outsideZ;
      const ex=ev.direction==='exit'?outsideX:insideX, ez=ev.direction==='exit'?outsideZ:insideZ;
      door.state='open';
-     door.opening=u<.82?smooth(u/.25):1-smooth((u-.82)/.18);
+     delete door.hinge;
+     door.opening=phase<.8?smooth(phase/.2):1-smooth((phase-.8)/.2);
      doorWalks.set(ev.actor,{doorId:door.id,direction:ev.direction,u,x:sx+(ex-sx)*u,z:sz+(ez-sz)*u,startX:sx,startZ:sz,endX:ex,endZ:ez,visible:true,active:true});
     }else{
+     delete door.hinge;
      door.state='closed';
      door.opening=0;
      if(ev.direction==='enter')doorWalks.set(ev.actor,{doorId:door.id,direction:'enter',u:1,x:insideX,z:insideZ,visible:false,active:false});
@@ -406,11 +426,13 @@ export function evaluateWorldState(project,t){
    if(ev.containerId){
     const container=objects.get(ev.containerId);
     if(!container||container.id===obj.id||!isContainerObject(container.type)||container.locked||container.state==='broken')continue;
+    if(inaccessible(container,ev.at))continue;
     if(ev.actor>=0&&container.owner>=0&&container.owner!==ev.actor)continue;
     clearFromHands(obj);
     obj.lastOwner=previous>=0?previous:(ev.actor>=0?ev.actor:obj.lastOwner);
     obj.owner=-1;
     obj.containerId=container.id;
+    reserveSlot(obj,container);
     obj.hand='auto';
     obj.state='stored';
    }else{
@@ -425,6 +447,7 @@ export function evaluateWorldState(project,t){
    if(ev.actor<0||obj.state!=='stored')continue;
    if(obj.containerId){
     const container=objects.get(obj.containerId);
+    if(inaccessible(container,ev.at))continue;
     if(container&&(container.locked||container.state==='broken'||(container.owner>=0&&container.owner!==ev.actor)))continue;
    }else if(previous>=0&&previous!==ev.actor){
     continue;

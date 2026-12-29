@@ -12,7 +12,11 @@ const [demo,episode]=buildCapabilitiesManifest().sitcom.examples.map(read);
 const p=normalize(demo),at=t=>direction(p,t);
 
 test('Astra: timed messages, notification, read and wordless reaction',()=>{
- assert.deepEqual(validateProject(demo).warnings,[]);
+ assert.deepEqual(validateProject(demo).warnings,[
+  'Continuidad: escena #13 mueve a Joan 0.50 m entre planos del mismo escenario. Escribe recorrido o corte narrativo intencional.',
+  'Continuidad: escena #13 mueve a Japosai 3.30 m entre planos del mismo escenario. Escribe recorrido o corte narrativo intencional.',
+  'Continuidad: escena #14 mueve a Joan 1.00 m entre planos del mismo escenario. Escribe recorrido o corte narrativo intencional.'
+ ]);
  assert.equal(at(1).actors[0].action,'typePhone');
  assert.equal(at(2.6).screen.messages.length,1);
  assert.equal(at(4).screen.messages.length,2);

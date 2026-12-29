@@ -131,7 +131,7 @@ function shorts(s,F){
 }
 // Full-length trousers / joggers mesh bound to the exact same anatomical pelvis + thigh + shin skeleton!
 // Smooth knee-zone weight blend + quaternion corrective rotation prevents knee rings, cracks, or collapse at 135° bend.
-function trousers(s,F,isJoggers=false){
+function trousers(s,F,isJoggers=false,cartoon9=false){
  const m=mesh('pants'),N=16,H=s.legSpan,rad=Math.max(s.waistHalf*.95,s.hipSpread+s.thighW*.50),depth=Math.min(Math.max(s.profileBack,s.profileChest)*.86,s.thighW*.82),top=[],low=[];
  const wAt=(x,z)=>{
   const t=clamp(Math.abs(x)/(rad*.66),0,1),front=z>0?.06:0;
@@ -154,7 +154,9 @@ function trousers(s,F,isJoggers=false){
   {t:.30,r:s.thighW*.53*1.14+extra,w:{thigh:.68,pelvis:.32},crotch:true},
   {t:.52,r:s.thighW*.51+extra,w:{thigh:.94,pelvis:.06}},
   {t:.74,r:lerp(s.thighW,s.calfW,.60)*.50+extra,w:{thigh:.76,shin:.24}},
+  ...(cartoon9?[{t:.88,r:s.calfW*.52+extra*.94,w:{thigh:.78,shin:.22}},{t:.95,r:s.calfW*.515+extra*.92,w:{thigh:.60,shin:.40}}]:[]),
   {t:1.00,r:s.calfW*.51+extra*.9,w:{thigh:.50,shin:.50},knee:true},
+  ...(cartoon9?[{t:1.05,r:s.calfW*.51+extra*.88,w:{thigh:.40,shin:.60}},{t:1.12,r:s.calfW*.50+extra*.85,w:{thigh:.20,shin:.80}}]:[]),
   {t:1.28,r:s.calfW*.50+extra*.8,w:{thigh:.24,shin:.76}},
   {t:1.58,r:s.calfW*.48+extra*.6,w:{shin:1}},
   {t:1.86,r:Math.max(7.2,s.calfW*(isJoggers?.39:.43)),w:{shin:1}},
@@ -236,7 +238,7 @@ function skin(m,F){
  let minArea=Infinity,collapsed=0,maxAreaRatio=0,minAreaRatio=Infinity;for(const tri of m.triangles){const [a,b,c]=tri.map(i=>points[i]),[x,y,z]=tri.map(i=>m.vertices[i].rest),area=b.clone().sub(a).cross(c.clone().sub(a)).length()*.5,rest=y.clone().sub(x).cross(z.clone().sub(x)).length()*.5;minArea=Math.min(minArea,area);if(area<.05)collapsed++;if(rest>.05){maxAreaRatio=Math.max(maxAreaRatio,area/rest);minAreaRatio=Math.min(minAreaRatio,area/rest);}}
  return {...m,points,stats:{vertices:points.length,triangles:m.triangles.length,sharedSeams:m.seams.length,maxWeightError,minArea,collapsed,minAreaRatio,maxAreaRatio,correctiveVertices}};
 }
-export function buildSkinnedGarments(solved){
+export function buildSkinnedGarments(solved,opts={}){
  const F=baseFrames(solved),s=solved.actorRig.skel,spec=solved.actorRig.spec||{};
  const outfit=spec.outfit||'polo',bottom=spec.bottom||'pants';
  const isSleeveless=['tank','vest'].includes(outfit);
@@ -244,7 +246,7 @@ export function buildSkinnedGarments(solved){
  const a=skin(tee(s,F,longSleeve,outfit),F);
  const isShorts=bottom==='shorts';
  const isSkirt=bottom==='skirt'||bottom==='longSkirt';
- const b=skin(isShorts?shorts(s,F):isSkirt?skirtMesh(s,F,bottom==='longSkirt'):trousers(s,F,bottom==='joggers'),F);
+ const b=skin(isShorts?shorts(s,F):isSkirt?skirtMesh(s,F,bottom==='longSkirt'):trousers(s,F,bottom==='joggers',opts.cartoon9===true),F);
  return {shirt:a,shorts:isShorts?b:null,skirt:isSkirt?b:null,pants:(!isShorts&&!isSkirt)?b:null,lower:b,longSleeve,isSleeveless,isShorts,isSkirt,stats:{shirt:a.stats,shorts:isShorts?b.stats:undefined,skirt:isSkirt?b.stats:undefined,pants:(!isShorts&&!isSkirt)?b.stats:undefined,lower:b.stats}};
 }
 function parse(col){if(col.startsWith('#'))return [1,3,5].map(i=>parseInt(col.slice(i,i+2),16));return (col.match(/[0-9.]+/g)||[70,100,130]).slice(0,3).map(Number);}

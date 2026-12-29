@@ -14,6 +14,21 @@ export function buildExtendedPropModel(obj,mat){
  const op=obj.opening??(obj.state==='open'?1:0);
 
  // ── Personales ─────────────────────────────────────────────────────────────
+ if(t==='guitar'){
+  const wood=lam('#d98834'),neck=lam('#6e4022'),dark=lam('#29201e'),str=lam('#e5cb90');
+  const body=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),wood);body.scale.set(.17,.15,.045);body.position.set(-.17,.16,0);g.add(body);
+  const upper=new THREE.Mesh(new THREE.SphereGeometry(1,18,10),wood);upper.scale.set(.10,.115,.036);upper.position.set(-.05,.16,0);g.add(upper);
+  g.add(box(.38,.045,.036,neck,.16,.16,0));g.add(box(.075,.068,.044,dark,.38,.16,0));
+  const hole=new THREE.Mesh(new THREE.CircleGeometry(.043,18),dark);hole.position.set(-.085,.16,.047);g.add(hole);
+  for(let k=0;k<6;k++)g.add(box(.52,.0012,.002,str,.05,.149+k*.004,.048));
+  return g;
+ }
+ if(t==='domino'){
+  g.add(box(.063,.023,.126,lam('#f3eedf'),0,.0115,0));
+  g.add(box(.057,.001,.002,lam('#27242b'),0,.024,0));
+  for(const [x,z] of [[0,-.031],[-.018,.016],[.018,.046]])g.add(cyl(.004,.004,.001,lam('#27242b'),x,.024,z,10));
+  return g;
+ }
  if(t==='card'){
   g.add(box(.12,.008,.08,mat,0,.006,0));
   g.add(box(.025,.01,.02,lam('#f2c94c'),-.03,.007,0));
@@ -102,12 +117,40 @@ export function buildExtendedPropModel(obj,mat){
   tip.rotation.z=-Math.PI/2;tip.position.set(.14,.014,0);g.add(tip);
   return g;
  }
+ if(t==='drawerCabinet'){
+  const dark=lam('#522e20'),brass=lam('#edb555'),cedar=lam('#bc794b');
+  g.add(box(1.12,.72,.58,mat,0,.36),box(1.12,.06,.58,mat,0,1.09),
+   box(1,.34,.04,dark,0,.89,-.27));
+  for(const side of [-1,1]){
+   g.add(box(.06,.34,.58,mat,side*.53,.89),
+    box(.47,.60,.04,cedar,side*.25,.37,.29),
+    box(.05,.06,.035,brass,side*.08,.5,.33));
+  }
+  const tray=new THREE.Group();
+  tray.add(box(.98,.04,.5,cedar,0,.76),box(.99,.31,.04,mat,0,.9,.27),
+   box(.96,.14,.03,dark,0,.85,-.23),box(.34,.045,.065,brass,0,.92,.32));
+  for(const side of [-1,1])tray.add(box(.03,.14,.5,cedar,side*.47,.85));
+  tray.position.z=op*.28;
+  g.userData.drawerMesh=tray;
+  g.add(tray);
+  return g;
+ }
  if(t==='cashRegister'){
-  g.add(box(.56,.14,.44,lam('#2d3642'),0,.07,0));
-  const drawer=box(.48,.1,.4,lam('#495566'),0,.07,op*.28);
+  const casing=lam('#2d3642'),steel=lam('#83909a');
+  g.add(box(.56,.025,.44,casing,0,.0125),box(.56,.015,.44,casing,0,.133));
+  for(const side of [-1,1])g.add(box(.03,.13,.44,casing,side*.265,.07));
+  const drawer=new THREE.Group();
+  drawer.position.z=op*.28;
+  drawer.add(box(.48,.02,.4,casing,0,.04),box(.49,.09,.025,steel,0,.076,.208),
+   box(.15,.025,.025,casing,0,.076,.23));
+  for(const x of [-.23,.23])drawer.add(box(.016,.07,.4,steel,x,.07));
   g.userData.drawerMesh=drawer;
   g.add(drawer);
   g.add(box(.5,.24,.34,mat,0,.26,-.04));
+  for(let row=0;row<3;row++)for(let i=0;i<5;i++)
+   g.add(box(.065,.018,.048,i===4?lam('#ffb43d'):steel,-.16+i*.08,.39,-.04+row*.06));
+  g.add(box(.36,.16,.035,casing,0,.45,-.156));
+  g.add(box(.30,.09,.018,isOn?bas('#82e4c0'):casing,0,.45,-.182));
   g.add(box(.32,.1,.04,isOn?bas('#6df0b0'):lam('#1f262e'),0,.42,-.12));
   return g;
  }

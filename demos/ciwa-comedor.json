@@ -1,0 +1,456 @@
+{
+  "schemaVersion": "2.1",
+  "title": "Ciwa sirve la mesa",
+  "duration": 9,
+  "demo": false,
+  "traffic": false,
+  "crowd": 0,
+  "labels": false,
+  "setting": "laia",
+  "characters": [
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "gender": "male",
+      "build": "average",
+      "age": "adult",
+      "color": "#3aa7a7",
+      "skin": "#603921",
+      "cap": false,
+      "headwear": "none",
+      "hair": "#171319",
+      "style": "monkBald",
+      "facialHair": "stubble",
+      "outfit": "plainTee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "pants": "#45434e",
+      "glasses": false,
+      "eyewear": "none",
+      "earrings": false,
+      "freckles": false,
+      "accessory": "none",
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "profile": "studio-aguda",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none",
+        "pauseAfter": 0.19
+      },
+      "anatomy": {
+        "height": 0.88,
+        "weight": 0.87,
+        "shoulders": 0.89,
+        "belly": 1.02,
+        "waist": 0.93,
+        "neckWidth": 0.85,
+        "neckLength": 0.94,
+        "legLength": 0.94,
+        "armLength": 0.95,
+        "muscle": 0.15,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 0.96,
+        "headHeight": 0.96,
+        "jawShape": "soft",
+        "jawWidth": 0.88,
+        "chinShape": "rounded",
+        "chinLength": 0.92,
+        "cheekFullness": 0.32,
+        "cheekbones": 0.35,
+        "doubleChin": 0,
+        "noseShape": "flat",
+        "noseWidth": 1.22,
+        "noseLength": 0.86,
+        "eyeShape": "wide",
+        "eyeSize": 1.1,
+        "eyeSpacing": 1.05,
+        "eyeTilt": 0.04,
+        "eyeColor": "#2c1a12",
+        "browShape": "arched",
+        "browThickness": 1.08,
+        "lipShape": "plump",
+        "lipFullness": 1.18,
+        "mouthWidth": 1.08,
+        "earShape": "protruding",
+        "earSize": 1.18,
+        "eyeBags": 0.3,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "hairConfig": {
+        "front": "none",
+        "sides": "short",
+        "back": "short",
+        "hairline": "receding",
+        "volume": 0.6
+      },
+      "role": "El que siempre anda moca",
+      "personality": "Descuidado, pierde pertenencias de forma insólita, debe dinero y anda moca."
+    }
+  ],
+  "objects": [
+    {
+      "id": "puerta_rest_entrada",
+      "type": "door",
+      "label": "ENTRADA · CALLE",
+      "color": "#8f2932",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": -5.8,
+      "y": 0.14,
+      "z": -3.7,
+      "zone": -1,
+      "space": "any",
+      "state": "closed"
+    },
+    {
+      "id": "puerta_rest_cocina",
+      "type": "door",
+      "label": "COCINA",
+      "color": "#593824",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": -1.6,
+      "y": 0.14,
+      "z": -3.7,
+      "zone": -1,
+      "space": "any",
+      "state": "closed"
+    },
+    {
+      "id": "puerta_rest_almacen",
+      "type": "door",
+      "label": "ALMACÉN",
+      "color": "#47525e",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": true,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": 1.3,
+      "y": 0.14,
+      "z": -3.7,
+      "zone": -1,
+      "space": "any",
+      "state": "closed"
+    },
+    {
+      "id": "registradora_rest",
+      "type": "cashRegister",
+      "label": "Caja del comedor",
+      "color": "#3c4754",
+      "owner": -1,
+      "yaw": 180,
+      "scale": 1,
+      "powered": true,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": 3.8,
+      "y": 1.16,
+      "z": -2.53,
+      "zone": -1,
+      "space": "any",
+      "state": "closed"
+    },
+    {
+      "id": "cambio_rest",
+      "type": "money",
+      "label": "Cambio de caja",
+      "color": "#76bb7c",
+      "owner": -1,
+      "containerId": "registradora_rest",
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": 0,
+      "y": 0.15,
+      "z": -0.2,
+      "zone": -1,
+      "space": "any",
+      "state": "stored"
+    },
+    {
+      "id": "dinero_caja",
+      "type": "money",
+      "label": "Efectivo de caja",
+      "color": "#43a047",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": 3.2,
+      "y": 1.16,
+      "z": -2.35,
+      "zone": -1,
+      "space": "any",
+      "state": "intact"
+    },
+    {
+      "id": "comanda_caja",
+      "type": "clipboard",
+      "label": "Comandas pendientes",
+      "color": "#8c5a34",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": 4.35,
+      "y": 1.16,
+      "z": -2.35,
+      "zone": -1,
+      "space": "any",
+      "state": "intact"
+    },
+    {
+      "id": "plato_comedor_1",
+      "type": "plate",
+      "label": "Plato servido",
+      "color": "#ffffff",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": -3.85,
+      "y": 0.885,
+      "z": -1.7,
+      "zone": -1,
+      "space": "any",
+      "state": "intact"
+    },
+    {
+      "id": "comida_comedor_1",
+      "type": "food",
+      "label": "Plato del día",
+      "color": "#d97a36",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": -3.35,
+      "y": 0.885,
+      "z": -1.7,
+      "zone": -1,
+      "space": "any",
+      "state": "intact"
+    },
+    {
+      "id": "vaso_comedor_1",
+      "type": "glass",
+      "label": "Jugo natural",
+      "color": "#f2b744",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": 0.1,
+      "y": 0.88,
+      "z": -0.78,
+      "zone": -1,
+      "space": "any",
+      "state": "intact"
+    },
+    {
+      "id": "menu_comedor",
+      "type": "document",
+      "label": "Carta del menú",
+      "color": "#fff5e0",
+      "owner": -1,
+      "yaw": 0,
+      "scale": 1,
+      "powered": false,
+      "locked": false,
+      "setting": "",
+      "world": "restauranteComedor",
+      "x": -0.15,
+      "y": 0.885,
+      "z": -1.4,
+      "zone": -1,
+      "space": "any",
+      "state": "intact"
+    }
+  ],
+  "captions": [
+    {
+      "start": 0,
+      "end": 9,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "one",
+      "zoom": 0.7,
+      "camPitch": 17,
+      "camYaw": -30,
+      "angles": [
+        "profileLeft"
+      ],
+      "actions": [
+        "idle"
+      ],
+      "light": "warm",
+      "move": "still",
+      "text": ""
+    }
+  ],
+  "events": [
+    {
+      "type": "actorLayer",
+      "actor": "ciwa",
+      "start": 0,
+      "end": 1.6,
+      "moveFrom": [
+        1.65,
+        0.62
+      ],
+      "moveTo": [
+        0.43,
+        -0.12
+      ]
+    },
+    {
+      "type": "pickup",
+      "actor": "ciwa",
+      "start": 2.3,
+      "objectId": "vaso_comedor_1",
+      "hand": "left"
+    },
+    {
+      "type": "actorLayer",
+      "actor": "ciwa",
+      "start": 3.15,
+      "end": 6.55,
+      "moveFrom": [
+        0.43,
+        -0.12
+      ],
+      "moveTo": [
+        -3.27,
+        -0.42
+      ]
+    },
+    {
+      "type": "drop",
+      "actor": "ciwa",
+      "start": 7.45,
+      "objectId": "vaso_comedor_1",
+      "x": -3.6,
+      "y": 0.88,
+      "z": -1.08,
+      "hand": "left"
+    }
+  ],
+  "metadata": {
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "naturalActing": true,
+      "visualVersion": "cartoon9",
+      "actors": [
+        "ciwa"
+      ],
+      "supports": [],
+      "interactions": [
+        {
+          "objectId": "vaso_comedor_1",
+          "keys": [
+            {
+              "at": 2.3,
+              "x": 0.1,
+              "y": 0.96,
+              "z": -0.78
+            },
+            {
+              "at": 2.65,
+              "x": 0.1,
+              "y": 1.28,
+              "z": -0.78
+            },
+            {
+              "at": 3.15,
+              "x": -0.02,
+              "y": 1.29,
+              "z": 0.01
+            },
+            {
+              "at": 6.55,
+              "x": -3.72,
+              "y": 1.29,
+              "z": -0.29
+            },
+            {
+              "at": 7.1,
+              "x": -3.6,
+              "y": 1.28,
+              "z": -1.08
+            },
+            {
+              "at": 7.45,
+              "x": -3.6,
+              "y": 0.96,
+              "z": -1.08
+            }
+          ],
+          "carry": {
+            "start": 3.15,
+            "end": 6.55,
+            "offset": {
+              "x": -0.45,
+              "y": 1.29,
+              "z": 0.13
+            }
+          },
+          "contacts": [
+            {
+              "actor": "ciwa",
+              "hand": "left",
+              "start": 1.68,
+              "contact": 2.3,
+              "release": 7.45,
+              "end": 8.1
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

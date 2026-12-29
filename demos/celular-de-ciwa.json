@@ -200,8 +200,8 @@
       "actions": ["idle", "talk", "idle"],
       "expressions": ["suspicious", "nervous", "neutral"],
       "blocking": [
-        {"manual": true, "x": -1.4, "z": 0.1, "endX": -1.4, "endZ": 0.1},
-        {"manual": true, "x": 0.5, "z": -0.1, "endX": 0.8, "endZ": 0.2},
+        {"manual": true, "x": -0.8, "z": 0, "endX": -1.4, "endZ": 0.1},
+        {"manual": true, "x": 0.9, "z": 0, "endX": 0.8, "endZ": 0.2},
         {"visible": false}
       ]
     },
@@ -253,7 +253,7 @@
       "blocking": [
         {"manual": true, "x": -0.9, "z": 0, "endX": -0.7, "endZ": 0},
         {"manual": true, "x": -2.2, "z": 0.2, "endX": -2.2, "endZ": 0.2},
-        {"manual": true, "x": 0.8, "z": 0, "endX": 0.7, "endZ": 0}
+        {"manual": true, "x": 0.2, "z": -0.1, "endX": 0.7, "endZ": 0}
       ]
     }
   ]

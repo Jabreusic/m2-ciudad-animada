@@ -1,3 +1,4 @@
+import {knobPoint} from '../../exteriores.js';
 // Explicit opt-in contact lanes are visual continuations of real world-state events.
 // A tracked glass is rendered exactly once by the engine's world object mesh.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u;
@@ -42,17 +43,45 @@ export function interactionFacingAt(project,actor,t,x,z,world){
  }
  return best;
 }
+// Local coordinates travel with the tray, including during a reversed opening.
+export function drawerPoint(cabinet,x,y,z){
+ const a=(cabinet.yaw||0)*Math.PI/180,k=cabinet.scale??1;
+ z+=.28*(cabinet.opening??0);
+ return {x:cabinet.x+k*(x*Math.cos(a)+z*Math.sin(a)),y:cabinet.y+k*y,
+  z:cabinet.z+k*(z*Math.cos(a)-x*Math.sin(a))};
+}
 export function evaluateInteractionTracks(project,scene,t){
  const cfg=project.metadata?.m2UnifiedRig;
  const result={visuals:new Map(),contacts:new Map(),managed:new Set(),owners:{}};
+ const objects=scene.worldState?.objects;
+ for(const obj of objects?.values()??[]){
+  if(obj.state!=='stored'||!obj.containerId)continue;
+  const cabinet=objects.get(obj.containerId);
+  const register=cabinet?.type==='cashRegister';
+  if((!register&&cabinet?.type!=='drawerCabinet')||!['open','closed'].includes(cabinet.state))continue;
+  const slot=obj.traySlot??0;
+  if(slot>=(register?2:8))continue;
+  const base=register?drawerPoint(cabinet,0,.05,.1-slot*.16)
+   :drawerPoint(cabinet,[-.16,.06,.28,-.37][slot%4],.78,.15-.19*Math.floor(slot/4));
+  result.visuals.set(obj.id,{...base,visible:cabinet.opening>0,parent:cabinet});
+ }
  if(!cfg?.enabled||cfg.interactionVersion==='v1')return result;
  const add=(idx,c)=>{if(idx<0||!scene.actors[idx]?.visible||!cfg.actors?.includes(project.characters[idx].id)&&Array.isArray(cfg.actors))return;const list=result.contacts.get(idx)||[];list.push(c);result.contacts.set(idx,list);};
  for(const lane of cfg.interactions||[]){
   const obj=scene.worldState?.objects?.get(lane.objectId);
   if(!obj||obj.type!=='glass'||!Array.isArray(lane.keys)||!lane.keys.length||!lane.keys.every(k=>validPoint(k)&&Number.isFinite(k.at)))continue;
-  const keys=[...lane.keys].sort((a,b)=>a.at-b.at),center=keyPoint(keys,t),visible=!['stored','hidden','consumed','broken'].includes(obj.state);
-  const objScale=obj.scale??1;
-  result.visuals.set(obj.id,{x:center.x,y:center.y-.08*objScale,z:center.z,visible,center,radius:.065*objScale,halfHeight:.08*objScale});
+  const stored=result.visuals.get(obj.id),objScale=obj.scale??1;
+  const center=stored?.parent?{x:stored.x,y:stored.y+.08*objScale,z:stored.z}
+   :keyPoint([...lane.keys].sort((a,b)=>a.at-b.at),t);
+  // While carrying, follow the solved route, including detours around chairs.
+  const carrier=scene.actors[obj.owner],carry=lane.carry;
+  if(carrier&&carry&&t>=carry.start&&t<=carry.end&&validPoint(carry.offset)){
+   center.x=carrier.x+carry.offset.x;
+   center.z=carrier.z+carry.offset.z;
+   center.y=(carrier.y||0)+(carrier.jump||0)+carry.offset.y;
+  }
+  const visible=stored?.visible??!['stored','hidden','consumed','broken'].includes(obj.state);
+  result.visuals.set(obj.id,{...stored,x:center.x,y:center.y-.08*objScale,z:center.z,visible,center,radius:.065*objScale,halfHeight:.08*objScale});
   result.owners[obj.id]={owner:obj.owner,hand:obj.hand,state:obj.state,center,visible};
   for(const c of lane.contacts||[]){
    const idx=actorIndex(project,c.actor);
@@ -63,9 +92,12 @@ export function evaluateInteractionTracks(project,scene,t){
   }
  }
  for(const c of cfg.supports||[]){
-  if(!validPoint(c.point)||!['left','right'].includes(c.hand))continue;
+  const cabinet=objects?.get(c.objectId);
+  const point=c.handle&&cabinet?.type==='drawerCabinet'?drawerPoint(cabinet,0,.92,.35)
+   :c.handle&&cabinet?.type==='door'?knobPoint(cabinet):c.point;
+  if(!validPoint(point)||!['left','right'].includes(c.hand))continue;
   const weight=activeWeight(c,t);if(weight<=0)continue;
-  add(actorIndex(project,c.actor),{kind:'palm',objectId:c.objectId||'surface',hand:c.hand,weight,center:c.point,normal:c.normal||[0,-1,0]});
+  add(actorIndex(project,c.actor),{kind:'palm',objectId:c.objectId||'surface',hand:c.hand,weight,center:point,normal:c.normal||[0,-1,0]});
  }
  // A single wrist cannot satisfy two solids. Preserve a full grasp while
  // another action is still entering, irrespective of the order in the script.

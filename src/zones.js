@@ -1,3 +1,4 @@
+import {streets as outdoorSets} from './exteriores.js';
 import {worldArchetypes} from './world-builder.js';
 import {sampleSfxLabels,sampleAmbienceLabels} from './sample-bank.js';
 export const zones=[
@@ -150,6 +151,20 @@ export function defaultSlot(i,count=2){
  return {x,z};
 }
 
+// Keep legacy framing for streets. Interior marks extend to the rear service aisle.
+const seriesRooms=new Set(['casaCiwaInt','casaCrisInt','estudioJabreuInt','carroConchoInt','guaguaInt','restauranteComedor','restauranteCocina','restauranteAlmacen']);
+const traversalWorlds=Object.assign(Object.create(null),{
+ parqueCancha:{width:9.5,back:-3.4},
+ paseoBarrio:{width:11.5,back:-3.2},
+ street:{width:10.5,back:-3.4},
+ highway:{width:12,back:-3}
+});
+export function isSeriesRoom(world){
+ return seriesRooms.has(world);
+}
+export function roomBounds(world){
+ return outdoorSets[world]?{width:6.2,back:-3.1}:seriesRooms.has(world)?{width:6.2,back:-3.6}:traversalWorlds[world]??null;
+}
 export function staging(raw,count=2){
  const zone=Number.isInteger(raw.zone)&&zones[raw.zone]?raw.zone:-1;
  const allowHome=zone===5||zone===-1;
@@ -190,9 +205,10 @@ export function staging(raw,count=2){
   trafficOn:raw.trafficOn!==false,
   blocking:Array.from({length:count},(_,i)=>{
    const a=raw.blocking?.[i]??{}, slot=defaultSlot(i,count);
+   const {width=5,back=-1.22}=roomBounds(raw.world)??{};
    return {visible:a.visible!==false,manual:a.manual===true,
-    x:num(a.x,slot.x,-5,5),endX:num(a.endX,slot.x,-5,5),
-    z:num(a.z,slot.z,-1.22,2.96),endZ:num(a.endZ,slot.z,-1.22,2.96)};
+    x:num(a.x,slot.x,-width,width),endX:num(a.endX,slot.x,-width,width),
+    z:num(a.z,slot.z,back,2.96),endZ:num(a.endZ,slot.z,back,2.96)};
   })};
 }
 export function nearestZone(x,y){

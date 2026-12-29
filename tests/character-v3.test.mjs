@@ -72,7 +72,7 @@ test('narrative events (reaction, interrupt, silence, cameraCut) work determinis
  const raw=loadDemo('elenco-v3-siluetas.json');
  const report=validateProject(raw);
  assert.equal(report.ok,true);
- assert.deepEqual(report.warnings,[]);
+ assert.deepEqual(report.warnings,['Continuidad: escena #2 mueve a Japosai 0.30 m entre planos del mismo escenario. Escribe recorrido o corte narrativo intencional.']);
 
  const proj=normalize(raw);
  // Mid-scene cameraCut on Japosai

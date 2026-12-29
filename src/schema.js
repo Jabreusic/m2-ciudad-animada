@@ -36,8 +36,8 @@ export function buildCapabilitiesManifest(){
    status:'experimental',path:'metadata.m2UnifiedRig',engine:'m2-unified-rig-v1',defaultEnabled:false,
    editorControl:'Proyecto y ciudad > Animación de personajes > Rig unificado experimental',
    actors:'ID de personajes; si se omite, todo el reparto elegible',
-   versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
-   tracks:['emotions','turns','acting','interactions','supports'],
+   versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (reparto de sitcom, experimental y opt-in)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (aceleracion de rostro Cartoon9 experimental y opt-in; CPU fallback)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
+   tracks:['emotions','turns','acting','interactions','supports','socialContacts'], socialContacts:{status:'experimental',kinds:['handshake','cheekKiss','romanticKiss','hug'],lane:{kind:'romanticKiss',a:'japosai',b:'lia',start:0,contact:1.5,release:4,end:5.5},scope:'two visible free standing characters; anatomical contact, no bone stretch'},
    eligibleActions:['auto','idle','right','left','runRight','runLeft','sit','standUp','talk','think','point','shrug','argue','carry','shock','sad','wave','crossed','eyebrowRaise','doubleTake','searchPocket','lean','crouch'],
    eligibleProps:['none','glass','phone','plate'],eligibleTops:['tee','plainTee','polo','jersey','shirt','blouse','doctor','sweater','hoodie','jacket'],
    propConditions:{phone:'anatomyVersion v1, sostenido; no escritura ni transferencia fisica',plate:'anatomyVersion v1, sostenido; no transferencia fisica',glass:'agarre y pista interactions con objeto persistente'},
@@ -111,7 +111,7 @@ export function buildCapabilitiesManifest(){
   interactionTypes:Object.keys(interactionTypes),
   combatMoves:Object.keys(combatMoves),
   actionModes:Object.keys(actionModes),
-  sitcom:{name:'M2 Sitcom Director V4',screenTypes,continuity:'metadata.continuity',intro:{after:'voz01',duration:3.6,title:'ASTRA'},screen:{type:'chat',viewer:'Ciwa',thread:'fiesta',messages:[{from:'Ciwa',text:'Es su fiesta sorpresa.',at:.65}]},examples:['demos/astra-v4.json','demos/episodio-v4.json'],voiceZip:'<id>.wav'},
+  sitcom:{name:'M2 Sitcom Director V4',studioExample:'demos/sitcom-studio-camera.json',studioShots:['sitcomMaster','sitcomTwo','sitcomThree','sitcomSingle','sitcomReaction','sitcomOTS','sitcomInsert'],screenTypes,continuity:'metadata.continuity',intro:{after:'voz01',duration:3.6,title:'ASTRA'},screen:{type:'chat',viewer:'Ciwa',thread:'fiesta',messages:[{from:'Ciwa',text:'Es su fiesta sorpresa.',at:.65}]},videoCall:{type:'videoCall',thread:'llamada-demo',viewer:'ciwa',participants:[{actor:'ciwa',background:'room'},{actor:'chris',background:'office'}],state:'connected'},videoCallExample:'demos/video-call.json',examples:['demos/astra-v4.json','demos/episodio-v4.json'],voiceZip:'<id>.wav'},
   eventTypes:Object.keys(eventTypes),
   audioTracks:Object.keys(audioTracks),
   audioMix:defaultAudioMix,
@@ -232,6 +232,17 @@ export function validateProject(raw){
     if(!KNOWN_CUE_KEYS.has(k))warnings.push(`Campo desconocido en escena #${idx+1}: "${k}".`);
    }
   }
+  // Authoring continuity: do not silently animate a teleport or override intentional cuts.
+  // Flag same-set adjoining manual marks so the director can write a route or show passage of time.
+  const prior=i>0?sorted[i-1].q:null;
+  if(prior&&q&&Math.abs(+q.start-+prior.end)<.05&&(q.world??raw.setting??'')===(prior.world??raw.setting??'')&&(q.zone??-1)===(prior.zone??-1)&&(q.space??'')===(prior.space??'')){
+   for(let k=0;k<normChars.length;k++){
+    const a=prior.blocking?.[k],b=q.blocking?.[k];
+    if(!a?.manual||!b?.manual||a.visible===false||b.visible===false)continue;
+    const dx=Number(b.x)-Number(a.endX??a.x),dz=Number(b.z)-Number(a.endZ??a.z),dist=Math.hypot(dx,dz);
+    if(Number.isFinite(dist)&&dist>.20+1e-6)warnings.push('Continuidad: escena #'+(idx+1)+' mueve a '+(normChars[k].name||normChars[k].id)+' '+dist.toFixed(2)+' m entre planos del mismo escenario. Escribe recorrido o corte narrativo intencional.');
+   }
+  }
   const s=+q?.start, e=+q?.end;
   if(!Number.isFinite(s)||!Number.isFinite(e)||e<=s){
    errors.push(`Escena #${idx+1} tiene intervalo inválido (start=${q?.start}, end=${q?.end}).`);
@@ -296,6 +307,17 @@ export function validateProject(raw){
    q.fx.forEach((f,fi)=>{if(!f?.type||!Object.hasOwn(fxTypes,f.type))warnings.push(`FX desconocido "${f?.type}" en escena #${idx+1} (#${fi+1}).`);});
   }
   if(q.screen&&!screenTypes.includes(q.screen.type))warnings.push('Pantalla desconocida en escena '+(idx+1));
+  if(q.screen?.type==='videoCall'){
+   const call=q.screen,p=call.participants;
+   if(!Array.isArray(p)||p.length!==2)warnings.push('Videollamada requiere dos participantes en escena '+(idx+1));
+   else{
+    const values=p.map(x=>typeof x==='string'||typeof x==='number'?x:x?.actor);
+    const ids=values.map(x=>resolveActorIndex(normChars,x));
+    if(ids[0]>=0&&ids[0]===ids[1])warnings.push('Videollamada requiere participantes distintos en escena '+(idx+1));
+    for(let k=0;k<2;k++)if(ids[k]<0&&(p[k]?.camera!==false||!p[k]?.name))warnings.push('Participante de videollamada sin actor válido en escena '+(idx+1)+' (#'+(k+1)+')');
+   }
+   if(call.state!==undefined&&!['ringing','connected','ended'].includes(call.state))warnings.push('Estado de videollamada desconocido en escena '+(idx+1));
+  }
   if(q.actionMode&&!Object.hasOwn(actionModes,q.actionMode))warnings.push(`Acción dirigida desconocida "${q.actionMode}" en escena #${idx+1}.`);
   if(Object.hasOwn(actionModes,q.actionMode)&&q.actionMode!=='off'){
    if(normChars.filter((_,i)=>q.blocking?.[i]?.visible!==false&&!q.anchors?.[i]).length<2)warnings.push(`La acción dirigida necesita dos actores visibles y libres en escena #${idx+1}.`);

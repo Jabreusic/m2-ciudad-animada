@@ -1,4 +1,4 @@
-import {zones,lights,moves,weathers,filters,crowdModes,textStyles,sfxList,ambiences,transitions,blurModes,defaultSlot} from './zones.js';
+import {roomBounds,zones,lights,moves,weathers,filters,crowdModes,textStyles,sfxList,ambiences,transitions,blurModes,defaultSlot} from './zones.js';
 import {actionModes} from './action.js';
 import {worldArchetypes} from './world-builder.js';
 import {streets} from './neighborhood.js';
@@ -179,7 +179,10 @@ export function stageControls(){
  function report(at){
   board.dispatchEvent(new CustomEvent('input',{bubbles:true,detail:{at}}));
  }
- function depth(){return $('space').value==='outside'?[-.8,.2]:[-1.22,2.96]}
+ const bounds=()=>roomBounds($('worldPick').value);
+ const halfWidth=()=>bounds()?.width??5;
+ $('worldPick').addEventListener('input',paint);
+ function depth(){return bounds()?[bounds().back,2.96]:$('space').value==='outside'?[-.8,.2]:[-1.22,2.96]}
  $('space').addEventListener('input',paint);
  function paint(){
   const [near,far]=depth();
@@ -188,7 +191,7 @@ export function stageControls(){
    if(!line)return;
    line.style.display=a.manual&&a.visible?'':'none';
    for(const k of [0,1]){
-    const x=8+84*((k?a.endX:a.x)+5)/10,y=13+74*(Math.min(far,Math.max(near,k?a.endZ:a.z))-near)/(far-near);
+    const x=50+42*(k?a.endX:a.x)/halfWidth(),y=13+74*(Math.min(far,Math.max(near,k?a.endZ:a.z))-near)/(far-near);
     const dot=$('pin'+i+k);if(!dot)continue;
     dot.style.left=x+'%';dot.style.top=y+'%';dot.hidden=!a.visible||!a.manual;
     line.setAttribute('x'+(k+1),x);line.setAttribute('y'+(k+1),y);
@@ -222,7 +225,7 @@ export function stageControls(){
     dot.onlostpointercapture=()=>{held=null};
     function update(x,z){
      const a=tracks[i];if(!a)return;
-     a[k?'endX':'x']=+Math.max(-5,Math.min(5,x)).toFixed(2);
+     a[k?'endX':'x']=+Math.max(-halfWidth(),Math.min(halfWidth(),x)).toFixed(2);
      const [near,far]=depth();
      a[k?'endZ':'z']=+Math.max(near,Math.min(far,z)).toFixed(2);
      paint();report(k);
@@ -231,7 +234,7 @@ export function stageControls(){
      if(held!==dot)return;
      const r=board.getBoundingClientRect();
      const [near,far]=depth();
-     update(((e.clientX-r.left)/r.width-.08)/.084-5,near+((e.clientY-r.top)/r.height-.13)/.74*(far-near));
+     update(((e.clientX-r.left)/r.width-.5)*halfWidth()/.42,near+((e.clientY-r.top)/r.height-.13)/.74*(far-near));
     };
     dot.onkeydown=e=>{
      if(!e.key.startsWith('Arrow'))return;

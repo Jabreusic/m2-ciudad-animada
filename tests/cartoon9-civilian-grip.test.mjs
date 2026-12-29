@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {withComparatorPage} from '../src/performance-engine/verify-browser.mjs';
+import {objectCatalog} from '../src/object-catalog.js';
+const chars=JSON.parse(fs.readFileSync(new URL('../demos/animation-lab/cap03.json',import.meta.url),'utf8')).characters.filter(c=>['japosai','ciwa','chris'].includes(c.id));
+test('Civilian rigid grips and repeatable object release; Japosai plays actual instrument contacts',{timeout:120000},async()=>{
+ assert.ok(objectCatalog.domino.handheld);
+ await withComparatorPage(async({evalJS,pageErrors})=>{
+ const result=await evalJS(`(async()=>{const chars=${JSON.stringify(chars)},m=await import('/src/animation-lab/rig3d/unified-renderer.js'),q={...m.DEFAULT_UNIFIED_RIG_CONFIG,visualVersion:'cartoon9'},rows=[],stage=[],guitar=[];const items=['bottle','can','money','keys','domino'];for(const [i,s] of chars.entries()){const r=m.createUnifiedActorRenderer(s,i);for(const prop of items)for(const action of ['idle','right'])for(const yaw of [0,.85,1.55]){const a=r(null,.8,{solveOnly:true,action,upperAction:'idle',prop,heldHands:{right:{type:prop,id:prop}},expression:'neutral',relYaw:yaw,elapsed:.8,distance:.5,walking:action==='right'},q);rows.push({id:s.id,prop,lock:a.telemetry.genericGripRefit,pen:a.telemetry.maxFingerPropPenetration3D});}if(s.id==='japosai')for(const yaw of [0,.85,1.45])for(const t of [.3,.8]){const a=r(null,t,{solveOnly:true,action:'playGuitar',upperAction:'playGuitar',prop:'guitar',expression:'happy',relYaw:yaw,elapsed:1,cueElapsed:1,cueDuration:3},q);guitar.push({contact:a.telemetry.guitarContact,pen:a.telemetry.maxFingerPropPenetration3D});}}
+const a=chars.find(c=>c.id==='japosai');for(const type of [...items,'phone','guitar']){const action=type==='guitar'?'playGuitar':'idle';const raw={schemaVersion:'3.0',title:'Release QA',duration:6,setting:'city',characters:[a],objects:[{id:'item',type,x:-1.2,y:.8,z:.55,space:'any'}],events:[{type:'pickup',objectId:'item',actor:a.id,at:1,hand:'right'},{type:'drop',objectId:'item',actor:a.id,at:3}],captions:[{id:'a',start:0,end:1,world:'restauranteComedor',speaker:-1,text:'',actions:['idle'],blocking:[{manual:true,x:-1.2,endX:-1.2,z:.4,endZ:.4}]},{id:'b',start:1,end:3,world:'restauranteComedor',speaker:-1,text:'',actions:[action],blocking:[{manual:true,x:1.2,endX:1.2,z:.4,endZ:.4}]},{id:'c',start:3,end:6,world:'restauranteComedor',speaker:-1,text:'',actions:['idle'],blocking:[{manual:true,x:1.2,endX:1.2,z:.4,endZ:.4}]}],metadata:{m2UnifiedRig:q}};M2.setProject(raw);M2.resize(320,480);const checks=[];for(const t of [2.99,3.0001,3.1,4,3.1]){M2.renderAt(t);const entry=M2.engine.propMeshes.get('item'),actor=M2.engine.actors[0].unifiedReport,visual=M2.engine.sceneState.unifiedInteractions.visuals.get('item');checks.push({t,held:actor?.heldProps?.generic||actor?.heldProps?.phone||false,visible:entry?.mesh?.visible??false,pos:entry?.mesh?.position?.toArray(),visual:visual?.quaternion??null});}stage.push({type,checks});}return {rows,guitar,stage}})()`);
+ console.log(JSON.stringify(result.stage));
+ assert.equal(result.rows.length,90);
+ for(const r of result.rows){assert.ok(r.lock&&r.lock.gripError<1e-6&&r.pen<.01&&r.lock.maxTipGap<.2,JSON.stringify(r));}
+ for(const r of result.guitar){assert.ok(r.contact.strumError<.1&&r.contact.fretGap<.1&&r.pen<.01,JSON.stringify(r));}
+ for(const r of result.stage){const x=r.checks;assert.ok(x[0].held&&!x[0].visible,JSON.stringify(r));assert.ok(x.slice(1).every(s=>!s.held&&s.visible&&s.visual),JSON.stringify(r));assert.deepEqual(x[2],x[4]);assert.ok(x[1].pos[1]>=x[2].pos[1]);assert.equal(x[3].pos[1],.15);}
+ assert.deepEqual(pageErrors,[]);
+ },{page:'index',probe:'!!window.M2?.ready',webgl:true,timeout:120000});
+});

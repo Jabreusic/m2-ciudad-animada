@@ -13,10 +13,12 @@ export const vehicleTypes={
  scooter:'Pasola / Scooter urbano',
  bicycle:'Bicicleta urbana',
  car:'Carro / Sedán',
+ carroConcho:'Carro concho (chofer + 2 alante + 4 atrás)',
  taxi:'Taxi / Carro público',
  policeCar:'Patrulla policial',
  suv:'Jeepeta / SUV',
  pickup:'Camioneta / Pickup',
+ guagua:'Guagua pública / Voladora RD',
  bus:'Autobús / Guagua'
 };
 
@@ -41,6 +43,16 @@ export const vehicleSeatLayouts={
   {x:-.46,y:.10,z:-.72,role:'passenger',exitX:-1.38,exitZ:-.72},
   {x:.46,y:.10,z:-.72,role:'passenger',exitX:1.38,exitZ:-.72}
  ],
+ carroConcho:[
+  // 1 chofer + 2 pasajeros delante + 4 pasajeros atrás = 7 plazas reales (pies dentro del piso del carro, cabezas bajo techo)
+  {x:-.68,y:-.26,z:.38,role:'driver',label:'Chofer',exitX:-1.72,exitZ:.38},
+  {x:.02,y:-.26,z:.34,role:'passenger',label:'Delante 1 (centro)',exitX:1.72,exitZ:.34},
+  {x:.70,y:-.26,z:.38,role:'passenger',label:'Delante 2 (ventana)',exitX:1.72,exitZ:.38},
+  {x:-.80,y:-.20,z:-.74,role:'passenger',label:'Atrás 1 (izq.)',exitX:-1.72,exitZ:-.74},
+  {x:-.27,y:-.20,z:-.76,role:'passenger',label:'Atrás 2 (centro-izq.)',exitX:-1.72,exitZ:-.76},
+  {x:.27,y:-.20,z:-.76,role:'passenger',label:'Atrás 3 (centro-der.)',exitX:1.72,exitZ:-.76},
+  {x:.80,y:-.20,z:-.74,role:'passenger',label:'Atrás 4 (der.)',exitX:1.72,exitZ:-.74}
+ ],
  taxi:[
   {x:-.46,y:.10,z:.15,role:'driver',exitX:-1.38,exitZ:.15},
   {x:.46,y:.10,z:.15,role:'passenger',exitX:1.38,exitZ:.15},
@@ -64,15 +76,30 @@ export const vehicleSeatLayouts={
   {x:.48,y:.22,z:.48,role:'passenger',exitX:1.45,exitZ:.48},
   {x:0,y:.34,z:-1.0,role:'passenger',exitX:0,exitZ:-2.2}
  ],
+ guagua:[
+  // Chofer + cobrador en la puerta lateral + 6 pasajeros distribuidos en filas (cabezas centradas en ventanas panorámicas)
+  {x:-.68,y:.02,z:2.28,role:'driver',label:'Chofer',exitX:1.82,exitZ:1.68},
+  {x:.82,y:-.06,z:1.62,role:'cobrador',label:'Cobrador (puerta)',exitX:1.82,exitZ:1.62},
+  {x:-.68,y:.04,z:.82,role:'passenger',label:'Fila 1 izq.',exitX:1.82,exitZ:1.62},
+  {x:.68,y:.04,z:.46,role:'passenger',label:'Fila 1 der.',exitX:1.82,exitZ:1.62},
+  {x:-.68,y:.04,z:-.42,role:'passenger',label:'Fila 2 izq.',exitX:1.82,exitZ:1.62},
+  {x:.68,y:.04,z:-.72,role:'passenger',label:'Fila 2 der.',exitX:1.82,exitZ:1.62},
+  {x:-.68,y:.04,z:-1.75,role:'passenger',label:'Fila 3 izq.',exitX:1.82,exitZ:1.62},
+  {x:.68,y:.04,z:-1.75,role:'passenger',label:'Fila 3 der.',exitX:1.82,exitZ:1.62}
+ ],
  bus:[
-  {x:-.55,y:.36,z:2.1,role:'driver',exitX:1.6,exitZ:2.0},
-  {x:.55,y:.36,z:.8,role:'passenger',exitX:1.6,exitZ:.8},
-  {x:-.55,y:.36,z:-.4,role:'passenger',exitX:1.6,exitZ:-.4},
-  {x:.55,y:.36,z:-1.6,role:'passenger',exitX:1.6,exitZ:-1.6}
+  {x:-.68,y:.02,z:2.28,role:'driver',label:'Chofer',exitX:1.82,exitZ:1.68},
+  {x:.82,y:-.06,z:1.62,role:'cobrador',label:'Cobrador (puerta)',exitX:1.82,exitZ:1.62},
+  {x:-.68,y:.04,z:.82,role:'passenger',label:'Fila 1 izq.',exitX:1.82,exitZ:1.62},
+  {x:.68,y:.04,z:.46,role:'passenger',label:'Fila 1 der.',exitX:1.82,exitZ:1.62},
+  {x:-.68,y:.04,z:-.42,role:'passenger',label:'Fila 2 izq.',exitX:1.82,exitZ:1.62},
+  {x:.68,y:.04,z:-.72,role:'passenger',label:'Fila 2 der.',exitX:1.82,exitZ:1.62},
+  {x:-.68,y:.04,z:-1.75,role:'passenger',label:'Fila 3 izq.',exitX:1.82,exitZ:1.62},
+  {x:.68,y:.04,z:-1.75,role:'passenger',label:'Fila 3 der.',exitX:1.82,exitZ:1.62}
  ]
 };
 
-const wheelRadii={motorcycle:.48,scooter:.32,bicycle:.46,car:.42,taxi:.42,policeCar:.42,suv:.46,pickup:.46,bus:.52};
+const wheelRadii={motorcycle:.48,scooter:.32,bicycle:.46,car:.42,carroConcho:.42,taxi:.42,policeCar:.42,suv:.46,pickup:.46,guagua:.52,bus:.52};
 
 export function normalizeVehicle(raw={},index=0,characters=[]){
  const type=Object.hasOwn(vehicleTypes,raw.type)?raw.type:'motorcycle';
@@ -99,8 +126,8 @@ export function normalizeVehicle(raw={},index=0,characters=[]){
   });
  }
  const defaultColors={
-  motorcycle:'#d93b3b',scooter:'#3ca8a8',bicycle:'#e05a3f',car:'#4f7aa6',
-  taxi:'#f2c12e',policeCar:'#1f2a38',suv:'#384d63',pickup:'#4a6b54',bus:'#3b78b8'
+  motorcycle:'#d93b3b',scooter:'#3ca8a8',bicycle:'#e05a3f',car:'#4f7aa6',carroConcho:'#a83232',
+  taxi:'#f2c12e',policeCar:'#1f2a38',suv:'#384d63',pickup:'#4a6b54',guagua:'#ebe6da',bus:'#3b78b8'
  };
  return {
   id,
@@ -282,6 +309,25 @@ export function createVehicleMesh(spec){
   bodyGroup.add(m);
   lightMeshes.push({mesh:m,isHead});
  }
+ function makeSignMat(bg,border,title,subtitle='',emissive=false){
+  if(typeof document==='undefined')return new THREE.MeshBasicMaterial({color:bg});
+  const cv=document.createElement('canvas');cv.width=512;cv.height=128;
+  const g=cv.getContext('2d');
+  g.fillStyle=bg;g.fillRect(0,0,512,128);
+  g.strokeStyle=border;g.lineWidth=8;g.strokeRect(6,6,500,116);
+  g.fillStyle='#ffffff';g.textAlign='center';g.textBaseline='middle';
+  g.font='bold '+(subtitle?'44':'54')+'px Montserrat,Arial';
+  g.fillText(title,256,subtitle?48:64,476);
+  if(subtitle){
+   g.fillStyle=border;g.font='bold 28px Montserrat,Arial';
+   g.fillText(subtitle,256,96,476);
+  }
+  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;
+  return emissive?new THREE.MeshBasicMaterial({map}):new THREE.MeshLambertMaterial({map});
+ }
+ const clearGlassMat=new THREE.MeshBasicMaterial({color:'#8cd4e8',transparent:true,opacity:.24,depthWrite:false,side:THREE.DoubleSide});
+ const bumperMat=new THREE.MeshLambertMaterial({color:'#2c323b'});
+ const amberMat=new THREE.MeshBasicMaterial({color:'#ffaa33'});
 
  // Headlight cone glow (subtle so it never washes out close-ups)
  const beamMat=new THREE.MeshBasicMaterial({color:'#fff4b8',transparent:true,opacity:.11,depthWrite:false});
@@ -438,6 +484,97 @@ export function createVehicleMesh(spec){
   pedalAxle.rotation.z=Math.PI/2;pedalAxle.position.set(0,.42,-.12);bodyGroup.add(pedalAxle);
   addLight(0,1.22,.68,.06,true);
   addLight(0,.92,-.82,.05,false);
+ }else if(spec.type==='carroConcho'){
+  // Carro Concho Dominicano (proporcionado a personajes 2.79m: cabina alta y ancha para 1 chofer + 2 alante + 4 atrás = 7 plazas)
+  const stripeMat=new THREE.MeshLambertMaterial({color:'#f2c94c'});
+  const trimMat=new THREE.MeshLambertMaterial({color:'#1d222a'});
+  const interiorMat=new THREE.MeshLambertMaterial({color:'#362d2a'});
+  for(const sx of [-1.14,1.14])for(const sz of [-1.36,1.36])addWheel(sx,.40,sz,.40,.26);
+  // Chasis inferior, capó delantero y baúl trasero
+  const floorPan=new THREE.Mesh(new THREE.BoxGeometry(2.26,.18,4.35),trimMat);
+  floorPan.position.set(0,.44,0);bodyGroup.add(floorPan);
+  const hood=new THREE.Mesh(new THREE.BoxGeometry(2.26,.64,1.22),mainMat);
+  hood.position.set(0,.82,1.56);bodyGroup.add(hood);
+  const trunk=new THREE.Mesh(new THREE.BoxGeometry(2.26,.66,.96),mainMat);
+  trunk.position.set(0,.84,-1.68);bodyGroup.add(trunk);
+  // Puertas laterales bajas (hasta línea de ventana y=1.14) + franja amarilla de concho + manijas cromadas
+  for(const sx of [-1.09,1.09]){
+   const sideDoor=new THREE.Mesh(new THREE.BoxGeometry(.12,.66,2.32),mainMat);
+   sideDoor.position.set(sx,.82,-.12);bodyGroup.add(sideDoor);
+   const routeStripe=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,4.24),stripeMat);
+   routeStripe.position.set(sx,.80,-.02);bodyGroup.add(routeStripe);
+   for(const hz of [.26,-.72]){
+    const handle=new THREE.Mesh(new THREE.BoxGeometry(.05,.04,.18),chromeMat);
+    handle.position.set(sx*1.05,1.02,hz);bodyGroup.add(handle);
+   }
+   // Espejos retrovisores laterales
+   const mirror=new THREE.Mesh(new THREE.BoxGeometry(.2,.12,.08),trimMat);
+   mirror.position.set(sx*1.12,1.22,.78);bodyGroup.add(mirror);
+  }
+  // Parachoques, parrilla cromada, placa dominicana y escape
+  const frontBump=new THREE.Mesh(new THREE.BoxGeometry(2.32,.24,.24),bumperMat);
+  frontBump.position.set(0,.54,2.22);bodyGroup.add(frontBump);
+  const rearBump=new THREE.Mesh(new THREE.BoxGeometry(2.32,.24,.24),bumperMat);
+  rearBump.position.set(0,.54,-2.22);bodyGroup.add(rearBump);
+  const grille=new THREE.Mesh(new THREE.BoxGeometry(1.28,.28,.08),trimMat);
+  grille.position.set(0,.82,2.18);bodyGroup.add(grille);
+  for(let g=0;g<3;g++){
+   const bar=new THREE.Mesh(new THREE.BoxGeometry(1.22,.03,.1),chromeMat);
+   bar.position.set(0,.74+.08*g,2.20);bodyGroup.add(bar);
+  }
+  const plateF=new THREE.Mesh(new THREE.PlaneGeometry(.48,.16),makeSignMat('#f2c94c','#1e242c','A-247812'));
+  plateF.position.set(0,.54,2.35);bodyGroup.add(plateF);
+  const plateR=new THREE.Mesh(new THREE.PlaneGeometry(.48,.16),makeSignMat('#f2c94c','#1e242c','A-247812'));
+  plateR.rotation.y=Math.PI;plateR.position.set(0,.56,-2.35);bodyGroup.add(plateR);
+  const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.34,8),chromeMat);
+  exhaust.rotation.x=Math.PI/2;exhaust.position.set(.68,.42,-2.28);bodyGroup.add(exhaust);
+  // Asientos interiores visibles + tablero + volante
+  const dash=new THREE.Mesh(new THREE.BoxGeometry(2.08,.36,.44),trimMat);
+  dash.position.set(0,1.02,.96);bodyGroup.add(dash);
+  const wheel=new THREE.Mesh(new THREE.TorusGeometry(.17,.026,8,16),trimMat);
+  wheel.position.set(-.68,1.22,.76);wheel.rotation.x=.32;bodyGroup.add(wheel);
+  const frontBench=new THREE.Mesh(new THREE.BoxGeometry(2.06,.18,.56),interiorMat);
+  frontBench.position.set(0,.62,.36);bodyGroup.add(frontBench);
+  const frontBack=new THREE.Mesh(new THREE.BoxGeometry(2.06,.58,.14),interiorMat);
+  frontBack.position.set(0,.96,.04);bodyGroup.add(frontBack);
+  const rearBench=new THREE.Mesh(new THREE.BoxGeometry(2.10,.2,.58),interiorMat);
+  rearBench.position.set(0,.66,-.74);bodyGroup.add(rearBench);
+  const rearBack=new THREE.Mesh(new THREE.BoxGeometry(2.10,.62,.16),interiorMat);
+  rearBack.position.set(0,1.02,-1.08);bodyGroup.add(rearBack);
+  // Pilares A/B/C y techo alto (y=2.36) para que todas las 7 cabezas queden limpias dentro del carro
+  for(const sx of [-1.05,1.05]){
+   const pilA=new THREE.Mesh(new THREE.BoxGeometry(.09,1.26,.09),mainMat);
+   pilA.position.set(sx,1.74,.88);pilA.rotation.x=-.2;bodyGroup.add(pilA);
+   const pilB=new THREE.Mesh(new THREE.BoxGeometry(.08,1.22,.09),trimMat);
+   pilB.position.set(sx,1.74,-.06);bodyGroup.add(pilB);
+   const pilC=new THREE.Mesh(new THREE.BoxGeometry(.1,1.26,.14),mainMat);
+   pilC.position.set(sx,1.74,-1.08);pilC.rotation.x=.2;bodyGroup.add(pilC);
+   // Cristales laterales translúcidos
+   const sideGlass=new THREE.Mesh(new THREE.PlaneGeometry(1.98,1.16),clearGlassMat);
+   sideGlass.rotation.y=Math.PI/2;sideGlass.position.set(sx*1.01,1.74,-.1);bodyGroup.add(sideGlass);
+  }
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(2.16,.1,1.98),mainMat);
+  roof.position.set(0,2.38,-.1);bodyGroup.add(roof);
+  const frontGlass=new THREE.Mesh(new THREE.PlaneGeometry(2.04,1.18),clearGlassMat);
+  frontGlass.position.set(0,1.74,.9);frontGlass.rotation.x=-.19;bodyGroup.add(frontGlass);
+  const rearGlass=new THREE.Mesh(new THREE.PlaneGeometry(2.04,1.18),clearGlassMat);
+  rearGlass.position.set(0,1.74,-1.1);rearGlass.rotation.x=.19;bodyGroup.add(rearGlass);
+  // Letrero luminoso superior de concho ("CONCHO · RUTA M2")
+  const signBase=new THREE.Mesh(new THREE.BoxGeometry(1.06,.26,.34),new THREE.MeshBasicMaterial({color:'#ffe066'}));
+  signBase.position.set(0,2.56,.18);bodyGroup.add(signBase);
+  const signMat=makeSignMat('#192b3b','#ffd447','CONCHO · M2','RD$35',true);
+  const signF=new THREE.Mesh(new THREE.PlaneGeometry(.98,.22),signMat);
+  signF.position.set(0,2.56,.355);bodyGroup.add(signF);
+  const signB=new THREE.Mesh(new THREE.PlaneGeometry(.98,.22),signMat);
+  signB.rotation.y=Math.PI;signB.position.set(0,2.56,.005);bodyGroup.add(signB);
+  for(const sx of [-.82,.82]){
+   addLight(sx,.82,2.18,.13,true);
+   const turn=new THREE.Mesh(new THREE.BoxGeometry(.15,.11,.06),amberMat);
+   turn.position.set(sx*1.2,.82,2.17);bodyGroup.add(turn);
+   addLight(sx,.82,-2.18,.12,false);
+  }
+  beam=new THREE.Mesh(new THREE.ConeGeometry(1.08,3.4,14,1,true),beamMat);
+  beam.rotation.x=-Math.PI/2;beam.position.set(0,.74,3.82);bodyGroup.add(beam);
  }else if(spec.type==='car'||spec.type==='taxi'||spec.type==='policeCar'){
   for(const sx of [-.84,.84])for(const sz of [-1.05,1.05])addWheel(sx,.36,sz,.36,.24);
   const lower=new THREE.Mesh(new THREE.BoxGeometry(1.72,.58,3.45),mainMat);
@@ -499,17 +636,109 @@ export function createVehicleMesh(spec){
   beam=new THREE.Mesh(new THREE.ConeGeometry(1.05,3.4,14,1,true),beamMat);
   beam.rotation.x=-Math.PI/2;beam.position.set(0,.72,3.65);bodyGroup.add(beam);
  }else{
-  // Bus / Guagua
-  for(const sx of [-1.05,1.05])for(const sz of [-1.95,1.95])addWheel(sx,.48,sz,.48,.32);
-  const body=new THREE.Mesh(new THREE.BoxGeometry(2.18,2.15,5.8),mainMat);
-  body.position.set(0,1.56,0);bodyGroup.add(body);
-  const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.22,.28,5.84),new THREE.MeshLambertMaterial({color:'#f4c95d'}));
-  stripe.position.set(0,1.02,0);bodyGroup.add(stripe);
-  const glass=new THREE.Mesh(new THREE.BoxGeometry(2.22,.82,5.3),glassMat);
-  glass.position.set(0,1.92,.05);bodyGroup.add(glass);
-  for(const sx of [-.76,.76]){addLight(sx,.82,2.92,.14,true);addLight(sx,.82,-2.92,.12,false);}
-  beam=new THREE.Mesh(new THREE.ConeGeometry(1.25,3.8,14,1,true),beamMat);
-  beam.rotation.x=-Math.PI/2;beam.position.set(0,.76,4.75);bodyGroup.add(beam);
+  // Guagua pública / Voladora RD (y autobús urbano) con cabina panorámica abierta, puerta del cobrador y letrero de ruta
+  const isGuagua=spec.type==='guagua';
+  const stripeBlue=new THREE.MeshLambertMaterial({color:isGuagua?'#1e5c99':'#f4c95d'});
+  const stripeRed=new THREE.MeshLambertMaterial({color:isGuagua?'#c93438':'#2c4a6b'});
+  const cabinDark=new THREE.MeshLambertMaterial({color:'#232933'});
+  const railYellow=new THREE.MeshLambertMaterial({color:'#f2c53d'});
+  const seatBlue=new THREE.MeshLambertMaterial({color:'#2c5578'});
+  for(const sx of [-1.12,1.12])for(const sz of [-2.05,2.05])addWheel(sx,.48,sz,.48,.32);
+  // Chasis, piso, nariz delantera, pared trasera y faldones laterales (dejando puerta lateral derecha abierta para cobrador)
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(2.36,.22,6.25),cabinDark);
+  floor.position.set(0,.56,0);bodyGroup.add(floor);
+  const frontLower=new THREE.Mesh(new THREE.BoxGeometry(2.36,1.02,.52),mainMat);
+  frontLower.position.set(0,1.14,2.88);bodyGroup.add(frontLower);
+  const rearLower=new THREE.Mesh(new THREE.BoxGeometry(2.36,1.06,.32),mainMat);
+  rearLower.position.set(0,1.16,-2.98);bodyGroup.add(rearLower);
+  // Costado izquierdo completo hasta línea de ventana (y=1.66)
+  const leftSide=new THREE.Mesh(new THREE.BoxGeometry(.14,1.02,5.96),mainMat);
+  leftSide.position.set(-1.12,1.14,-.04);bodyGroup.add(leftSide);
+  // Costado derecho dividido para abrir puerta lateral de pasajeros/cobrador (z = +1.15 .. +2.15)
+  const rightRear=new THREE.Mesh(new THREE.BoxGeometry(.14,1.02,4.12),mainMat);
+  rightRear.position.set(1.12,1.14,-.94);bodyGroup.add(rightRear);
+  const rightFront=new THREE.Mesh(new THREE.BoxGeometry(.14,1.02,.96),mainMat);
+  rightFront.position.set(1.12,1.14,2.62);bodyGroup.add(rightFront);
+  // Escalón y tubo amarillo en la puerta del cobrador
+  const step=new THREE.Mesh(new THREE.BoxGeometry(.48,.08,1.02),bumperMat);
+  step.position.set(.96,.42,1.62);bodyGroup.add(step);
+  const doorPole=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,2.15,8),railYellow);
+  doorPole.position.set(1.06,1.64,1.22);bodyGroup.add(doorPole);
+  // Franjas dominicanas de ruta (azul y rojo) a lo largo de la guagua
+  const stL1=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,6.0),stripeBlue);
+  stL1.position.set(-1.13,1.24,-.04);bodyGroup.add(stL1);
+  const stL2=new THREE.Mesh(new THREE.BoxGeometry(.16,.1,6.0),stripeRed);
+  stL2.position.set(-1.13,1.06,-.04);bodyGroup.add(stL2);
+  const stR1=new THREE.Mesh(new THREE.BoxGeometry(.16,.18,4.14),stripeBlue);
+  stR1.position.set(1.13,1.24,-.94);bodyGroup.add(stR1);
+  const stR2=new THREE.Mesh(new THREE.BoxGeometry(.16,.1,4.14),stripeRed);
+  stR2.position.set(1.13,1.06,-.94);bodyGroup.add(stR2);
+  const stF=new THREE.Mesh(new THREE.BoxGeometry(2.38,.18,.54),stripeBlue);
+  stF.position.set(0,1.24,2.88);bodyGroup.add(stF);
+  // Parachoques, parrilla cromada, espejos grandes de guagua y unidad A/C en el techo
+  const fBump=new THREE.Mesh(new THREE.BoxGeometry(2.42,.26,.24),bumperMat);
+  fBump.position.set(0,.66,3.18);bodyGroup.add(fBump);
+  const rBump=new THREE.Mesh(new THREE.BoxGeometry(2.42,.26,.24),bumperMat);
+  rBump.position.set(0,.66,-3.18);bodyGroup.add(rBump);
+  const grille=new THREE.Mesh(new THREE.BoxGeometry(1.48,.34,.08),cabinDark);
+  grille.position.set(0,.98,3.16);bodyGroup.add(grille);
+  for(const sx of [-1.26,1.26]){
+   const arm=new THREE.Mesh(new THREE.BoxGeometry(.26,.05,.05),cabinDark);
+   arm.position.set(sx,2.1,2.78);bodyGroup.add(arm);
+   const mir=new THREE.Mesh(new THREE.BoxGeometry(.08,.34,.16),cabinDark);
+   mir.position.set(sx*1.08,1.98,2.84);bodyGroup.add(mir);
+  }
+  // Techo alto (y=3.08), unidad A/C y pilares panorámicos (cabina abierta visible con pasajeros dentro)
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(2.36,.16,6.18),mainMat);
+  roof.position.set(0,3.08,0);bodyGroup.add(roof);
+  const acUnit=new THREE.Mesh(new THREE.BoxGeometry(1.42,.22,1.85),new THREE.MeshLambertMaterial({color:'#dce2e8'}));
+  acUnit.position.set(0,3.26,-.2);bodyGroup.add(acUnit);
+  for(const pz of [2.84,1.12,-.18,-1.52,-2.95]){
+   for(const sx of [-1.12,1.12]){
+    const pil=new THREE.Mesh(new THREE.BoxGeometry(.12,1.38,.14),mainMat);
+    pil.position.set(sx,2.34,pz);bodyGroup.add(pil);
+   }
+  }
+  // Ventanas panorámicas translúcidas + parabrisas + trasera
+  const glassL=new THREE.Mesh(new THREE.PlaneGeometry(5.82,1.28),clearGlassMat);
+  glassL.rotation.y=Math.PI/2;glassL.position.set(-1.14,2.34,-.06);bodyGroup.add(glassL);
+  const glassR=new THREE.Mesh(new THREE.PlaneGeometry(4.06,1.28),clearGlassMat);
+  glassR.rotation.y=Math.PI/2;glassR.position.set(1.14,2.34,-.94);bodyGroup.add(glassR);
+  const glassF=new THREE.Mesh(new THREE.PlaneGeometry(2.18,1.24),clearGlassMat);
+  glassF.position.set(0,2.32,3.08);bodyGroup.add(glassF);
+  const glassB=new THREE.Mesh(new THREE.PlaneGeometry(2.18,1.22),clearGlassMat);
+  glassB.position.set(0,2.32,-3.08);bodyGroup.add(glassB);
+  // Asientos interiores visibles, tablero, volante y pasamanos amarillo superior
+  const dash=new THREE.Mesh(new THREE.BoxGeometry(1.35,.46,.52),cabinDark);
+  dash.position.set(-.45,1.24,2.62);bodyGroup.add(dash);
+  const swheel=new THREE.Mesh(new THREE.TorusGeometry(.2,.028,8,16),cabinDark);
+  swheel.position.set(-.68,1.52,2.45);swheel.rotation.x=.42;bodyGroup.add(swheel);
+  const topRail=new THREE.Mesh(new THREE.CylinderGeometry(.028,.028,4.6,8),railYellow);
+  topRail.rotation.x=Math.PI/2;topRail.position.set(0,2.82,-.25);bodyGroup.add(topRail);
+  for(const sz of [.72,-.52,-1.78]){
+   for(const sx of [-.68,.68]){
+    const st=new THREE.Mesh(new THREE.BoxGeometry(.72,.16,.58),seatBlue);
+    st.position.set(sx,.88,sz);bodyGroup.add(st);
+    const bk=new THREE.Mesh(new THREE.BoxGeometry(.72,.64,.12),seatBlue);
+    bk.position.set(sx,1.22,sz-.24);bodyGroup.add(bk);
+   }
+  }
+  // Letreros luminosos de ruta (frontal + lateral)
+  const routeMat=makeSignMat('#13293d','#f5c542',isGuagua?'EXPRESO M2 · RD$35':'RUTA URBANA M2',isGuagua?'VILLA MELLA · CENTRO':'',true);
+  const frontBoard=new THREE.Mesh(new THREE.PlaneGeometry(1.75,.34),routeMat);
+  frontBoard.position.set(0,2.92,3.15);bodyGroup.add(frontBoard);
+  const sideBoard=new THREE.Mesh(new THREE.PlaneGeometry(1.65,.3),routeMat);
+  sideBoard.rotation.y=Math.PI/2;sideBoard.position.set(1.19,2.86,-.1);bodyGroup.add(sideBoard);
+  const sideBoardL=new THREE.Mesh(new THREE.PlaneGeometry(1.65,.3),routeMat);
+  sideBoardL.rotation.y=-Math.PI/2;sideBoardL.position.set(-1.19,2.86,-.1);bodyGroup.add(sideBoardL);
+  // Luces delanteras, traseras y luces de techo ámbar
+  for(const sx of [-.82,.82]){addLight(sx,.96,3.16,.14,true);addLight(sx,.96,-3.16,.12,false);}
+  for(const sx of [-.88,0,.88]){
+   const mk=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),amberMat);
+   mk.position.set(sx,3.12,3.1);bodyGroup.add(mk);
+  }
+  beam=new THREE.Mesh(new THREE.ConeGeometry(1.3,4.0,14,1,true),beamMat);
+  beam.rotation.x=-Math.PI/2;beam.position.set(0,.88,5.1);bodyGroup.add(beam);
  }
 
  return {

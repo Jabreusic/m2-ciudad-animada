@@ -23,6 +23,7 @@ export const actions={
  think:'Pensar',
  crossed:'Brazos cruzados',
  celebrate:'Celebrar',
+ handsOnHead:'Manos a la cabeza',
  shock:'Sorpresa',
  laugh:'Reír',
  sad:'Tristeza',
@@ -163,6 +164,13 @@ import {rig} from './camera-rig.js';
 export const cameras={
  free:'Cámara libre · A/B',
  director:'Director automático',
+ sitcomMaster:'Sitcom · Máster del set',
+ sitcomTwo:'Sitcom · Plano de dos',
+ sitcomThree:'Sitcom · Plano de tres',
+ sitcomSingle:'Sitcom · Plano medio individual',
+ sitcomReaction:'Sitcom · Reacción',
+ sitcomOTS:'Sitcom · Contraplano sobre hombro',
+ sitcomInsert:'Sitcom · Detalle de objeto',
  sitcom:'Sitcom · Plano/contraplano y reacción',
  auto:'Recorrido original',
  map:'Vista aérea',fly:'Sobrevuelo',
@@ -488,7 +496,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
  const nextCue=index>=0&&index+1<c.captions.length?c.captions[index+1]:null;
  const endWalk=c.demo?3.4*c.duration/15:0;
  const limits=[-6,5.6];
- const worldState=evaluateWorldState(c,t);
+ const worldState=evaluateWorldState(c,t,set);
  if(sampleDrops)settleDrops(worldState,t,at=>direction(c,at,false,false));
  const setAnchors=getSetAnchors(set,worldState);
  const solids=stageSolids(set,worldState);
@@ -627,6 +635,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
  }
 
  const sameSetPrev=!!(cue&&prevCue&&(cue.start-prevCue.end)<.35&&sameLocation(location(c,prevCue),set));
+ let priorActorPoses=null;
  const sameSetNext=!!(cue&&nextCue&&(nextCue.start-cue.end)<.35&&sameLocation(location(c,nextCue),set));
 
  // Apply simultaneous actorLayer walk trajectories (`moveTo`) without splitting dialogue cues
@@ -662,7 +671,11 @@ export function direction(c,t,sampleDrops=true,blend=true){
  if(worldState.doorWalks?.size){
   for(const [idx,dw] of worldState.doorWalks){
    if(idx<0||idx>=count)continue;
-   if(!dw.visible){visibleFlags[idx]=false;continue;}
+   if(!dw.visible){
+    visibleFlags[idx]=false;
+    finalX[idx]=dw.x;finalZ[idx]=dw.z;
+    continue;
+   }
    visibleFlags[idx]=true;
    if(dw.active){
     finalX[idx]=dw.x;finalZ[idx]=dw.z;
@@ -738,7 +751,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
    finalX[i]=seatPose.x;finalZ[i]=seatPose.z;actorY=seatPose.y;
   }else if(anchorPose){
    finalX[i]=anchorPose.x;finalZ[i]=anchorPose.z;actorY=anchorPose.y;
-   if(anchorPose.objectId&&worldState.objects.has(anchorPose.objectId)){
+   if(anchorPose.mode!=='stand'&&anchorPose.objectId&&worldState.objects.has(anchorPose.objectId)){
     worldState.objects.get(anchorPose.objectId).state='occupied';
    }
   }else if(exited&&!manualFlags[i]&&!combatState.overrides.get(i)?.directed){
@@ -750,7 +763,9 @@ export function direction(c,t,sampleDrops=true,blend=true){
  const approach=stageContacts(c.characters,cue,worldState,bindings,combatState,visibleFlags,finalX,finalZ);
  for(let i=0;i<count&&solids.length;i++){
   if(!visibleFlags[i]||bindings[i].anchorPose||bindings[i].seatPose)continue;
-  const boxes=support[i]?solids.filter(o=>o!==support[i]):solids;
+  const crossing=worldState.doorWalks?.get(i);
+  const boxes=crossing?.active?solids.filter(o=>o.id!==crossing.doorId&&o.id!=='pared_fondo')
+   :support[i]?solids.filter(o=>o!==support[i]):solids;
   const mark=clearMark({x:finalX[i],z:finalZ[i]},boxes,radii[i]);
   finalX[i]=mark.x;finalZ[i]=mark.z;
  }
@@ -844,7 +859,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   if(seatPose&&angle==='auto')worldYaw=seatPose.yaw;
   else if(anchorPose&&angle==='auto')worldYaw=anchorPose.yaw;
   if(manualYaw[i]!==null&&angle==='auto'&&!seatPose&&!anchorPose)worldYaw=manualYaw[i];
-  if(explicitLookYaw!==null&&angle==='auto')worldYaw=explicitLookYaw;
+  if(explicitLookYaw!==null&&(angle==='auto'||angle==='partner'))worldYaw=explicitLookYaw;
   if(cov?.lookDir&&(angle==='auto'||cov.directed)){worldYaw=cov.lookDir*1.42;lookCamera=false;lookAway=false;}
 
   const elapsed=cue?t-cue.start:0;
@@ -865,11 +880,19 @@ export function direction(c,t,sampleDrops=true,blend=true){
   if(!cov?.directed&&sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001&&elapsed<turnTime&&prevCue.blocking[i]?.visible!==false){
    let prevYaw=resolveWorldYaw(prevAngle,prevAction,prevWalking,isRunningAction(prevAction),prevSign,towards);
    if(prevMovedManual&&prevAngle==='auto')prevYaw=Math.atan2(prevManual.endX-prevManual.x,prevManual.endZ-prevManual.z);
+   // Sample the actual previous authored pose once, never a guessed partner angle.
+   // No dependency on playback history; unblended samples do not recursively sample.
+   if(blend){priorActorPoses??=direction(c,Math.max(0,prevCue.end-1e-6),false,false).actors;const prior=priorActorPoses[i];if(prior?.visible&&Number.isFinite(prior.worldYaw))prevYaw=prior.worldYaw;}
    worldYaw=lerpAngle(prevYaw,worldYaw,smooth(elapsed/turnTime));
   }else if(angle==='auto'&&action==='auto'&&endWalk>0&&t>=endWalk&&t<endWalk+.32){
    worldYaw=lerpAngle(1.34,worldYaw,smooth((t-endWalk)/.32));
   }
 
+  // Eye target is independent of body orientation, including intentional seated/profile poses.
+  const eyeTargetYaw=gazeTargetIdx>=0&&!lookCamera&&!lookAway?(explicitLookYaw??partnerYaw):null;
+  const attentionYaw=Number.isFinite(eyeTargetYaw)?wrapAngle(eyeTargetYaw-worldYaw):null;
+  const attentionPitch=gazeTargetIdx>=0&&!lookCamera&&!lookAway?clamp(gazeY/7.2,-.60,.60):null;
+  if(Number.isFinite(attentionYaw))gazeX=clamp(attentionYaw*4.8,-3.5,3.5);
   const interactionFacing=!seatPose&&!anchorPose&&!cov?.directed?interactionFacingAt(c,i,t,finalX[i],finalZ[i],worldState):null;
   if(interactionFacing){worldYaw=lerpAngle(worldYaw,interactionFacing.yaw,interactionFacing.weight);lookCamera=false;lookAway=false;}
 
@@ -972,7 +995,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   return {
    chair:(anchorPose?seatSolid(solids,anchorPose):support[i])||null,
    peek:cov?.peek,shotAge:cov?.shotAge,visible:visibleFlags[i],z:finalZ[i],x:finalX[i],y:actorY,walking,running,walkWeight,
-   worldYaw,lookCamera,lookAway,interactionFacing,directedLook:layer?.lookAt!=null||!!interactionFacing,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
+   worldYaw,lookCamera,lookAway,interactionFacing,directedLook:layer?.lookAt!=null||!!interactionFacing,attentionYaw,attentionPitch,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,
    leftProp,rightProp,
    leftPropColor:leftObj?.color??null,rightPropColor:rightObj?.color??null,
    leftPropState:leftObj?.state??'intact',rightPropState:rightObj?.state??'intact',
