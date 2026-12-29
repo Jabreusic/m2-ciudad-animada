@@ -1,0 +1,150 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Ciwa - el prestamista (elasticidad experimental)",
+  "duration": 6,
+  "seed": 20261229,
+  "setting": "barrio",
+  "demo": false,
+  "crowd": 0,
+  "traffic": false,
+  "showHud": false,
+  "characters": [
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "role": "El que siempre anda moca",
+      "personality": "Descuidado, pierde pertenencias de forma insólita, debe dinero y anda moca.",
+      "gender": "male",
+      "age": "adult",
+      "build": "average",
+      "skin": "#603921",
+      "color": "#3AA7A7",
+      "hair": "#171319",
+      "pants": "#45434E",
+      "style": "monkBald",
+      "hairConfig": {
+        "front": "none",
+        "sides": "short",
+        "back": "short",
+        "hairline": "receding",
+        "volume": 0.6
+      },
+      "facialHair": "stubble",
+      "outfit": "plainTee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": false,
+      "size": 1,
+      "anatomy": {
+        "height": 0.88,
+        "weight": 0.87,
+        "shoulders": 0.89,
+        "belly": 1.02,
+        "waist": 0.93,
+        "neckWidth": 0.85,
+        "neckLength": 0.94,
+        "legLength": 0.94,
+        "armLength": 0.95,
+        "muscle": 0.15,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 0.96,
+        "headHeight": 0.96,
+        "jawShape": "soft",
+        "jawWidth": 0.88,
+        "chinShape": "rounded",
+        "chinLength": 0.92,
+        "cheekFullness": 0.32,
+        "cheekbones": 0.35,
+        "doubleChin": 0,
+        "noseShape": "flat",
+        "noseWidth": 1.22,
+        "noseLength": 0.86,
+        "eyeShape": "wide",
+        "eyeSize": 1.1,
+        "eyeSpacing": 1.05,
+        "eyeTilt": 0.04,
+        "eyeColor": "#2c1a12",
+        "browShape": "arched",
+        "browThickness": 1.08,
+        "lipShape": "plump",
+        "lipFullness": 1.18,
+        "mouthWidth": 1.08,
+        "earShape": "protruding",
+        "earSize": 1.18,
+        "eyeBags": 0.3,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-aguda",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      },
+      "cap": false,
+      "glasses": false
+    }
+  ],
+  "captions": [
+    {
+      "start": 0,
+      "end": 6,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "camera": "sitcomMaster",
+      "speaker": 0,
+      "text": "Ay mi madre... el prestamista!",
+      "actions": [
+        "shock"
+      ],
+      "angles": [
+        "front"
+      ],
+      "expressions": [
+        "shock"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "visible": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "continuity": true,
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "visualVersion": "cartoon9",
+      "naturalActing": true,
+      "cartoonElasticity": {
+        "cues": [
+          {
+            "actor": "ciwa",
+            "start": 1,
+            "duration": 1.6,
+            "strength": 1
+          }
+        ]
+      }
+    }
+  }
+}

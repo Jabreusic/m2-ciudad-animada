@@ -420,3 +420,13 @@ Activa checkbox en Proyecto y ciudad o metadata.m2UnifiedRig.sceneLighting = "su
 En interiores camera:"sitcom" selecciona planos de estudio por acción, diálogo y reacción. Planos manuales: `sitcomMaster` (cuerpo completo / grupo), `sitcomTwo` (dos), `sitcomThree` (tres), `sitcomSingle` (medio individual, quien habla), `sitcomReaction` (oyente), `sitcomOTS` (contraplano con actor en primer término cuando no tapa la cara; si no, plano medio limpio), `sitcomInsert` (focusObject, objeto libre visible). Todos mantienen la cámara del lado abierto del set, encuadran según altura real y proporción 16:9/9:16, y prueban ángulos alternativos contra obstáculos de escena. El modo usa encuadres estables, sin órbitas/zoom manual; usa free para cámara autoral. No promete que todos los objetos sean visibles si el bloqueo escénico es imposible. Los planos anteriores siguen disponibles.
 
 El mueble editable `drawerCabinet` tiene cajón y colisión; `domino` se admite como objeto y prop.
+
+## Elasticidad expresiva Cartoon9 (piloto Ciwa)
+
+Opt-in, no activada por defecto. Añadir a `metadata.m2UnifiedRig`:
+
+```json
+"cartoonElasticity": {"cues":[{"actor":"ciwa","start":1.0,"duration":1.6,"strength":1}]}
+```
+
+Requiere rig unificado v2, anatomyVersion v1, garmentVersion mesh2 y visualVersion cartoon9. Un cue de 0.75–4 segundos anticipa, comprime (hasta 80%), estira (hasta 124%), rebota y retorna a neutral. La geometría se recalcula antes de IK; cabeza, huesos de extremidades y objetivos originales de manos/pies se conservan. Usar únicamente con Ciwa de pie en reacción libre (sin objetos, interacción, asiento, salto, marcha, contacto social ni cambios de pose incompatibles). No superponer cues. Otros actores o escenas sin cues no se modifican. Las costuras aún requieren revisión visual; no se garantiza contacto con objetos durante deformación. Demo: demos/ciwa-elasticidad.json.

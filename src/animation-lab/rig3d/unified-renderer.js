@@ -1,6 +1,7 @@
 // M2 opt-in unified actor rig: one anatomical 3D skeleton, projected to the existing sprite.
 // Experimental: validated subset only. E.g. no vehicle, combat, phone typing, guitar or custom images.
 import { createBodyRig3D, solveBodyRig3D, ankleForSole, renderBodyRig3D } from './body-rig.js';
+import { sampleCartoonElasticity,canUseCartoonElasticity,deformCartoonRig } from './cartoon-elasticity.js';
 import { createActingDirector } from './acting-director.js';
 import { evaluateUnifiedPerformance } from './performance-channels.js';
 import { resolvePerformanceConfig,resolveActionDirective } from '../../performance-engine/config.js';
@@ -499,7 +500,9 @@ export function createUnifiedActorRenderer(spec,index){
     handGestures.left='pinch';handGestures.right='pinch';
    }
   }
-  const solved=solveBodyRig3D(rig,{
+  const elasticBlocked=walking||airborne||seatOverride>.05||!!vehicleMount||!!social||!!glass||!!phone||!!plate||!!propGeneric||Object.keys(contactTargets).length>0;
+  const elasticD=useAnatomy&&baseV2&&config.visualVersion==='cartoon9'&&config.garmentVersion==='mesh2'&&canUseCartoonElasticity(action,upper,pose,elasticBlocked)?sampleCartoonElasticity(config.cartoonElasticity,spec.id,pt):0;
+  const solved=solveBodyRig3D(deformCartoonRig(rig,elasticD),{
    baseV2:baseV2&&!!wf,wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:1/24}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0),shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0),torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag,chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0),
    chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+(body?.chest??0)+crouch*.16+(action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+turnChestLead+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0),
    leftFootRoll:ground?.left.roll??(organic?gait.left.roll:0),rightFootRoll:ground?.right.roll??(organic?gait.right.roll:0),leftToeYaw:ground?.left.yaw??0,rightToeYaw:ground?.right.yaw??0,
@@ -510,6 +513,7 @@ export function createUnifiedActorRenderer(spec,index){
    headContactWeight:useAnatomy&&upper==="handsOnHead"?smooth((pose.elapsed??1)/.4):0, facepalmContact:useAnatomy&&upper==='facepalm'?{slot:(perf?.profile?.dominantSide??1)<0?'left':'right',weight:actionSmooth}:null, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
    leftGesture:handGestures.left,rightGesture:handGestures.right,leftHandOpts:handOpts('left'),rightHandOpts:handOpts('right'),propGlass:glass,propPhone:phone,propPlate:plate,propGeneric
   },{originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&wf?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015});
+  solved.telemetry.cartoonElasticity=elasticD;
   solved.evalHead.params.track=expr.track;
   solved.sceneLighting=pose.sceneLighting||null;solved.evalHead.sceneLighting=solved.sceneLighting;for(const h of Object.values(solved.hands))h.sceneLighting=solved.sceneLighting;
   if(perf)solved.evalHead.params.hairSway=clamp(perf.body.hairSway+perf.secondary.hair.x*.25,-4,4);

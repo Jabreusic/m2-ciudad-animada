@@ -41,6 +41,22 @@
       "continuityVersion": "v1 desactiva continuidad nueva",
       "interactionVersion": "v1 desactiva contactos nuevos"
     },
+    "cartoonElasticity": {
+      "status": "experimental",
+      "scope": "Ciwa only; standing free reactions, no held props or contact",
+      "path": "metadata.m2UnifiedRig.cartoonElasticity.cues",
+      "cue": {
+        "actor": "ciwa",
+        "start": 1,
+        "duration": 1.6,
+        "strength": 1
+      },
+      "requires": {
+        "visualVersion": "cartoon9",
+        "garmentVersion": "mesh2",
+        "anatomyVersion": "v1"
+      }
+    },
     "tracks": [
       "emotions",
       "turns",
