@@ -52,7 +52,7 @@ export function buildCapabilitiesManifest(){
   },
   limits:{maxActors:MAX_ACTORS,minDuration:5,maxDuration:600,maxTextLength:320},
   dynamicActorCameras:Array.from({length:MAX_ACTORS-2},(_,i)=>'actor'+(i+2)),
-  rotationUnits:{objectYaw:'degrees',objectPartRotY:'radians',customWorldPropRotY:'radians',vehicleYaw:'radians',vehicleMoveYaw:'radians',cameraYawPitchRoll:'degrees',rigTurns:'radians relative to camera'},
+  rotationUnits:{objectYaw:'degrees',objectMoveYaw:'degrees (yaw and endYaw)',objectPartRotY:'radians',customWorldPropRotY:'radians',vehicleYaw:'radians',vehicleMoveYaw:'radians',cameraYawPitchRoll:'degrees',rigTurns:'radians relative to camera'},
   layerActionVocabulary:{locomotion:'actions (cuerpo base; movimiento efectivo con right/left/runRight/runLeft/limp/sneak/sneakLeft)',upperAction:'actions (gestos del tronco y brazos; no sustituye locomotion)',nullable:true},
   settings:['laia','barrio','downtown','costero',...Object.keys(worldArchetypes)],
   worldCategories:Object.keys(worldCategories),

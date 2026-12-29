@@ -955,7 +955,7 @@ export class CityEngine {
    if(!pose.visible)return null;
    const dx=this.camera.position.x-pose.x, dz=this.camera.position.z-z;
    const camYaw=Math.atan2(dx,dz);
-   const relYaw=pose.lookCamera?0:pose.lookAway?Math.PI:wrapAngle(pose.worldYaw-camYaw);
+   const relYaw=pose.seatLocked?wrapAngle(pose.worldYaw-camYaw):pose.lookCamera?0:pose.lookAway?Math.PI:wrapAngle(pose.worldYaw-camYaw);
    const pitch=Math.atan2(this.camera.position.y-(1.45*scale+pose.jump),Math.hypot(dx,dz)||1);
    if(pose.prop==='torch'||(k===1&&flash&&pose.action==='auto')){torchHolder=k;torchRelYaw=relYaw;}
    return {pose,scale,z,relYaw,pitch,camYaw};
@@ -982,7 +982,7 @@ export class CityEngine {
    }
    // A flat sprite has no knee depth. Keep its legs in front of the seat lip.
    const chair=pose.chair;
-   if(chair&&!pose.continuityRoot){
+   if(chair&&!pose.continuityRoot&&!pose.seatLocked){
     const depth=(sx-chair.x)*chair.s+(sz-chair.z)*chair.c;
     const offset=Math.max(0,chair.d+.07-depth);
     sx+=chair.s*offset;sz+=chair.c*offset;

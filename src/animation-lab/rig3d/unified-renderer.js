@@ -205,6 +205,12 @@ export function createUnifiedActorRenderer(spec,index){
   if(ground){footL.splice(0,3,...ground.left.v);footR.splice(0,3,...ground.right.v);}
   const drop=s.legSpan*.46*sit;
   const pelvisOffset=[(lock.pelvisPos[0]-160)*.52,(organic&&!walking&&!sit?-.8:-6)-drop+stepBob+breath*.65+(baseV2&&wf?10:0),-11*sit];
+  // Seat top is a world-space contact, not a fixed crouch fraction. Preserve
+  // the hip center above the cushion while the foot solver plants the soles.
+  if(pose.seatLocked&&Number.isFinite(pose.chair?.seatHeight)&&pose.spriteWorld&&sit>0){
+   const unit=2.79/512*(pose.scale||1),seatCenter=pose.chair.seatHeight+Math.min(.14,s.thighW*.56*unit),target=clamp((seatCenter-pose.spriteWorld.y)/unit-(s.footY-s.hipY),-s.legSpan*.76,s.legSpan*.18);
+   pelvisOffset[0]*=1-sit;pelvisOffset[1]=lerp(pelvisOffset[1],target,sit);pelvisOffset[2]=lerp(pelvisOffset[2],0,sit);
+  }
   // Pose gestures from the existing acting director, with legacy action directives as fallback.
   // Skip redundant sine accent when performance-channels is already driving speech prosody.
   const cueAge=pose.cueElapsed??pose.elapsed??0;

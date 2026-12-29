@@ -382,6 +382,7 @@
   ],
   "rotationUnits": {
     "objectYaw": "degrees",
+    "objectMoveYaw": "degrees (yaw and endYaw)",
     "objectPartRotY": "radians",
     "customWorldPropRotY": "radians",
     "vehicleYaw": "radians",

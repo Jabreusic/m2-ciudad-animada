@@ -743,7 +743,9 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const vehObj=vehBind?vehicleState.vehicles.get(vehBind.vehicleId):null;
   const seatPose=vehObj?getSeatWorldPose(vehObj,vehBind.seat):null;
   const anchorRef=cue?.anchors?.[i]??eventAnchors[i];
-  const anchorPose=!seatPose?resolveAnchorTarget(setAnchors,anchorRef):null;
+  let anchorPose=!seatPose?resolveAnchorTarget(setAnchors,anchorRef):null;
+  // Modular chairs use the actual movable collider center rather than the legacy forward sprite marker.
+  if(anchorPose?.mode==='sit'&&worldState.objects.get(anchorPose.objectId)?.type==='chair'){const chair=seatSolid(solids,anchorPose);if(chair)anchorPose={...anchorPose,x:chair.x,z:chair.z};}
   const exited=vehicleState.exitedPos.get(i);
 
   let actorY=0;
@@ -774,8 +776,12 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const {vehBind,vehObj,seatPose,anchorPose,actorY}=bindings[i];
   const baseAction=cue?.actions[i]??'auto';
   const anchorAction=seatPose?'ride':anchorPose?(anchorPose.mode==='lie'?'lie':anchorPose.mode==='sit'?'sit':anchorPose.mode==='lean'?'lean':null):null;
-  const action=cov?.action||layer?.locomotion||(baseAction!=='auto'?baseAction:anchorAction)||'auto';
-  const upperAction=cov?.action?null:(layer?.upperAction||null);
+  const chairContact=anchorPose?.mode==='sit'?seatSolid(solids,anchorPose):null;
+  const rig=c.metadata?.m2UnifiedRig;
+  const seated=!!(chairContact&&Number.isFinite(chairContact.seatHeight)&&!cov?.directed&&rig?.enabled!==false&&(!rig?.engine||rig.engine==='m2-unified-rig-v1')&&(!Array.isArray(rig?.actors)||rig.actors.includes(p.id)));
+  const standing=baseAction==='standUp'||layer?.locomotion==='standUp';
+  const action=seated&&!standing?'sit':cov?.action||layer?.locomotion||(baseAction!=='auto'?baseAction:anchorAction)||'auto';
+  const upperAction=cov?.action?null:(layer?.upperAction||(seated&&['talk','point','wave','shrug','think','crossed','laugh','sad','handsOnHead','facepalm','readPhone','typePhone','playGuitar','drink','eat','searchPocket'].includes(baseAction)?baseAction:null));
   const headAction=layer?.headAction||null;
   const torsoAction=layer?.torsoAction||null;
   const intensity=layer?.intensity??1;
@@ -898,7 +904,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   }
 
   // Eye target is independent of body orientation, including intentional seated/profile poses.
-  const eyeTargetYaw=gazeTargetIdx>=0&&!lookCamera&&!lookAway?(explicitLookYaw??partnerYaw):null;
+  if(seated){worldYaw=Math.atan2(chairContact.s,chairContact.c);turnOverlap=null;} const eyeTargetYaw=gazeTargetIdx>=0&&!lookCamera&&!lookAway?(explicitLookYaw??partnerYaw):null;
   const attentionYaw=Number.isFinite(eyeTargetYaw)?wrapAngle(eyeTargetYaw-worldYaw):null;
   const attentionPitch=gazeTargetIdx>=0&&!lookCamera&&!lookAway?clamp(gazeY/7.2,-.60,.60):null;
   if(Number.isFinite(attentionYaw))gazeX=clamp(attentionYaw*4.8,-3.5,3.5);
@@ -1006,7 +1012,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   }
 
   return {
-   chair:(anchorPose?seatSolid(solids,anchorPose):support[i])||null,
+   chair:(anchorPose?seatSolid(solids,anchorPose):support[i])||null,seatLocked:seated,
    peek:cov?.peek,shotAge:cov?.shotAge,visible:visibleFlags[i],z:finalZ[i],x:finalX[i],y:actorY,walking,running,walkWeight,
    worldYaw,turnOverlap,lookCamera,lookAway,interactionFacing,directedLook:layer?.lookAt!=null||!!interactionFacing,attentionYaw,attentionPitch,gazeX,gazeY,turn,back,action,upperAction:finalUpperAction,headAction:finalHeadAction,torsoAction,intensity,prevAction,actionBlend,expression,prop,emote,autoReactAt,
    leftProp,rightProp,

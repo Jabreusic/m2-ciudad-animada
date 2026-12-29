@@ -119,7 +119,7 @@ export function normalizeInteraction(raw={},characters=[],defaultTime=0,defaultE
  const actor=resolveActorIndex(characters,raw.actor??raw.from);
  const targetActor=resolveActorIndex(characters,raw.to??raw.targetActor);
  const num=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(+v)?+v:null;
- const nx=num(raw.x), ny=num(raw.y), nz=num(raw.z), nex=num(raw.endX), ney=num(raw.endY), nez=num(raw.endZ), nyaw=num(raw.yaw);
+ const nx=num(raw.x), ny=num(raw.y), nz=num(raw.z), nex=num(raw.endX), ney=num(raw.endY), nez=num(raw.endZ), nyaw=num(raw.yaw), nEndYaw=num(raw.endYaw);
  const hand=raw.hand==='left'||raw.hand==='right'?raw.hand:null;
  const containerId=typeof raw.containerId==='string'?raw.containerId.trim()
   :typeof raw.container==='string'?raw.container.trim()
@@ -141,6 +141,7 @@ export function normalizeInteraction(raw={},characters=[],defaultTime=0,defaultE
   endY:ney!==null?clamp(ney,0,4):null,
   endZ:nez!==null?clamp(nez,-4,5):null,
   yaw:nyaw,
+  ...(type==='moveObject'&&nEndYaw!==null?{endYaw:nEndYaw}:{}),
   vehicleId:typeof raw.vehicleId==='string'?raw.vehicleId.trim():'',
   seat:raw.seat!==null&&raw.seat!==undefined&&Number.isInteger(+raw.seat)?+raw.seat:null,
   lights:typeof raw.lights==='boolean'?raw.lights:null,
@@ -486,6 +487,7 @@ export function evaluateWorldState(project,t,set=null){
    obj.x=sx+(ex-sx)*u;
    obj.y=sy+(ey-sy)*u;
    obj.z=sz+(ez-sz)*u;
+   if(Number.isFinite(ev.endYaw)){const start=Number.isFinite(ev.yaw)?ev.yaw:obj.yaw,delta=((ev.endYaw-start+180)%360+360)%360-180;obj.yaw=((start+delta*u+180)%360+360)%360-180;}
   }else if(ev.type==='break'){
    if(obj.state==='consumed')continue;
    clearFromHands(obj);

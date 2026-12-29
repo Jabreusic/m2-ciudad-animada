@@ -11,7 +11,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const enabled=(config,id)=>config?.enabled===true&&config.engine==='m2-unified-rig-v1'&&config.continuityVersion!=='v1'&&(!Array.isArray(config.actors)||config.actors.includes(id));
 const setKey=s=>JSON.stringify([s?.world??'',s?.inside??false,s?.place??0,s?.zone??-1,s?.customPoint??null]);
 export function groundRoot(pose){
- let x=pose.x,z=pose.z;if(pose.chair){const q=pose.chair,depth=(x-q.x)*q.s+(z-q.z)*q.c,offset=Math.max(0,q.d+.07-depth);x+=q.s*offset;z+=q.c*offset;}
+ let x=pose.x,z=pose.z;if(pose.chair&&!pose.seatLocked){const q=pose.chair,depth=(x-q.x)*q.s+(z-q.z)*q.c,offset=Math.max(0,q.d+.07-depth);x+=q.s*offset;z+=q.c*offset;}
  return {x,z,y:pose.y??0,yaw:pose.worldYaw||0};
 }
 // C1 offset: exact previous position and velocity at t=0, zero residual
@@ -251,6 +251,6 @@ export function sampleContinuity(project,scene,t,sampler){
   a.worldFeet={left:stanceFor(q,pos,t,-1,walking,weight,prevFeet?.left),right:stanceFor(q,pos,t,1,walking,weight,prevFeet?.right),root:pos,unit:2.79/512*q.scale,bridge:!!isBridge};
  }
  // Tracking explicit interlocutors uses corrected world positions. Camera-facing remains an authored exception.
- for(let k=0;k<scene.actors.length;k++){const a=scene.actors[k],q=tracks[k];if(!a.continuityRoot||a.interactionFacing||(a.walking&&!q.steps)||a.lookCamera||a.lookAway)continue;const look=scene.cue?.layers?.[k]?.lookAt;const j=typeof look==='string'?project.characters.findIndex(x=>x.id===look):-1;const target=j>=0?scene.actors[j]:null;if(target?.visible&&Math.hypot(target.x-a.x,target.z-a.z)>.04){const wanted=Math.atan2(target.x-a.x,target.z-a.z),u=q.connected&&q.turn>0?smooth((t-q.start)/q.turn):1;a.worldYaw=q.steps?yawMix(a.worldYaw,wanted,smooth((t-q.start)/.65)):q.motionV3&&q.correction?wanted+inertialOffset(wrap(q.prior.yaw-wanted),q.correction.priorYawVel,t-q.start,q.correction.duration):q.connected&&q.turn>0?yawMix(q.prior.yaw,wanted,u):wanted;}}
+ for(let k=0;k<scene.actors.length;k++){const a=scene.actors[k],q=tracks[k];if(a.seatLocked&&!a.continuityBridge&&a.chair){a.worldYaw=Math.atan2(a.chair.s,a.chair.c);const look=scene.cue?.layers?.[k]?.lookAt,j=typeof look==='string'?project.characters.findIndex(x=>x.id===look):-1,target=j>=0?scene.actors[j]:null;if(target?.visible)a.attentionYaw=wrap(Math.atan2(target.x-a.x,target.z-a.z)-a.worldYaw);continue;}if(!a.continuityRoot||a.interactionFacing||(a.walking&&!q.steps)||a.lookCamera||a.lookAway)continue;const look=scene.cue?.layers?.[k]?.lookAt;const j=typeof look==='string'?project.characters.findIndex(x=>x.id===look):-1;const target=j>=0?scene.actors[j]:null;if(target?.visible&&Math.hypot(target.x-a.x,target.z-a.z)>.04){const wanted=Math.atan2(target.x-a.x,target.z-a.z),u=q.connected&&q.turn>0?smooth((t-q.start)/q.turn):1;a.worldYaw=q.steps?yawMix(a.worldYaw,wanted,smooth((t-q.start)/.65)):q.motionV3&&q.correction?wanted+inertialOffset(wrap(q.prior.yaw-wanted),q.correction.priorYawVel,t-q.start,q.correction.duration):q.connected&&q.turn>0?yawMix(q.prior.yaw,wanted,u):wanted;}}
  return scene;
 }
