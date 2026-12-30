@@ -1,3 +1,4 @@
+import {paintPrints} from '../../art.js';
 // Cartoon9 fabric and shoes: shared 2D depth rasterization of the existing 3D skinned mesh.
 import {Vector3 as V,Quaternion} from '../../../vendor/three.module.js';
 import {shadeRaster} from './scene-lighting.js';
@@ -210,6 +211,8 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  const relief=clamp(-dzx*.55-dzy*.28,-1,1);
  const light=1.025-.065*(xx/w)+relief*(mat===2?.035:.055),weight=f*light;img.data[o]=Math.min(255,Math.round(base[0]*weight));img.data[o+1]=Math.min(255,Math.round(base[1]*weight));img.data[o+2]=Math.min(255,Math.round(base[2]*weight));img.data[o+3]=255;
  }
+ const printed=paintPrints(m,parts[0],{w,h,x0,y0,S,ids,zbuf,data:img.data});
+ if(printed)solved.telemetry.printPixels=printed;
  const litPixels=shadeRaster(img.data,zbuf,ids,w,h,S,solved.sceneLighting,ln,id=>(id>>2)===2?.12:.035);
  ctx.putImageData(img,0,0);c.drawImage(cv,x0,y0,W,H);
  solved._upperDepth={x0,y0,w,h,S,ids,zbuf};
