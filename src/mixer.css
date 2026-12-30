@@ -1,0 +1,38 @@
+#mixer{background:var(--panel);padding:16px;border:1px solid var(--border);border-radius:16px;align-self:start;max-height:94vh;overflow:auto}
+#mixer h2,#mixer h3{margin:6px 0}
+#mixer h3{font-size:13px}
+#mixer p,#mixer small{font-size:12px;line-height:1.5;color:#afc6d2}
+#mixer button,#mixToggle{padding:8px;font-size:12px}
+#mixer label{margin:4px 0;min-width:0}
+#mixer input,#mixer select{padding:6px}
+#mixer textarea{min-height:55px}
+.mx-grid,.mx-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 9px}
+.mx-grid.three{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+.mx-grid.frame{padding:8px;background:#0e1e29;margin-top:6px;border-radius:10px}
+.mx-row{display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap;margin:6px 0}
+.mx-gallery{grid-template-columns:repeat(4,1fr);margin-top:8px;gap:6px}
+.mx-gallery img{width:100%;display:block}
+.mx-gallery button{background:#182c3b}
+#mixer .mx-active,#mixToggle[aria-pressed=true]{border-color:#64e1c3;background:#154846;color:#afffee}
+#mixer .mx-caption{color:#82ead2;text-transform:capitalize;text-align:center;margin:6px}
+.mx-actions{position:sticky;bottom:-16px;background:var(--panel);padding:12px 0}
+#mixer output{font-size:12px;color:#ffae92;display:block}
+#lanes{padding:6px 14px 6px 72px;margin:8px 0;background:#0c1923;border-radius:10px;max-height:210px;overflow:auto}
+.mx-area{position:relative;cursor:crosshair}
+.mx-ruler{display:flex;justify-content:space-between;font-size:10px;color:#adc6d2;padding:5px 0}
+.mx-lane{position:relative;background:repeating-linear-gradient(to right,#193040 0 1px,transparent 1px 10%);border-top:1px solid #243849;--clip:#72dfc3}
+.mx-lane.texts{--clip:#ffd477}.mx-lane.effects{--clip:#c5a1ff}.mx-lane.splits{--clip:#81beff}
+.mx-lane b{position:absolute;left:-62px;top:6px;color:var(--clip);font-size:11px}
+.mx-lane button{position:absolute;background:var(--clip);border:0;border-radius:4px;color:#102331;padding:2px 5px;height:21px;font-size:11px;text-align:left;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mx-lane button.chosen{outline:2px solid white}
+.mx-lane i{position:absolute;bottom:1px;width:6px;height:6px;transform:rotate(45deg);background:#162431}
+.mx-head{position:absolute;top:0;bottom:0;width:2px;background:#ff7867;pointer-events:none}
+
+.expanded #mixer,.expanded #lanes,.expanded #mixToggle{display:none}
+@media(min-width:801px){
+ #mixer{max-height:calc(100dvh - 96px)}
+ body:not(.expanded) #mixer:not([hidden])~.output .stage{height:clamp(220px,calc(100dvh - 608px),52vh)}
+ #lanes{max-height:245px}
+}
+.mx-lane button{touch-action:none;cursor:grab}
+.mx-lane button:active{cursor:grabbing;z-index:2}

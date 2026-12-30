@@ -70,7 +70,7 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 #exploreBar button{padding:6px 10px;font-size:12px}
 @media(max-width:990px){.rigFields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<link rel="stylesheet" href="src/studio.css"></head><body>
+<link rel="stylesheet" href="src/studio.css"><link rel="stylesheet" href="src/mixer.css"></head><body>
 <header>
  <div class="brand"><b>M2</b><strong>Ciudad Animada</strong></div>
  <div class="project-actions">
@@ -81,7 +81,7 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
  <button class="primary" id="export"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>Exportar video</button>
  </div>
 </header>
-<main><section class="controls"><nav id="tabs"><button data-tab="story" class="active"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4"/></svg>Historia</button><button data-tab="cast"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 20q0-6 7-6t7 6m0-16q6 4 0 8m2 3q4 1 4 5"/></svg>Personajes</button><button data-tab="world"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 8h.1"/></svg>Escenario</button></nav>
+<main><section id="mixer" hidden></section><section class="controls"><nav id="tabs"><button data-tab="story" class="active"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 4v16M17 4v16M3 9h4m10 0h4M3 15h4m10 0h4"/></svg>Historia</button><button data-tab="cast"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 20q0-6 7-6t7 6m0-16q6 4 0 8m2 3q4 1 4 5"/></svg>Personajes</button><button data-tab="world"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 8h.1"/></svg>Escenario</button></nav>
 <div id="story">
 <div class="head"><h2>Guion por escenas</h2><button id="newStory">Nueva historia</button></div>
 <details id="scriptImport" style="margin:6px 0 8px;border:1px solid var(--border);padding:8px;border-radius:9px"><summary>Importar guion desde texto</summary>
@@ -156,6 +156,7 @@ summary{cursor:pointer;color:#91dfcd;font-size:12px}
 </div>
 <div class="transport"><button id="play">▶ Reproducir</button><button id="stop" aria-label="Detener" title="Detener">■</button>
 <input aria-label="Posición del video" id="scrub" type="range" min="0" value="0" step=".01" max="15"><output id="time">0.00 / 15.00 s</output></div>
+<button type="button" id="mixToggle" aria-pressed="false">Arte y composición</button><div id="lanes" hidden></div>
 <div class="sequence"><h2>Línea de tiempo</h2><span>24 fps</span><button id="auditPacing" title="Detectar tramos sin diálogo ni movimiento antes de renderizar">📊 Auditar ritmo</button><button id="frame">Exportar PNG</button><button id="exportSrt">Exportar SRT</button></div>
 <div id="pacingReport" hidden style="margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px;background:#0c1722;font-size:11px;line-height:1.5"></div>
 <div id="timeline" aria-label="Escenas"></div>

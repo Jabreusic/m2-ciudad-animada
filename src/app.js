@@ -1,3 +1,5 @@
+import {mountMixer} from './mixer.js';
+import {prepareArt} from './art.js';
 import {compilePickupApproach} from './animation-lab/rig3d/reach-compiler.js';
 import {compileChairApproach} from './animation-lab/rig3d/chair-compiler.js';
 import {movableChairs} from './anchors.js';
@@ -59,7 +61,17 @@ const homePanel=homeEditor({
   if(!refresh())project=before;
  }
 });
+const mixer=mountMixer({
+ project:()=>project,time:()=>current,busy:()=>exporting,scene:()=>engine.sceneState,
+ seek:t=>{pause();draw(t)},
+ apply:(meta,t)=>{
+  const previous=project.metadata;
+  project.metadata=meta;
+  if(!refresh(t)){project.metadata=previous;throw Error('Revisa los campos del proyecto.')}
+ }
+});
 function show(){
+ mixer.reset();
  // Keep imported world IDs available when the project is saved from the UI.
  const settings=$('setting');
  for(const el of settings.querySelectorAll('[data-imported]'))el.remove();
@@ -166,11 +178,11 @@ function drawWaveform(){
  const px=(current/dur)*w;
  g.fillStyle='#ffdd88';g.fillRect(px-1,0,2.5,h);
 }
-function draw(t){if(exploring)stopExplore(false);current=Math.max(0,Math.min(project.duration,t));engine.cartoon9PreviewDuringPlayback=playing;try{engine.renderAt(current);}finally{engine.cartoon9PreviewDuringPlayback=false;}homePanel.sync();const idx=engine.sceneState.index;if(playing&&idx!==lastSceneIdx&&idx>=0){const cue=engine.sceneState.cue;playSceneSounds(cue,Math.max(0,current-cue.start),Math.max(0,playEnd-current),engine.sceneState.automatic?.sounds,project);dubbing.triggerScene(project,cue,Math.max(0,current-cue.start),project.dubTts);}lastSceneIdx=idx;ui.mark(idx);$('scrub').value=current;$('time').textContent=current.toFixed(2)+' / '+project.duration.toFixed(2)+' s';drawWaveform();}
+function draw(t){if(exploring)stopExplore(false);current=Math.max(0,Math.min(project.duration,t));engine.cartoon9PreviewDuringPlayback=playing;try{engine.renderAt(current);}finally{engine.cartoon9PreviewDuringPlayback=false;}homePanel.sync();const idx=engine.sceneState.index;if(playing&&idx!==lastSceneIdx&&idx>=0){const cue=engine.sceneState.cue;playSceneSounds(cue,Math.max(0,current-cue.start),Math.max(0,playEnd-current),engine.sceneState.automatic?.sounds,project);dubbing.triggerScene(project,cue,Math.max(0,current-cue.start),project.dubTts);}lastSceneIdx=idx;mixer.tick(current);ui.mark(idx);$('scrub').value=current;$('time').textContent=current.toFixed(2)+' / '+project.duration.toFixed(2)+' s';drawWaveform();}
 function pause(){playing=false;preparing=false;playGeneration++;stopSceneSounds();lastSceneIdx=-1;cancelAnimationFrame(raf);audio?.pause();dubbing.stopPlayback();$('play').textContent='▶ Reproducir'}
 async function play(end=project.duration){if(current>=project.duration)current=0;const gen=++playGeneration;preparing=true;stopSceneSounds();$('play').textContent='Cargando sonidos…';let report;try{report=await prepareLiveSoundMix(project)}catch(e){report={failures:[{error:e.message}]}}if(gen!==playGeneration)return;preparing=false;if(report?.failures?.length)status('Algunos sonidos no cargaron; se conservarán los efectos disponibles.');playing=true;playEnd=end;lastSceneIdx=-1;startTime=performance.now()-current*1000;$('play').textContent='Ⅱ Pausar';if(audio){audio.currentTime=Math.min(current,Number.isFinite(audio.duration)?audio.duration:current);audio.play().catch(()=>{})}
  const tick=()=>{if(!playing)return;const t=(performance.now()-startTime)/1000;draw(Math.min(t,end===project.duration?end:end-.001));if(t<end)raf=requestAnimationFrame(tick);else pause()};tick();}
-function setup(raw){pause();project=normalize(raw);images=project.characters.map((_,i)=>images[i]??null);engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});show();draw(0);homePanel.sync(true)}
+function setup(raw){pause();project=normalize(raw);images=project.characters.map((_,i)=>images[i]??null);engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});show();draw(0);homePanel.sync(true);if(project.metadata?.m2Art?.length){const p=project;return prepareArt(p).then(()=>{if(p===project&&!exporting)draw(current)}).catch(e=>{status(e.message);throw e})}}
 async function checkNaturalVoices(){
  try{
   const info=await voiceStatus();voiceConnected=true;
@@ -286,7 +298,7 @@ function showValidation(report,context){
 }
 function importParsedProject(parsed,report=inspectProject(parsed)){
  if(!showValidation(report,'Importación')){const msg='Proyecto no cargado. Revisa el validador; el proyecto actual y los audios se conservan.';status(msg);$('pasteStatus').textContent=msg;return false;}
- setup(parsed);dubbing.clearGeneratedClips();
+ setup(parsed)?.catch(e=>status(e.message));dubbing.clearGeneratedClips();
  const note=report.warnings.length||report.adjustments.length?' Revisa todos los avisos y ajustes del validador.':' Sin observaciones.';
  status('Proyecto abierto.'+note);$('pasteStatus').textContent='Proyecto cargado.'+note;
  void autoNaturalVoices();return true;
@@ -326,11 +338,12 @@ window.addEventListener('keydown',e=>{
  if(dubbing.getMaster()&&!exporting){e.preventDefault();ui.splitAt(current);drawWaveform();}
 });
 $('audioFile').onchange=async()=>{if(exporting)return;pause();if(audioUrl)URL.revokeObjectURL(audioUrl);const f=$('audioFile').files[0];if(!f){if(audio){audio.removeAttribute('src');audio.load()}if(audioContext){audioContext.close().catch(()=>{});audioContext=null;audioSource=null;mediaDest=null}audio=null;dubbing.clearMaster();drawWaveform();$('audioName').textContent='Sin audio';return}audioUrl=URL.createObjectURL(f);if(!audio){audio=new Audio();}audio.src=audioUrl;audio.preload='auto';$('audioName').textContent='Audio local: '+f.name;try{const m=await dubbing.loadMaster(f,$('viralMode').checked);if($('viralMode').checked)$('dubTts').checked=false;const dur=Math.min(300,Math.max(5,+m.duration.toFixed(2)));$('duration').value=dur;if(!refresh(0))draw(0);drawWaveform();status(`Audio original cargado (${m.duration.toFixed(2)} s${m.bpm?' · '+m.bpm+' BPM':''}). Sin doblaje involuntario.`);}catch(e){status('Audio vinculado; no se pudo analizar la onda: '+e.message);}};
-$('frame').onclick=()=>{if(!refresh())return;engine.resize(...captureSize());draw(current);$('preview').toBlob(b=>{download(b,'m2-fotograma.png');engine.resize(...previewSize());draw(current)},'image/png')};
+$('frame').onclick=async()=>{if(!refresh())return;const p=project;try{await prepareArt(p)}catch(e){status(e.message);return}if(project!==p||exporting)return;engine.resize(...captureSize());draw(current);$('preview').toBlob(b=>{download(b,'m2-fotograma.png');engine.resize(...previewSize());draw(current)},'image/png')};
 async function exportRange(start=0,end=null){
  if(exporting)return;pause();try{const raw=read(false),report=inspectProject(raw);if(!showValidation(report,'Antes de exportar MP4')){status('Exportación bloqueada por validación JSON.');return;}project=normalize(raw);dubbing.pruneGenerated(project,voiceSignature);engine.setProject(project);images.forEach((x,i)=>{if(x)engine.setImage(i,x)});}catch(e){status(e.message);return}
  exporting=true;const controls=[...document.querySelectorAll('input,select,textarea,button')];controls.forEach(e=>e.disabled=true);
  try{
+  await prepareArt(project);
   const dur=end!==null?Math.max(.2,end-start):project.duration;
   engine.resize(...captureSize());draw(start);
   const file=document.getElementById('audioFile').files[0]||null;
