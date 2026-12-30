@@ -1,3 +1,4 @@
+import {validateArt} from './art.js';
 import {validChairArrangement} from './animation-lab/rig3d/chair-arrangement.js';
 // M2 Universal JSON v2 Validator & Dynamic Capabilities Manifest.
 // Guarantees backward compatibility with v1 projects while validating references,
@@ -167,6 +168,7 @@ export function validateProject(raw){
   if(!KNOWN_ROOT_KEYS.has(k))warnings.push(`Campo desconocido en raíz del proyecto: "${k}".`);
  }
  const duration=Number(raw.duration);
+ errors.push(...validateArt(raw.metadata?.m2Art,duration,raw.characters??[]));
  errors.push(...validateCompositor(raw.metadata?.m2Compositor,duration));
  if(!Number.isFinite(duration)||duration<5||duration>600){
   errors.push('duration debe ser un número entre 5 y 600 segundos.');

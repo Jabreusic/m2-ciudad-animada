@@ -1,3 +1,4 @@
+import {syncArt,withPrints} from './art.js';
 import {isSitcomCoverage,resolveSitcomCoverage} from './sitcom-camera.js';
 import {streetHeight,doorSwing,frontDoor} from './exteriores.js';
 import {drawScreen} from './sitcom.js';
@@ -1034,10 +1035,10 @@ export class CityEngine {
    if(effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig.visualBackend==='gpu'&&!this.disableGpuOffscreenCulling&&!pose.speaking&&!managed&&!rigContacts.length&&(!pose.prop||pose.prop==='none')&&!Object.values(pose.heldHands||{}).some(Boolean)&&!scene.automatic?.shots?.length&&isSpriteOutsideCamera(p.sprite,this.camera)){
     p.sprite.visible=false;this.gpuRenderStats.offscreenCulled++;return;
    }
-   p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,
+   withPrints(c.metadata?.m2Art,t,k,()=>p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,
       sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,
       m2UnifiedRig:effectiveUnifiedRig,performanceTime:t,
-    clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)});
+    clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)}));
   });
   if(lit){
    const scale=c.characters[torchHolder].size;
@@ -1084,6 +1085,7 @@ export class CityEngine {
   this.camera.userData.sightTargets=sightTargets;
   const crowdState=resolveCrowdState(c,cue,scene,animT,center);
   this.city.update(animT,power,this.camera,cue,crowdState);
+  syncArt(this.scene,set,c.metadata?.m2Art,t,this.actors,actorViews,this.camera);
   syncCompositorWorld(this.scene,set,c.metadata?.m2Compositor,t);
   this.renderer.render(this.scene,this.camera);
   this.ctx.drawImage(this.renderer.domElement,0,0,this.canvas.width,this.canvas.height);

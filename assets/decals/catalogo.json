@@ -1,0 +1,520 @@
+{
+  "formato": "PNG RGBA",
+  "columnas": 4,
+  "filas": 3,
+  "celda_px": 1024,
+  "origen": "superior izquierdo",
+  "rutas": "relativas al archivo JSON",
+  "tandas": [
+    {
+      "tanda": 1,
+      "lamina": "01-camisetas/lamina.png",
+      "iconos": [
+        {
+          "id": "estrella-con-audifonos",
+          "archivo": "01-camisetas/estrella-con-audifonos.png",
+          "fila": 1,
+          "columna": 1,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "rayo-alado",
+          "archivo": "01-camisetas/rayo-alado.png",
+          "fila": 1,
+          "columna": 2,
+          "x": 1024,
+          "y": 0
+        },
+        {
+          "id": "pelota-de-fuego",
+          "archivo": "01-camisetas/pelota-de-fuego.png",
+          "fila": 1,
+          "columna": 3,
+          "x": 2048,
+          "y": 0
+        },
+        {
+          "id": "vinilo-tropical",
+          "archivo": "01-camisetas/vinilo-tropical.png",
+          "fila": 1,
+          "columna": 4,
+          "x": 3072,
+          "y": 0
+        },
+        {
+          "id": "radiocasete",
+          "archivo": "01-camisetas/radiocasete.png",
+          "fila": 2,
+          "columna": 1,
+          "x": 0,
+          "y": 1024
+        },
+        {
+          "id": "domino-coronado",
+          "archivo": "01-camisetas/domino-coronado.png",
+          "fila": 2,
+          "columna": 2,
+          "x": 1024,
+          "y": 1024
+        },
+        {
+          "id": "tenis-veloz",
+          "archivo": "01-camisetas/tenis-veloz.png",
+          "fila": 2,
+          "columna": 3,
+          "x": 2048,
+          "y": 1024
+        },
+        {
+          "id": "sol-con-gafas",
+          "archivo": "01-camisetas/sol-con-gafas.png",
+          "fila": 2,
+          "columna": 4,
+          "x": 3072,
+          "y": 1024
+        },
+        {
+          "id": "guira-y-raspador",
+          "archivo": "01-camisetas/guira-y-raspador.png",
+          "fila": 3,
+          "columna": 1,
+          "x": 0,
+          "y": 2048
+        },
+        {
+          "id": "microfono-con-cable",
+          "archivo": "01-camisetas/microfono-con-cable.png",
+          "fila": 3,
+          "columna": 2,
+          "x": 1024,
+          "y": 2048
+        },
+        {
+          "id": "gorra-estelar",
+          "archivo": "01-camisetas/gorra-estelar.png",
+          "fila": 3,
+          "columna": 3,
+          "x": 2048,
+          "y": 2048
+        },
+        {
+          "id": "ola-y-luna",
+          "archivo": "01-camisetas/ola-y-luna.png",
+          "fila": 3,
+          "columna": 4,
+          "x": 3072,
+          "y": 2048
+        }
+      ]
+    },
+    {
+      "tanda": 2,
+      "lamina": "02-grafitis/lamina.png",
+      "iconos": [
+        {
+          "id": "dime",
+          "archivo": "02-grafitis/dime.png",
+          "fila": 1,
+          "columna": 1,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "casas-y-palmeras",
+          "archivo": "02-grafitis/casas-y-palmeras.png",
+          "fila": 1,
+          "columna": 2,
+          "x": 1024,
+          "y": 0
+        },
+        {
+          "id": "flow",
+          "archivo": "02-grafitis/flow.png",
+          "fila": 1,
+          "columna": 3,
+          "x": 2048,
+          "y": 0
+        },
+        {
+          "id": "aerosol-travieso",
+          "archivo": "02-grafitis/aerosol-travieso.png",
+          "fila": 1,
+          "columna": 4,
+          "x": 3072,
+          "y": 0
+        },
+        {
+          "id": "coro",
+          "archivo": "02-grafitis/coro.png",
+          "fila": 2,
+          "columna": 1,
+          "x": 0,
+          "y": 1024
+        },
+        {
+          "id": "colibri-y-cayena",
+          "archivo": "02-grafitis/colibri-y-cayena.png",
+          "fila": 2,
+          "columna": 2,
+          "x": 1024,
+          "y": 1024
+        },
+        {
+          "id": "ritmo",
+          "archivo": "02-grafitis/ritmo.png",
+          "fila": 2,
+          "columna": 3,
+          "x": 2048,
+          "y": 1024
+        },
+        {
+          "id": "corazon-alado",
+          "archivo": "02-grafitis/corazon-alado.png",
+          "fila": 2,
+          "columna": 4,
+          "x": 3072,
+          "y": 1024
+        },
+        {
+          "id": "klk",
+          "archivo": "02-grafitis/klk.png",
+          "fila": 3,
+          "columna": 1,
+          "x": 0,
+          "y": 2048
+        },
+        {
+          "id": "diablo-cojuelo",
+          "archivo": "02-grafitis/diablo-cojuelo.png",
+          "fila": 3,
+          "columna": 2,
+          "x": 1024,
+          "y": 2048
+        },
+        {
+          "id": "sabor",
+          "archivo": "02-grafitis/sabor.png",
+          "fila": 3,
+          "columna": 3,
+          "x": 2048,
+          "y": 2048
+        },
+        {
+          "id": "puno-rompemuros",
+          "archivo": "02-grafitis/puno-rompemuros.png",
+          "fila": 3,
+          "columna": 4,
+          "x": 3072,
+          "y": 2048
+        }
+      ]
+    },
+    {
+      "tanda": 3,
+      "lamina": "03-interiores/lamina.png",
+      "iconos": [
+        {
+          "id": "azulejo-cayena",
+          "archivo": "03-interiores/azulejo-cayena.png",
+          "fila": 1,
+          "columna": 1,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "calle-de-casas",
+          "archivo": "03-interiores/calle-de-casas.png",
+          "fila": 1,
+          "columna": 2,
+          "x": 1024,
+          "y": 0
+        },
+        {
+          "id": "poster-mangos",
+          "archivo": "03-interiores/poster-mangos.png",
+          "fila": 1,
+          "columna": 3,
+          "x": 2048,
+          "y": 0
+        },
+        {
+          "id": "azulejo-sol",
+          "archivo": "03-interiores/azulejo-sol.png",
+          "fila": 1,
+          "columna": 4,
+          "x": 3072,
+          "y": 0
+        },
+        {
+          "id": "velero-en-la-playa",
+          "archivo": "03-interiores/velero-en-la-playa.png",
+          "fila": 2,
+          "columna": 1,
+          "x": 0,
+          "y": 1024
+        },
+        {
+          "id": "gallo-y-cayena",
+          "archivo": "03-interiores/gallo-y-cayena.png",
+          "fila": 2,
+          "columna": 2,
+          "x": 1024,
+          "y": 1024
+        },
+        {
+          "id": "hojas-de-platano",
+          "archivo": "03-interiores/hojas-de-platano.png",
+          "fila": 2,
+          "columna": 3,
+          "x": 2048,
+          "y": 1024
+        },
+        {
+          "id": "reloj-floral",
+          "archivo": "03-interiores/reloj-floral.png",
+          "fila": 2,
+          "columna": 4,
+          "x": 3072,
+          "y": 1024
+        },
+        {
+          "id": "poster-cafe",
+          "archivo": "03-interiores/poster-cafe.png",
+          "fila": 3,
+          "columna": 1,
+          "x": 0,
+          "y": 2048
+        },
+        {
+          "id": "mosaico-floral",
+          "archivo": "03-interiores/mosaico-floral.png",
+          "fila": 3,
+          "columna": 2,
+          "x": 1024,
+          "y": 2048
+        },
+        {
+          "id": "valle-verde",
+          "archivo": "03-interiores/valle-verde.png",
+          "fila": 3,
+          "columna": 3,
+          "x": 2048,
+          "y": 2048
+        },
+        {
+          "id": "cruce-peatonal",
+          "archivo": "03-interiores/cruce-peatonal.png",
+          "fila": 3,
+          "columna": 4,
+          "x": 3072,
+          "y": 2048
+        }
+      ]
+    },
+    {
+      "tanda": 4,
+      "lamina": "04-rotulos/lamina.png",
+      "iconos": [
+        {
+          "id": "colmado",
+          "archivo": "04-rotulos/colmado.png",
+          "fila": 1,
+          "columna": 1,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "barberia",
+          "archivo": "04-rotulos/barberia.png",
+          "fila": 1,
+          "columna": 2,
+          "x": 1024,
+          "y": 0
+        },
+        {
+          "id": "banca",
+          "archivo": "04-rotulos/banca.png",
+          "fila": 1,
+          "columna": 3,
+          "x": 2048,
+          "y": 0
+        },
+        {
+          "id": "motoconcho",
+          "archivo": "04-rotulos/motoconcho.png",
+          "fila": 1,
+          "columna": 4,
+          "x": 3072,
+          "y": 0
+        },
+        {
+          "id": "comedor",
+          "archivo": "04-rotulos/comedor.png",
+          "fila": 2,
+          "columna": 1,
+          "x": 0,
+          "y": 1024
+        },
+        {
+          "id": "hospital",
+          "archivo": "04-rotulos/hospital.png",
+          "fila": 2,
+          "columna": 2,
+          "x": 1024,
+          "y": 1024
+        },
+        {
+          "id": "mi-barrio",
+          "archivo": "04-rotulos/mi-barrio.png",
+          "fila": 2,
+          "columna": 3,
+          "x": 2048,
+          "y": 1024
+        },
+        {
+          "id": "panaderia",
+          "archivo": "04-rotulos/panaderia.png",
+          "fila": 2,
+          "columna": 4,
+          "x": 3072,
+          "y": 1024
+        },
+        {
+          "id": "taller",
+          "archivo": "04-rotulos/taller.png",
+          "fila": 3,
+          "columna": 1,
+          "x": 0,
+          "y": 2048
+        },
+        {
+          "id": "helados",
+          "archivo": "04-rotulos/helados.png",
+          "fila": 3,
+          "columna": 2,
+          "x": 1024,
+          "y": 2048
+        },
+        {
+          "id": "jugos",
+          "archivo": "04-rotulos/jugos.png",
+          "fila": 3,
+          "columna": 3,
+          "x": 2048,
+          "y": 2048
+        },
+        {
+          "id": "parada",
+          "archivo": "04-rotulos/parada.png",
+          "fila": 3,
+          "columna": 4,
+          "x": 3072,
+          "y": 2048
+        }
+      ]
+    },
+    {
+      "tanda": 5,
+      "lamina": "05-expresiones/lamina.png",
+      "iconos": [
+        {
+          "id": "interrogacion-duda",
+          "archivo": "05-expresiones/interrogacion-duda.png",
+          "fila": 1,
+          "columna": 1,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "id": "exclamacion-doble",
+          "archivo": "05-expresiones/exclamacion-doble.png",
+          "fila": 1,
+          "columna": 2,
+          "x": 1024,
+          "y": 0
+        },
+        {
+          "id": "incredulidad",
+          "archivo": "05-expresiones/incredulidad.png",
+          "fila": 1,
+          "columna": 3,
+          "x": 2048,
+          "y": 0
+        },
+        {
+          "id": "silencio-incomodo",
+          "archivo": "05-expresiones/silencio-incomodo.png",
+          "fila": 1,
+          "columna": 4,
+          "x": 3072,
+          "y": 0
+        },
+        {
+          "id": "enojo",
+          "archivo": "05-expresiones/enojo.png",
+          "fila": 2,
+          "columna": 1,
+          "x": 0,
+          "y": 1024
+        },
+        {
+          "id": "sudor-nervioso",
+          "archivo": "05-expresiones/sudor-nervioso.png",
+          "fila": 2,
+          "columna": 2,
+          "x": 1024,
+          "y": 1024
+        },
+        {
+          "id": "frustracion",
+          "archivo": "05-expresiones/frustracion.png",
+          "fila": 2,
+          "columna": 3,
+          "x": 2048,
+          "y": 1024
+        },
+        {
+          "id": "tormenta-drama",
+          "archivo": "05-expresiones/tormenta-drama.png",
+          "fila": 2,
+          "columna": 4,
+          "x": 3072,
+          "y": 1024
+        },
+        {
+          "id": "mareo-estrellas",
+          "archivo": "05-expresiones/mareo-estrellas.png",
+          "fila": 3,
+          "columna": 1,
+          "x": 0,
+          "y": 2048
+        },
+        {
+          "id": "corazon-roto",
+          "archivo": "05-expresiones/corazon-roto.png",
+          "fila": 3,
+          "columna": 2,
+          "x": 1024,
+          "y": 2048
+        },
+        {
+          "id": "idea-bombilla",
+          "archivo": "05-expresiones/idea-bombilla.png",
+          "fila": 3,
+          "columna": 3,
+          "x": 2048,
+          "y": 2048
+        },
+        {
+          "id": "confusion-espiral",
+          "archivo": "05-expresiones/confusion-espiral.png",
+          "fila": 3,
+          "columna": 4,
+          "x": 3072,
+          "y": 2048
+        }
+      ]
+    }
+  ]
+}
