@@ -42,7 +42,7 @@
       "skinVersion": "v3",
       "wardrobeVersion": "v4",
       "garmentVersion": "mesh1 (Ciwa) | mesh2 (reparto)",
-      "visualVersion": "cartoon9 (predeterminado para rig unificado; cabeza calibrada en reparto sitcom) | classic (opt-out explícito)",
+      "visualVersion": "cartoon9 (predeterminado; cabezas parametrizadas por actor y accesorios compatibles; fallback V3 especializado) | classic (opt-out explícito)",
       "sceneLighting": "subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)",
       "visualBackend": "gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)",
       "anatomyVersion": "v1",
@@ -337,8 +337,42 @@
     "propConditions": {
       "phone": "anatomyVersion v1, sostenido y lectura/escritura visual en casos ensayados; no prometer transferencia universal",
       "plate": "anatomyVersion v1, sostenido; no transferencia fisica universal",
-      "glass": "agarre y pista interactions con objeto persistente; recogida experimental",
+      "glass": "malla 3D compartida escenario/mano con líquido y borde, agarre en ambas manos y pista interactions; recogida experimental",
+      "bottle": "malla 3D compartida escenario/mano (bottle y waterBottle), tapa/etiqueta, agarre en ambas manos y caída determinista",
+      "shoppingBag": "funda plástica negra flexible 3D compartida escenario/mano (shoppingBag y bag): asas en dedos, pliegues, deformación por contenido/gravedad, balanceo por inercia al caminar y reposo colapsado al apoyarse",
       "guitar": "dos contactos calibrados para Japosai; otros actores necesitan revisión"
+    },
+    "functionalProps3D": {
+      "stage": 1,
+      "objects": [
+        "shoppingBag",
+        "bag",
+        "bottle",
+        "waterBottle",
+        "glass"
+      ],
+      "dualHand": true,
+      "sharedStageHeldMesh": true,
+      "flexibleBag": {
+        "types": [
+          "shoppingBag",
+          "bag"
+        ],
+        "fields": [
+          "fill",
+          "mass",
+          "color",
+          "scale"
+        ],
+        "features": [
+          "fingerHandles",
+          "gravityAndContentsDeform",
+          "creasesAndFolds",
+          "inertiaSway",
+          "restingCollapse"
+        ]
+      },
+      "demo": "demos/alex-funda-negra.json"
     },
     "garmentConditions": {
       "mesh1": "Ciwa short",
@@ -348,6 +382,13 @@
       "status": "experimental",
       "entry": "M2.compilePickupApproach",
       "object": "glass",
+      "objects": [
+        "glass",
+        "bottle",
+        "waterBottle",
+        "shoppingBag",
+        "bag"
+      ],
       "scope": "ultimo plano silencioso, un actor visible libre, devuelve copia",
       "requiresContactValidation": true
     },
@@ -957,6 +998,8 @@
     "z",
     "yaw",
     "scale",
+    "fill",
+    "mass",
     "powered",
     "locked",
     "zone",
@@ -1032,6 +1075,105 @@
     "flashbackGlow",
     "spotlight"
   ],
+  "compositor": {
+    "version": 1,
+    "path": "metadata.m2Compositor",
+    "textModes": [
+      "screen",
+      "wall",
+      "floor"
+    ],
+    "animations": [
+      "none",
+      "fade",
+      "slideUp",
+      "slideLeft",
+      "pop",
+      "typewriter",
+      "wipe",
+      "countUp"
+    ],
+    "effects": [
+      "blur",
+      "flash",
+      "vignette",
+      "letterbox",
+      "glow"
+    ],
+    "splits": [
+      "vertical",
+      "horizontal",
+      "pip"
+    ],
+    "splitFit": [
+      "cover",
+      "contain"
+    ],
+    "keyframes": [
+      "x",
+      "y",
+      "scale",
+      "opacity",
+      "rotation",
+      "blur",
+      "intensity"
+    ],
+    "timeUnit": "seconds, global timeline; keyframes.at relative to clip start",
+    "worldCoordinates": "meters, Euler rotation degrees; scope by zone/space/world",
+    "limits": {
+      "texts": 64,
+      "effects": 48,
+      "splits": 16,
+      "keyframes": 32
+    },
+    "splitSource": "sample at t+offset; secondary audio not mixed"
+  },
+  "cartoon9Personalization": {
+    "path": "characters[].cartoon9Look",
+    "headwear3D": [
+      "none",
+      "cap",
+      "beanie",
+      "hat",
+      "bandana",
+      "headband",
+      "headset",
+      "beret",
+      "crown",
+      "tiara",
+      "helmet",
+      "tacticalHelmet",
+      "horns",
+      "ears",
+      "bow",
+      "propeller"
+    ],
+    "eyewear3D": [
+      "none",
+      "glasses",
+      "sunglasses",
+      "round",
+      "visor",
+      "goggles"
+    ],
+    "customFields": [
+      "capStyle",
+      "headwearColor",
+      "brimColor",
+      "frameColor",
+      "lensColor",
+      "lensShape",
+      "metalColor",
+      "earSide",
+      "piercings",
+      "marks",
+      "chainLayers",
+      "chainColor",
+      "pendant",
+      "watch"
+    ],
+    "legacyFallback": "headwear not listed uses calibrated V3 head"
+  },
   "zones": [
     {
       "id": 0,

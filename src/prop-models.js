@@ -2,6 +2,7 @@
 // Builds recognizable 3D models with smooth hinge/drawer/power hooks for all interactive objects.
 import * as THREE from '../vendor/three.module.js';
 import {movableChairs} from './anchors.js';
+import {isFunctional3DProp,buildFunctionalPropThreeMesh} from './functional-props-3d.js';
 
 const lam=color=>new THREE.MeshLambertMaterial({color});
 const bas=color=>new THREE.MeshBasicMaterial({color});
@@ -211,6 +212,10 @@ export function buildExtendedPropModel(obj,mat){
   g.add(box(.30,.09,.018,isOn?bas('#82e4c0'):casing,0,.45,-.182));
   g.add(box(.32,.1,.04,isOn?bas('#6df0b0'):lam('#1f262e'),0,.42,-.12));
   return g;
+ }
+ if(isFunctional3DProp(t)){
+  const fm=buildFunctionalPropThreeMesh(obj,{mode:'resting',restFactor:1});
+  if(fm)return fm;
  }
  if(t==='shoppingBag'){
   g.add(box(.32,.34,.18,mat,0,.17,0));

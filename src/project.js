@@ -5,6 +5,7 @@ import {normalizeEvents} from './timeline.js';
 import {worldArchetypes} from './world-builder.js';
 import {normalizeVehicle} from './vehicles.js';
 import {normalizeAnatomy,normalizeFace,normalizeHairConfig,v3CastPresets} from './character-v3.js';
+import {normalizeCartoon9Look} from './animation-lab/rig3d/cartoon9-look.js';
 
 export const MAX_ACTORS=8;
 export const defaultAudioMix=Object.freeze({
@@ -209,6 +210,7 @@ export function normalize(raw={}){
     if(a.anatomy&&typeof a.anatomy==='object')p.anatomy=normalizeAnatomy(a.anatomy,p.build);
     if(a.face&&typeof a.face==='object')p.face=normalizeFace(a.face,{...p,anatomy:p.anatomy});
     if(a.hairConfig&&typeof a.hairConfig==='object')p.hairConfig=normalizeHairConfig(a.hairConfig);
+    if(a.cartoon9Look!==undefined)p.cartoon9Look=normalizeCartoon9Look(a.cartoon9Look);
     if(typeof a.silhouetteOnly==='boolean')p.silhouetteOnly=a.silhouetteOnly;
     p.name=String(a.name??p.name).trim().slice(0,24)||p.name;
     let id=typeof a.id==='string'&&a.id.trim()?slug(a.id,'actor_'+i):slug(p.name,'actor_'+i);

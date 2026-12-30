@@ -1,5 +1,6 @@
 import {knobPoint} from '../../exteriores.js';
 import {chairGripPoint} from './chair-arrangement.js';
+import {isFunctional3DProp,getFunctionalPropSpec} from '../../functional-props-3d.js';
 // Explicit opt-in contact lanes are visual continuations of real world-state events.
 // A tracked glass is rendered exactly once by the engine's world object mesh.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,u)=>a+(b-a)*u;
@@ -28,7 +29,7 @@ export function interactionFacingAt(project,actor,t,x,z,world){
  let best=null;
  for(const lane of cfg.interactions||[]){
   if(!lane.keys?.length||!lane.keys.every(k=>validPoint(k)&&Number.isFinite(k.at)))continue;
-  const obj=world?.objects?.get(lane.objectId);if(!obj||obj.type!=='glass')continue;
+  const obj=world?.objects?.get(lane.objectId);if(!obj||!isFunctional3DProp(obj.type))continue;
   const keys=[...lane.keys].sort((a,b)=>a.at-b.at);
   for(const c of lane.contacts||[]){
    if(actorIndex(project,c.actor)!==actor)continue;
@@ -70,9 +71,12 @@ export function evaluateInteractionTracks(project,scene,t){
  const add=(idx,c)=>{if(idx<0||!scene.actors[idx]?.visible||!cfg.actors?.includes(project.characters[idx].id)&&Array.isArray(cfg.actors))return;const list=result.contacts.get(idx)||[];list.push(c);result.contacts.set(idx,list);};
  for(const lane of cfg.interactions||[]){
   const obj=scene.worldState?.objects?.get(lane.objectId);
-  if(!obj||obj.type!=='glass'||!Array.isArray(lane.keys)||!lane.keys.length||!lane.keys.every(k=>validPoint(k)&&Number.isFinite(k.at)))continue;
+  if(!obj||!isFunctional3DProp(obj.type)||!Array.isArray(lane.keys)||!lane.keys.length||!lane.keys.every(k=>validPoint(k)&&Number.isFinite(k.at)))continue;
+  const fSpec=getFunctionalPropSpec(obj.type);
   const stored=result.visuals.get(obj.id),objScale=obj.scale??1;
-  const center=stored?.parent?{x:stored.x,y:stored.y+.08*objScale,z:stored.z}
+  const halfH=obj.type==='glass'?.08:(fSpec?.restOffsetY??.08);
+  const rad=obj.type==='glass'?.065:((fSpec?.gripRadiusPx??9)*2.79/512);
+  const center=stored?.parent?{x:stored.x,y:stored.y+halfH*objScale,z:stored.z}
    :keyPoint([...lane.keys].sort((a,b)=>a.at-b.at),t);
   // While carrying, follow the solved route, including detours around chairs.
   const carrier=scene.actors[obj.owner],carry=lane.carry;
@@ -82,14 +86,14 @@ export function evaluateInteractionTracks(project,scene,t){
    center.y=(carrier.y||0)+(carrier.jump||0)+carry.offset.y;
   }
   const visible=stored?.visible??!['stored','hidden','consumed','broken'].includes(obj.state);
-  result.visuals.set(obj.id,{...stored,x:center.x,y:center.y-.08*objScale,z:center.z,visible,center,radius:.065*objScale,halfHeight:.08*objScale});
+  result.visuals.set(obj.id,{...stored,x:center.x,y:center.y-halfH*objScale,z:center.z,visible,center,radius:rad*objScale,halfHeight:halfH*objScale});
   result.owners[obj.id]={owner:obj.owner,hand:obj.hand,state:obj.state,center,visible};
   for(const c of lane.contacts||[]){
    const idx=actorIndex(project,c.actor);
    if(idx>=0)result.managed.add(idx);
    const weight=activeWeight(c,t);if(weight<=0||!['left','right'].includes(c.hand))continue;
    if(!visible)continue;
-   add(idx,{kind:'glass',objectId:obj.id,hand:c.hand,weight,center,radius:.065*objScale,halfHeight:.08*objScale,owner:obj.owner,visible});
+   add(idx,{kind:fSpec?.gripKind==='bagHandle'?'bagHandle':'glass',objectId:obj.id,hand:c.hand,weight,center,radius:rad*objScale,halfHeight:halfH*objScale,owner:obj.owner,visible});
   }
  }
  for(const c of cfg.supports||[]){

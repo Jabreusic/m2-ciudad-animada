@@ -13,6 +13,8 @@ import {screenTypes} from './sitcom.js';
 import {actionModes} from './action.js';
 import {combatMoves} from './combat.js';
 import {fxTypes} from './vfx.js';
+import {compositorCapabilities,validateCompositor} from './compositor.js';
+import {CARTOON9_HEADWEAR,CARTOON9_EYEWEAR,validateCartoon9Look} from './animation-lab/rig3d/cartoon9-look.js';
 import {voiceEffects} from './dubbing.js';
 import {MAX_ACTORS,defaultAudioMix} from './project.js';
 import {vehicleTypes} from './vehicles.js';
@@ -24,7 +26,7 @@ import {headShapes,jawShapes,chinShapes,noseShapes,eyeShapes,browShapes,lipShape
 export const SCHEMA_VERSION='3.0';
 
 const KNOWN_ROOT_KEYS=new Set(['idleMode','schemaVersion','metadata','title','duration','demo','crowd','traffic','seed','setting','labels','showHud','place','palette','characters','worlds','objects','vehicles','events','audioMix','audioMarkers','lipSyncOffset','cameraSpeed','shake','powerCut','lightReturn','dubTts','captions']);
-const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly']);
+const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly','cartoon9Look']);
 const KNOWN_CUE_KEYS=new Set(['screen','actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','pauseAfter','autoReact','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
 
 export function buildCapabilitiesManifest(){
@@ -38,16 +40,17 @@ export function buildCapabilitiesManifest(){
    status:'experimental',path:'metadata.m2UnifiedRig',engine:'m2-unified-rig-v1',defaultEnabled:true,defaultVisualVersion:'cartoon9',classicVisualVersion:'classic',
    editorControl:'Proyecto y ciudad > Animación de personajes > Rig 3D Unificado (Motor Principal M2)',
    actors:'ID de personajes; si se omite, todo el reparto elegible',
-   versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (predeterminado para rig unificado; cabeza calibrada en reparto sitcom) | classic (opt-out explícito)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
+   versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (predeterminado; cabezas parametrizadas por actor y accesorios compatibles; fallback V3 especializado) | classic (opt-out explícito)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
    cartoonElasticity:{status:'experimental',scope:'Ciwa only; standing free reactions, no held props or contact',path:'metadata.m2UnifiedRig.cartoonElasticity.cues',cue:{actor:'ciwa',start:1,duration:1.6,strength:1},requires:{visualVersion:'cartoon9',garmentVersion:'mesh2',anatomyVersion:'v1'}},
    tracks:['emotions','turns','acting','interactions','supports','socialContacts','chairArrangements'], socialContacts:{status:'experimental',kinds:['handshake','cheekKiss','romanticKiss','hug'],lane:{kind:'romanticKiss',a:'japosai',b:'lia',start:0,contact:1.5,release:4,end:5.5},scope:'two visible free standing characters; anatomical contact, no bone stretch'},
    eligibleActionScope:'Subconjunto base; anatomyActionCodes describe la aceptación por el guard con anatomyVersion v1, no validación universal.',
    eligibleActions:['auto','idle','right','left','runRight','runLeft','sit','standUp','talk','think','point','shrug','argue','carry','shock','sad','wave','crossed','eyebrowRaise','doubleTake','searchPocket','lean','crouch'],
    eligibleProps:['none','glass','phone','plate'],eligibleTops:['tee','plainTee','polo','jersey','shirt','blouse','doctor','sweater','hoodie','jacket'],
    anatomyActionCodes:Object.keys(actions),anatomyPropCodes:Object.keys(props),
-   propConditions:{phone:'anatomyVersion v1, sostenido y lectura/escritura visual en casos ensayados; no prometer transferencia universal',plate:'anatomyVersion v1, sostenido; no transferencia fisica universal',glass:'agarre y pista interactions con objeto persistente; recogida experimental',guitar:'dos contactos calibrados para Japosai; otros actores necesitan revisión'},
+   propConditions:{phone:'anatomyVersion v1, sostenido y lectura/escritura visual en casos ensayados; no prometer transferencia universal',plate:'anatomyVersion v1, sostenido; no transferencia fisica universal',glass:'malla 3D compartida escenario/mano con líquido y borde, agarre en ambas manos y pista interactions; recogida experimental',bottle:'malla 3D compartida escenario/mano (bottle y waterBottle), tapa/etiqueta, agarre en ambas manos y caída determinista',shoppingBag:'funda plástica negra flexible 3D compartida escenario/mano (shoppingBag y bag): asas en dedos, pliegues, deformación por contenido/gravedad, balanceo por inercia al caminar y reposo colapsado al apoyarse',guitar:'dos contactos calibrados para Japosai; otros actores necesitan revisión'},
+   functionalProps3D:{stage:1,objects:['shoppingBag','bag','bottle','waterBottle','glass'],dualHand:true,sharedStageHeldMesh:true,flexibleBag:{types:['shoppingBag','bag'],fields:['fill','mass','color','scale'],features:['fingerHandles','gravityAndContentsDeform','creasesAndFolds','inertiaSway','restingCollapse']},demo:'demos/alex-funda-negra.json'},
    garmentConditions:{mesh1:'Ciwa short',mesh2:'vestuario ponderado del elenco; no todos los extremos visuales validados'},
-   reachAuthoring:{status:'experimental',entry:'M2.compilePickupApproach',object:'glass',scope:'ultimo plano silencioso, un actor visible libre, devuelve copia',requiresContactValidation:true},
+   reachAuthoring:{status:'experimental',entry:'M2.compilePickupApproach',object:'glass',objects:['glass','bottle','waterBottle','shoppingBag','bag'],scope:'ultimo plano silencioso, un actor visible libre, devuelve copia',requiresContactValidation:true},
    chairAuthoring:{status:'experimental',entry:'M2.compileChairApproach',editorControl:'Acomodar silla automaticamente',objects:['chair','plasticChair'],request:{actor:'yeya',objectId:'silla_blanca',lookAt:'ciwa',cueId:'setup'},scope:'escena silenciosa, silla libre modular, otros quietos; devuelve copia',phases:['approach','grasp','drag','release','around','align','sit','hold'],requiresVisualValidation:true},
    newActivationPreset:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh2',anatomyVersion:'v1',visualVersion:'cartoon9',naturalActing:true},
    caveats:['Rig unificado y Cartoon9 por defecto al importar, también si faltan flags antiguos; visualVersion classic desactiva el arte y enabled false desactiva el rig. GPU opcional. Actores/accesorios no calibrados conservan cabeza clásica; acciones no compatibles usan el render anterior.','Anatomia v1 admite las acciones del catalogo; vehiculos, combate, lectura/escritura de telefono y guitarra tienen pruebas de casos específicos, no certificacion de todas las combinaciones. La recogida y transferencia de vaso son experimentales.','No garantizar naturalidad ni exportacion de historias completas: verificar el encuadre y accion de cada escena.']
@@ -71,10 +74,12 @@ export function buildCapabilitiesManifest(){
    anchors:loc.anchors
   })),
   customWorldFields:['id','name','archetype','inside','dimensions','material','roomLight','floorColor','wallColor','accentColor','skyColor','doors','furniture','props'],
-  customObjectFields:['id','type','label','color','owner','hand','containerId','x','y','z','yaw','scale','powered','locked','zone','space','world','setting','state','parts','sprite','anchor','collider'],
+  customObjectFields:['id','type','label','color','owner','hand','containerId','x','y','z','yaw','scale','fill','mass','powered','locked','zone','space','world','setting','state','parts','sprite','anchor','collider'],
   objectCategories:Object.keys(objectCategories),
   handSlots:['auto','left','right'],
   fxTypes:Object.keys(fxTypes),
+  compositor:compositorCapabilities,
+  cartoon9Personalization:{path:'characters[].cartoon9Look',headwear3D:CARTOON9_HEADWEAR,eyewear3D:CARTOON9_EYEWEAR,customFields:['capStyle','headwearColor','brimColor','frameColor','lensColor','lensShape','metalColor','earSide','piercings','marks','chainLayers','chainColor','pendant','watch'],legacyFallback:'headwear not listed uses calibrated V3 head'},
   zones:zones.map((z,i)=>({id:i,short:z.short,name:z.name,room:z.room})),
   spaces:Object.keys(spaces),
   genders:Object.keys(genders),
@@ -162,6 +167,7 @@ export function validateProject(raw){
   if(!KNOWN_ROOT_KEYS.has(k))warnings.push(`Campo desconocido en raíz del proyecto: "${k}".`);
  }
  const duration=Number(raw.duration);
+ errors.push(...validateCompositor(raw.metadata?.m2Compositor,duration));
  if(!Number.isFinite(duration)||duration<5||duration>600){
   errors.push('duration debe ser un número entre 5 y 600 segundos.');
  }
@@ -189,6 +195,7 @@ export function validateProject(raw){
   if(c?.outfit&&!Object.hasOwn(outfits,c.outfit))warnings.push(`Vestuario desconocido en personaje #${i}: "${c.outfit}".`);
   if(c?.bottom&&!Object.hasOwn(bottoms,c.bottom))warnings.push(`Prenda inferior desconocida en personaje #${i}: "${c.bottom}".`);
   if(c?.shoes&&!Object.hasOwn(shoeTypes,c.shoes))warnings.push(`Calzado desconocido en personaje #${i}: "${c.shoes}".`);
+  for(const problem of validateCartoon9Look(c?.cartoon9Look))errors.push('Personaje #'+i+': '+problem);
   if(c?.headwear&&!Object.hasOwn(headwears,c.headwear))warnings.push(`Accesorio de cabeza desconocido en personaje #${i}: "${c.headwear}".`);
   if(c?.eyewear&&!Object.hasOwn(eyewears,c.eyewear))warnings.push(`Lentes desconocidos en personaje #${i}: "${c.eyewear}".`);
   if(c?.accessory&&!Object.hasOwn(accessories,c.accessory))warnings.push(`Accesorio desconocido en personaje #${i}: "${c.accessory}".`);

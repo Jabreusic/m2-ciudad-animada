@@ -21,6 +21,7 @@ import { drawOrganicLegV4, drawOrganicArmV4, drawJoinedLowerGarment } from '../.
 import { buildHandFrame3D, gripFrame, createHandRig3D, solveHandRig3D, renderHandRig3D, buildPropSolid3D } from './hand-rig.js';
 import { resolvePropArchetype, drawArchetypeProp } from './prop-archetypes.js';
 import {civilianGrips,civilianSolid,bindCivilianSolid} from './civilian-grip.js';
+import {buildFunctionalPropMeshData} from '../../functional-props-3d.js';
 
 const INK = '#201d31';
 const CREAM = '#fff4db';
@@ -364,6 +365,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     propPhone = null,         // { hand: 'left'|'right', localPos: [x,y,z], tilt?: number, yaw?: number }
     propPlate = null,         // { hand: 'left'|'right', localPos: [x,y,z], radius?: number }
     propGeneric = null,       // { id: string, hand: 'left'|'right', localPos: [x,y,z], tilt?: number }
+    propGeneric2 = null,      // optional second hand prop for true simultaneous dual-hand holding
     leftHandOpts = null,      // optional semantic hand-rig overrides (poseTo, blend, wristDofs, fingerOverrides, propSolid, palmHintLocal)
     rightHandOpts = null
   } = pose;
@@ -465,9 +467,24 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     const a = anchor({ id: 'glass', kind: 'grip', position: propGlass.localPos });
     glassAnchorWorld = toWorld(a.position);
   }
+  const glassScale = Number.isFinite(propGlass?.scale) ? clamp(propGlass.scale, 0.3, 2.5) : 1;
+  const glassRadPx = propGlass?.radius ?? 10.6;
+  const glassHalfHPx = propGlass?.halfHeight ?? 17.5;
   let glassSolidWorld = glassAnchorWorld
-    ? buildPropSolid3D('glass', glassAnchorWorld, rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, 0, -(propGlass.tilt || 0)))))
+    ? buildPropSolid3D('glass', glassAnchorWorld, rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, 0, -(propGlass.tilt || 0)))), {
+        radius: glassRadPx * glassScale,
+        halfHeight: glassHalfHPx * glassScale
+      })
     : null;
+  if (glassSolidWorld) {
+    glassSolidWorld.meshData = buildFunctionalPropMeshData('glass', {
+      color: propGlass?.color,
+      state: propGlass?.state,
+      radiusPx: glassRadPx,
+      halfHeightPx: glassHalfHPx
+    });
+    glassSolidWorld.propScale = glassScale;
+  }
 
   let phoneAnchorWorld = null, phoneSolidWorld = null;
   if (propPhone) {
@@ -495,17 +512,25 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     plateAnchorWorld = toWorld(a.position);
   }
 
-  let genericAnchorWorld = null, genericSolidWorld = null, genericInfo = null;
-  if (propGeneric && propGeneric.id && propGeneric.id !== 'none') {
-    genericInfo = resolvePropArchetype(propGeneric.id);
-    if (genericInfo) {
-      const a = anchor({ id: propGeneric.id, kind: 'grip', position: propGeneric.localPos });
-      genericAnchorWorld = toWorld(a.position);
-      const sideSign = propGeneric.hand === 'left' ? -1 : 1;
-      const gq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, propGeneric.yaw ?? (-sideSign * 0.45), -(propGeneric.tilt || 0), 'YXZ')));
-      genericSolidWorld = anatomy&&civilianGrips[propGeneric.id]?civilianSolid(propGeneric.id,genericAnchorWorld,gq):buildPropSolid3D(genericInfo.solidKind, genericAnchorWorld, gq, { radius: genericInfo.radius, halfHeight: genericInfo.halfHeight });
-    }
+  function buildGenericPropState(pg) {
+    if (!pg || !pg.id || pg.id === 'none') return { anchorWorld: null, solidWorld: null, info: null };
+    const info = resolvePropArchetype(pg.id);
+    if (!info) return { anchorWorld: null, solidWorld: null, info: null };
+    const a = anchor({ id: pg.id, kind: 'grip', position: pg.localPos });
+    const anchorWorld = toWorld(a.position);
+    const sideSign = pg.hand === 'left' ? -1 : 1;
+    const isBag = !!civilianGrips[pg.id]?.bagHandle;
+    const yawOff = isBag ? (pg.yaw ?? 0) : (pg.yaw ?? (-sideSign * 0.45));
+    const gq = rootQuat.clone().multiply(new Quaternion().setFromEuler(new Euler(0, yawOff, -(pg.tilt || 0), 'YXZ')));
+    const solidWorld = anatomy && civilianGrips[pg.id]
+      ? civilianSolid(pg.id, anchorWorld, gq, 0, pg)
+      : buildPropSolid3D(info.solidKind, anchorWorld, gq, { radius: info.radius, halfHeight: info.halfHeight });
+    return { anchorWorld, solidWorld, info };
   }
+  const gen1 = buildGenericPropState(propGeneric);
+  let genericAnchorWorld = gen1.anchorWorld, genericSolidWorld = gen1.solidWorld, genericInfo = gen1.info;
+  const gen2 = buildGenericPropState(propGeneric2);
+  let generic2AnchorWorld = gen2.anchorWorld, generic2SolidWorld = gen2.solidWorld, generic2Info = gen2.info;
 
   // Guitar is a single rigid instrument with distinct string and fret anchors.
   // The right hand strums; the left hand grips the fretboard. No stretching the model.
@@ -531,11 +556,12 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     const isPhoneHand = propPhone && propPhone.hand === slotKey;
     const isPlateHand = propPlate && propPlate.hand === slotKey;
     const isGenericHand = !guitarBinding&&propGeneric && genericAnchorWorld && propGeneric.hand === slotKey;
+    const isGeneric2Hand = !guitarBinding&&propGeneric2 && generic2AnchorWorld && propGeneric2.hand === slotKey;
     const shLocal = new V(side * shoulderX, shoulderYLocal+(side<0?shoulderLiftL:shoulderLiftR), 0);
     let shWorld = spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));
 
     let goalWorld;
-    const solid=(guitarBinding&&side>0?guitarBinding.neckSolid:null)||(side<0?leftHandOpts:rightHandOpts)?.propSolid||(isGlassHand?glassSolidWorld:isPhoneHand?phoneSolidWorld:isGenericHand?genericSolidWorld:null);
+    const solid=(guitarBinding&&side>0?guitarBinding.neckSolid:null)||(side<0?leftHandOpts:rightHandOpts)?.propSolid||(isGlassHand?glassSolidWorld:isPhoneHand?phoneSolidWorld:isGenericHand?genericSolidWorld:isGeneric2Hand?generic2SolidWorld:null);
     if (solid) {
       goalWorld=gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).pin;
     } else if(guitarBinding&&side<0){goalWorld=guitarBinding.pickPin.clone();
@@ -662,11 +688,12 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       upperLen,
       lowerLen,
       lenError3D: Math.max(Math.abs(upperLen - upperArmLen), Math.abs(lowerLen - lowerArmLen)),
-      gesture: isGlassHand ? 'grip' : isPhoneHand ? 'phone' : isPlateHand ? 'open' : isGenericHand ? (genericInfo?.gripPose || 'cylinder') : gesture,
+      gesture: isGlassHand ? 'grip' : isPhoneHand ? 'phone' : isPlateHand ? 'open' : isGenericHand ? (civilianGrips[propGeneric?.id]?.bagHandle ? 'bagHandle' : (genericInfo?.gripPose || 'cylinder')) : isGeneric2Hand ? (civilianGrips[propGeneric2?.id]?.bagHandle ? 'bagHandle' : (generic2Info?.gripPose || 'cylinder')) : gesture,
       hasGlass: !!isGlassHand,
       hasPhone: !!isPhoneHand,
       hasPlate: !!isPlateHand,
-      hasGeneric: !!isGenericHand
+      hasGeneric: !!isGenericHand,
+      hasGeneric2: !!isGeneric2Hand
     };
   }
 
@@ -793,19 +820,21 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   // 3b. Phase 2 Invisible 3D Hand & Finger Rigs (21 anatomical joints per hand, zero thumb flip!)
   function solveHandForArm(arm, handRig, customOpts) {
     if(guitarBinding){customOpts=arm.side>0?{pose:"guitar",propSolid:guitarBinding.neckSolid,frameQuat:gripFrame(handRig,guitarBinding.neckSolid,true).q}:{pose:"pinch",frameQuat:guitarBinding.pickQ,tipTargetsWorld:{index:guitarBinding.sound}};}
-    const hc=headContacts[arm.side<0?"left":"right"]; if(hc&&!arm.hasPhone&&!arm.hasGlass&&!arm.hasGeneric&&!arm.hasPlate){customOpts={...customOpts,pose:"open",poseTo:null,frameQuat:hc.q,frameBlend:hc.w};}
-    const poseName = customOpts?.pose || (arm.hasGlass ? 'glass' : arm.hasPhone ? 'phone' : arm.hasPlate ? 'open' : arm.hasGeneric ? (genericInfo?.gripPose || 'cylinder') : arm.gesture);
+    const hc=headContacts[arm.side<0?"left":"right"]; if(hc&&!arm.hasPhone&&!arm.hasGlass&&!arm.hasGeneric&&!arm.hasGeneric2&&!arm.hasPlate){customOpts={...customOpts,pose:"open",poseTo:null,frameQuat:hc.q,frameBlend:hc.w};}
+    const poseName = customOpts?.pose || (arm.hasGlass ? 'glass' : arm.hasPhone ? 'phone' : arm.hasPlate ? 'open' : arm.hasGeneric ? (civilianGrips[propGeneric?.id]?.bagHandle ? 'bagHandle' : (genericInfo?.gripPose || 'cylinder')) : arm.hasGeneric2 ? (civilianGrips[propGeneric2?.id]?.bagHandle ? 'bagHandle' : (generic2Info?.gripPose || 'cylinder')) : arm.gesture);
     const localHint = customOpts?.palmHintLocal
       ? new V(...customOpts.palmHintLocal)
       : (poseName === 'open' || poseName === 'wave' || poseName === 'point'
           ? (arm.hasPlate ? new V(0, 1.0, 0.25) : new V(0, 0.15, 1.0))
           : poseName === 'handlebar'
             ? new V(0, -1.0, 0.25)
-            : poseName === 'glass' || poseName === 'cylinder' || poseName === 'phone' || poseName === 'guitar'
-              ? new V(-arm.side * 0.92, 0.08, 0.35)
-              : new V(-arm.side * 0.85, 0.0, 0.35));
+            : poseName === 'bagHandle'
+              ? new V(-arm.side * 0.98, 0.0, 0.12)
+              : poseName === 'glass' || poseName === 'cylinder' || poseName === 'phone' || poseName === 'guitar'
+                ? new V(-arm.side * 0.92, 0.08, 0.35)
+                : new V(-arm.side * 0.85, 0.0, 0.35));
     const palmHintWorld = localHint.clone().applyQuaternion(chestQuat).normalize();
-    const activeProp = customOpts?.propSolid || (arm.hasGlass ? glassSolidWorld : arm.hasPhone ? phoneSolidWorld : arm.hasGeneric ? genericSolidWorld : null);
+    const activeProp = customOpts?.propSolid || (arm.hasGlass ? glassSolidWorld : arm.hasPhone ? phoneSolidWorld : arm.hasGeneric ? genericSolidWorld : arm.hasGeneric2 ? generic2SolidWorld : null);
     return solveHandRig3D(handRig, {
       anatomy:anatomy?{base:arm.joint.base,elbow:arm.joint.angles[3],limits:anatomy.limits,dt:anatomy.dt,
         previous:anatomy.previous?.hands?.[arm.side<0?'left':'right']?.telemetry?.joint?.angles}:null,
@@ -836,12 +865,14 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     const before=glassSolidWorld,frame=gripFrame(hr,before,true),requestedError=arm.hand.distanceTo(frame.pin);
     const relative=before.quat.clone().invert().multiply(frame.q),quat=hand.handQuat.clone().multiply(relative.invert()).normalize();
     const dimensions={radius:before.radius,halfHeight:before.halfHeight,wrapAngle:before.wrapAngle};
+    const savedMeshData=before.meshData||null,savedPropScale=before.propScale??1;
     const bind=(clearance)=>{
       const opts={...dimensions,gripClearance:clearance};
       const zero=buildPropSolid3D('glass',new V(),quat,opts);
       const offset=gripFrame(hr,zero,true).pin;
       glassAnchorWorld=arm.hand.clone().sub(offset);
       glassSolidWorld=buildPropSolid3D('glass',glassAnchorWorld,quat,opts);
+      glassSolidWorld.meshData=savedMeshData;glassSolidWorld.propScale=savedPropScale;
       return solveHandForArm(arm,hr,{...(left?leftHandOpts:rightHandOpts),pose:'glass',poseTo:null,blend:0,frameQuat:hand.handQuat});
     };
     let next=bind(0);
@@ -849,18 +880,37 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     glassGripRefit={requestedError,gripError:arm.hand.distanceTo(gripFrame(hr,glassSolidWorld,true).pin),palmGap:next.telemetry.palmGap,upDot:glassSolidWorld.axis.y,center:glassAnchorWorld.toArray(),quat:glassSolidWorld.quat.toArray()};
     if(left)solvedHandL=next;else solvedHandR=next;
   }
-  let genericGripRefit=null;
-  if(anatomy&&genericSolidWorld?.civilianId){
-    const l=propGeneric.hand==='left',arm=l?armL:armR,hand=l?solvedHandL:solvedHandR,hr=hand.handRig,id=genericSolidWorld.civilianId,old=genericSolidWorld;
-    const bind=clearance=>{
-      genericSolidWorld=bindCivilianSolid(id,old,hand,arm,clearance);genericAnchorWorld=genericSolidWorld.center;
-      return solveHandForArm(arm,hr,{...(l?leftHandOpts:rightHandOpts),pose:civilianGrips[id].cylinder?'glass':'pinch',poseTo:null,blend:0,frameQuat:hand.handQuat});
+  function refitCivilianProp(pg, solidWorld, setSolid) {
+    if (!anatomy || !solidWorld?.civilianId) return null;
+    const l = pg.hand === 'left', arm = l ? armL : armR, hand = l ? solvedHandL : solvedHandR, hr = hand.handRig;
+    const id = solidWorld.civilianId, old = solidWorld, specG = civilianGrips[id];
+    const gripPoseName = specG.bagHandle ? 'bagHandle' : (specG.cylinder ? 'glass' : 'pinch');
+    const bind = (clearance) => {
+      const nextSolid = bindCivilianSolid(id, old, hand, arm, clearance);
+      setSolid(nextSolid);
+      return solveHandForArm(arm, hr, { ...(l ? leftHandOpts : rightHandOpts), pose: gripPoseName, poseTo: null, blend: 0, frameQuat: hand.handQuat, propSolid: nextSolid });
     };
-    let next=bind(0);
-    if(civilianGrips[id].cylinder&&next.telemetry.palmGap<-.12)next=bind(Math.min(8,-next.telemetry.palmGap+.15));
-    genericGripRefit={id,gripError:arm.hand.distanceTo(gripFrame(hr,genericSolidWorld,true).pin),palmGap:next.telemetry.palmGap,center:genericAnchorWorld.toArray(),quat:genericSolidWorld.quat.toArray(),maxTipGap:Math.max(...Object.values(next.telemetry.tips).filter(t=>t.active).map(t=>Math.abs(t.signedGap))),penetration:next.telemetry.maxPropPenetration};
-    if(l)solvedHandL=next;else solvedHandR=next;
+    let next = bind(0);
+    if ((specG.cylinder || specG.bagHandle) && next.telemetry.palmGap < -0.12) {
+      next = bind(Math.min(8, -next.telemetry.palmGap + 0.15));
+    }
+    const finalSolid = next.propSolid;
+    const activeTips = Object.values(next.telemetry.tips).filter((t) => t.active);
+    const refit = {
+      id,
+      hand: hr.hand,
+      gripError: arm.hand.distanceTo(gripFrame(hr, finalSolid, true).pin),
+      palmGap: next.telemetry.palmGap,
+      center: finalSolid.center.toArray(),
+      quat: finalSolid.quat.toArray(),
+      maxTipGap: activeTips.length ? Math.max(...activeTips.map((t) => Math.abs(t.signedGap))) : 0,
+      penetration: next.telemetry.maxPropPenetration
+    };
+    if (l) solvedHandL = next; else solvedHandR = next;
+    return refit;
   }
+  let genericGripRefit = refitCivilianProp(propGeneric, genericSolidWorld, (s) => { genericSolidWorld = s; genericAnchorWorld = s.center; });
+  let generic2GripRefit = refitCivilianProp(propGeneric2, generic2SolidWorld, (s) => { generic2SolidWorld = s; generic2AnchorWorld = s.center; });
   // If a constrained wrist cannot hold the authored orientation, fit the phone toward
   // the solved anatomical wrist (keep proven 0.48 fit for lookAtScreen; smooth blend otherwise).
   let phoneRefit=false;
@@ -931,7 +981,8 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     glass: glassAnchorWorld ? P(glassAnchorWorld) : null,
     phone: phoneAnchorWorld ? P(phoneAnchorWorld) : null,
     plate: plateAnchorWorld ? P(plateAnchorWorld) : null,
-    generic: genericAnchorWorld ? P(genericAnchorWorld) : null
+    generic: genericAnchorWorld ? P(genericAnchorWorld) : null,
+    generic2: generic2AnchorWorld ? P(generic2AnchorWorld) : null
   };
 
   // True per-fragment camera-space Z depths (each arm segment sorted INDEPENDENTLY,
@@ -958,8 +1009,8 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     }
     return { uZ, fZ, hZ };
   };
-  const hasHeldL = !!(armL.hasGlass || armL.hasPhone || armL.hasPlate || armL.hasGeneric);
-  const hasHeldR = !!(armR.hasGlass || armR.hasPhone || armR.hasPlate || armR.hasGeneric);
+  const hasHeldL = !!(armL.hasGlass || armL.hasPhone || armL.hasPlate || armL.hasGeneric || armL.hasGeneric2);
+  const hasHeldR = !!(armR.hasGlass || armR.hasPhone || armR.hasPlate || armR.hasGeneric || armR.hasGeneric2);
   const zArmL = armFragmentZ(armL, hasHeldL);
   const zArmR = armFragmentZ(armR, hasHeldR);
   const fragments = [
@@ -981,8 +1032,8 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   ];
   if(guitarBinding)fragments.push({id:"propGeneric",z:guitarBinding.origin.z});
   const propDepth = (anchorZ, bias) => anchorZ < torsoZ - 2 ? Math.min(anchorZ + bias, behindClothZ - 0.65) : anchorZ + bias;
-  const heldPropL = armL.hasGlass ? { id: 'propGlass', z: propDepth(glassAnchorWorld.z, 1.0) } : armL.hasPhone ? { id: 'propPhone', z: propDepth(phoneAnchorWorld.z, 1.0) } : armL.hasPlate ? { id: 'propPlate', z: propDepth(plateAnchorWorld.z, 1.4) } : armL.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armL.hand.z, armL.elbow.z) + 2.0 } : null;
-  const heldPropR = armR.hasGlass ? { id: 'propGlass', z: propDepth(glassAnchorWorld.z, 1.0) } : armR.hasPhone ? { id: 'propPhone', z: propDepth(phoneAnchorWorld.z, 1.0) } : armR.hasPlate ? { id: 'propPlate', z: propDepth(plateAnchorWorld.z, 1.4) } : armR.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armR.hand.z, armR.elbow.z) + 2.0 } : null;
+  const heldPropL = armL.hasGlass ? { id: 'propGlass', z: propDepth(glassAnchorWorld.z, 1.0) } : armL.hasPhone ? { id: 'propPhone', z: propDepth(phoneAnchorWorld.z, 1.0) } : armL.hasPlate ? { id: 'propPlate', z: propDepth(plateAnchorWorld.z, 1.4) } : armL.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armL.hand.z, armL.elbow.z) + 2.0 } : armL.hasGeneric2 ? { id: 'propGeneric2', z: Math.max(generic2AnchorWorld.z, armL.hand.z, armL.elbow.z) + 2.0 } : null;
+  const heldPropR = armR.hasGlass ? { id: 'propGlass', z: propDepth(glassAnchorWorld.z, 1.0) } : armR.hasPhone ? { id: 'propPhone', z: propDepth(phoneAnchorWorld.z, 1.0) } : armR.hasPlate ? { id: 'propPlate', z: propDepth(plateAnchorWorld.z, 1.4) } : armR.hasGeneric ? { id: 'propGeneric', z: Math.max(genericAnchorWorld.z, armR.hand.z, armR.elbow.z) + 2.0 } : armR.hasGeneric2 ? { id: 'propGeneric2', z: Math.max(generic2AnchorWorld.z, armR.hand.z, armR.elbow.z) + 2.0 } : null;
   const tailKind = actorRig.spec?.anatomy?.tail || 'none';
   if (tailKind && tailKind !== 'none') {
     const tailDir = new V(0, 0, -1).applyQuaternion(pelvisQuat);
@@ -1018,7 +1069,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   } else {
     fragments.push({ id: 'handR', z: zArmR.hZ });
   }
-  if(actorRig.spec?.accessory==='watch'&&anatomy){const axis=armR.elbow.clone().sub(armR.hand).normalize(),center=armR.hand.clone().addScaledVector(axis,3.1);const d=solvedHandR.palmNormalWorld.clone().negate();d.addScaledVector(axis,-d.dot(axis));if(d.lengthSq()<1e-5)d.set(0,0,1);d.normalize();const hr=solvedHandR.handRig,wide=hr.palmWidth*.32,thin=hr.palmThick*.54+.25,z=center.z+d.z*thin;fragments.push({id:'watch',z,center,axis,d,wide,thin});}
+  if((actorRig.spec?.accessory==='watch'||actorRig.spec?.cartoon9Look?.watch)&&anatomy){const axis=armR.elbow.clone().sub(armR.hand).normalize(),center=armR.hand.clone().addScaledVector(axis,3.1);const d=solvedHandR.palmNormalWorld.clone().negate();d.addScaledVector(axis,-d.dot(axis));if(d.lengthSq()<1e-5)d.set(0,0,1);d.normalize();const hr=solvedHandR.handRig,wide=hr.palmWidth*.32,thin=hr.palmThick*.54+.25,z=center.z+d.z*thin;fragments.push({id:'watch',z,center,axis,d,wide,thin});}
   fragments.sort((a, b) => a.z - b.z);
 
   return {
@@ -1035,7 +1086,9 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     glassSolidWorld,
     genericAnchorWorld,
     genericSolidWorld,
-    genericInfo, guitarBinding,
+    generic2AnchorWorld,
+    generic2SolidWorld,
+    genericInfo, generic2Info, guitarBinding,
     phoneAnchorWorld,
     phoneSolidWorld,
     plateAnchorWorld,
@@ -1049,7 +1102,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       maxFingerLenError3D: Math.max(solvedHandL.telemetry.maxBoneLenError, solvedHandR.telemetry.maxBoneLenError),
       maxFingerPropPenetration3D: Math.max(solvedHandL.telemetry.maxPropPenetration, solvedHandR.telemetry.maxPropPenetration),
       phoneAttention,phoneGripCorrection,phoneRefit,phoneHandDiagnostics:phoneSolidWorld?{palmGap:(propPhone.hand==='left'?solvedHandL:solvedHandR).telemetry.palmGap,tipGaps:Object.fromEntries(Object.entries((propPhone.hand==='left'?solvedHandL:solvedHandR).telemetry.tips).map(([k,v])=>[k,v.signedGap]))}:null,phoneGripError3D:phoneSolidWorld&&anatomy? (propPhone.hand==='left'?armL:armR).hand.distanceTo(gripFrame(propPhone.hand==='left'?actorRig.handRigL:actorRig.handRigR,phoneSolidWorld,true).pin):null,
-      phoneReleasePose:phoneSolidWorld?{center:phoneSolidWorld.center.toArray(),quat:phoneSolidWorld.quat.toArray()}:null, guitarContact:guitarBinding?{center:guitarBinding.origin.toArray(),quat:guitarBinding.q.toArray(),strumError:solvedHandL.fingers.index.jointsWorld[3].distanceTo(guitarBinding.sound),fretGripError:armR.hand.distanceTo(gripFrame(actorRig.handRigR,guitarBinding.neckSolid,true).pin),fretGap:Math.max(...Object.values(solvedHandR.telemetry.tips).filter(q=>q.active).map(q=>Math.abs(q.signedGap)))}:null, genericGripRefit, glassGripRefit, glassContactError3D: propGlass ? (glassGripRefit?.gripError??(armL.hasGlass ? armL.error3D : armR.error3D)) : 0,
+      phoneReleasePose:phoneSolidWorld?{center:phoneSolidWorld.center.toArray(),quat:phoneSolidWorld.quat.toArray()}:null, guitarContact:guitarBinding?{center:guitarBinding.origin.toArray(),quat:guitarBinding.q.toArray(),strumError:solvedHandL.fingers.index.jointsWorld[3].distanceTo(guitarBinding.sound),fretGripError:armR.hand.distanceTo(gripFrame(actorRig.handRigR,guitarBinding.neckSolid,true).pin),fretGap:Math.max(...Object.values(solvedHandR.telemetry.tips).filter(q=>q.active).map(q=>Math.abs(q.signedGap)))}:null, genericGripRefit, generic2GripRefit, glassGripRefit, glassContactError3D: propGlass ? (glassGripRefit?.gripError??(armL.hasGlass ? armL.error3D : armR.error3D)) : 0,
       minArmTorsoGap3D: Math.min(armL.torsoGap3D, armR.torsoGap3D),
       fragmentOrder: fragments.map((f) => f.id)
     }
@@ -1268,7 +1321,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   c.lineJoin = 'round';
   c.lineCap = 'round';
 
-  let pendingPhone=null,pendingGlass=null,pendingGeneric=null,upperDrawn=false;
+  let pendingPhone=null,pendingGlass=null,pendingGeneric=null,pendingGeneric2=null,upperDrawn=false;
   function drawPhoneShared(h,col){
     renderHandRig3D(c,h,{}, {skin:col,includeProp:'compact',layer:'all',upperDepth:solved._upperDepth||null});
     solved.telemetry.phoneDepthComposite=h.telemetry.upperDepthComposite||null;
@@ -1557,10 +1610,9 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           paint('M-17 7 L0 15 L-17 23 Q-20 15 -17 7 Z M17 7 L0 15 L17 23 Q20 15 17 7 Z','#b83240',INK,1.9);
           oval(0,15,4.6,4.6,'#8f222d',INK,1.7);
         }else if(acc==='chain'){
-          paint('M-18 4 Q0 40 18 4',null,INK,6.6);
-          paint('M-18 4 Q0 40 18 4',null,'#f0c040',3.6);
-          oval(0,26,6.8,6.8,'#f7d35c',INK,2.0);
-          oval(-2,24,2.0,2.0,'#fff8d6',null,0);
+          if(spec.cartoon9Look){const lk=spec.cartoon9Look,cc=lk.chainColor||'#f0c040',n=Math.max(1,Math.min(3,lk.chainLayers||1));for(let k=0;k<n;k++){const a=18+k*5,h=34+k*10,p=`M-${a} 4 Q0 ${h} ${a} 4`;paint(p,null,INK,6.8);paint(p,null,cc,4.0);}
+          const py=23+(n-1)*5;if(lk.pendant==='square')paint(`M-6 ${py-6} H6 V${py+6} H-6 Z`,cc,INK,2);else if(lk.pendant==='diamond')paint(`M0 ${py-8} L7 ${py} L0 ${py+8} L-7 ${py} Z`,cc,INK,2);else if(lk.pendant!=='none')oval(0,py,6.8,6.8,cc,INK,2);
+          }else{paint('M-18 4 Q0 40 18 4',null,INK,6.6);paint('M-18 4 Q0 40 18 4',null,'#f0c040',3.6);oval(0,26,6.8,6.8,'#f7d35c',INK,2.0);oval(-2,24,2.0,2.0,'#fff8d6',null,0);}
         }else if(acc==='backpack'){
           const strapW=Math.max(18,skel.shoulderHalf/sc*.62);
           for(const sgn of [-1,1]){
@@ -1599,8 +1651,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         c.restore();
       }
       upperDrawn=true;
-      if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;}
-      if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;}
+      if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;} if(pendingGeneric2){drawGenericShared(pendingGeneric2.hand,pendingGeneric2.col);pendingGeneric2=null;}
     } else if (frag.id === 'torso') {
       const cosY = Math.abs(Math.cos(chestYaw));
       const sinY = Math.sin(chestYaw);
@@ -1717,11 +1768,11 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       const handCol = dbgFill || (isFarFrag ? skinFar : skin);
       if (handMode === 'rig3d' && shand && !debug.depth) {
         if(opts.skipHand===(isL?'left':'right'))continue;
-        if((arm.hasPhone&&solved.phoneSolidWorld||arm.hasGlass&&solved.glassSolidWorld||arm.hasGeneric&&solved.genericSolidWorld?.civilianId)&&pose.anatomy&&!debug.bones&&!debug.landmarks&&!debug.occlusion)continue;
+        if((arm.hasPhone&&solved.phoneSolidWorld||arm.hasGlass&&solved.glassSolidWorld||arm.hasGeneric&&solved.genericSolidWorld?.civilianId||arm.hasGeneric2&&solved.generic2SolidWorld?.civilianId)&&pose.anatomy&&!debug.bones&&!debug.landmarks&&!debug.occlusion)continue;
         const layer = isBackPass ? 'behindProp' : isFrontPass ? 'inFrontOfProp' : 'all';
         const propZ = (arm.hasGlass && solved.glassAnchorWorld) ? solved.glassAnchorWorld.z : (arm.hasPhone && solved.phoneAnchorWorld) ? solved.phoneAnchorWorld.z : shand.palmCenterWorld.z;
         renderHandRig3D(c, shand, { rig: !!debug.bones, contacts: !!debug.landmarks, occlusion: !!debug.occlusion }, {
-          skin: handCol, isFar: isFarFrag, layer, propDepthZ: propZ, upperDepth:artUpper&&meshGarment.longSleeve?solved._upperDepth:null,weldWrist:!!(artUpper&&meshGarment.longSleeve&&!arm.hasGeneric&&!arm.hasPhone&&!arm.hasGlass)
+          skin: handCol, isFar: isFarFrag, layer, propDepthZ: propZ, upperDepth:artUpper&&meshGarment.longSleeve?solved._upperDepth:null,weldWrist:!!(artUpper&&meshGarment.longSleeve&&!arm.hasGeneric&&!arm.hasGeneric2&&!arm.hasPhone&&!arm.hasGlass)
         });
       } else if (!isBackPass) {
         const isBack = Math.cos(chestYaw) < -0.5;
@@ -1862,9 +1913,18 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         scale: solved.camera.scale || 1,
         dir: isFirearm ? (Math.sin(solved.bodyYaw) >= -0.15 ? 1 : -1) : (pose.propGeneric.hand === 'left' ? -1 : 1)
       });
+    } else if (frag.id === 'propGeneric2' && proj.generic2 && pose.propGeneric2) {
+      if(solved.generic2SolidWorld?.civilianId&&pose.anatomy&&!debug.depth&&!debug.bones&&!debug.landmarks&&!debug.occlusion){const hand=pose.propGeneric2.hand==="left"?hands.left:hands.right,col=isFarFrag?skinFar:skin;if(artUpper&&!upperDrawn)pendingGeneric2={hand,col};else drawGenericShared(hand,col);continue;}
+      const isFirearm = pose.propGeneric2.id === 'gun' || pose.propGeneric2.id === 'rifle';
+      drawArchetypeProp(c, pose.propGeneric2.id, proj.generic2.x, proj.generic2.y, {
+        dbgFill,
+        tilt: pose.propGeneric2.tilt || 0,
+        scale: solved.camera.scale || 1,
+        dir: isFirearm ? (Math.sin(solved.bodyYaw) >= -0.15 ? 1 : -1) : (pose.propGeneric2.hand === 'left' ? -1 : 1)
+      });
     }
   }
-  if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;}
+  if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;} if(pendingGeneric2){drawGenericShared(pendingGeneric2.hand,pendingGeneric2.col);pendingGeneric2=null;}
   if(cartoon9)solved.telemetry.wristWeld={left:hands.left?.telemetry?.weldWristLength||0,right:hands.right?.telemetry?.weldWristLength||0};
   // Wristwatch accessory anchored cleanly to anatomical left wrist (proj.armR)
   if (!debug.depth && spec.accessory === 'watch'&&!pose.anatomy) {

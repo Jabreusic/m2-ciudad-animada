@@ -8,6 +8,7 @@ import {model,renderCharacterPreview} from './characters.js';
 import {voiceEffects} from './dubbing.js';
 import {getVoiceProfiles} from './voice-engine.js';
 const $=id=>document.getElementById(id);
+import {normalizeCartoon9Look,validateCartoon9Look} from './animation-lab/rig3d/cartoon9-look.js';
 const keys=['name','gender','age','build','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','size','color','skin','hair','pants','earrings','freckles'];
 const pickRandom=obj=>{const ks=Object.keys(obj);return ks[Math.floor(Math.random()*ks.length)];};
 const randomPalette={
@@ -106,6 +107,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
    <div class="grid"><label>Vestuario<select id="outfit${i}"></select></label><label>Prenda inferior<select id="bottom${i}"></select></label></div>
    <div class="grid"><label>Calzado<select id="shoes${i}"></select></label><label>Cabeza<select id="headwear${i}"></select></label></div>
    <div class="grid"><label>Lentes<select id="eyewear${i}"></select></label><label>Accesorio<select id="accessory${i}"></select></label></div>
+   <details><summary>Cartoon9 · accesorios avanzados</summary><label>Perfil JSON de accesorios (opcional)<textarea id="c9Look${i}" rows="5" placeholder='{ "capStyle": "backward", "chainLayers": 2 }'></textarea></label><button type="button" id="c9Apply${i}">Aplicar personalización</button><small id="c9Status${i}"></small></details>
    <div class="colors">${[['Ropa','color'],['Piel','skin'],['Cabello','hair'],['Inferior','pants']].map(([label,k])=>'<label>'+label+'<input type="color" id="'+k+i+'"></label>').join('')}</div>
    <div class="checks"><label><input type="checkbox" id="earrings${i}"> Aros</label><label><input type="checkbox" id="freckles${i}"> Pecas</label></div>
    <label>Estatura · <span id="height${i}"></span><input type="range" min=".72" max="1.35" step=".01" id="size${i}"></label>
@@ -133,6 +135,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
     fillCastInputs(cur);names();portraits(cur);refresh();
     notify('Plantilla "'+tpl.label+'" aplicada a '+cur[i].name+'.');
    };
+   $('c9Apply'+i).onclick=()=>{const value=$('c9Look'+i).value.trim();try{const raw=value?JSON.parse(value):undefined;const errors=validateCartoon9Look(raw);if(errors.length)throw Error(errors.join('; '));if(raw===undefined)delete actorMeta[i].cartoon9Look;else actorMeta[i].cartoon9Look=normalizeCartoon9Look(raw);const cur=readCastInputs();fillCastInputs(cur);names();portraits(cur);refresh();$('c9Status'+i).textContent='Look aplicado al motor';}catch(e){$('c9Status'+i).textContent='No aplicado: '+e.message;}};
    $('randActor'+i).onclick=()=>{
     const cur=readCastInputs();
     cur[i]={...cur[i],...randomActorStyle(cur[i].name)};
@@ -195,7 +198,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
 
  let actorMeta=[];
  function fillCastInputs(people){
-  actorMeta=people.map(({id,role,personality,anatomy,face,hairConfig,silhouetteOnly})=>({id,role,personality,anatomy,face,hairConfig,silhouetteOnly}));
+  actorMeta=people.map(({id,role,personality,anatomy,face,hairConfig,silhouetteOnly,cartoon9Look})=>({id,role,personality,anatomy,face,hairConfig,silhouetteOnly,cartoon9Look}));
   people.forEach((a,i)=>{
    const normalized={
     ...a,
@@ -209,6 +212,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
     const el=$(k+i);if(!el)continue;
     el[el.type==='checkbox'?'checked':'value']=normalized[k];
    }
+   if($('c9Look'+i)){$('c9Look'+i).value=a.cartoon9Look?JSON.stringify(a.cartoon9Look,null,2):'';$('c9Status'+i).textContent='';}
    const v=a.voice??{uri:'',pitch:1,rate:1,fx:'none'};
    populateVoiceMenu(i,v.uri);populateNaturalMenu(i,v.profile||'auto');
    $('voicePitch'+i).value=v.pitch;$('voicePitchRead'+i).textContent=Math.round(v.pitch*100)+'%';

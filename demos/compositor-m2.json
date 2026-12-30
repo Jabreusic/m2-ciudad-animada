@@ -1,0 +1,305 @@
+{
+  "schemaVersion": "3.0",
+  "title": "M2 COMPOSITOR",
+  "duration": 10,
+  "demo": false,
+  "seed": 2018,
+  "setting": "laia",
+  "place": 11,
+  "labels": false,
+  "showHud": false,
+  "crowd": 0,
+  "traffic": false,
+  "dubTts": false,
+  "characters": [
+    {
+      "id": "protagonista",
+      "name": "Actor M2",
+      "color": "#171c26",
+      "headwear": "cap",
+      "facialHair": "goatee",
+      "outfit": "tee",
+      "skin": "#8e563a",
+      "gender": "male",
+      "style": "buzz",
+      "pants": "#20232c",
+      "shoes": "sneakers",
+      "accessory": "chain",
+      "role": "Recreacion ilustrativa"
+    },
+    {
+      "id": "acompanante",
+      "name": "Actor 2",
+      "color": "#d9a438",
+      "headwear": "bandana",
+      "facialHair": "stubble",
+      "outfit": "hoodie",
+      "skin": "#b57952",
+      "gender": "male",
+      "style": "buzz",
+      "pants": "#24242d",
+      "shoes": "sneakers",
+      "accessory": "chain",
+      "role": "Personaje ficticio"
+    }
+  ],
+  "captions": [
+    {
+      "id": "compositor-int",
+      "start": 0,
+      "end": 5,
+      "zone": 11,
+      "space": "inside",
+      "camera": "wide",
+      "move": "orbit",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "partner",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -0.65,
+          "z": 0,
+          "endX": -0.65,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "compositor-ext",
+      "start": 5,
+      "end": 10,
+      "zone": 11,
+      "space": "outside",
+      "camera": "duo",
+      "move": "push",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "night",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "talk",
+        "idle"
+      ],
+      "expressions": [
+        "determined",
+        "neutral"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "partner",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -0.65,
+          "z": 0,
+          "endX": -0.65,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "flash",
+      "idleMode": "natural",
+      "transitionDur": 0.35
+    }
+  ],
+  "metadata": {
+    "m2Compositor": {
+      "version": 1,
+      "texts": [
+        {
+          "id": "wall",
+          "mode": "wall",
+          "start": 0,
+          "end": 5,
+          "text": "M2 STUDIO",
+          "position": [
+            3.2,
+            2.9,
+            -4.17
+          ],
+          "width": 3.7,
+          "scope": {
+            "zone": 11,
+            "space": "inside"
+          },
+          "color": "#ffe096",
+          "stroke": "#24171c",
+          "size": 150,
+          "animation": "none"
+        },
+        {
+          "id": "floor",
+          "mode": "floor",
+          "start": 0,
+          "end": 5,
+          "text": "ARCHIVO 2027",
+          "position": [
+            0,
+            0.145,
+            1.55
+          ],
+          "width": 4.2,
+          "scope": {
+            "zone": 11,
+            "space": "inside"
+          },
+          "color": "#ffcc55",
+          "stroke": "#191922",
+          "size": 125,
+          "animation": "none"
+        },
+        {
+          "id": "intro",
+          "mode": "screen",
+          "start": 0,
+          "end": 2,
+          "text": "MOTION GRAPHICS",
+          "x": 0.5,
+          "y": 0.3,
+          "color": "#ffffff",
+          "stroke": "#10131a",
+          "size": 84,
+          "animation": "slideUp",
+          "intro": 0.6,
+          "outro": 0.4
+        },
+        {
+          "id": "reveal",
+          "mode": "screen",
+          "start": 2,
+          "end": 4.8,
+          "text": "{value}M+ VISTAS",
+          "to": 73,
+          "from": 0,
+          "x": 0.5,
+          "y": 0.23,
+          "color": "#ffb039",
+          "stroke": "#10131a",
+          "size": 90,
+          "animation": "countUp",
+          "intro": 1.4,
+          "outro": 0.4
+        },
+        {
+          "id": "type",
+          "mode": "screen",
+          "start": 5.2,
+          "end": 7,
+          "text": "EL BARRIO HABLA",
+          "x": 0.5,
+          "y": 0.22,
+          "color": "#ffffff",
+          "stroke": "#11151a",
+          "size": 64,
+          "animation": "typewriter",
+          "intro": 0.8,
+          "outro": 0.25
+        },
+        {
+          "id": "splitlabel",
+          "mode": "screen",
+          "start": 7,
+          "end": 10,
+          "text": "DOS ESCENAS · UN MOMENTO",
+          "x": 0.5,
+          "y": 0.13,
+          "color": "#ffffff",
+          "stroke": "#10131a",
+          "background": "#10131a",
+          "size": 54,
+          "animation": "pop",
+          "intro": 0.3,
+          "outro": 0.2
+        }
+      ],
+      "effects": [
+        {
+          "id": "cinblur",
+          "kind": "blur",
+          "mode": "radial",
+          "start": 4.65,
+          "end": 5.5,
+          "intro": 0.3,
+          "outro": 0.4,
+          "intensity": 0.7
+        },
+        {
+          "id": "theater",
+          "kind": "vignette",
+          "start": 5.1,
+          "end": 7,
+          "intro": 0.5,
+          "outro": 0.35,
+          "intensity": 0.65
+        },
+        {
+          "id": "lens",
+          "kind": "glow",
+          "start": 5.2,
+          "end": 6.7,
+          "intro": 0.6,
+          "outro": 0.6,
+          "intensity": 0.5,
+          "color": "#ffba60"
+        }
+      ],
+      "splits": [
+        {
+          "id": "split",
+          "start": 7,
+          "end": 10,
+          "offset": -5,
+          "layout": "horizontal"
+        }
+      ]
+    }
+  }
+}

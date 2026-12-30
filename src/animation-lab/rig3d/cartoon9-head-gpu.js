@@ -1,3 +1,4 @@
+import {materialOfHeadVertex,customLookPalette} from './cartoon9-look.js';
 let gpuHead=null;
 function gpuRasterHead(pts,tris,w,h,x0,y0,S,id,zbuf,ux,uy,uz,co){
   const glState=gpuHead??=makeHeadGPU();
@@ -13,7 +14,7 @@ function gpuRasterHead(pts,tris,w,h,x0,y0,S,id,zbuf,ux,uy,uz,co){
   }
   let lo=Infinity,hi=-Infinity;for(const p of pts){lo=Math.min(lo,p.z);hi=Math.max(hi,p.z)} const range=Math.max(1,hi-lo)+.1;
   if(!glState.vertices||glState.vertices.length!==tris.length*3*9)glState.vertices=new Float32Array(tris.length*3*9);
-  let j=0;for(const tri of tris){const a=pts[tri[0]],material=a.ear===0?1:a.ear===3?4:a.ear===4?5:a.ear<0?2:3;
+  let j=0;for(const tri of tris){const a=pts[tri[0]],material=materialOfHeadVertex(a);
     for(const i of tri){const p=pts[i];const v=glState.vertices;v[j++]=(p.x-x0)*S*2/w-1;v[j++]=(p.y-y0)*S*2/h-1;v[j++]=.999-1.998*(p.z-lo)/range;v[j++]=p.z;v[j++]=p.uvx;v[j++]=p.uvy;v[j++]=p.uvz;v[j++]=p.co;v[j++]=material;}}
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,w,h);gl.clearBufferfv(gl.COLOR,0,new Float32Array(4));gl.clearBufferfv(gl.COLOR,1,new Float32Array(4));gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(program);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,glState.vertices,gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLES,0,tris.length*3);
@@ -55,7 +56,7 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
   const f=create(gl.FRAGMENT_SHADER,`#version 300 es
   precision highp float;precision highp int;
   uniform sampler2D geoA;uniform sampler2D geoB;uniform sampler2D faceTex;
-  uniform ivec2 size;uniform float S,x0,y0,fMin,fMax,cheekHalf;uniform vec3 skin,hair,ink;uniform int isCiwa,curls,bun,fade,bald,facial;
+  uniform ivec2 size;uniform float S,x0,y0,fMin,fMax,cheekHalf;uniform vec3 skin,hair,ink,hatColor,brimColor,frameColor,lensColor,metalColor;uniform int isCiwa,curls,bun,fade,bald,facial;
   out vec4 color;float sm(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
   const float pi=3.141592653589793;
   void main(){
@@ -99,6 +100,7 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
     vec4 tex=texelFetch(faceTex,t,0);if(tex.a>.01){rgb=mix(rgb,tex.rgb*255.,tex.a);alpha=253.;}}
   }else if(mat==4){rgb=hair*(.99+.045*cos(A.y*15.+A.z*13.));}
   else if(mat==5){rgb=vec3(212.,161.,65.)*(1.+.13*A.w);}
+  else if(mat>=6&&mat<=10){vec3 v=mat==6?hatColor:mat==7?brimColor:mat==8?frameColor:mat==9?lensColor:metalColor;rgb=v*clamp(.96+.10*A.w,.83,1.12);}
   else{alpha=254.;float x=A.y,y=A.z,z=A.w,outer=abs(x),depress=exp(-((z+.12)*(z+.12)*9.+(y-.10)*(y-.10)*6.)),f=clamp(1.-.20*depress-.06*max(0.,y),.68,1.04);rgb*=f;
    float folds=abs(sqrt((z+.08)*(z+.08)*1.4+(y-.05)*(y-.05))-.47);if(folds<.045&&outer>.32&&!(z>.08&&y>.06))rgb=mix(rgb,ink,.44);}
   color=vec4(floor(clamp(rgb,0.,255.)+.5)/255.,alpha/255.);
@@ -110,6 +112,7 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
  gl.bindFramebuffer(gl.FRAMEBUFFER,s.fbo);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.useProgram(s.prog);gl.bindVertexArray(s.vao);
  const u=(name)=>{if(!s.loc.has(name))s.loc.set(name,gl.getUniformLocation(s.prog,name));return s.loc.get(name);};
  for(const [i,t,n] of [[0,g.tex[0],'geoA'],[1,g.tex[1],'geoB'],[2,s.face,'faceTex']]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);if(i===2)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(texture.buffer,texture.byteOffset,texture.byteLength));gl.uniform1i(u(n),i);}
+ const palette=customLookPalette(spec).map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)));for(const [i,k] of ['hatColor','brimColor','frameColor','lensColor','metalColor'].entries())gl.uniform3f(u(k),...palette[i]);
  gl.uniform2i(u('size'),w,h);for(const [k,v] of Object.entries({S,x0,y0,fMin:mesh.fMin,fMax:mesh.fMax,cheekHalf:m.cheekHalf||10}))gl.uniform1f(u(k),v);
  for(const [k,v] of Object.entries({isCiwa:+ciwa,curls:+style.curls,bun:+(style.bun||style.pony),fade:+style.fade,bald:+style.bald,facial:spec.facialHair==='fullBeard'?1:spec.facialHair==='chinCurtain'?2:spec.facialHair==='stubble'?3:0}))gl.uniform1i(u(k),v);
  gl.uniform3fv(u('skin'),sk);gl.uniform3fv(u('hair'),ha);gl.uniform3fv(u('ink'),ink);

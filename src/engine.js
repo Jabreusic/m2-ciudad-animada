@@ -17,6 +17,7 @@ import {sampleActorLight} from './animation-lab/rig3d/scene-lighting.js';
 import {civilianGrips} from './animation-lab/rig3d/civilian-grip.js';
 import {applyWeather,applyFilter,applyFx,applyBlur,applyTransition,drawIntertitle,drawSpeechBubble} from './vfx.js';
 import {createWorld} from './world-builder.js';
+import {renderCompositedFrame,syncCompositorWorld} from './compositor.js';
 import * as THREE from '../vendor/three.module.js';
 
 // Test the actual camera-facing sprite quad, not the actor's root. Conservative
@@ -64,6 +65,7 @@ import {getActorWorldScale} from './character-v3.js';
 import {isHome} from './home-catalog.js';
 import {homeModel} from './home-models.js';
 import {buildExtendedPropModel} from './prop-models.js';
+import {isFunctional3DProp,isFlexibleBagProp,buildFunctionalPropThreeMesh,updateFunctionalPropThreeMesh,getFunctionalPropSpec} from './functional-props-3d.js';
 import {normalize} from './project.js';
 
 const smooth=x=>x*x*(3-2*x);
@@ -266,7 +268,8 @@ export class CityEngine {
    activeIds.add(obj.id);
    const model=isHome(obj.type)&&obj.state!=='broken';
    const partsKey=obj.parts?obj.parts.length:'';
-   const key=[obj.id,obj.type,model?'model':obj.state,obj.color,obj.label,obj.powered?1:0,partsKey,obj.sprite?'sp':''].join('|');
+   const fillKey=isFlexibleBagProp(obj.type)?(obj.fill??'')+':'+(worldState.containedByObject?.get(obj.id)?.length??0):'';
+   const key=[obj.id,obj.type,model?'model':obj.state,obj.color,obj.label,obj.powered?1:0,partsKey,obj.sprite?'sp':'',fillKey].join('|');
    let entry=this.propMeshes.get(obj.id);
    if(!entry||entry.key!==key){
     if(entry)this.removeProp(entry);
@@ -360,6 +363,11 @@ export class CityEngine {
       const fl=new THREE.Mesh(new THREE.ConeGeometry(.03,.09,6),new THREE.MeshBasicMaterial({color:'#ff9924'}));
       fl.position.y=.25;g.add(fl);
      }
+    }else if(isFunctional3DProp(obj.type)){
+     const containedCount=worldState.containedByObject?.get(obj.id)?.length??0;
+     const fill=Number.isFinite(obj.fill)?obj.fill:(containedCount>0?clamp(.45+containedCount*.22,.45,1):undefined);
+     const fm=buildFunctionalPropThreeMesh(obj,{mode:'resting',restFactor:visual?.restFactor??1,fill});
+     if(fm){g.add(fm);Object.assign(g.userData,fm.userData);g.userData.lastRestFactor=visual?.restFactor??1;}
     }else if(obj.type==='glass'){
      const cup=new THREE.Mesh(new THREE.CylinderGeometry(.065,.05,.16,12),new THREE.MeshLambertMaterial({color:'#b8e6ff',transparent:true,opacity:.75}));
      cup.position.y=.08;g.add(cup);
@@ -594,6 +602,15 @@ export class CityEngine {
     const interlock=['washer','microwave'].includes(obj.type)&&obj.opening>0;
     entry.mesh.updateHome(t,power>.08&&obj.powered&&!interlock,obj.opening);
    }else{
+    if(isFlexibleBagProp(obj.type)&&entry.mesh.userData.functionalPropMesh){
+     const rf=visual?.restFactor??1;
+     if(Math.abs((entry.mesh.userData.lastRestFactor??1)-rf)>.015){
+      const containedCount=worldState.containedByObject?.get(obj.id)?.length??0;
+      const fill=Number.isFinite(obj.fill)?obj.fill:(containedCount>0?clamp(.45+containedCount*.22,.45,1):undefined);
+      updateFunctionalPropThreeMesh(entry.mesh,obj,{mode:rf<.5?'held':'resting',restFactor:rf,fill});
+      entry.mesh.userData.lastRestFactor=rf;
+     }
+    }
     const op=obj.opening??(obj.state==='open'?1:0);
     if(entry.mesh.userData.doorPivot)entry.mesh.userData.doorPivot.rotation.y=doorSwing(obj,op);
     if(entry.mesh.userData.slidingPanel)entry.mesh.userData.slidingPanel.position.x=-.52-op*1.09;
@@ -699,6 +716,11 @@ export class CityEngine {
  setImage(index,img){this.actors[index]?.setImage(img)}
  setMouthSampler(fn){this.mouthSampler=fn}
  renderAt(time){
+  const tracks=this.config.metadata?.m2Compositor;
+  if(!tracks)return this.renderBaseAt(time);
+  return renderCompositedFrame(this.ctx,Math.max(0,Math.min(this.config.duration,time)),this.config.duration,tracks,t=>this.renderBaseAt(t));
+ }
+ renderBaseAt(time){
   const c=this.config,t=clamp(time,0,c.duration),u=t/c.duration*15, camT=clamp(7.5+(u-7.5)*c.cameraSpeed,0,15);
   // Four deterministic camera movements: establishing pan, dolly, impact shake,
   // and orbit. Position and look targets are independent keyframes.
@@ -1029,18 +1051,24 @@ export class CityEngine {
   const rcfg=configuredRig;
   for(const obj of scene.worldState?.objects?.values()??[]){
     const release=obj.release;
-    if(!release||(obj.type!=='glass'&&obj.type!=='phone'&&obj.type!=='guitar'&&!civilianGrips[obj.type])||unifiedInteractions.visuals.has(obj.id)||!rcfg?.enabled||rcfg.anatomyVersion!=='v1')continue;
+    if(!release||(obj.type!=='glass'&&obj.type!=='phone'&&obj.type!=='guitar'&&!civilianGrips[obj.type]&&!isFunctional3DProp(obj.type))||unifiedInteractions.visuals.has(obj.id)||!rcfg?.enabled||rcfg.anatomyVersion!=='v1')continue;
     const spec=c.characters[release.actor];if(!spec||!wantsUnifiedRig(rcfg,spec))continue;
     const at=Math.max(0,release.at-.0001),prior=sampleContinuity(c,direction(c,at,false,false),at,q=>direction(c,q,false,false));
     const a=prior.actors[release.actor];if(!a||!Object.values(a.heldHands||{}).some(h=>h?.id===obj.id||h?.type===obj.type)&&a.prop!==obj.type)continue;
     const scale=getActorWorldScale(spec),baseY=.15+(a.y??0)+streetHeight(prior.set.world,a.x,a.z)+(a.jump||0),unit=2.79/512*scale;
     const report=createUnifiedActorRenderer(spec,release.actor)(null,at,{...a,solveOnly:true,relYaw:a.worldYaw,cameraYaw:0,scale,spriteWorld:{x:a.x,y:baseY,z:a.z},performanceTime:at},rcfg);
-    const grip=obj.type==='glass'?report.telemetry?.glassGripRefit:obj.type==='phone'?report.telemetry?.phoneReleasePose:obj.type==='guitar'?report.telemetry?.guitarContact:report.telemetry?.genericGripRefit;if(!grip||civilianGrips[obj.type]&&grip.id!==obj.type)continue;
-    const [gx,gy,gz]=grip.center,from={x:a.x+gx*unit,y:baseY+gy*unit-((obj.type==="glass"||civilianGrips[obj.type]?.cylinder)? .08 : obj.type==="guitar" ? .16 : .015)*(obj.scale??1),z:a.z+gz*unit};
+    const g1=report.telemetry?.genericGripRefit,g2=report.telemetry?.generic2GripRefit;
+    const genGrip=(g1&&g1.id===obj.type)?g1:((g2&&g2.id===obj.type)?g2:null);
+    const grip=obj.type==='glass'?report.telemetry?.glassGripRefit:obj.type==='phone'?report.telemetry?.phoneReleasePose:obj.type==='guitar'?report.telemetry?.guitarContact:genGrip;
+    if(!grip)continue;
+    const fSpec=getFunctionalPropSpec(obj.type);
+    const dropOffset=fSpec?fSpec.restOffsetY:((obj.type==='glass'||civilianGrips[obj.type]?.cylinder)?.08:obj.type==='guitar'?.16:.015);
+    const [gx,gy,gz]=grip.center,from={x:a.x+gx*unit,y:baseY+gy*unit-dropOffset*(obj.scale??1),z:a.z+gz*unit};
     const floor=release.y??.15,height=Math.max(0,from.y-floor),dur=Math.sqrt(2*height/9.81);
     const u=release.settled?1:dur?Math.min(1,Math.max(0,t-release.at)/dur):1;
     const rot=new THREE.Quaternion(...grip.quat).slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),(obj.yaw??0)*Math.PI/180),u);
-    const pos={x:from.x+((release.x??from.x)-from.x)*u,y:floor+height*(1-u*u),z:from.z+((release.z??from.z)-from.z)*u,visible:true,quaternion:rot.toArray()};
+    const restFactor=isFlexibleBagProp(obj.type)?smooth(clamp((u-.35)/.65,0,1)):1;
+    const pos={x:from.x+((release.x??from.x)-from.x)*u,y:floor+height*(1-u*u),z:from.z+((release.z??from.z)-from.z)*u,visible:true,quaternion:rot.toArray(),restFactor};
     unifiedInteractions.visuals.set(obj.id,pos);
     obj.x=pos.x;obj.y=pos.y;obj.z=pos.z;
   }
@@ -1055,7 +1083,9 @@ export class CityEngine {
   });
   this.camera.userData.sightTargets=sightTargets;
   const crowdState=resolveCrowdState(c,cue,scene,animT,center);
-  this.city.update(animT,power,this.camera,cue,crowdState);this.renderer.render(this.scene,this.camera);
+  this.city.update(animT,power,this.camera,cue,crowdState);
+  syncCompositorWorld(this.scene,set,c.metadata?.m2Compositor,t);
+  this.renderer.render(this.scene,this.camera);
   this.ctx.drawImage(this.renderer.domElement,0,0,this.canvas.width,this.canvas.height);
   applyWeather(this.ctx,this.canvas.width,this.canvas.height,animT,cue?.weather,set.inside);
   const projectedCombatFx=(scene.combatFx??[]).map(fx=>{

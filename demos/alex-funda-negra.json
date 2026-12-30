@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Alex y la funda negra",
+  "duration": 15,
+  "demo": false,
+  "seed": 14,
+  "setting": "restauranteComedor",
+  "place": 0,
+  "idleMode": "natural",
+  "characters": [
+    {
+      "id": "alex",
+      "name": "Alex",
+      "role": "El camarero que nunca se queda quieto",
+      "personality": "Camarero, moreno, barbudo, siempre cargando encargos por el restaurante.",
+      "gender": "male",
+      "age": "adult",
+      "build": "slim",
+      "skin": "#603921",
+      "color": "#B54B43",
+      "hair": "#1a1418",
+      "pants": "#2B272B",
+      "style": "lowFade",
+      "facialHair": "fullBeard",
+      "outfit": "polo",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "size": 1,
+      "hairConfig": {
+        "front": "buzz",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "straight",
+        "volume": 0.72
+      },
+      "anatomy": {
+        "height": 1.18,
+        "weight": 0.91,
+        "shoulders": 0.96,
+        "belly": 0.83,
+        "waist": 0.85,
+        "neckWidth": 0.96,
+        "neckLength": 0.94,
+        "legLength": 1.13,
+        "armLength": 1.07,
+        "muscle": 0.28
+      },
+      "face": {
+        "headShape": "square",
+        "headWidth": 1.08,
+        "headHeight": 1.02,
+        "jawShape": "wide",
+        "jawWidth": 1.13,
+        "chinShape": "square",
+        "cheekFullness": 0.38,
+        "noseShape": "broad",
+        "noseWidth": 1.12,
+        "noseLength": 1,
+        "eyeShape": "hooded",
+        "eyeSize": 1,
+        "browShape": "thick",
+        "browThickness": 1.4,
+        "lipShape": "plump",
+        "eyeBags": 0.23,
+        "complexion": "warmBlush",
+        "lipFullness": 1.38,
+        "mouthWidth": 1.12
+      }
+    }
+  ],
+  "objects": [
+    {
+      "id": "funda_negra",
+      "type": "shoppingBag",
+      "label": "Funda plástica negra",
+      "color": "#1d2129",
+      "owner": -1,
+      "x": -1.12,
+      "y": 0.15,
+      "z": 0.72,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "state": "intact"
+    },
+    {
+      "id": "encargo_botella",
+      "type": "bottle",
+      "label": "Botella en la funda",
+      "color": "#2e8b57",
+      "owner": -1,
+      "containerId": "funda_negra",
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "state": "stored"
+    },
+    {
+      "id": "botella_mesa",
+      "type": "bottle",
+      "label": "Botella de mesa",
+      "color": "#2e8b57",
+      "owner": -1,
+      "x": -2.2,
+      "y": 0.92,
+      "z": -1.4,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "state": "intact"
+    },
+    {
+      "id": "vaso_mesa",
+      "type": "glass",
+      "label": "Vaso de jugo",
+      "color": "#e89b38",
+      "owner": -1,
+      "x": -1.92,
+      "y": 0.92,
+      "z": -1.35,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "state": "intact"
+    }
+  ],
+  "events": [
+    {
+      "id": "agarrar_funda",
+      "type": "pickup",
+      "objectId": "funda_negra",
+      "actor": "alex",
+      "hand": "right",
+      "at": 3.0
+    },
+    {
+      "id": "dejar_funda",
+      "type": "drop",
+      "objectId": "funda_negra",
+      "actor": "alex",
+      "x": 1.38,
+      "y": 0.15,
+      "z": 0.72,
+      "at": 9.5
+    },
+    {
+      "id": "retomar_funda",
+      "type": "pickup",
+      "objectId": "funda_negra",
+      "actor": "alex",
+      "hand": "left",
+      "at": 12.6
+    }
+  ],
+  "captions": [
+    {
+      "id": "llegada",
+      "start": 0,
+      "end": 2.4,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "camera": "wide",
+      "speaker": -1,
+      "text": "",
+      "actions": ["right"],
+      "angles": ["auto"],
+      "expressions": ["neutral"],
+      "blocking": [
+        { "manual": true, "visible": true, "x": -2.05, "z": 0.65, "endX": -1.35, "endZ": 0.65 }
+      ]
+    },
+    {
+      "id": "recogida",
+      "start": 2.4,
+      "end": 4.4,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "camera": "medium",
+      "speaker": 0,
+      "text": "Déjame llevar esta funda para allá.",
+      "actions": ["idle"],
+      "angles": ["front"],
+      "expressions": ["neutral"],
+      "blocking": [
+        { "manual": true, "visible": true, "x": -1.35, "z": 0.65, "endX": -1.35, "endZ": 0.65 }
+      ]
+    },
+    {
+      "id": "caminata",
+      "start": 4.4,
+      "end": 8.9,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "camera": "wide",
+      "move": "tracking",
+      "speaker": -1,
+      "text": "",
+      "actions": ["right"],
+      "angles": ["auto"],
+      "expressions": ["neutral"],
+      "blocking": [
+        { "manual": true, "visible": true, "x": -1.35, "z": 0.65, "endX": 1.12, "endZ": 0.65 }
+      ]
+    },
+    {
+      "id": "soltado",
+      "start": 8.9,
+      "end": 12.0,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "camera": "medium",
+      "speaker": 0,
+      "text": "La apoyo aquí un segundo... no, mejor me la llevo.",
+      "actions": ["talk"],
+      "angles": ["front"],
+      "expressions": ["confused"],
+      "blocking": [
+        { "manual": true, "visible": true, "x": 1.12, "z": 0.65, "endX": 1.12, "endZ": 0.65 }
+      ]
+    },
+    {
+      "id": "retomada",
+      "start": 12.0,
+      "end": 15.0,
+      "zone": -1,
+      "space": "inside",
+      "world": "restauranteComedor",
+      "camera": "medium",
+      "speaker": -1,
+      "text": "",
+      "actions": ["right"],
+      "angles": ["auto"],
+      "expressions": ["happy"],
+      "blocking": [
+        { "manual": true, "visible": true, "x": 1.12, "z": 0.65, "endX": 1.85, "endZ": 0.65 }
+      ]
+    }
+  ],
+  "metadata": {
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "visualVersion": "cartoon9",
+      "naturalActing": true
+    }
+  }
+}

@@ -444,9 +444,26 @@ if (r.ok) M2.setProject(r.project);
 
 La función devuelve una copia normalizada, sin modificar el original: caminar hacia el respaldo, alcanzar ambas manos, mover/girar el mueble por una trayectoria despejada, liberar, rodear, alinear, sentarse y mantener el asiento. El compilador puede rechazar el caso si el respaldo es inaccesible, la silla estrecha, falta tiempo u otros muebles/personajes bloquean el recorrido. Usa el JSON generado (ejemplo `demos/silla-plastica-rd.json`), no inventes la estructura de `metadata.m2UnifiedRig.chairArrangements`. En escenas posteriores conserva `anchors[].target` de la silla con `mode:"sit"` mientras el personaje siga sentado. Las sillas fijas horneadas en una escenografía no son arrastrables; deben reemplazarse por un objeto modular. El contacto de manos se reevalúa en cada cuadro y conserva límites articulares. Verifica los encuadres; no equivale a física de cuerpos rígidos generalizada.
 
+## Objetos 3D funcionales (Etapa 1: funda plástica negra, botellas y vasos)
+
+Los objetos `shoppingBag`, `bag`, `bottle`, `waterBottle` y `glass` comparten la misma geometría 3D procedural entre el escenario Three.js y el objeto sostenido en Cartoon9 (profundidad compartida con dedos y prendas, determinista en CPU y GPU).
+
+- **Funda plástica negra flexible (`shoppingBag`, `bag`)**: color negro plástico por defecto (`#1d2129`, editable con `color`), asas enganchadas en los dedos con postura de agarre `bagHandle`, pliegues/arrugas, deformación por contenido y gravedad (admite `fill` 0–1, `mass` en kg o contenido guardado con `store`/`containerId`), balanceo por inercia al caminar y reposo colapsado con asas caídas al apoyarse en el suelo o mesa. Ejemplo completo: [Alex y la funda negra](demos/alex-funda-negra.json).
+- **Botellas y vasos (`bottle`, `waterBottle`, `glass`)**: malla 3D torneada compartida (cuerpo, hombro, cuello, etiqueta, tapa removible en `state:"open"`, vaso cónico con líquido y borde). Admiten agarre anatómico en mano izquierda y derecha, **sostener dos objetos simultáneos** (uno en cada mano), `pickup`, `drop` con caída y asentamiento determinista, `give` (intercambio) y `switchHand`.
+- `M2.compilePickupApproach` admite también `shoppingBag`, `bag`, `bottle` y `waterBottle` además de `glass`.
+
 ### Revisión final antes de entregar
 
 1. Comprueba que el objeto se pueda leer como JSON y contenga al menos un personaje y un plano. Ningún final puede superar `duration`.
 2. Comprueba IDs, turnos de diálogo, posición de cada actor en las listas y continuidad de manos, ropa, asientos y utilería.
 3. Revisa las referencias de `focusObject`, `focusVehicle`, `lookAt`, `owner`, `to`, `after` y anclajes. No uses nombres de gestos internos como acciones.
 4. Para código desconocido elige un valor admitido o déjalo fuera. Preflight muestra errores, avisos y ajustes de normalización de valores escritos; utiliza modo estricto y corrige el informe antes de cargar o exportar. Devuelve solo el objeto final.
+
+
+## Compositor cinematográfico M2 v1
+
+La pista opcional metadata.m2Compositor añade textos animados de pantalla, placas de pared/suelo insertadas en 3D, efectos temporizados y divisiones horizontal/vertical/PiP. Consulta [M2-COMPOSITOR.md](M2-COMPOSITOR.md) para el contrato JSON, sus límites y el ejemplo demos/compositor-m2.json. La validación estricta revisa intervalos, nombres y fuentes. Los proyectos sin esta pista conservan su render.
+
+
+## Cartoon9: personalización extendida
+Cualquier ID nuevo con accesorios compatibles usa Cartoon9. El objeto opcional characters[].cartoon9Look añade gafas, gorras, marcas faciales, piercings, cadenas en capas y reloj. Consulta [CARTOON9-PERSONALIZACION.md](CARTOON9-PERSONALIZACION.md) y el proyecto [demos/cartoon9-satira-artistas.json](demos/cartoon9-satira-artistas.json). Los accesorios especializados no migrados mantienen fallback V3.

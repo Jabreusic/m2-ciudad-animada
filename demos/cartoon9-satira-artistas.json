@@ -1,0 +1,388 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Cartoon9: artistas · sátira",
+  "duration": 8,
+  "demo": false,
+  "seed": 2018,
+  "setting": "laia",
+  "place": 11,
+  "labels": false,
+  "showHud": false,
+  "crowd": 0,
+  "traffic": false,
+  "dubTts": false,
+  "characters": [
+    {
+      "gender": "male",
+      "age": "adult",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "size": 1,
+      "earrings": false,
+      "freckles": false,
+      "headwear": "cap",
+      "eyewear": "sunglasses",
+      "id": "rochy_satira",
+      "name": "Rochy RD · sátira",
+      "build": "slim",
+      "color": "#191d2b",
+      "pants": "#292d38",
+      "skin": "#a86c49",
+      "hair": "#201d2b",
+      "style": "braids",
+      "outfit": "tee",
+      "facialHair": "goatee",
+      "accessory": "chain",
+      "anatomy": {
+        "height": 1.02,
+        "weight": 0.94,
+        "shoulders": 0.94,
+        "neckWidth": 0.94,
+        "legLength": 1.02
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 0.97,
+        "headHeight": 1.03,
+        "jawShape": "pointed",
+        "jawWidth": 0.89,
+        "chinShape": "pointed",
+        "chinLength": 1.08,
+        "cheekFullness": 0.24,
+        "cheekbones": 0.68,
+        "noseShape": "broad",
+        "eyeShape": "hooded",
+        "eyeSize": 0.94,
+        "eyeSpacing": 1.05,
+        "browShape": "natural",
+        "browThickness": 1.05,
+        "lipShape": "full",
+        "lipFullness": 0.65,
+        "mouthWidth": 0.95,
+        "earSize": 0.9
+      },
+      "hairConfig": {
+        "front": "braidsFront",
+        "sides": "braids",
+        "back": "braids",
+        "volume": 1.05
+      },
+      "cartoon9Look": {
+        "capStyle": "backward",
+        "headwearColor": "#202a35",
+        "brimColor": "#496575",
+        "frameColor": "#d0a357",
+        "lensColor": "#98602e",
+        "lensShape": "narrow",
+        "metalColor": "#e8c96e",
+        "piercings": [
+          "noseStud",
+          "earStud"
+        ],
+        "earSide": "both",
+        "marks": [
+          {
+            "kind": "tear",
+            "x": 0,
+            "y": -16,
+            "size": 5,
+            "color": "#37404b"
+          },
+          {
+            "kind": "bar",
+            "x": 28,
+            "y": -27,
+            "size": 3,
+            "rotation": -25,
+            "color": "#37404b"
+          },
+          {
+            "kind": "dot",
+            "x": 33,
+            "y": 24,
+            "size": 2,
+            "color": "#37404b"
+          }
+        ],
+        "chainLayers": 3,
+        "chainColor": "#e4c26e",
+        "pendant": "square",
+        "watch": true
+      },
+      "role": "Caricatura satírica, no retrato exacto"
+    },
+    {
+      "gender": "male",
+      "age": "adult",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "size": 1,
+      "earrings": false,
+      "freckles": false,
+      "headwear": "none",
+      "eyewear": "none",
+      "id": "poeta_satira",
+      "name": "El Poeta · sátira",
+      "build": "average",
+      "color": "#b62b38",
+      "pants": "#29232b",
+      "skin": "#c99069",
+      "hair": "#241e21",
+      "style": "pompadour",
+      "outfit": "jacket",
+      "facialHair": "goatee",
+      "accessory": "chain",
+      "anatomy": {
+        "height": 1.04,
+        "weight": 0.98,
+        "shoulders": 1.03,
+        "neckWidth": 1.02,
+        "legLength": 1.03
+      },
+      "face": {
+        "headShape": "long",
+        "headWidth": 0.98,
+        "headHeight": 1.02,
+        "jawShape": "square",
+        "jawWidth": 1.03,
+        "chinShape": "rounded",
+        "chinLength": 1.02,
+        "cheekFullness": 0.33,
+        "cheekbones": 0.65,
+        "noseShape": "long",
+        "eyeShape": "almond",
+        "eyeSize": 0.93,
+        "eyeSpacing": 0.96,
+        "eyeTilt": 0.04,
+        "browShape": "thick",
+        "browThickness": 1.45,
+        "lipShape": "wide",
+        "lipFullness": 0.44,
+        "mouthWidth": 1.19,
+        "earSize": 0.88
+      },
+      "hairConfig": {
+        "front": "quiff",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "natural",
+        "volume": 1.23
+      },
+      "cartoon9Look": {
+        "chainLayers": 1,
+        "chainColor": "#e8c471",
+        "pendant": "round"
+      },
+      "role": "Caricatura satírica, no retrato exacto"
+    }
+  ],
+  "captions": [
+    {
+      "id": "portrait_1",
+      "start": 0,
+      "end": 2,
+      "zone": 11,
+      "space": "inside",
+      "camera": "one",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "face",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "front",
+        "front"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "portrait_2",
+      "start": 2,
+      "end": 4,
+      "zone": 11,
+      "space": "inside",
+      "camera": "one",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "face",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "happy",
+        "neutral"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "profileLeft",
+        "front"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        },
+        {
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "portrait_3",
+      "start": 4,
+      "end": 6,
+      "zone": 11,
+      "space": "inside",
+      "camera": "two",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "face",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "front",
+        "front"
+      ],
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "portrait_4",
+      "start": 6,
+      "end": 8,
+      "zone": 11,
+      "space": "inside",
+      "camera": "two",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "face",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "determined"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "front",
+        "profileRight"
+      ],
+      "blocking": [
+        {
+          "visible": false
+        },
+        {
+          "manual": true,
+          "x": 0,
+          "z": 0,
+          "endX": 0,
+          "endZ": 0
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    }
+  ],
+  "metadata": {
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "visualVersion": "cartoon9",
+      "visualBackend": "gpu"
+    },
+    "referenceNotes": "Caricaturas ilustrativas, no fotografías ni reproducción de voz. Apariencia inspirada en retratos públicos.",
+    "sources": [
+      "https://plus.rtl.de/musik/artist-14554749",
+      "https://almomento.net/rochy-rd-emprende-gira-de-conciertos-exclusivos-en-europa/",
+      "https://www.diariolibre.com/revista/musica/2024/01/14/el-poeta-callejero-regresa-con-psicologia-su-ultimo-album/2576622",
+      "https://www.diariolibre.com/revista/musica/2026/04/24/el-poeta-callejero-anuncia-concierto-demasiada-personalidad/3513529"
+    ]
+  }
+}

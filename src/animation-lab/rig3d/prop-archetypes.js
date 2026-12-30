@@ -43,11 +43,11 @@ export const PROP_ARCHETYPES = {
     offset: (s, side, pelY) => [side * (s.shoulderHalf * 0.45), s.legSpan + pelY + s.torsoLen * 0.34, 52]
   },
   carry: {
-    gripPose: 'cylinder',
-    solidKind: 'glass',
-    radius: 7.0,
-    halfHeight: 14,
-    offset: (s, side, pelY) => [side * (s.shoulderHalf + 18), s.legSpan + pelY + s.torsoLen * 0.08, 28]
+    gripPose: 'bagHandle',
+    solidKind: 'bagHandle',
+    radius: 4.6,
+    halfHeight: 13.5,
+    offset: (s, side, pelY) => [side * Math.max(s.shoulderHalf + 18, s.waistHalf + 24), s.legSpan + pelY + s.torsoLen * 0.04, 14]
   }
 };
 

@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sampleClip,validateCompositor,compositorCapabilities} from '../src/compositor.js';
+import {normalize} from '../src/project.js';
+import {validateProject,buildCapabilitiesManifest} from '../src/schema.js';
+import fs from 'node:fs';
+const clip={id:'x',mode:'screen',start:1,end:5,text:'73M+',animation:'pop',intro:1,outro:1};
+test('legacy projects do not need compositor',()=>assert.deepEqual(validateCompositor(undefined,10),[]));
+test('clip activation is exact and repeatable regardless of seek',()=>{assert.equal(sampleClip(clip,.99),null);const a=sampleClip(clip,2.3);sampleClip(clip,4.9);assert.deepEqual(sampleClip(clip,2.3),a);assert.equal(sampleClip(clip,5),null);});
+test('keyframes interpolate opacity, position, scale with easing',()=>{const s=sampleClip({...clip,animation:'none',keyframes:[{at:0,x:.2,scale:1},{at:2,x:.8,scale:2}]},2);assert.ok(Math.abs(s.x-.5)<1e-8);assert.equal(s.scale,1.5);});
+test('typewriter and countup use actual timeline',()=>{assert.equal(sampleClip({...clip,text:'ABCD',animation:'typewriter'},1.5).text,'AB');const s=sampleClip({...clip,text:'{value}',animation:'countUp',from:0,to:100,intro:1},1.5);assert.equal(s.text,'50');});
+test('clips reject malformed timing, duplicates or invalid fonts',()=>assert.ok(validateCompositor({texts:[{...clip,font:'unsupported'},{...clip,start:9}]},10).length>=2));
+test('world text must be scoped and carry physical anchor',()=>{assert.ok(validateCompositor({texts:[{...clip,mode:'wall'}]},10).length>0);assert.deepEqual(validateCompositor({texts:[{...clip,mode:'floor',position:[0,.14,1],width:2,scope:{zone:11,space:'inside'}}]},10),[]);});
+test('split rejects overlap and source outside duration',()=>{const s={id:'s',start:1,end:3,offset:10,layout:'pip'};assert.ok(validateCompositor({splits:[s,{...s,id:'s2'}]},10).length>=2);});
+test('effect timings and supported types checked',()=>{assert.deepEqual(validateCompositor({effects:[{id:'e',kind:'blur',start:1,end:2,intro:.4,outro:.4,mode:'radial'}]},10),[]);assert.ok(validateCompositor({effects:[{id:'e',kind:'wrong',start:1,end:2,intro:.8,outro:.8}]},10).length>=2);});
+test('manifest and normalization preserve project compositor',()=>{const p=JSON.parse(fs.readFileSync(new URL('../demos/compositor-m2.json',import.meta.url)));assert.deepEqual(validateProject(p).errors,[]);assert.deepEqual(normalize(p).metadata.m2Compositor,p.metadata.m2Compositor);assert.deepEqual(buildCapabilitiesManifest().compositor,compositorCapabilities);});
+test('malformed keyframe objects report errors without throwing',()=>{assert.ok(validateCompositor({texts:[{id:'x',start:0,end:2,mode:'floor',text:'X',position:[0,.15,1],width:2,scope:{zone:1},keyframes:{at:0}}]},5).length>0);assert.ok(validateCompositor({effects:[{id:'x',start:0,end:2,kind:'blur',keyframes:{at:0}}]},5).length>0);});
+test('split fit and unsupported world animation do not silently fall back',()=>{assert.ok(validateCompositor({splits:[{id:'s',start:0,end:2,offset:2,layout:'pip',fit:'wrong'}]},5).length>0);assert.ok(validateCompositor({texts:[{id:'x',start:0,end:2,mode:'wall',text:'X',position:[0,1,0],width:2,scope:{zone:1},animation:'slideUp'}]},5).length>0);});

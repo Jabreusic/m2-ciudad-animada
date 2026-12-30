@@ -4,13 +4,14 @@ import {buildFrontFacePath,buildProfileFacePath,drawNose,drawStyledLips} from '.
 import {eyeMotion,mouthMotion} from '../../face-motion.js';
 import {shadeRaster} from './scene-lighting.js';
 import {boundaryCandidates} from './cartoon9-raster.js';
+import {CARTOON9_HEADWEAR,CARTOON9_EYEWEAR,extendCartoon9Geometry,materialOfHeadVertex,customLookPalette,drawCustomFaceDetails} from './cartoon9-look.js';
 import {tryGPUHeadRaster,tryGPUHeadShade} from './cartoon9-head-gpu.js';
 const INK='#201d31',CREAM='#fff4db';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,u)=>a+(b-a)*u,smoothstep=u=>{const x=clamp(u,0,1);return x*x*(3-2*x);};
 function parseRgb(col){if(col[0]==='#')return [1,3,5].map(i=>parseInt(col.slice(i,i+2),16));const m=col.match(/\d+/g);return m?[Number(m[0]),Number(m[1]),Number(m[2])]:[0,0,0];}
 function mix(a,b,f){const ca=parseRgb(a),cb=parseRgb(b);return 'rgb('+ca.map((v,i)=>Math.round(lerp(v,cb[i],f))).join(',')+')';}
 export const CARTOON9_CAST=Object.freeze(['ciwa','chris','japosai','joan','alex','yeya','lia']);
-export function supportsCartoon9Head(spec){return CARTOON9_CAST.includes(spec.id)&&(!spec.headwear||spec.headwear==='none')&&(!spec.eyewear||spec.eyewear==='none');}
+export function supportsCartoon9Head(spec){return !!spec&&CARTOON9_HEADWEAR.includes(spec.headwear||'none')&&CARTOON9_EYEWEAR.includes(spec.eyewear||'none');}
 export function resolveCartoon9Hair(spec){const cfg=spec.hairConfig||{},kind=spec.style||'short',front=cfg.front||kind;return {kind,volume:cfg.volume??.75,curls:/curly|curls/i.test(front+' '+kind),fade:/fade/i.test((cfg.sides||'')+' '+kind),bun:kind==='bun',pony:kind==='ponytail',bald:kind==='bald'};}
 const face8Cache=new WeakMap();
 function buildCartoon9HeadMesh(proxy){
@@ -54,7 +55,8 @@ function buildCartoon9HeadMesh(proxy){
    for(let i=0;i<N;i++)for(let j=0;j<R;j++){const a=start+i*R+j,b=start+((i+1)%N)*R+j,c=start+((i+1)%N)*R+(j+1)%R,d=start+i*R+(j+1)%R;triangles.push([a,b,c],[a,c,d]);}
   }
  }
- cached={vertices,triangles,fMin,fMax,N,VN,frontRanges:fb,profileRanges:pb,profileAt,frontAt:(y)=>at(fb,y)};face8Cache.set(proxy,cached);return cached;
+ const personalization=extendCartoon9Geometry({spec,m,fMin,fMax,frontAt:y=>at(fb,y),profileAt,vertices,triangles,legacy:CARTOON9_CAST.includes(spec.id)&&!spec.cartoon9Look});
+ cached={vertices,triangles,fMin,fMax,N,VN,frontRanges:fb,profileRanges:pb,profileAt,frontAt:(y)=>at(fb,y),personalization};face8Cache.set(proxy,cached);return cached;
 }
 export function cartoon9ContactPoint(ev,kind){
  if(typeof document==='undefined')return null;
@@ -70,7 +72,8 @@ export function cartoon9ContactPoint(ev,kind){
 export function renderCartoon9Head(c,ev){
  const {proxy,params,centerProj,scale}=ev,{spec,face,headM:m}=proxy,mesh=buildCartoon9HeadMesh(proxy),rawYaw=params.yaw||0,pitch=clamp(params.pitch||0,-.65,.75),cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(rawYaw),sy=Math.sin(rawYaw),sc=scale*(centerProj.k??(ev.camera?.scale??1));
  const style=resolveCartoon9Hair(spec),ciwa=spec.id==="ciwa",skin=spec.skin||"#cf8e66",hair=spec.hair||"#231c26",sk=parseRgb(skin),ha=parseRgb(hair),ink=parseRgb(INK);
- const S=ev.cartoon9Quality==="preview"?1:2,x0=ciwa?-104:-124,y0=ciwa?-104:-135,W=ciwa?208:248,H=ciwa?208:270,w=W*S,h=H*S;
+ const custom=!!spec.cartoon9Look||!CARTOON9_CAST.includes(spec.id),pal=customLookPalette(spec).map(parseRgb),extra=["hat","horns","propeller","ears","crown"].includes(spec.headwear);
+ const S=ev.cartoon9Quality==="preview"?1:2,x0=ciwa&&!custom?-104:extra?-148:-124,y0=ciwa&&!custom?-104:extra?-160:-135,W=-2*x0,H=-2*y0,w=W*S,h=H*S;
  // Facial illustration is painted ONCE in head-local UV space, preserving feature proportions.
  const len=w*h,resources=(mesh.resources??=new Map());let buf=resources.get(S);
  if(!buf){const tex=document.createElement('canvas'),cv=document.createElement('canvas');tex.width=cv.width=w;tex.height=cv.height=h;const tc=tex.getContext('2d',{willReadFrequently:true}),oc=cv.getContext('2d');buf={tex,tc,cv,oc,im:oc.createImageData(w,h),zbuf:new Float32Array(len),id:new Int8Array(len),ux:new Float32Array(len),uy:new Float32Array(len),uz:new Float32Array(len),co:new Float32Array(len),eyeDepth:new Float32Array(len),pts:mesh.vertices.map(p=>({...p}))};resources.set(S,buf);}
@@ -81,16 +84,17 @@ export function renderCartoon9Head(c,ev){
  const line=(a,b,width,col)=>{tc.beginPath();tc.moveTo(...a);tc.lineTo(...b);tc.lineWidth=width>=2.8?3.2:1.6;tc.strokeStyle=col;tc.stroke();};
  const dh={c:tc,path,oval,paint,line},mood=params.expression||'neutral',speaking=!!params.speaking,tr=params.track??{from:{mood,action:'idle',speaking},to:{mood,action:'idle',speaking},u:1},blink=clamp(params.blink||0,0,1);
  const eS=face.eyeSize||1,esp=face.eyeSpacing||1;
- for(const side of [-1,1]){const e=eyeMotion(tr.from,tr.to,tr.u,false,side,face),x=side*26*esp,y=13,rx=12*eS,ry=Math.max(2,e.height*(1-blink)*eS),gx=clamp(params.gazeX||0,-5.5,5.5),gy=clamp((e.gaze||0)+(params.gazeY||0),-5.5,5.5);
+ for(const side of [-1,1]){const e=eyeMotion(tr.from,tr.to,tr.u,false,side,face),x=side*26*esp,y=13,rx=12*eS,ry=Math.max(2,e.height*(1-blink)*eS*(custom?({almond:.86,hooded:.78,narrow:.67,wide:1.13,droopy:.83,sharp:.74}[face.eyeShape]??1):1)),gx=clamp(params.gazeX||0,-5.5,5.5),gy=clamp((e.gaze||0)+(params.gazeY||0),-5.5,5.5);
   tc.save();tc.translate(x,y);if(face.eyeTilt)tc.rotate(-side*face.eyeTilt);
   if(blink>.87||e.closed>.87)path('M-10 2 Q0 6 10 1',null,INK,3.2);else{
    oval(0,0,rx,ry,'#fffcf4',INK,2.1);tc.save();tc.beginPath();tc.ellipse(0,0,rx,ry,0,0,Math.PI*2);tc.clip();const p=e.pupil*eS,ih=Math.min(e.iris,e.height*.85)*eS;oval(gx,gy,p,ih,face.eyeColor||INK);oval(gx+.4,gy,p*.52,ih*.58,INK);oval(gx-2.2,gy-3.8,2.7,2.7,'white');tc.restore();
    const lid=clamp((e.lid||0)+(params.squint||0),0,.85);if(lid>.06){const ly=lerp(-ry,-ry*.12,lid);tc.save();tc.beginPath();tc.ellipse(0,0,rx,ry,0,0,Math.PI*2);tc.clip();path(`M${-rx-1} ${ly} H${rx+1} V${-ry-3} H${-rx-1}Z`,skin,null);line([-rx,ly],[rx,ly],1.6,INK);tc.restore();}
   }
   if(!ciwa&&spec.gender==='female'&&blink<.75&&e.closed<.75){path(`M${side*7} ${-ry*.55} Q${side*12} ${-ry*.80} ${side*14} ${-ry*1.05}`,null,INK,1.6);}
-  const br=(side>0?params.browRaiseR:params.browRaiseL)||0;tc.scale(side,1);path(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9} 11 ${e.outer-br*4}`,null,INK,3.2);tc.restore();
+  const br=(side>0?params.browRaiseR:params.browRaiseL)||0;tc.scale(side,1);if(custom){const bend=({flat:0,arched:-3,thick:-1,angled:-2,bushy:-1,thin:0}[face.browShape]??0);tc.lineWidth=3.2*(face.browThickness??1);tc.strokeStyle=INK;tc.stroke(new Path2D(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9+bend} 11 ${e.outer-br*4}`));}else path(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9} 11 ${e.outer-br*4}`,null,INK,3.2);tc.restore();
  }
  const eyeTexture=tc.getImageData(0,0,w,h).data;tc.clearRect(x0,y0,W,H);tc.save();const noseYaw=Math.abs(Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)));const noseDetailAlpha=(1-.76*smoothstep((noseYaw-.45)/.56))*(1-smoothstep((noseYaw-1.17)/.52));tc.globalAlpha=noseDetailAlpha;drawNose(dh,'front',0,face,skin,mix(skin,INK,.22),INK);tc.restore();
+ drawCustomFaceDetails(tc,spec,face,skin,hair,!custom);
  const realMouth=speaking||params.jawOpen>.04?clamp(params.jawOpen||0,0,1):null,mouthVals=mouthMotion(tr.from,tr.to,tr.u,speaking?(params.jawOpen||0):0,face);
  // Derive the oral cavity parameters from the same viseme that drives the lips.
  const v=params.viseme||'A',mw=face.mouthWidth??1,baseOpen=1.2+(realMouth??0)*12,baseWidth=(10+(realMouth??0)*9)*mw;
@@ -118,7 +122,7 @@ export function renderCartoon9Head(c,ev){
  }
  const wantsGPU=ev.cartoon9Backend==='gpu',gpuUsed=wantsGPU&&tryGPUHeadRaster(pts,mesh.triangles,w,h,x0,y0,S,id,zbuf,ux,uy,uz,co);if(!gpuUsed){id.fill(0);zbuf.fill(-Infinity);
  for(const tri of mesh.triangles){const a=pts[tri[0]],b=pts[tri[1]],d=pts[tri[2]],ax=(a.x-x0)*S,ay=(a.y-y0)*S,bx=(b.x-x0)*S,by=(b.y-y0)*S,dx=(d.x-x0)*S,dy=(d.y-y0)*S,den=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax);if(Math.abs(den)<1e-7)continue;const minX=Math.max(0,Math.floor(Math.min(ax,bx,dx))),maxX=Math.min(w-1,Math.ceil(Math.max(ax,bx,dx))),minY=Math.max(0,Math.floor(Math.min(ay,by,dy))),maxY=Math.min(h-1,Math.ceil(Math.max(ay,by,dy)));
-  for(let Y=minY;Y<=maxY;Y++)for(let X=minX;X<=maxX;X++){const px=X+.5-ax,py=Y+.5-ay,u=(px*(dy-ay)-py*(dx-ax))/den,v=((bx-ax)*py-(by-ay)*px)/den;if(u<-.00001||v<-.00001||u+v>1.00001)continue;const k=Y*w+X,A=1-u-v,z=a.z*A+b.z*u+d.z*v;if(z<=zbuf[k])continue;zbuf[k]=z;id[k]=a.ear===0?1:a.ear===3?4:a.ear===4?5:a.ear<0?2:3;ux[k]=a.uvx*A+b.uvx*u+d.uvx*v;uy[k]=a.uvy*A+b.uvy*u+d.uvy*v;uz[k]=a.uvz*A+b.uvz*u+d.uvz*v;co[k]=a.co*A+b.co*u+d.co*v;}
+  for(let Y=minY;Y<=maxY;Y++)for(let X=minX;X<=maxX;X++){const px=X+.5-ax,py=Y+.5-ay,u=(px*(dy-ay)-py*(dx-ax))/den,v=((bx-ax)*py-(by-ay)*px)/den;if(u<-.00001||v<-.00001||u+v>1.00001)continue;const k=Y*w+X,A=1-u-v,z=a.z*A+b.z*u+d.z*v;if(z<=zbuf[k])continue;zbuf[k]=z;id[k]=materialOfHeadVertex(a);ux[k]=a.uvx*A+b.uvx*u+d.uvx*v;uy[k]=a.uvy*A+b.uvy*u+d.uvy*v;uz[k]=a.uvz*A+b.uvz*u+d.uvz*v;co[k]=a.co*A+b.co*u+d.co*v;}
  }
 }
  let visibleFaceTex=0,visibleEar=0;const radius=1.5*S,R=Math.ceil(radius),edgeMask=boundaryCandidates(id,w,h,R),data=im.data,inkR=ink[0],inkG=ink[1],inkB=ink[2];
@@ -163,7 +167,7 @@ export function renderCartoon9Head(c,ev){
    }
    // Only the front surface receives the illustration. Far eye and lip disappear by actual 3D self-occlusion.
    if(co[j]>.02){const tx=clamp(Math.floor((x-x0)*S),0,w-1),ty=clamp(Math.floor((y-y0)*S),0,h-1),k=(ty*w+tx)*4,alpha=texture[k+3]/255;if(alpha>.01){r=lerp(r,texture[k],alpha);g=lerp(g,texture[k+1],alpha);b=lerp(b,texture[k+2],alpha);visibleFaceTex++;}}
-  }else if(mat===4){const f=.99+.045*Math.cos(ux[j]*15+uy[j]*13);r=ha[0]*f;g=ha[1]*f;b=ha[2]*f;}else if(mat===5){const f=1+.13*uz[j];r=212*f;g=161*f;b=65*f;}else{
+  }else if(mat===4){const f=.99+.045*Math.cos(ux[j]*15+uy[j]*13);r=ha[0]*f;g=ha[1]*f;b=ha[2]*f;}else if(mat===5){const f=1+.13*uz[j];r=212*f;g=161*f;b=65*f;}else if(mat>=6&&mat<=10){const rgb=pal[mat-6],f=clamp(.96+.10*uz[j],.83,1.12);r=rgb[0]*f;g=rgb[1]*f;b=rgb[2]*f;}else{
    visibleEar++;const x=ux[j],y=uy[j],z=uz[j],outer=Math.abs(x),depress=Math.exp(-((z+.12)**2*9+(y-.10)**2*6)),f=clamp(1-.20*depress-.06*Math.max(0,y),.68,1.04);r*=f;g*=f;b*=f;
    const folds=Math.abs(Math.sqrt((z+.08)**2*1.4+(y-.05)**2)-.47);if(folds<.045&&outer>.32&&!(z>.08&&y>.06)){r=lerp(r,inkR,.44);g=lerp(g,inkG,.44);b=lerp(b,inkB,.44);}
   }
@@ -236,5 +240,5 @@ export function renderCartoon9Head(c,ev){
  const litPixels=shadeRaster(data,zbuf,id,w,h,S,ev.sceneLighting,ink,(_id,r,g,b)=>Math.max(r,g,b)<65?.045:.12,params.roll||0);
  if(ev.captureDepth)ev.depthSurface={x0,y0,S,w,h,zbuf,id,centerX:centerProj.x,centerY:centerProj.y,centerZ:centerProj.z,scale:sc,worldScale:scale,roll:params.roll||0};
  oc.putImageData(im,0,0);c.save();c.translate(centerProj.x,centerProj.y);c.rotate(params.roll||0);c.scale(sc,sc);c.drawImage(cv,x0,y0,W,H);c.restore();
- return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true};
+ return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,customLook:custom};
 }

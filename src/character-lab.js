@@ -409,6 +409,7 @@ function ensureFullSpec(raw){
  base.anatomy=normalizeAnatomy(raw.anatomy,base.build);
  base.face=normalizeFace(raw.face,base);
  base.hairConfig=normalizeHairConfig(raw.hairConfig);
+ if(raw.cartoon9Look!==undefined)base.cartoon9Look=structuredClone(raw.cartoon9Look);
  if(raw.voice)base.voice=structuredClone(raw.voice);
  return base;
 }

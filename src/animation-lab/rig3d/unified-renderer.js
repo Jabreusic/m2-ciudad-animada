@@ -11,6 +11,7 @@ import { expressions, props as storyProps, outfits as storyOutfits } from '../..
 import { Vector3 as V, Quaternion, Matrix4 } from '../../../vendor/three.module.js';
 import { buildPropSolid3D, gripFrame } from './hand-rig.js';
 import { resolvePropArchetype } from './prop-archetypes.js';
+import { getFunctionalPropSpec, isFlexibleBagProp, computePropMass, evaluateBagInertia } from '../../functional-props-3d.js';
 import {cartoon9ContactPoint,supportsCartoon9Head} from './cartoon9-head.js';
 
 export const UNIFIED_RIG_ID='m2-unified-rig-v1';
@@ -238,15 +239,36 @@ export function createUnifiedActorRenderer(spec,index){
   const phoneHand=useAnatomy?(propOf('phone')||(isPhoneAction&&!glassHand?'right':null)):null;
   const plateHand=useAnatomy?(propOf('plate')||(upper==='serveFood'&&!glassHand&&!phoneHand?'right':null)):null;
   const slot=glassHand?anatomicalToRigSlot(glassHand):null,side=slot==='left'?-1:1;
-  const phoneSlot=phoneHand?anatomicalToRigSlot(phoneHand):null,phoneSide=phoneSlot==='left'?-1:1;
-  const plateSlot=plateHand?anatomicalToRigSlot(plateHand):null,plateSide=plateSlot==='left'?-1:1;
-  // Fase 2: Route all remaining 110 props through the 6 3D archetypes when anatomyVersion === 'v1'
-  const rawGenericProp=useAnatomy&&!slot&&!phoneSlot&&!plateSlot
-   ?(upper==='playGuitar'?'guitar':((upper==='aim'||upper==='shoot')&&(!pose.prop||pose.prop==='none')?'gun':(pose.prop&&!['none','glass','phone','plate'].includes(pose.prop)?pose.prop:(held.right?.type&&!['glass','phone','plate'].includes(held.right.type)?held.right.type:held.left?.type&&!['glass','phone','plate'].includes(held.left.type)?held.left.type:null))))
-   :null;
-  const genericHand=rawGenericProp?(held.left?.type===rawGenericProp?'left':'right'):null;
-  const genericSlot=genericHand?anatomicalToRigSlot(genericHand):null,genericSide=genericSlot==='left'?-1:1;
+  const phoneSlot=phoneHand&&anatomicalToRigSlot(phoneHand)!==slot?anatomicalToRigSlot(phoneHand):null,phoneSide=phoneSlot==='left'?-1:1;
+  const plateSlot=plateHand&&anatomicalToRigSlot(plateHand)!==slot&&anatomicalToRigSlot(plateHand)!==phoneSlot?anatomicalToRigSlot(plateHand):null,plateSide=plateSlot==='left'?-1:1;
+  const usedSlots=new Set([slot,phoneSlot,plateSlot].filter(Boolean));
+  const blockedHand=(h)=>(pose.rigContacts||[]).some(q=>q.hand===h&&q.weight>0);
+  // True dual-hand prop resolution: both hands can independently hold functional 3D props!
+  const genericEntries=[];
+  if(useAnatomy){
+   for(const hName of ['right','left']){
+    const hObj=held[hName];
+    if(!hObj||!hObj.type||['none','glass','phone','plate'].includes(hObj.type))continue;
+    const hSlot=anatomicalToRigSlot(hName);
+    if(usedSlots.has(hSlot)||blockedHand(hName))continue;
+    usedSlots.add(hSlot);
+    genericEntries.push({id:hObj.type,handName:hName,slot:hSlot,obj:hObj});
+   }
+   if(!genericEntries.length&&!slot&&!phoneSlot&&!plateSlot){
+    const fallbackId=upper==='playGuitar'?'guitar':((upper==='aim'||upper==='shoot')&&(!pose.prop||pose.prop==='none')?'gun':(pose.prop&&!['none','glass','phone','plate'].includes(pose.prop)?pose.prop:null));
+    if(fallbackId&&!blockedHand('right')){
+     const fSlot=anatomicalToRigSlot('right');
+     usedSlots.add(fSlot);
+     genericEntries.push({id:fallbackId,handName:'right',slot:fSlot,obj:{id:fallbackId,type:fallbackId,color:pose.propColor||null,state:'intact',scale:1}});
+    }
+   }
+  }
+  const primaryGen=genericEntries[0]||null,secondaryGen=genericEntries[1]||null;
+  const rawGenericProp=primaryGen?.id||null;
+  const genericHand=primaryGen?.handName||null;
+  const genericSlot=primaryGen?.slot||null;
   const genericArch=rawGenericProp?resolvePropArchetype(rawGenericProp):null;
+  const generic2Slot=secondaryGen?.slot||null;
   const blendRetrieve=(handName,slotName,targetPos)=>{
    const hObj=handName?held[handName]:null;
    if(!hObj||!Number.isFinite(hObj.retrievedAt))return targetPos;
@@ -256,7 +278,60 @@ export function createUnifiedActorRenderer(spec,index){
    const start=handTargets[slotName]||targetPos;
    return [lerp(start[0],targetPos[0],u),lerp(start[1],targetPos[1],u),lerp(start[2],targetPos[2],u)];
   };
-  const propGeneric=genericSlot&&genericArch?{id:rawGenericProp,hand:genericSlot,localPos:blendRetrieve(genericHand,genericSlot,genericArch.offset(s,genericSide,pelvisOffset[1])),tilt:rawGenericProp==='guitar'?Math.sin(pt*5)*.04:0,guitarFit:rawGenericProp==='guitar'?pose.guitarFit:null}:null;
+  const drinkRaw=useAnatomy&&upper==='drink'?(.5+.5*Math.sin(pt*1.85)):0;
+  const drinkSip=drinkRaw*drinkRaw*(3-2*drinkRaw);
+  let bagShoulderL=0,bagShoulderR=0,bagLeanX=0;
+  const buildGenericDescriptor=(entry)=>{
+   if(!entry)return null;
+   const arch=resolvePropArchetype(entry.id);
+   if(!arch)return null;
+   const eSide=entry.slot==='left'?-1:1;
+   const hObj=entry.obj||{};
+   const isBag=isFlexibleBagProp(entry.id);
+   const isBottle=entry.id==='bottle'||entry.id==='waterBottle';
+   let basePos=arch.offset(s,eSide,pelvisOffset[1]);
+   let tilt=entry.id==='guitar'?Math.sin(pt*5)*.04:0;
+   let bagInertia=null;
+   if(isBag){
+    const mass=computePropMass(entry.id,hObj);
+    const armPhase=entry.slot==='left'?leftPhase:rightPhase;
+    bagInertia=evaluateBagInertia({
+     t:pt,walking,running:pose.running||action.startsWith('run'),walkWeight,
+     stridePhase:armPhase*Math.PI*2,mass,side:eSide,yawVel:pose.turnOverlap?.yawVel||0,restFactor:0
+    });
+    const armSpan=s.upperArmLen+s.lowerArmLen;
+    const extFrac=clamp(.85+clamp((mass-.25)*.035,0,.07),.83,.93);
+    const walkSwingZ=walking?-Math.cos(armPhase*Math.PI*2-.18)*22*walkWeight:0;
+    const walkLiftY=walking?Math.abs(walkSwingZ)*.16:0;
+    const sideOut=Math.max(s.shoulderHalf+12,s.waistHalf+18);
+    // Anchor handle crook below relaxed hanging wrist so carrying arm hangs straight and natural (no bent elbow!)
+    const handleY=Math.max(92,shY-armSpan*extFrac-18+walkLiftY);
+    basePos=[eSide*sideOut,handleY,10+walkSwingZ];
+    // Subtle anatomical weight feedback on carrying shoulder and opposite torso counterbalance
+    const dropPx=clamp((mass-.25)*2.4,0,5.2);
+    if(entry.slot==='left')bagShoulderL-=dropPx;else bagShoulderR-=dropPx;
+    bagLeanX+=-eSide*clamp((mass-.35)*.018,0,.04);
+   }else if(isBottle&&drinkSip>0.01){
+    basePos=[eSide*lerp(shX+14,12,drinkSip),s.legSpan+pelvisOffset[1]+s.torsoLen*.48+drinkSip*34,lerp(48,42,drinkSip)];
+    tilt=drinkSip*.26;
+   }
+   return {
+    id:entry.id,
+    objectId:hObj.id||entry.id,
+    hand:entry.slot,
+    localPos:blendRetrieve(entry.handName,entry.slot,basePos),
+    tilt,
+    color:hObj.color||pose.propColor||null,
+    state:hObj.state||'intact',
+    scale:Number.isFinite(hObj.scale)?hObj.scale:1,
+    fill:Number.isFinite(hObj.fill)?hObj.fill:(hObj.containedCount>0?clamp(.45+hObj.containedCount*.22,.45,1):undefined),
+    containedCount:hObj.containedCount||0,
+    ...(bagInertia?{swayX:bagInertia.swayX,swayZ:bagInertia.swayZ,stretch:bagInertia.stretch,mass:bagInertia.mass,restFactor:0}:{}),
+    guitarFit:entry.id==='guitar'?pose.guitarFit:null
+   };
+  };
+  const propGeneric=buildGenericDescriptor(primaryGen);
+  const propGeneric2=buildGenericDescriptor(secondaryGen);
   if(genericSlot&&genericArch){
    handGestures[genericSlot]=genericArch.gripPose;
    if(genericArch.twoHanded){
@@ -266,9 +341,12 @@ export function createUnifiedActorRenderer(spec,index){
     handGestures[otherSlot]=rawGenericProp==='guitar'?'guitar':'cylinder';
    }
   }
-  const drinkRaw=useAnatomy&&upper==='drink'?(.5+.5*Math.sin(pt*1.85)):0;
-  const drinkSip=drinkRaw*drinkRaw*(3-2*drinkRaw);
-  const glass=slot?{hand:slot,localPos:blendRetrieve(glassHand,slot,[side*lerp(shX+8,12,drinkSip),s.legSpan+pelvisOffset[1]+s.torsoLen*.48+drinkSip*38,lerp(45,42,drinkSip)]),tilt:drinkSip*.22}:null;
+  if(generic2Slot&&secondaryGen){
+   const g2Arch=resolvePropArchetype(secondaryGen.id);
+   if(g2Arch)handGestures[generic2Slot]=g2Arch.gripPose;
+  }
+  const glassObj=glassHand?held[glassHand]:null;
+  const glass=slot?{hand:slot,localPos:blendRetrieve(glassHand,slot,[side*lerp(shX+8,12,drinkSip),s.legSpan+pelvisOffset[1]+s.torsoLen*.48+drinkSip*38,lerp(45,42,drinkSip)]),tilt:drinkSip*.22,color:glassObj?.color||pose.propColor||null,state:glassObj?.state||'intact',scale:Number.isFinite(glassObj?.scale)?glassObj.scale:1}:null;
   const phoneReadGoal=[phoneSide*(shX*.44),s.legSpan+pelvisOffset[1]+s.torsoLen*(upper==='typePhone'?.65:.74),62];
   const phoneHoldGoal=[phoneSide*(shX*.52),s.legSpan+pelvisOffset[1]+s.torsoLen*.56,58];
   const priorUpper=pose.previousPose?.upperAction||prior;
@@ -286,7 +364,7 @@ export function createUnifiedActorRenderer(spec,index){
    const sAge=pt-rs.at;
    const sSlot=anatomicalToRigSlot(rs.hand||'right');
    const sSide=sSlot==='left'?-1:1;
-   const slotFree=sSlot!==slot&&sSlot!==phoneSlot&&sSlot!==plateSlot&&sSlot!==genericSlot;
+   const slotFree=sSlot!==slot&&sSlot!==phoneSlot&&sSlot!==plateSlot&&sSlot!==genericSlot&&sSlot!==generic2Slot;
    if(slotFree&&sAge>=0&&sAge<.36&&handTargets[sSlot]){
     const u=smoother(sAge/.36);
     const rsArch=rs.type&&!['glass','phone','plate'].includes(rs.type)?resolvePropArchetype(rs.type):null;
@@ -448,12 +526,12 @@ export function createUnifiedActorRenderer(spec,index){
   if(social?.drop>0){pelvisOffset[1]-=social.drop;pelvisOffset[2]-=social.drop*.13;seatOverride=Math.max(seatOverride,Math.min(.6,social.drop/s.legSpan));groundedOverride=[true,true];}
   if(pose.chairArrangement?.stoop>0){const w=Math.min(1,pose.chairArrangement.stoop/.15);pelvisOffset[0]*=1-.82*w;pelvisOffset[1]-=pose.chairArrangement.stoop/(2.79/512*(pose.scale||1));pelvisOffset[2]+=5*w;}
   const glassHandSlot=slot;
-  const heldPropSlot=slot||phoneSlot||plateSlot||genericSlot;
+  const heldPropSlots=new Set([slot,phoneSlot,plateSlot,genericSlot,generic2Slot].filter(Boolean));
   const contactTargets={};
   const localToCam=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw),camToLocal=localToCam.clone().invert();
   for(const q of pose.rigContacts||[]){
-   const contactSlot=anatomicalToRigSlot(q.hand),hr=contactSlot==='left'?rig.handRigL:rig.handRigR,w=clamp(q.weight,0,1),point=new V(...q.centerRig);let pin,frame,solid=null,kind=q.kind==='glass'?'glass':q.kind==='phone'?'phone':q.kind==='chairGrip'?'grip':'open';
-   if(q.kind==='glass'||q.kind==='phone'){
+   const contactSlot=anatomicalToRigSlot(q.hand),hr=contactSlot==='left'?rig.handRigL:rig.handRigR,w=clamp(q.weight,0,1),point=new V(...q.centerRig);let pin,frame,solid=null,kind=q.kind==='glass'?'glass':q.kind==='bagHandle'?'bagHandle':q.kind==='phone'?'phone':q.kind==='chairGrip'?'grip':'open';
+   if(q.kind==='glass'||q.kind==='phone'||q.kind==='bagHandle'){
     const prop=buildPropSolid3D(q.kind,point,localToCam,{id:q.objectId,radius:q.radiusRig,halfHeight:q.halfHeightRig,wrapAngle:1.12});
     const gf=gripFrame(hr,prop,useAnatomy);pin=gf.pin;frame=gf.q;if(w>.999&&q.visible)solid=prop;
    }else{
@@ -463,7 +541,7 @@ export function createUnifiedActorRenderer(spec,index){
    contactTargets[contactSlot]={...q,pin,point,frame,solid,handPose:q.kind==='socialPalm'?(q.handPose||'open'):kind};
   }
   const flatPlatePose={thumb:[0,1.15,-.15,-.2],index:[0,0,0,0],middle:[0,0,0,0],ring:[0,0,0,0],pinky:[0,0,0,0]};
-  const handOpts=(slot)=>{const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid,positionPriority:c.kind==="chairGrip"};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&slot!==heldPropSlot?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend,palmHintLocal:perfHands[slot].palmHintLocal||null,wristDofs:perfHands[slot].wristDofs||null,fingerOverrides:perfHands[slot].fingerOverrides||null}:null;};
+  const handOpts=(slot)=>{const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid,positionPriority:c.kind==="chairGrip"};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&!heldPropSlots.has(slot)?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend,palmHintLocal:perfHands[slot].palmHintLocal||null,wristDofs:perfHands[slot].wristDofs||null,fingerOverrides:perfHands[slot].fingerOverrides||null}:null;};
   const body=perf?.body;
   const restWeight=wf&&!walking&&sit<.1&&!pose.speaking?(perf?.hold?.weightDrift??0):0;
   // Held contrapposto: rests naturally on one hip for several seconds, then shifts smoothly instead of pendulum sine!
@@ -484,21 +562,26 @@ export function createUnifiedActorRenderer(spec,index){
   // Fase 4: Generic world interactions & handovers (give, pickup, drop, useDoor, open, close, store, retrieve, switchHand)
   if(useAnatomy&&(pose.handover||pose.worldInteraction)){
    const ho=typeof pose.handover==='object'?pose.handover:null;
-   const wi=pose.worldInteraction||(pose.handover?'give':null);
-   const u=clamp(ho?.phase??smooth((pose.elapsed??.45)/.45),0,1);
+   const wiObj=typeof pose.worldInteraction==='object'&&pose.worldInteraction?pose.worldInteraction:null;
+   const wi=wiObj?.type||(typeof pose.worldInteraction==='string'?pose.worldInteraction:null)||(pose.handover?'give':null);
+   const u=clamp(wiObj?.u??ho?.phase??smooth((pose.elapsed??.45)/.45),0,1);
    const arc=Math.sin(Math.PI*u)*14;
-   const hSlot=anatomicalToRigSlot(ho?.hand==='left'?'left':'right');
+   const hSlot=anatomicalToRigSlot((wiObj?.hand||ho?.hand)==='left'?'left':'right');
    const hSide=hSlot==='left'?-1:1;
+   const activePropOnSlot=(propGeneric&&propGeneric.hand===hSlot)?propGeneric:(propGeneric2&&propGeneric2.hand===hSlot)?propGeneric2:(glass&&glass.hand===hSlot)?glass:null;
    if(wi==='give'||pose.handover){
     handTargets[hSlot]=[hSide*(shX+20*u),s.legSpan+pelvisOffset[1]+s.torsoLen*.54+arc,lerp(36,72,u)];
     handGestures[hSlot]=genericArch?.gripPose||'open';
-    if(propGeneric&&propGeneric.hand===hSlot)propGeneric.localPos=[...handTargets[hSlot]];
+    if(activePropOnSlot)activePropOnSlot.localPos=[...handTargets[hSlot]];
    }else if(wi==='pickup'||wi==='drop'){
-    const reachDown=wi==='pickup'?Math.sin(Math.PI*u):u;
-    pelvisOffset[1]-=26*reachDown;
-    handTargets[hSlot]=[hSide*(shX+10),lerp(s.legSpan+pelvisOffset[1]+s.torsoLen*.32,48,reachDown),lerp(32,58,reachDown)];
-    handGestures[hSlot]=wi==='pickup'?'pinch':'open';
-    if(propGeneric&&propGeneric.hand===hSlot)propGeneric.localPos=[...handTargets[hSlot]];
+    const reachDown=wiObj?.weight??(wi==='pickup'?Math.sin(Math.PI*u):u);
+    const stoopAmt=wiObj?.low?36:22;
+    pelvisOffset[1]-=stoopAmt*reachDown;
+    const lowY=wiObj?.low?92:118;
+    const targetY=lerp(activePropOnSlot?activePropOnSlot.localPos[1]:(s.legSpan+pelvisOffset[1]+s.torsoLen*.24),lowY,reachDown);
+    handTargets[hSlot]=[hSide*(shX+14),targetY,lerp(18,52,reachDown)];
+    handGestures[hSlot]=wi==='pickup'?(wiObj?.bagHandle?'bagHandle':'pinch'):'open';
+    if(activePropOnSlot)activePropOnSlot.localPos=[...handTargets[hSlot]];
    }else if(wi==='useDoor'||wi==='open'||wi==='close'){
     handTargets[hSlot]=[hSide*(shX+16),s.legSpan+pelvisOffset[1]+s.torsoLen*.46,lerp(38,68,u)];
     handGestures[hSlot]='knob';
@@ -506,15 +589,16 @@ export function createUnifiedActorRenderer(spec,index){
     handTargets[hSlot]=[hSide*(shX*.75),s.legSpan+pelvisOffset[1]-4,22];
     handGestures[hSlot]='pinch';
    }else if(wi==='switchHand'){
-    handTargets.left=[-8,s.legSpan+pelvisOffset[1]+s.torsoLen*.46+arc*.5,50];
-    handTargets.right=[8,s.legSpan+pelvisOffset[1]+s.torsoLen*.46+arc*.5,50];
-    handGestures.left='pinch';handGestures.right='pinch';
+    const sw=wiObj?.weight??Math.sin(Math.PI*u);
+    handTargets.left=[lerp(-(shX+10),-10,sw),s.legSpan+pelvisOffset[1]+s.torsoLen*.36+sw*14,lerp(24,52,sw)];
+    handTargets.right=[lerp(shX+10,10,sw),s.legSpan+pelvisOffset[1]+s.torsoLen*.36+sw*14,lerp(24,52,sw)];
+    if(activePropOnSlot)activePropOnSlot.localPos=[lerp(activePropOnSlot.localPos[0],0,sw),lerp(activePropOnSlot.localPos[1],s.legSpan+pelvisOffset[1]+s.torsoLen*.36+sw*14,sw),lerp(activePropOnSlot.localPos[2],52,sw)];
    }
   }
-  const elasticBlocked=walking||airborne||seatOverride>.05||!!vehicleMount||!!social||!!glass||!!phone||!!plate||!!propGeneric||Object.keys(contactTargets).length>0;
+  const elasticBlocked=walking||airborne||seatOverride>.05||!!vehicleMount||!!social||!!glass||!!phone||!!plate||!!propGeneric||!!propGeneric2||Object.keys(contactTargets).length>0;
   const elasticD=useAnatomy&&baseV2&&config.visualVersion==='cartoon9'&&config.garmentVersion==='mesh2'&&canUseCartoonElasticity(action,upper,pose,elasticBlocked)?sampleCartoonElasticity(config.cartoonElasticity,spec.id,pt):0;
   const deformedRig=deformCartoonRig(rig,elasticD),solvePose={
-   baseV2:baseV2&&!!wf,wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:1/24}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0),shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0),torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag,chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0),
+   baseV2:baseV2&&!!wf,wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:1/24}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0)+bagShoulderL,shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0)+bagShoulderR,torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag,chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0)+bagLeanX,
    chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+(body?.chest??0)+crouch*.16+(action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+turnChestLead+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0),
    leftFootRoll:ground?.left.roll??(organic?gait.left.roll:0),rightFootRoll:ground?.right.roll??(organic?gait.right.roll:0),leftToeYaw:ground?.left.yaw??0,rightToeYaw:ground?.right.yaw??0,
    headYaw:social?social.yawOffset||0:lookYaw+turnHeadLead+panicLook,headPitch:social?social.pitch||0:(d?.down??0)*.20+clamp(pose.pitch||0,-.3,.5)*.2+reaction+authoredNod+phoneLookPitch+(aimed&&Number.isFinite(pose.attentionPitch)?pose.attentionPitch*.36:organic?clamp(pose.gazeY||0,-3.5,3.5)*.025:0)+(body?.headPitch??0),
@@ -522,7 +606,7 @@ export function createUnifiedActorRenderer(spec,index){
    expression:expr.mood,speaking:social?.kiss?false:pose.speaking===true||voice>.08,jawOpen:social?.kiss?0:voice,viseme:pose.speaking?(pose.viseme||sampled?.viseme||'A'):((upper==='dramaticGasp'||upper==='handsOnHead')?'O':upper==='laugh'||upper==='bellyLaugh'?'A':upper==='eat'?'E':'closed'),
    gazeX:aimed?clamp((pose.attentionYaw*aimedEyeU-lookYaw)*5.1+turnEyeLead+(d?.look??0)*.7,-4.5,4.5):(d?.look??0)*4.4+(organic?clamp((pose.gazeX||0)+(naturalActing&&attentive?pose.listenerYaw*4.5*eyeLead:lookYaw*2.6+poiseOff.eyeLead)+turnEyeLead+panicLook*8,-4.5,4.5):0),gazeY:(d?.down??0)*3.3+(isPhoneAction?2.4:0)+(organic?clamp(pose.gazeY||0,-3.5,3.5):0),
    headContactWeight:useAnatomy&&upper==="handsOnHead"?smooth((pose.elapsed??1)/.4):0, facepalmContact:useAnatomy&&upper==='facepalm'?{slot:(perf?.profile?.dominantSide??1)<0?'left':'right',weight:actionSmooth}:null, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
-   leftGesture:handGestures.left,rightGesture:handGestures.right,leftHandOpts:handOpts('left'),rightHandOpts:handOpts('right'),propGlass:glass,propPhone:phone,propPlate:plate,propGeneric
+   leftGesture:handGestures.left,rightGesture:handGestures.right,leftHandOpts:handOpts('left'),rightHandOpts:handOpts('right'),propGlass:glass,propPhone:phone,propPlate:plate,propGeneric,propGeneric2
   },solveCam={originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&wf?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015};
   let solved=solveBodyRig3D(deformedRig,solvePose,solveCam);
   const railContacts=Object.entries(contactTargets).filter(([,q])=>q.kind==='chairGrip'&&q.weight>.97);
@@ -551,7 +635,7 @@ export function createUnifiedActorRenderer(spec,index){
   const contacts=Object.entries(contactTargets).map(([slot,q])=>{const h=solved.hands[slot],arm=solved.arms[slot];const error=q.kind==='glass'?arm.hand.distanceTo(q.pin):h.palmCenterWorld.distanceTo(q.point);return {objectId:q.objectId,kind:q.kind,weight:q.weight,hand:h.handRig.hand,errorRig:error,errorWorld:error*q.unit,penetration:h.telemetry.maxPropPenetration,owner:q.owner};});
   const actualWorld=wf?Object.fromEntries(['left','right'].map(k=>{const a=solved.legs[k].ankle,cam=pose.cameraYaw??0,co=Math.cos(cam),si=Math.sin(cam),g=ground[k],f=wf[k];const wx=wf.root.x+(a.x*co+a.z*si)*wf.unit-Math.sin(f.yaw)*g.pivot*wf.unit,wz=wf.root.z+(-a.x*si+a.z*co)*wf.unit-Math.cos(f.yaw)*g.pivot*wf.unit;return [k,{x:wx,z:wz,y:a.y*wf.unit-g.lift*wf.unit,targetX:f.x,targetZ:f.z,grounded:f.grounded,contactId:f.contactId,error:Math.hypot(wx-f.x,wz-f.z)}];})):pose.spriteWorld?Object.fromEntries(['left','right'].map(k=>{const a=solved.legs[k].ankle,cam=pose.cameraYaw??0,co=Math.cos(cam),si=Math.sin(cam),unit=2.79/512*(pose.scale||1),g=gait[k],cycle=(pose.running?.45:.29)*(pose.scale||1)*2,phase=k==='left'?0:.5;return [k,{x:pose.spriteWorld.x+(a.x*co+a.z*si)*unit,z:pose.spriteWorld.z+(-a.x*si+a.z*co)*unit,y:a.y*unit,grounded:g.grounded,contactId:(walking?'walk:'+k+':'+Math.floor((pose.distance||0)/cycle+phase):'idle:'+k),error:null}];})):null;
   return {enabled:true,used:true,id:spec.id,time:pt,action,yaw,sit,walking:!!walking,mood:expr.mood,previousMood:expr.track.from.mood,speaking:pose.speaking===true,organicSurface:organic,performanceRestored:restored,continuity:!!wf,worldFeet:actualWorld,root:pose.spriteWorld??null,restWeight,shoulderRest:restWeight*2.4,performanceBody:body??null,motionC1:perf?.motionC1===true,jointWorld,gesture:perf?.gesture??gesture,gestureBlend:perf?.blend??1,listenerIdle:perf?.listenerIdle??null,handTargets,listenerYaw:attentive?pose.listenerYaw:null,headYaw:lookYaw,attentionYaw:aimed?pose.attentionYaw:null,transfer,
-    hands:{leftRig:solved.hands.left.handRig.hand,rightRig:solved.hands.right.handRig.hand},holder:holder?.handRig.hand??null,heldProps:{glass:!!slot,phone:!!phoneSlot,plate:!!plateSlot,generic:rawGenericProp},contacts,
+    hands:{leftRig:solved.hands.left.handRig.hand,rightRig:solved.hands.right.handRig.hand},holder:holder?.handRig.hand??null,heldProps:{glass:!!slot,phone:!!phoneSlot,plate:!!plateSlot,generic:rawGenericProp,generic2:secondaryGen?.id||null},contacts,
     fingerGaps:holder?Object.values(holder.telemetry.tips).filter(k=>k.active).map(k=>Math.abs(k.signedGap)):[],
     feet:{left:{...gait.left,rigY:solved.legs.left.ankle.y,goalY:solved.legs.left.goal.y,groundError:solved.legs.left.groundError3D},right:{...gait.right,rigY:solved.legs.right.ankle.y,goalY:solved.legs.right.goal.y,groundError:solved.legs.right.groundError3D}},
     pelvis:solved.bones3D.pelvis.toArray(),socialRig,telemetry:solved.telemetry};

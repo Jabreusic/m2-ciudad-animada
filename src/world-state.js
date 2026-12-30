@@ -93,6 +93,8 @@ export function normalizeObject(raw={},index=0,characters=[]){
   ...(containerId?{containerId}:{}),
   yaw:Number.isFinite(+raw.yaw)?clamp(+raw.yaw,-180,180):0,
   scale:Number.isFinite(+raw.scale)?clamp(+raw.scale,.3,2.5):1,
+  ...(Number.isFinite(+raw.fill)?{fill:clamp(+raw.fill,0,1)}:{}),
+  ...(Number.isFinite(+raw.mass)&&+raw.mass>0?{mass:clamp(+raw.mass,.05,40)}:{}),
   powered:hasPowerObject(type)&&raw.powered===true,
   locked:raw.locked===true,
   setting:typeof raw.setting==='string'?raw.setting:'',
@@ -268,6 +270,7 @@ export function evaluateWorldState(project,t,set=null){
 
  const interactions=collectInteractions(project);
  const handovers=new Map(); // actorIdx -> {role:'give'|'receive', partner, prop, hand, u, contact, color}
+ const actorInteractions=new Map(); // actorIdx -> {type, hand, objectId, u, weight, low, bagHandle}
  const doorWalks=new Map(); // actorIdx -> {doorId, direction, u, x, z, startX, startZ, endX, endZ, visible}
  const HANDOVER_HALF=.85;
  const released=project.characters.map(()=>new Set());
@@ -320,6 +323,29 @@ export function evaluateWorldState(project,t,set=null){
     const giveHand=obj.hand==='left'||obj.hand==='right'?obj.hand:getObjectSpec(obj.type).defaultHand;
     const receiveHand=ev.hand||resolveSlot(ev.to,obj,null);
     transfers.push({ev,age,giveHand,receiveHand,u:smooth((.55-age)/.47),approach:smooth((HANDOVER_HALF-age)/.68),contact:age<.1});
+   }
+  }
+  if(ev.type==='pickup'||ev.type==='switchHand'){
+   const obj=objects.get(ev.objectId);
+   if(obj&&ev.actor>=0&&canPerformAction(obj.type,ev.type)&&obj.state!=='broken'&&obj.state!=='consumed'){
+    const halfWin=ev.type==='switchHand'?.32:.38;
+    const dt=t-ev.at;
+    if(Math.abs(dt)<=halfWin){
+     const u=(dt+halfWin)/(2*halfWin);
+     const weight=Math.sin(Math.PI*clamp(u,0,1));
+     const prev=actorInteractions.get(ev.actor);
+     if(!prev||weight>prev.weight){
+      const isBag=obj.type==='shoppingBag'||obj.type==='bag';
+      actorInteractions.set(ev.actor,{
+       type:ev.type,
+       hand:ev.hand||obj.hand||getObjectSpec(obj.type).defaultHand,
+       objectId:obj.id,
+       u,weight,
+       low:ev.type==='pickup'&&(obj.y??.15)<.55,
+       bagHandle:isBag
+      });
+     }
+    }
    }
   }
   if(ev.at>t)continue;
@@ -568,5 +594,5 @@ export function evaluateWorldState(project,t,set=null){
   handovers.set(ev.to,{...motion,role:'receive',partner:ev.actor,hand:receiveHand,prop:t>=ev.at?obj.type:null});
  }
 
- return {objects,outfits,heldByActor,handsByActor,inventoryByActor,containedByObject,handovers,released,recentStores,doorWalks};
+ return {objects,outfits,heldByActor,handsByActor,inventoryByActor,containedByObject,handovers,actorInteractions,released,recentStores,doorWalks};
 }

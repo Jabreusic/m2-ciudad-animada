@@ -11,7 +11,7 @@ test('global migration supplies current defaults without mutating old projects',
  assert.equal(resolveEffectiveUnifiedRig({...old,enabled:false}).enabled,false);
  assert.equal(resolveEffectiveUnifiedRig({engine:'foreign',enabled:true}).engine,'foreign');
 });
-test('editor migrates all seven sitcom actors, preserves noncalibrated face fallback and explicit classic mode',{timeout:90000},async()=>{
+test('editor migrates all seven sitcom actors, migrates a newly created actor with accessories and preserves explicit classic mode',{timeout:90000},async()=>{
  const chars=JSON.parse(fs.readFileSync(new URL('../demos/animation-lab/cap03.json',import.meta.url))).characters;
  const p={schemaVersion:'3.0',title:'Global Cartoon9 QA',duration:5,demo:false,setting:'barrio',crowd:0,traffic:false,characters:[...chars,{id:'extra',name:'Extra',outfit:'plainTee',headwear:'cap',eyewear:'glasses'}],captions:[{start:0,end:5,world:'restauranteComedor',camera:'sitcomMaster',speaker:0,text:'Prueba global',actions:['talk','idle','idle','idle','idle','idle','idle','idle'],expressions:chars.map(()=> 'neutral').concat('neutral'),blocking:Array.from({length:8},(_,i)=>({manual:true,visible:true,x:-3.5+i,z:0,endX:-3.5+i,endZ:0}))}]};
  await withComparatorPage(async({evalJS,pageErrors})=>{
@@ -23,7 +23,7 @@ test('editor migrates all seven sitcom actors, preserves noncalibrated face fall
    return {first,defaultChecked,originalMetadata,old,off,after,classic:saved.metadata.m2UnifiedRig.visualVersion,custom:saved.metadata.m2UnifiedRig.customProbe,checked:box.checked};
   })()`);
   assert.equal(r.defaultChecked,true);assert.equal(r.originalMetadata,null);
-  for(const a of [r.first,r.old]){assert.ok(a.slice(0,7).every(x=>x.used&&x.head==='cartoon9'&&x.quality==='full'&&x.err<1e-6),JSON.stringify(a));assert.ok(a[7].used&&a[7].head===null&&a[7].quality==='full',JSON.stringify(a[7]));}
+  for(const a of [r.first,r.old]){assert.ok(a.slice(0,7).every(x=>x.used&&x.head==='cartoon9'&&x.quality==='full'&&x.err<1e-6),JSON.stringify(a));assert.ok(a[7].used&&a[7].head==='cartoon9'&&a[7].quality==='full',JSON.stringify(a[7]));}
   assert.ok(r.off.every(a=>a.used&&a.head===null));assert.deepEqual(r.after,r.off);assert.equal(r.classic,'classic');assert.equal(r.custom,'keep');assert.equal(r.checked,false);assert.deepEqual(pageErrors,[]);
  },{page:'index',probe:'!!window.M2?.ready',timeout:90000,webgl:true});
 });

@@ -174,6 +174,14 @@ export const HAND_POSES = {
     middle: [1.12, 1.28, 0.84, 0.0],
     ring:   [1.14, 1.30, 0.86, -0.03],
     pinky:  [1.16, 1.30, 0.86, -0.06]
+  },
+  bagHandle: {
+    wrist: { pronation: 0, flexion: 0.04, deviation: 0.04 },
+    thumb:  [0.64, 0.34, 0.28, 0.32],
+    index:  [0.66, 1.26, 0.92, 0.04],
+    middle: [0.70, 1.30, 0.94, 0.0],
+    ring:   [0.72, 1.32, 0.96, -0.03],
+    pinky:  [0.76, 1.34, 0.96, -0.06]
   }
 };
 
@@ -451,6 +459,7 @@ export function segmentGaps(fk,solid,iterations=14){
 }
 export const activeDigits={
   glass:FINGER_NAMES,handlebar:FINGER_NAMES,knob:FINGER_NAMES,
+  bagHandle:['index','middle','ring','pinky'],
   guitar:['thumb','index','middle','ring'],phone:['thumb','index','middle','ring'],pinchFlat:['thumb','index']
 };
 function solveFingerContactIK(rig,name,init,solid,target,active){
@@ -496,6 +505,16 @@ function solveFingerContactIK(rig,name,init,solid,target,active){
 export function gripFrame(rig,solid,anatomical=false){
   const type=solid.propType;
   const q=solid.quat.clone();
+  if(type==='bagHandle'){
+    // Natural hanging carry frame: distal +Y_hand = -Y_bag (down), palmar +Z_hand = +radialSign * X_bag (inward),
+    // X_hand = Y_hand x Z_hand = (0, 0, radialSign) -> thumb (+radialSign*X_hand) points forward (+Z_bag)!
+    const m=new Matrix4().makeBasis(new V(0,0,rig.radialSign),new V(0,-1,0),new V(rig.radialSign,0,0));
+    q.multiply(new Quaternion().setFromRotationMatrix(m));
+    const depth=(solid.radius??4.6)+rig.fingerR*1.12+.35+Math.max(0,solid.gripClearance||0);
+    const center=new V(0,rig.palmLen*1.16,depth);
+    const pin=solid.center.clone().sub(center.clone().applyQuaternion(q));
+    return {pin,q};
+  }
   if(type==="pinchFlat"){const c=new V(rig.radialSign*rig.palmWidth*.22,rig.palmLen*1.38,rig.palmThick*.9);return {pin:solid.center.clone().sub(c.applyQuaternion(q)),q};}
   if(solid.strings){
     const pin=new V(solid.slide,-26,20).applyQuaternion(q).add(solid.center);
@@ -568,6 +587,15 @@ export function buildPropSolid3D(kind, posWorld, quatWorld = new Quaternion(), o
       id: a.id, kind: 'cylinder', propType: 'handlebar', center,
       axis: new V(1, 0, 0).applyQuaternion(q).normalize(),
       radius: opts.radius ?? 7.8, halfHeight: opts.halfHeight ?? 26, quat: q, anchor: a
+    };
+  }
+  if (kind === 'bagHandle') {
+    return {
+      id: a.id, kind: 'cylinder', propType: 'bagHandle', center,
+      axis: new V(0, 0, 1).applyQuaternion(q).normalize(),
+      radius: opts.radius ?? 4.6, halfHeight: opts.halfHeight ?? 13.5,
+      gripClearance: Math.max(0, opts.gripClearance ?? 0), quat: q, anchor: a,
+      meshData: opts.meshData || null, propScale: opts.propScale ?? 1
     };
   }
   if (kind === 'knob') {

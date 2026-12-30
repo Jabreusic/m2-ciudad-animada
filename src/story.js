@@ -1021,10 +1021,10 @@ export function direction(c,t,sampleDrops=true,blend=true){
    leftPropState:leftObj?.state??'intact',rightPropState:rightObj?.state??'intact',
    leftPropPowered:leftObj?.powered===true,rightPropPowered:rightObj?.powered===true,
    heldHands:{
-    left:leftObj?{id:leftObj.id,type:leftObj.type,color:leftObj.color,state:leftObj.state,powered:leftObj.powered,retrievedAt:leftObj.retrievedAt??null}:null,
-    right:rightObj?{id:rightObj.id,type:rightObj.type,color:rightObj.color,state:rightObj.state,powered:rightObj.powered,retrievedAt:rightObj.retrievedAt??null}:null
+    left:leftObj?{id:leftObj.id,type:leftObj.type,color:leftObj.color,state:leftObj.state,powered:leftObj.powered,scale:leftObj.scale??1,fill:leftObj.fill,mass:leftObj.mass,containedCount:worldState.containedByObject?.get(leftObj.id)?.length??0,retrievedAt:leftObj.retrievedAt??null}:null,
+    right:rightObj?{id:rightObj.id,type:rightObj.type,color:rightObj.color,state:rightObj.state,powered:rightObj.powered,scale:rightObj.scale??1,fill:rightObj.fill,mass:rightObj.mass,containedCount:worldState.containedByObject?.get(rightObj.id)?.length??0,retrievedAt:rightObj.retrievedAt??null}:null
    },
-   outfit,handover,propColor:handover?.color??(heldObj?.type===prop?heldObj.color:null),
+   outfit,handover,worldInteraction:worldState.actorInteractions?.get(i)??null,propColor:handover?.color??(heldObj?.type===prop?heldObj.color:null),
    released:worldState.released[i],recentStore:worldState.recentStores?.[i]??null,auraColor:cov?.auraColor??null,smearColor:cov?.smearColor??null,combatPhase:cov?.phase??-1,hitPulse:cov?.hitPulse??0,
    vehicleId:vehBind?.vehicleId??null,vehicleType:vehObj?.type??null,seat:vehBind?.seat??-1,anchorId:anchorPose?.id??null,
    elapsed,jump,jumpPhase,speaking:isSpeakingNow,cueText:speakText,cueElapsed:speakElapsed,cueDuration:speakDur,clipId,distance:distance[i]

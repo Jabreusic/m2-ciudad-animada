@@ -137,7 +137,7 @@ export const objectCatalog={
  creditBook:spec('Libreta de fiado','colmado','#2d6a8e',{handheld:true,defaultHand:'left',openable:true,material:'paper'}),
  pencil:spec('Lápiz','colmado','#f2c138',{handheld:true,material:'wood'}),
  cashRegister:spec('Caja registradora','colmado','#3c4754',{handheld:false,openable:true,lockable:true,power:true,container:true,hinge:true,material:'metal'}),
- shoppingBag:spec('Funda de compra','colmado','#d94e4e',{handheld:true,defaultHand:'left',openable:true,container:true,material:'plastic'}),
+ shoppingBag:spec('Funda plástica negra','colmado','#1d2129',{handheld:true,defaultHand:'left',openable:true,container:true,material:'plastic'}),
  bottle:spec('Botella','colmado','#3a9c6d',{handheld:true,openable:true,consumable:true,material:'glass'}),
  can:spec('Lata de bebida','colmado','#d93b3b',{handheld:true,openable:true,consumable:true,material:'metal'}),
  bread:spec('Pan','colmado','#d99b4e',{handheld:true,consumable:true,breakable:false,material:'food'}),
