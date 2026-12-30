@@ -416,36 +416,54 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   const invChestQuat = chestQuat.clone().invert();
 
   // Semantic head contact: actual stylized head width, not a human-sized target.
-  // Use the head-local temples (handsOnHead) or forehead (facepalm) with a palm-size offset so hands
-  // never clip inside the skull or eyeballs.
+  // Supports multi-anatomy semantic head reach: temples (handsOnHead), forehead (facepalm),
+  // chin (think), and crown (scratch/exasperation) with palm-size offsets so hands never clip the skull.
   const headContacts={};
-  if(anatomy&&pose.headContactWeight>0){
-    const w=clamp(pose.headContactWeight,0,1), m=headProxy.headM, scale=skel.headScale||1;
-    const hq=new Quaternion().setFromEuler(new Euler(headPitch,bodyYaw+chestTwist+headYaw,-headRoll,'YXZ'));
-    for(const [slot,side,hr] of [['left',-1,actorRig.handRigL],['right',1,actorRig.handRigR]]){
-      const normal=new V(-side*.94,0,-.22).normalize().applyQuaternion(hq);
-      const up=new V(-side*.13,.99,-.05).normalize().applyQuaternion(hq);
-      up.addScaledVector(normal,-up.dot(normal)).normalize();
-      const q=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(normal).normalize(),up,normal));
-      const temple=new V(side*(m.rx+8)*.99,14,10).multiplyScalar(scale).applyQuaternion(hq).add(headCenter);
-      const palm=temple.clone().addScaledVector(normal,-hr.palmThick*.62);
-      const pin=palm.clone().addScaledVector(up,-hr.palmLen*.48);
-      headContacts[slot]={w,q,pin,palm,normal,temple};
-    }
-  }
-  if(anatomy&&pose.facepalmContact&&pose.facepalmContact.weight>0){
-    const w=clamp(pose.facepalmContact.weight,0,1), m=headProxy.headM, scale=skel.headScale||1;
-    const hq=new Quaternion().setFromEuler(new Euler(headPitch,bodyYaw+chestTwist+headYaw,-headRoll,'YXZ'));
-    const slot=pose.facepalmContact.slot==='left'?'left':'right', side=slot==='left'?-1:1;
+  const hqHead=new Quaternion().setFromEuler(new Euler(headPitch,bodyYaw+chestTwist+headYaw,-headRoll,'YXZ'));
+  const addHeadContact=(slot,kind,weight)=>{
+    const w=clamp(weight,0,1); if(w<=0)return;
+    const m=headProxy.headM, scale=skel.headScale||1, side=slot==='left'?-1:1;
     const hr=slot==='left'?actorRig.handRigL:actorRig.handRigR;
-    const normal=new V(-side*.12,-.06,-1).normalize().applyQuaternion(hq);
-    const up=new V(-side*.14,.99,-.06).normalize().applyQuaternion(hq);
+    let normal,up,anchorLocal,pad=hr.palmThick*.62,handPose='open';
+    if(kind==='forehead'){
+      normal=new V(-side*.12,-.06,-1).normalize().applyQuaternion(hqHead);
+      up=new V(-side*.14,.99,-.06).normalize().applyQuaternion(hqHead);
+      anchorLocal=new V(side*m.rx*.12,18,m.rx*.96+3);
+      pad=hr.palmThick*.82+2.5;
+    }else if(kind==='chin'){
+      normal=new V(-side*.24,.32,-.92).normalize().applyQuaternion(hqHead);
+      up=new V(-side*.18,.94,.28).normalize().applyQuaternion(hqHead);
+      anchorLocal=new V(side*m.rx*.18,-(m.hBot||46)*.78,m.rx*.84+4);
+      pad=hr.palmThick*.78+2.0;handPose='pinch';
+    }else if(kind==='crown'){
+      normal=new V(-side*.45,-.84,-.28).normalize().applyQuaternion(hqHead);
+      up=new V(-side*.62,.54,-.56).normalize().applyQuaternion(hqHead);
+      anchorLocal=new V(side*m.rx*.54,(m.hTop||56)*.84,m.rx*.26);
+      pad=hr.palmThick*.74+2.0;
+    }else{
+      normal=new V(-side*.94,0,-.22).normalize().applyQuaternion(hqHead);
+      up=new V(-side*.13,.99,-.05).normalize().applyQuaternion(hqHead);
+      anchorLocal=new V(side*(m.rx+8)*.99,14,10);
+      pad=hr.palmThick*.62;
+    }
     up.addScaledVector(normal,-up.dot(normal)).normalize();
     const q=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(up.clone().cross(normal).normalize(),up,normal));
-    const forehead=new V(side*m.rx*.12,18,m.rx*.96+3).multiplyScalar(scale).applyQuaternion(hq).add(headCenter);
-    const palm=forehead.clone().addScaledVector(normal,-(hr.palmThick*.82+2.5));
+    const surface=anchorLocal.multiplyScalar(scale).applyQuaternion(hqHead).add(headCenter);
+    const palm=surface.clone().addScaledVector(normal,-pad);
     const pin=palm.clone().addScaledVector(up,-hr.palmLen*.48);
-    headContacts[slot]={w,q,pin,palm,normal,temple:forehead,kind:'facepalm'};
+    headContacts[slot]={w,q,pin,palm,normal,temple:surface,kind,handPose};
+  };
+  if(anatomy&&pose.headContactWeight>0){
+    addHeadContact('left','temples',pose.headContactWeight);
+    addHeadContact('right','temples',pose.headContactWeight);
+  }
+  if(anatomy&&pose.facepalmContact&&pose.facepalmContact.weight>0){
+    addHeadContact(pose.facepalmContact.slot==='left'?'left':'right','forehead',pose.facepalmContact.weight);
+  }
+  if(anatomy&&pose.headReach&&pose.headReach.weight>0){
+    const rk=pose.headReach.kind||'temples', rs=pose.headReach.slot||'both';
+    if(rs==='both'||rs==='left')addHeadContact('left',rk,pose.headReach.weight);
+    if(rs==='both'||rs==='right')addHeadContact('right',rk,pose.headReach.weight);
   }
   // 3D Head solid in chest-local space so non-contact free hands/forearms never clip through the skull.
   const headCenterLocal=headCenter.clone().sub(spineMid).applyQuaternion(invChestQuat);
@@ -598,16 +616,58 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     let best = null;
     if(anatomy){
       const slot=side<0?'left':'right',opts=side<0?leftHandOpts:rightHandOpts;
-      const d=goalLocal.clone().sub(shLocal),extension=d.length()/(upperArmLen+lowerArmLen);
-      const lift=clamp(d.y/(upperArmLen+lowerArmLen),0,1);
-      const clavicle=d.normalize().multiplyScalar(clamp((extension-.81)*28,0,10));
-      clavicle.y+=lift*6; if(headContact){clavicle.y+=headContact.w*10;clavicle.x+=side*headContact.w*5;clavicle.z+=headContact.w*2;}
+      // Anatomical 3D Scapular Girdle (sternoclavicular elevation + protraction/retraction) calibrated per anatomy:
+      // couples scapulohumeral rhythm, reach extension, semantic head reach, and Anime V1 shoulder thrust
+      // while preserving clavicle bone geometry and preventing mesh2 sleeve collapse on stocky builds.
+      const isKid=spec.age==='kid'||spec.id==='ciwa';
+      const isElder=spec.age==='elder'||spec.id==='yeya';
+      const isHeavy=skel.bellyHalf>skel.chestHalf*1.04||spec.build==='heavy'||spec.build==='obese'||spec.id==='japosai';
+      const anatomyClass=isKid?'kid':isElder?'elder':isHeavy?'heavy':'standard';
+      const maxElevDeg=isKid?28:isElder?19:isHeavy?21:25;
+      const maxProtractDeg=isHeavy?18:24;
+      const maxRetractDeg=isHeavy?11:15;
+      const clavRootX=side*skel.neckWidth*.28;
+      const clavRoot=new V(clavRootX,shoulderYLocal+(side<0?shoulderLiftL:shoulderLiftR)*.35,0);
+      const clavLen=Math.max(14,Math.abs(shLocal.x-clavRootX));
+      const dRaw=goalLocal.clone().sub(shLocal),armSpan=upperArmLen+lowerArmLen;
+      const extension=dRaw.length()/armSpan;
+      const dDir=dRaw.lengthSq()>1e-6?dRaw.clone().normalize():new V(0,-1,0);
+      const humeralUp=clamp((dRaw.y+armSpan*.12)/armSpan,0,1);
+      const reachFactor=clamp((extension-.78)/.28,0,1);
+      const crossForward=clamp(dDir.z*reachFactor*1.2+(side*dDir.x<0?Math.abs(dDir.x)*reachFactor*.7:0),-.6,1);
+      const thrust=side<0?pose.clavicleThrustL:pose.clavicleThrustR;
+      const liftDeg=clamp((side<0?shoulderLiftL:shoulderLiftR)*1.1,-8,14);
+      let elevDeg=humeralUp*12+reachFactor*Math.max(0,dDir.y)*9+liftDeg*.6+(thrust?.elevDeg||0);
+      let protractDeg=crossForward*14+(thrust?.protractDeg||0);
+      if(headContact){
+        const hcElev=headContact.kind==='crown'?22:headContact.kind==='forehead'?15:headContact.kind==='chin'?9:18;
+        const hcPro=headContact.kind==='forehead'||headContact.kind==='chin'?14:6;
+        elevDeg=Math.max(elevDeg,headContact.w*hcElev);
+        protractDeg+=headContact.w*hcPro;
+      }
+      elevDeg=clamp(elevDeg,-8,maxElevDeg);
+      protractDeg=clamp(protractDeg,-maxRetractDeg,maxProtractDeg);
+      const eRad=elevDeg*Math.PI/180, pRad=protractDeg*Math.PI/180;
+      const shSolved=new V(
+        clavRoot.x+side*clavLen*Math.cos(eRad)*Math.cos(pRad),
+        clavRoot.y+clavLen*Math.sin(eRad),
+        clavRoot.z+clavLen*Math.cos(eRad)*Math.sin(pRad)
+      );
+      // Bounded acromial glide for semantic head reach (preserves exact clavicle telemetry & cartoon9 head contact reach)
+      const acromial=new V();
+      if(headContact){
+        acromial.set(side*headContact.w*(isHeavy?4.5:3.5),headContact.w*(headContact.kind==='chin'?3:5.5),headContact.w*(headContact.kind==='forehead'?3:1.5));
+      }else if(extension>.80){
+        acromial.copy(dDir).multiplyScalar(clamp((extension-.80)*26,0,7.5));
+      }
+      const clavicle=shSolved.clone().add(acromial).sub(shLocal);
       const old=anatomy.previous?.arms?.[slot]?.joint?.clavicle;
       const stride=90*clamp(anatomy.dt??1/24,0,.1);
       if(old)for(const k of ['x','y','z'])clavicle[k]=clamp(clavicle[k],old[k]-stride,old[k]+stride);
       shLocal.add(clavicle);
-      shLocal.y=clamp(shLocal.y,shoulderYLocal-10,shoulderYLocal+18);
+      shLocal.y=clamp(shLocal.y,shoulderYLocal-10,shoulderYLocal+22);
       shWorld=spineMid.clone().add(shLocal.clone().applyQuaternion(chestQuat));
+      const scapularInfo={anatomyClass,clavicleLen:+clavLen.toFixed(3),boneLen:+shSolved.distanceTo(clavRoot).toFixed(3),boneLenError:+Math.abs(shSolved.distanceTo(clavRoot)-clavLen).toFixed(6),elevationDeg:+elevDeg.toFixed(2),protractionDeg:+protractDeg.toFixed(2)};
       const local=x=>x.clone().sub(spineMid).applyQuaternion(invChestQuat);
       const others=obstacles.map(([a,b,r])=>[local(a),local(b),r]);
       const gap=({joint,end})=>{
@@ -631,7 +691,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
       const requested=(guitarBinding&&side<0?guitarBinding.pickQ:null)??(headContact&&!solid?headContact.q:null)??opts?.frameQuat??(solid?gripFrame(side<0?actorRig.handRigL:actorRig.handRigR,solid,!!anatomy).q:null);
       best=solveLimb({start:shLocal,goal:goalLocal,lengths:[upperArmLen,lowerArmLen],side,gap,
         grip:requested?invChestQuat.clone().multiply(requested):null,options:{...jointOptions(side,false),...(opts?.positionPriority?{gripWeight:.012}:{})}});
-      best.clavicle=clavicle;best.restingFree=restingFree;best.restingWeight=restingWeight;
+      best.clavicle=clavicle;best.scapular=scapularInfo;best.restingFree=restingFree;best.restingWeight=restingWeight;
       best.base=chestQuat.clone().multiply(neutralPalm(best.lower,side));
     }else{
     const poleCandidates = [
@@ -820,7 +880,7 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
   // 3b. Phase 2 Invisible 3D Hand & Finger Rigs (21 anatomical joints per hand, zero thumb flip!)
   function solveHandForArm(arm, handRig, customOpts) {
     if(guitarBinding){customOpts=arm.side>0?{pose:"guitar",propSolid:guitarBinding.neckSolid,frameQuat:gripFrame(handRig,guitarBinding.neckSolid,true).q}:{pose:"pinch",frameQuat:guitarBinding.pickQ,tipTargetsWorld:{index:guitarBinding.sound}};}
-    const hc=headContacts[arm.side<0?"left":"right"]; if(hc&&!arm.hasPhone&&!arm.hasGlass&&!arm.hasGeneric&&!arm.hasGeneric2&&!arm.hasPlate){customOpts={...customOpts,pose:"open",poseTo:null,frameQuat:hc.q,frameBlend:hc.w};}
+    const hc=headContacts[arm.side<0?"left":"right"]; if(hc&&!arm.hasPhone&&!arm.hasGlass&&!arm.hasGeneric&&!arm.hasGeneric2&&!arm.hasPlate){customOpts={...customOpts,pose:hc.handPose||"open",poseTo:null,frameQuat:hc.q,frameBlend:hc.w};}
     const poseName = customOpts?.pose || (arm.hasGlass ? 'glass' : arm.hasPhone ? 'phone' : arm.hasPlate ? 'open' : arm.hasGeneric ? (civilianGrips[propGeneric?.id]?.bagHandle ? 'bagHandle' : (genericInfo?.gripPose || 'cylinder')) : arm.hasGeneric2 ? (civilianGrips[propGeneric2?.id]?.bagHandle ? 'bagHandle' : (generic2Info?.gripPose || 'cylinder')) : arm.gesture);
     const localHint = customOpts?.palmHintLocal
       ? new V(...customOpts.palmHintLocal)
@@ -1096,7 +1156,8 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     proj,
     fragments,
     telemetry: {
-      balance, headContacts:Object.fromEntries(Object.entries(headContacts).map(([slot,h])=>{const a=slot==="left"?armL:armR,hand=slot==="left"?solvedHandL:solvedHandR;return [slot,{weight:h.w,target:h.palm.toArray(),palm:hand.palmCenterWorld.toArray(),error:hand.palmCenterWorld.distanceTo(h.palm),normalDot:hand.palmNormalWorld.dot(h.normal),clavicle:a.joint?.clavicle?.toArray(),shoulder:a.shoulder.toArray(),elbow:a.elbow.toArray()}]})),
+      balance, headContacts:Object.fromEntries(Object.entries(headContacts).map(([slot,h])=>{const a=slot==="left"?armL:armR,hand=slot==="left"?solvedHandL:solvedHandR;return [slot,{kind:h.kind||'temples',weight:h.w,target:h.palm.toArray(),palm:hand.palmCenterWorld.toArray(),error:hand.palmCenterWorld.distanceTo(h.palm),normalDot:hand.palmNormalWorld.dot(h.normal),clavicle:a.joint?.clavicle?.toArray(),shoulder:a.shoulder.toArray(),elbow:a.elbow.toArray()}]})),
+      scapularGirdle:anatomy?{left:armL.joint?.scapular||null,right:armR.joint?.scapular||null}:null,
       maxArmLenError3D: Math.max(armL.lenError3D, armR.lenError3D),
       maxLegLenError3D: Math.max(legL.lenError3D, legR.lenError3D),
       maxFingerLenError3D: Math.max(solvedHandL.telemetry.maxBoneLenError, solvedHandR.telemetry.maxBoneLenError),
@@ -1711,7 +1772,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         renderHeadFromProxy3D(c, evalHead, debug);
       } else {
         if(cartoon9&&supportsCartoon9Head(spec)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
-          evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0);
+          evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
           solved.telemetry.cartoon9Head=renderCartoon9Head(c,evalHead);
           // Recompose only cloth that is physically in front of the skull. The
           // original far sleeve stays behind; a profile arm must not vanish.

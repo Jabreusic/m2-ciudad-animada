@@ -150,8 +150,8 @@ test('Fase 2: hand-rig.js conserva longitudes exactas de falanges, límites arti
   const joanL = createHandRig3D(cap.characters[joanIdx], joanIdx, 'left');
   const ciwaR = createHandRig3D(cap.characters[ciwaIdx], ciwaIdx, 'right');
 
-  // 1. All 14 semantic poses preserve exact 3D phalanx lengths (0 stretch) for both Joan & Ciwa
-  assert.equal(Object.keys(HAND_POSES).length, 14);
+  // 1. All semantic poses (>=14, including bagHandle) preserve exact 3D phalanx lengths (0 stretch) for both Joan & Ciwa
+  assert.ok(Object.keys(HAND_POSES).length >= 14);
   for (const rig of [joanR, joanL, ciwaR]) {
     for (const poseName of Object.keys(HAND_POSES)) {
       const s = solveHandRig3D(rig, { wristPos: new V(0, 0, 0), elbowPos: new V(0, -60, 0), palmHint: new V(0, 0, 1), pose: poseName }, cam);

@@ -234,6 +234,14 @@ export function sampleContinuity(project,scene,t,sampler){
   }
   a.continuityRoot=true;a.continuityBridge=isBridge;a.walking=walking;a.walkWeight=weight;
   if(a.action==='sit'&&!a.chairArrangement&&q.bridge>0&&q.anchor!==q.prevAnchor){a.continuitySit=smooth((elapsed-q.bridge)/.42);if(isBridge){a.action='idle';a.upperAction=null;a.prop='none';a.chair=null;}}
+  else if(!a.chairArrangement&&a.seatPhase&&(a.seatPhase==='sitDown'||a.seatPhase==='standUp')&&Number.isFinite(a.seatTransition)){
+   a.continuitySit=a.seatTransition;
+   if(a.seatPhase==='standUp'){
+    const wu=smooth((.45-a.seatTransition)/.35);
+    a.walkWeight*=wu;
+    if(wu<.02)a.walking=false;
+   }
+  }
   const prevTrack=q.connected&&index>0?build(project,index-1,sampler)[k]:null;
   const prevPos=prevTrack?atTime(prevTrack,prevTrack.end-round):null;
   const prevFeet=prevTrack&&prevPos?{left:stanceFor(prevTrack,prevPos,prevTrack.end-round,-1,false,0),right:stanceFor(prevTrack,prevPos,prevTrack.end-round,1,false,0)}:null;
@@ -252,6 +260,6 @@ export function sampleContinuity(project,scene,t,sampler){
   a.worldFeet={left:stanceFor(q,pos,t,-1,walking,weight,prevFeet?.left),right:stanceFor(q,pos,t,1,walking,weight,prevFeet?.right),root:pos,unit:2.79/512*q.scale,bridge:!!isBridge};
  }
  // Tracking explicit interlocutors uses corrected world positions. Camera-facing remains an authored exception.
- for(let k=0;k<scene.actors.length;k++){const a=scene.actors[k],q=tracks[k];if(a.seatLocked&&!a.continuityBridge&&a.chair){a.worldYaw=Math.atan2(a.chair.s,a.chair.c);const look=scene.cue?.layers?.[k]?.lookAt,j=typeof look==='string'?project.characters.findIndex(x=>x.id===look):-1,target=j>=0?scene.actors[j]:null;if(target?.visible)a.attentionYaw=wrap(Math.atan2(target.x-a.x,target.z-a.z)-a.worldYaw);continue;}if(!a.continuityRoot||a.interactionFacing||(a.walking&&!q.steps)||a.lookCamera||a.lookAway)continue;const look=scene.cue?.layers?.[k]?.lookAt;const j=typeof look==='string'?project.characters.findIndex(x=>x.id===look):-1;const target=j>=0?scene.actors[j]:null;if(target?.visible&&Math.hypot(target.x-a.x,target.z-a.z)>.04){const wanted=Math.atan2(target.x-a.x,target.z-a.z),u=q.connected&&q.turn>0?smooth((t-q.start)/q.turn):1;a.worldYaw=q.steps?yawMix(a.worldYaw,wanted,smooth((t-q.start)/.65)):q.motionV3&&q.correction?wanted+inertialOffset(wrap(q.prior.yaw-wanted),q.correction.priorYawVel,t-q.start,q.correction.duration):q.connected&&q.turn>0?yawMix(q.prior.yaw,wanted,u):wanted;}}
+ for(let k=0;k<scene.actors.length;k++){const a=scene.actors[k],q=tracks[k];if(a.seatLocked&&!a.continuityBridge&&a.chair){const chairYaw=Math.atan2(a.chair.s,a.chair.c);if(!(a.seatPhase==='sitDown'&&Number.isFinite(a.seatTransition)&&a.seatTransition<.999))a.worldYaw=chairYaw;const look=scene.cue?.layers?.[k]?.lookAt,j=typeof look==='string'?project.characters.findIndex(x=>x.id===look):-1,target=j>=0?scene.actors[j]:null;if(target?.visible)a.attentionYaw=wrap(Math.atan2(target.x-a.x,target.z-a.z)-a.worldYaw);continue;}if(!a.continuityRoot||a.interactionFacing||(a.walking&&!q.steps)||a.lookCamera||a.lookAway)continue;const look=scene.cue?.layers?.[k]?.lookAt;const j=typeof look==='string'?project.characters.findIndex(x=>x.id===look):-1;const target=j>=0?scene.actors[j]:null;if(target?.visible&&Math.hypot(target.x-a.x,target.z-a.z)>.04){const wanted=Math.atan2(target.x-a.x,target.z-a.z),u=q.connected&&q.turn>0?smooth((t-q.start)/q.turn):1;a.worldYaw=q.steps?yawMix(a.worldYaw,wanted,smooth((t-q.start)/.65)):q.motionV3&&q.correction?wanted+inertialOffset(wrap(q.prior.yaw-wanted),q.correction.priorYawVel,t-q.start,q.correction.duration):q.connected&&q.turn>0?yawMix(q.prior.yaw,wanted,u):wanted;}}
  return scene;
 }
