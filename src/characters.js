@@ -1,3 +1,4 @@
+import {urbanSpec} from './urban.js';
 import * as THREE from '../vendor/three.module.js';
 
 const ink='#201d31', cream='#fff4db', gold='#ffca53', denim='#374363';
@@ -3357,7 +3358,7 @@ export function character(spec,index){
   else if(wantsUnifiedRig(pose?.m2UnifiedRig,activeSpec)){
    const reason=unsupportedUnifiedReason(pose,activeSpec,pose.m2UnifiedRig);
    if(reason){unifiedReport={enabled:true,used:false,reason};draw(t,phase,flash,pose);}
-   else {unified??=createUnifiedActorRenderer(activeSpec,index);unifiedReport=unified(c,t,pose,pose.m2UnifiedRig);}
+   else {unified??=createUnifiedActorRenderer(urbanSpec(activeSpec,pose.m2UnifiedRig.visualVersion==='cartoon9'?pose.urbanStyle:null),index);unifiedReport=unified(c,t,pose,pose.m2UnifiedRig);}
   }else draw(t,phase,flash,pose);
   const illuminated=flash||pose?.lit;
   material.color.set('#ffffff').multiplyScalar(custom?1:.55+.45*Math.max(power,illuminated?.86:0));

@@ -242,7 +242,7 @@ export function buildSkinnedGarments(solved,opts={}){
  const F=baseFrames(solved),s=solved.actorRig.skel,spec=solved.actorRig.spec||{};
  const outfit=spec.outfit||'polo',bottom=spec.bottom||'pants';
  const isSleeveless=['tank','vest'].includes(outfit);
- const longSleeve=!isSleeveless&&!['tee','plainTee','polo','jersey','crop','tattered'].includes(outfit);
+ const longSleeve=!!(opts.cartoon9&&spec.urban)||!isSleeveless&&!['tee','plainTee','polo','jersey','crop','tattered'].includes(outfit);
  const a=skin(tee(s,F,longSleeve,outfit),F);
  const isShorts=bottom==='shorts';
  const isSkirt=bottom==='skirt'||bottom==='longSkirt';

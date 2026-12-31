@@ -1,4 +1,4 @@
-import {paintPrints} from '../../art.js';
+import {urbanShell,finishUpper,finishJeans} from '../../urban.js';
 // Cartoon9 fabric and shoes: shared 2D depth rasterization of the existing 3D skinned mesh.
 import {Vector3 as V,Quaternion} from '../../../vendor/three.module.js';
 import {shadeRaster} from './scene-lighting.js';
@@ -106,12 +106,13 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
    const light=1.025-.075*(xx/w),weight=f*light;
    img.data[o]=Math.min(255,Math.round(base[0]*weight));img.data[o+1]=Math.min(255,Math.round(base[1]*weight));img.data[o+2]=Math.min(255,Math.round(base[2]*weight));img.data[o+3]=255;
  }
+ if(solved.actorRig.spec?.urban)finishJeans(m,parts,{x0,y0,S,w,h,ids,zbuf,data:img.data,outline:line},solved);
  const litPixels=shadeRaster(img.data,zbuf,ids,w,h,S,solved.sceneLighting,line,id=>(id>>1)===2?.12:.035);
  ctx.putImageData(img,0,0);c.drawImage(cv,x0,y0,W,H);
  {solved._lowerDepth={x0,y0,w,h,S,ids,zbuf};}
  // Draw only surface-authored pocket seams on visible shorts (clip entire seam to depth-resolved fabric).
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),im=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>1)===1)im.data[i*4+3]=255;mc.putImageData(im,0,0);
- const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,pants,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
+ const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!solved.actorRig.spec?.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,pants,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
  let laceSegments=0;
  for(const {g,side,leg} of shoes){
    const vis=p=>{const X=Math.floor((p.x-x0)*S),Y=Math.floor((p.y-y0)*S);if(X<0||Y<0||X>=w||Y>=h)return false;const j=Y*w+X,id=ids[j];return (id>>1)===5&&((id%2)+1)===side&&p.z>=zbuf[j]-2.4;};
@@ -125,6 +126,7 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
 }
 
 export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
+ if(solved.actorRig.spec?.urban)m=urbanShell(m,solved);
  const s=solved.actorRig.skel,cam=solved.camera,parts=[],add=(pts,tris,mat,side)=>parts.push({points:pts.map(p=>cam.project(p)),tris,mat,side});
  // Torso and both sleeves, indexed welded mesh: material1. Material2 is anatomical skin.
  // Keep sleeve identity in the depth buffer. A sleeve crossing the chest is an occlusion,
@@ -211,14 +213,14 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  const relief=clamp(-dzx*.55-dzy*.28,-1,1);
  const light=1.025-.065*(xx/w)+relief*(mat===2?.035:.055),weight=f*light;img.data[o]=Math.min(255,Math.round(base[0]*weight));img.data[o+1]=Math.min(255,Math.round(base[1]*weight));img.data[o+2]=Math.min(255,Math.round(base[2]*weight));img.data[o+3]=255;
  }
- const printed=paintPrints(m,parts[0],{w,h,x0,y0,S,ids,zbuf,data:img.data});
+ const printed=finishUpper(m,parts,{w,h,x0,y0,S,ids,zbuf,data:img.data,outline:ln},solved);
  if(printed)solved.telemetry.printPixels=printed;
  const litPixels=shadeRaster(img.data,zbuf,ids,w,h,S,solved.sceneLighting,ln,id=>(id>>2)===2?.12:.035);
  ctx.putImageData(img,0,0);c.drawImage(cv,x0,y0,W,H);
  solved._upperDepth={x0,y0,w,h,S,ids,zbuf};
  // Surface seams clipped against depth-resolved fabric, never drawn across an arm.
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
- const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
+ const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!m.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
  if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
  solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,shortSleeveTrimmed,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
  return true;
