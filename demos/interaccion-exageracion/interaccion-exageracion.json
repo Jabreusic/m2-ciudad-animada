@@ -1,0 +1,709 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Interacción y Exageración · El Saludo y la Deuda",
+  "duration": 16,
+  "seed": 20261230,
+  "setting": "barrio",
+  "demo": false,
+  "crowd": 0,
+  "traffic": false,
+  "showHud": false,
+  "labels": false,
+  "characters": [
+    {
+      "id": "joan",
+      "name": "Joan",
+      "role": "El hermano que vive trabajando",
+      "gender": "male",
+      "age": "adult",
+      "build": "slim",
+      "skin": "#A06645",
+      "color": "#B99B65",
+      "hair": "#1a1418",
+      "pants": "#2b2b34",
+      "style": "curlyFade",
+      "facialHair": "none",
+      "outfit": "polo",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "size": 1,
+      "voice": {
+        "uri": "",
+        "profile": "studio-neutral",
+        "pitch": 0.94,
+        "rate": 1,
+        "fx": "none"
+      },
+      "personality": "Serio, delgado, trabajador, sueña con pegar un tema.",
+      "hairConfig": {
+        "front": "curlyTop",
+        "sides": "taperFade",
+        "back": "short",
+        "hairline": "straight",
+        "volume": 0.62
+      },
+      "anatomy": {
+        "height": 1.06,
+        "weight": 0.72,
+        "shoulders": 0.88,
+        "belly": 0.65,
+        "waist": 0.72,
+        "neckWidth": 0.86,
+        "neckLength": 1.08,
+        "legLength": 1.1,
+        "armLength": 1.03,
+        "muscle": 0.27
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 0.98,
+        "headHeight": 1.09,
+        "jawShape": "soft",
+        "jawWidth": 0.93,
+        "chinShape": "rounded",
+        "cheekFullness": 0.29,
+        "cheekbones": 0.36,
+        "noseShape": "broad",
+        "noseWidth": 1,
+        "noseLength": 1.01,
+        "eyeShape": "almond",
+        "eyeSize": 1.08,
+        "browShape": "natural",
+        "browThickness": 1.17,
+        "lipShape": "full",
+        "earShape": "protruding",
+        "eyeBags": 0.05,
+        "complexion": "smooth",
+        "chinLength": 1,
+        "eyeSpacing": 1,
+        "eyeTilt": 0.02,
+        "eyeColor": "#39251B",
+        "lipFullness": 1.13,
+        "mouthWidth": 1.02,
+        "earSize": 1.02
+      },
+      "earrings": false
+    },
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "role": "El que siempre anda moca",
+      "personality": "Descuidado, pierde pertenencias de forma insólita, debe dinero y anda moca.",
+      "gender": "male",
+      "age": "adult",
+      "build": "average",
+      "skin": "#603921",
+      "color": "#3AA7A7",
+      "hair": "#171319",
+      "pants": "#45434E",
+      "style": "monkBald",
+      "hairConfig": {
+        "front": "none",
+        "sides": "short",
+        "back": "short",
+        "hairline": "receding",
+        "volume": 0.6
+      },
+      "facialHair": "stubble",
+      "outfit": "plainTee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": false,
+      "size": 1,
+      "anatomy": {
+        "height": 0.88,
+        "weight": 0.87,
+        "shoulders": 0.89,
+        "belly": 1.02,
+        "waist": 0.93,
+        "neckWidth": 0.85,
+        "neckLength": 0.94,
+        "legLength": 0.94,
+        "armLength": 0.95,
+        "muscle": 0.15,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 0.96,
+        "headHeight": 0.96,
+        "jawShape": "soft",
+        "jawWidth": 0.88,
+        "chinShape": "rounded",
+        "chinLength": 0.92,
+        "cheekFullness": 0.32,
+        "cheekbones": 0.35,
+        "doubleChin": 0,
+        "noseShape": "flat",
+        "noseWidth": 1.22,
+        "noseLength": 0.86,
+        "eyeShape": "wide",
+        "eyeSize": 1.1,
+        "eyeSpacing": 1.05,
+        "eyeTilt": 0.04,
+        "eyeColor": "#2c1a12",
+        "browShape": "arched",
+        "browThickness": 1.08,
+        "lipShape": "plump",
+        "lipFullness": 1.18,
+        "mouthWidth": 1.08,
+        "earShape": "protruding",
+        "earSize": 1.18,
+        "eyeBags": 0.3,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-aguda",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    },
+    {
+      "id": "japosai",
+      "name": "Japosai",
+      "role": "El guitarrista casero",
+      "personality": "Guitarrista casero, anime, hospital; no entiende señales románticas.",
+      "gender": "male",
+      "age": "adult",
+      "build": "obese",
+      "skin": "#C99A78",
+      "color": "#F4F1E9",
+      "hair": "#1e181d",
+      "pants": "#303A49",
+      "style": "curlyFade",
+      "hairConfig": {
+        "front": "curlyTop",
+        "sides": "curls",
+        "back": "short",
+        "hairline": "high",
+        "volume": 0.84
+      },
+      "facialHair": "chinCurtain",
+      "outfit": "shirt",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "watch",
+      "size": 1,
+      "anatomy": {
+        "height": 1.02,
+        "weight": 1.7,
+        "shoulders": 1.23,
+        "belly": 1.88,
+        "waist": 1.55,
+        "neckWidth": 1.31,
+        "neckLength": 0.72,
+        "legLength": 0.98,
+        "armLength": 0.94,
+        "muscle": 0.12,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "oval",
+        "headWidth": 1.11,
+        "headHeight": 1.13,
+        "jawShape": "heavy",
+        "jawWidth": 1.19,
+        "chinShape": "rounded",
+        "chinLength": 0.96,
+        "cheekFullness": 0.77,
+        "cheekbones": 0.12,
+        "doubleChin": 0.45,
+        "noseShape": "broad",
+        "noseWidth": 1.14,
+        "noseLength": 1.04,
+        "eyeShape": "almond",
+        "eyeSize": 0.93,
+        "eyeSpacing": 1.02,
+        "eyeTilt": -0.04,
+        "eyeColor": "#4a3020",
+        "browShape": "thick",
+        "browThickness": 1.42,
+        "lipShape": "full",
+        "lipFullness": 1.08,
+        "mouthWidth": 1.04,
+        "earShape": "small",
+        "earSize": 0.78,
+        "eyeBags": 0.08,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-grave",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    }
+  ],
+  "captions": [
+    {
+      "id": "beat01_saludo",
+      "start": 0,
+      "end": 4,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "light": "day",
+      "camera": "duo",
+      "frameMode": "group",
+      "move": "still",
+      "zoom": 0.82,
+      "speaker": 1,
+      "text": "¡Qué lo qué, Joan! Qué bueno verte.",
+      "actions": [
+        "idle",
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "happy",
+        "happy",
+        "happy"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.22,
+          "endX": -0.22,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.72,
+          "endX": 0.72,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 2.08,
+          "endX": 2.08,
+          "z": 0.02,
+          "endZ": 0.02
+        }
+      ],
+      "ambience": "none",
+      "ambienceGain": 0,
+      "autoReact": true,
+      "poseSeconds": 0.25,
+      "faceSeconds": 0.16
+    },
+    {
+      "id": "beat02_reclamo",
+      "start": 4,
+      "end": 6.4,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "light": "day",
+      "camera": "wide",
+      "frameMode": "group",
+      "move": "still",
+      "zoom": 1.12,
+      "speaker": 0,
+      "text": "¿Y los dos mil pesos de enero, Ciwa?",
+      "actions": [
+        "argue",
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "angry",
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.22,
+          "endX": -0.22,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.72,
+          "endX": 0.72,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 2.08,
+          "endX": 2.08,
+          "z": 0.02,
+          "endZ": 0.02
+        }
+      ],
+      "ambience": "none",
+      "ambienceGain": 0,
+      "autoReact": true,
+      "poseSeconds": 0.24,
+      "faceSeconds": 0.16
+    },
+    {
+      "id": "beat03_pausa_anticipacion",
+      "start": 6.4,
+      "end": 7.45,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "light": "day",
+      "camera": "wide",
+      "frameMode": "group",
+      "move": "still",
+      "zoom": 1.12,
+      "speaker": -1,
+      "text": "",
+      "actions": [
+        "crossed",
+        "doubleTake",
+        "eyebrowRaise"
+      ],
+      "expressions": [
+        "angry",
+        "shock",
+        "sarcastic"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.22,
+          "endX": -0.22,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.72,
+          "endX": 0.72,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 2.08,
+          "endX": 2.08,
+          "z": 0.02,
+          "endZ": 0.02
+        }
+      ],
+      "ambience": "none",
+      "ambienceGain": 0,
+      "autoReact": true,
+      "poseSeconds": 0.18,
+      "faceSeconds": 0.12
+    },
+    {
+      "id": "beat04_exageracion_elastica",
+      "start": 7.45,
+      "end": 10,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "light": "day",
+      "camera": "wide",
+      "frameMode": "group",
+      "move": "still",
+      "zoom": 1.12,
+      "speaker": 1,
+      "text": "¡¿DOS MIL PESOS?! ¡Eso fue un regalo!",
+      "actions": [
+        "point",
+        "shock",
+        "laugh"
+      ],
+      "expressions": [
+        "angry",
+        "shock",
+        "happy"
+      ],
+      "angles": [
+        "partner",
+        "front",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.22,
+          "endX": -0.22,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.72,
+          "endX": 0.72,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 2.08,
+          "endX": 2.08,
+          "z": 0.02,
+          "endZ": 0.02
+        }
+      ],
+      "ambience": "none",
+      "ambienceGain": 0,
+      "autoReact": true,
+      "poseSeconds": 0.16,
+      "faceSeconds": 0.12
+    },
+    {
+      "id": "beat05_manos_cabeza",
+      "start": 10,
+      "end": 12.6,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "light": "day",
+      "camera": "diagRight",
+      "frameMode": "group",
+      "move": "still",
+      "zoom": 1,
+      "speaker": 1,
+      "text": "¡Ay mi madre, yo no tengo ni cien!",
+      "actions": [
+        "crossed",
+        "handsOnHead",
+        "bellyLaugh"
+      ],
+      "expressions": [
+        "angry",
+        "shock",
+        "happy"
+      ],
+      "angles": [
+        "partner",
+        "front",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.22,
+          "endX": -0.22,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.72,
+          "endX": 0.72,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 2.08,
+          "endX": 2.08,
+          "z": 0.02,
+          "endZ": 0.02
+        }
+      ],
+      "ambience": "none",
+      "ambienceGain": 0,
+      "autoReact": true,
+      "poseSeconds": 0.22,
+      "faceSeconds": 0.14
+    },
+    {
+      "id": "beat06_remate_shrug",
+      "start": 12.6,
+      "end": 14.7,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "light": "day",
+      "camera": "duo",
+      "frameMode": "group",
+      "move": "still",
+      "zoom": 0.82,
+      "speaker": 1,
+      "text": "Bueno... te pago el martes sin falta.",
+      "actions": [
+        "crossed",
+        "shrug",
+        "laugh"
+      ],
+      "expressions": [
+        "sarcastic",
+        "sad",
+        "happy"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.22,
+          "endX": -0.22,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.72,
+          "endX": 0.72,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 2.08,
+          "endX": 2.08,
+          "z": 0.02,
+          "endZ": 0.02
+        }
+      ],
+      "ambience": "none",
+      "ambienceGain": 0,
+      "autoReact": true,
+      "poseSeconds": 0.28,
+      "faceSeconds": 0.18
+    },
+    {
+      "id": "beat07_postura_natural",
+      "start": 14.7,
+      "end": 16,
+      "world": "restauranteComedor",
+      "space": "inside",
+      "light": "day",
+      "camera": "duo",
+      "frameMode": "group",
+      "move": "still",
+      "zoom": 0.82,
+      "speaker": -1,
+      "text": "",
+      "actions": [
+        "crossed",
+        "idle",
+        "laugh"
+      ],
+      "expressions": [
+        "sarcastic",
+        "neutral",
+        "happy"
+      ],
+      "angles": [
+        "partner",
+        "partner",
+        "partner"
+      ],
+      "blocking": [
+        {
+          "visible": true,
+          "manual": true,
+          "x": -0.22,
+          "endX": -0.22,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 0.72,
+          "endX": 0.72,
+          "z": 0.22,
+          "endZ": 0.22
+        },
+        {
+          "visible": true,
+          "manual": true,
+          "x": 2.08,
+          "endX": 2.08,
+          "z": 0.02,
+          "endZ": 0.02
+        }
+      ],
+      "ambience": "none",
+      "ambienceGain": 0,
+      "autoReact": true,
+      "poseSeconds": 0.32,
+      "faceSeconds": 0.2
+    }
+  ],
+  "metadata": {
+    "continuity": true,
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "visualVersion": "cartoon9",
+      "visualBackend": "gpu",
+      "naturalActing": true,
+      "socialContacts": [
+        {
+          "kind": "handshake",
+          "a": "joan",
+          "b": "ciwa",
+          "start": 0.2,
+          "contact": 1.2,
+          "release": 2.9,
+          "end": 3.9
+        }
+      ],
+      "cartoonElasticity": {
+        "cues": [
+          {
+            "actor": "ciwa",
+            "start": 7.5,
+            "duration": 2.35,
+            "strength": 1
+          }
+        ]
+      }
+    }
+  }
+}
