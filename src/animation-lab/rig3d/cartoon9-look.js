@@ -4,7 +4,14 @@ export const CARTOON9_EYEWEAR=Object.freeze(['none','glasses','sunglasses','roun
 const hex=(x,d)=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x)?x:d;
 const num=(x,d,l,h)=>Number.isFinite(x)?Math.max(l,Math.min(h,x)):d;
 const one=(x,list,d)=>list.includes(x)?x:d;
-const marks=['dot','tear','scar','bar','diamond'];
+const marks=['dot','tear','scar','bar','diamond','star','cross','heart','bolt','wave','rose'];
+export const GROOM_OPTIONS=Object.freeze({fringe:['auto','none','wisps','bangs','curtain','sweep','locs','braids'],tail:['auto','none','high','low','twin','bun','puffs'],fade:['auto','none','low','mid','high','skin'],lineup:['auto','natural','straight','dominican','receding']});
+export const TATTOO_KINDS=Object.freeze(['cross','star','heart','bolt','wave','rose','bands','diamond']);
+function normalizeGrooming(v){
+ if(!v||typeof v!=='object'||Array.isArray(v))return null;
+ return {...Object.fromEntries(Object.entries(GROOM_OPTIONS).map(([k,list])=>[k,one(v[k],list,'auto')])),length:num(v.length,1,.6,1.6)};
+}
+function normalizeArmTattoos(v){return (Array.isArray(v)?v:[]).filter(t=>t&&TATTOO_KINDS.includes(t.kind)).slice(0,8).map(t=>({kind:t.kind,arm:one(t.arm,['left','right'],'left'),region:one(t.region,['upper','forearm'],'forearm'),position:num(t.position,.5,.15,.85),around:num(t.around,0,-180,180),size:num(t.size,1,.4,1.7),color:hex(t.color,'#322b38')}));}
 const extras=['noseStud','noseRing','earStud','earHoop'];
 export function normalizeCartoon9Look(raw){
  const v=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
@@ -15,7 +22,7 @@ export function normalizeCartoon9Look(raw){
   metalColor:hex(v.metalColor,'#d8ad57'),earSide:one(v.earSide,['left','right','both'],'both'),
   piercings:[...new Set(Array.isArray(v.piercings)?v.piercings.filter(x=>extras.includes(x)):[])],
   marks:(Array.isArray(v.marks)?v.marks:[]).filter(m=>m&&marks.includes(m.kind)).slice(0,10).map(m=>({kind:m.kind,x:num(m.x,0,-55,55),y:num(m.y,0,-58,62),size:num(m.size,3,1,10),rotation:num(m.rotation,0,-180,180),color:hex(m.color,'#362a38')})),
-  chainLayers:Math.round(num(v.chainLayers,1,1,3)),chainColor:hex(v.chainColor,'#f0c040'),pendant:one(v.pendant,['none','round','square','diamond'],'round'),watch:v.watch===true};
+  grooming:normalizeGrooming(v.grooming),armTattoos:normalizeArmTattoos(v.armTattoos),chainLayers:Math.round(num(v.chainLayers,1,1,3)),chainColor:hex(v.chainColor,'#f0c040'),pendant:one(v.pendant,['none','round','square','diamond'],'round'),watch:v.watch===true};
 }
 export function getCartoon9Look(spec){return normalizeCartoon9Look(spec.cartoon9Look);}
 export function validateCartoon9Look(raw){
@@ -27,6 +34,12 @@ export function validateCartoon9Look(raw){
  for(const k of ['headwearColor','brimColor','frameColor','lensColor','metalColor','chainColor'])if(raw[k]!==undefined&&hex(raw[k],null)===null)errors.push(k+' necesita #RRGGBB');
  for(const [k,list] of Object.entries({capStyle:['forward','backward','side'],lensShape:['rounded','round','narrow','square'],earSide:['left','right','both'],pendant:['none','round','square','diamond']}))if(raw[k]!==undefined&&!list.includes(raw[k]))errors.push(k+' valor inválido');
  if(raw.chainLayers!==undefined&&(!Number.isInteger(raw.chainLayers)||raw.chainLayers<1||raw.chainLayers>3))errors.push('chainLayers: 1–3');
+ if(raw.grooming!==undefined&&raw.grooming!==null){
+  const g=raw.grooming;
+  if(!g||typeof g!=='object'||Array.isArray(g))errors.push('grooming debe ser objeto');
+  else{for(const k of Object.keys(g))if(k!=='length'&&!Object.hasOwn(GROOM_OPTIONS,k)||Object.hasOwn(GROOM_OPTIONS,k)&&!GROOM_OPTIONS[k].includes(g[k])||k==='length'&&(!Number.isFinite(g[k])||g[k]<.6||g[k]>1.6))errors.push('grooming: valor inválido '+k);}
+ }
+ if(raw.armTattoos!==undefined&&(!Array.isArray(raw.armTattoos)||raw.armTattoos.length>8||raw.armTattoos.some(t=>!t||!TATTOO_KINDS.includes(t.kind)||!['left','right'].includes(t.arm)||!['upper','forearm'].includes(t.region)||t.position!==undefined&&(!Number.isFinite(t.position)||t.position<.15||t.position>.85)||t.around!==undefined&&(!Number.isFinite(t.around)||Math.abs(t.around)>180)||t.size!==undefined&&(!Number.isFinite(t.size)||t.size<.4||t.size>1.7)||t.color!==undefined&&hex(t.color,null)===null)))errors.push('armTattoos: máximo 8 tatuajes con brazo, región y motivo válidos');
  if(raw.watch!==undefined&&typeof raw.watch!=='boolean')errors.push('watch debe ser booleano');
  if(raw.piercings!==undefined&&(!Array.isArray(raw.piercings)||raw.piercings.some(x=>!extras.includes(x))||new Set(raw.piercings).size!==raw.piercings.length))errors.push('piercings inválidos');
  if(raw.marks!==undefined&&(!Array.isArray(raw.marks)||raw.marks.length>10||raw.marks.some(m=>!m||!marks.includes(m.kind)||!Number.isFinite(m.x)||Math.abs(m.x)>55||!Number.isFinite(m.y)||m.y< -58||m.y>62||!Number.isFinite(m.size)||m.size<1||m.size>10||m.rotation!==undefined&&(!Number.isFinite(m.rotation)||Math.abs(m.rotation)>180)||m.color!==undefined&&hex(m.color,null)===null)))errors.push('marks: hasta 10 puntos de cara con coordenadas y tamaño válidos');
@@ -122,8 +135,25 @@ export function drawCustomFaceDetails(c,spec,face,skin,hair,legacy=false){
   if(m.kind==='dot'){c.beginPath();c.arc(0,0,z*.5,0,TAU);c.fill();}
   if(m.kind==='tear')shape('M0 '+(-z)+' Q'+z+' '+(z*.2)+' '+(z*.4)+' '+(z*.7)+' Q0 '+z+' '+(-z*.4)+' '+(z*.7)+' Q'+(-z)+' '+(z*.2)+' 0 '+(-z)+' Z');
   if(m.kind==='diamond')shape('M0 '+(-z)+' L'+(z*.65)+' 0 L0 '+z+' L'+(-z*.65)+' 0 Z');
+  if(['star','cross','heart','bolt','wave','rose'].includes(m.kind)){
+   for(const pts of tattooPaths(m.kind)){c.beginPath();for(let i=0;i<pts.length;i++){const [x,y]=pts[i];if(i)c.lineTo(x*z,y*z);else c.moveTo(x*z,y*z);}c.stroke();}
+  }
   if(m.kind==='bar'||m.kind==='scar'){c.beginPath();c.moveTo(-z,0);c.lineTo(z,0);c.stroke();if(m.kind==='scar'){c.beginPath();c.moveTo(-z*.3,-z*.5);c.lineTo(-z*.3,z*.5);c.stroke();}}
   c.restore();
  }
  c.restore();
+}
+
+export function tattooPaths(kind){
+ const circle=(cx,cy,r,n=16)=>Array.from({length:n+1},(_,i)=>[cx+Math.cos(i/n*TAU)*r,cy+Math.sin(i/n*TAU)*r]);
+ switch(kind){
+ case 'cross':return [[[-.8,0],[.8,0]],[[0,-1],[0,1]]];
+ case 'star':return [Array.from({length:11},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,r=i%2?.42:1;return [Math.cos(a)*r,Math.sin(a)*r]})];
+ case 'heart':return [[[0,.95],[-.85,.05],[-.92,-.45],[-.53,-.83],[0,-.42],[.53,-.83],[.92,-.45],[.85,.05],[0,.95]]];
+ case 'bolt':return [[[.32,-1],[-.7,.12],[-.06,.12],[-.32,1],[.68,-.20],[.03,-.20],[.32,-1]]];
+ case 'wave':return [Array.from({length:25},(_,i)=>[-1+i/12,.65*Math.sin(i*Math.PI/6)])];
+ case 'rose':return [circle(0,-.35,.52),circle(0,-.35,.28),[[0,.18],[0,1]],[[0,.72],[-.55,.36],[-.66,.70],[0,.72]],[[0,.56],[.50,.24],[.64,.52],[0,.56]]];
+ case 'bands':return [[[-1,-.4],[1,-.4]],[[-1,.32],[1,.32]]];
+ default:return [[[0,-1],[.8,0],[0,1],[-.8,0],[0,-1]]];
+ }
 }

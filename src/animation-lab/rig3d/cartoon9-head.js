@@ -5,6 +5,7 @@ import {eyeMotion,mouthMotion} from '../../face-motion.js';
 import {shadeRaster} from './scene-lighting.js';
 import {boundaryCandidates} from './cartoon9-raster.js';
 import {CARTOON9_HEADWEAR,CARTOON9_EYEWEAR,extendCartoon9Geometry,materialOfHeadVertex,customLookPalette,drawCustomFaceDetails} from './cartoon9-look.js';
+import {resolveGrooming,groomingCoverage,addGroomingGeometry} from './cartoon9-grooming.js';
 import {tryGPUHeadRaster,tryGPUHeadShade} from './cartoon9-head-gpu.js';
 const INK='#201d31',CREAM='#fff4db';
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),lerp=(a,b,u)=>a+(b-a)*u,smoothstep=u=>{const x=clamp(u,0,1);return x*x*(3-2*x);};
@@ -12,7 +13,7 @@ function parseRgb(col){if(col[0]==='#')return [1,3,5].map(i=>parseInt(col.slice(
 function mix(a,b,f){const ca=parseRgb(a),cb=parseRgb(b);return 'rgb('+ca.map((v,i)=>Math.round(lerp(v,cb[i],f))).join(',')+')';}
 export const CARTOON9_CAST=Object.freeze(['ciwa','chris','japosai','joan','alex','yeya','lia']);
 export function supportsCartoon9Head(spec){return !!spec&&CARTOON9_HEADWEAR.includes(spec.headwear||'none')&&CARTOON9_EYEWEAR.includes(spec.eyewear||'none');}
-export function resolveCartoon9Hair(spec){const cfg=spec.hairConfig||{},kind=spec.style||'short',front=cfg.front||kind;return {kind,volume:cfg.volume??.75,curls:/curly|curls/i.test(front+' '+kind),fade:/fade/i.test((cfg.sides||'')+' '+kind),bun:kind==='bun',pony:kind==='ponytail',bald:kind==='bald'};}
+export function resolveCartoon9Hair(spec){const cfg=spec.hairConfig||{},kind=spec.style||'short',front=cfg.front||kind;return {kind,volume:cfg.volume??.75,curls:/curly|curls/i.test(front+' '+kind),fade:/fade/i.test((cfg.sides||'')+' '+kind),bun:kind==='bun',pony:kind==='ponytail',bald:kind==='bald'&&!resolveGrooming(spec),grooming:resolveGrooming(spec)};}
 const face8Cache=new WeakMap();
 function buildCartoon9HeadMesh(proxy){
  let cached=face8Cache.get(proxy);if(cached)return cached;
@@ -46,17 +47,18 @@ function buildCartoon9HeadMesh(proxy){
    for(let i=0;i<=lat;i++){const ph=(i/lat-.5)*Math.PI;for(let j=0;j<lon;j++){const th=j/lon*2*Math.PI,X=Math.sin(th)*Math.cos(ph),Y=Math.sin(ph),Z=Math.cos(th)*Math.cos(ph);vertices.push({x:cx+X*rx,y:cy+Y*ry,z:cz+Z*rz,co:0,ear:material,uvx:X,uvy:Y,uvz:Z});}}
    for(let i=0;i<lat;i++)for(let j=0;j<lon;j++){const a=start+i*lon+j,b=start+i*lon+(j+1)%lon;triangles.push([a,b,b+lon],[a,b+lon,a+lon]);}
   };
-  if(hairProfile.bun)ellipsoid(0,fMin+7,-m.rx*.88,m.rx*.38,24,22,3);
+  if(hairProfile.bun&&!hairProfile.grooming)ellipsoid(0,fMin+7,-m.rx*.88,m.rx*.38,24,22,3);
   if(hairProfile.curls)for(let k=0;k<9;k++){const theta=(-1.25+k*2.5/8),xx=Math.sin(theta)*m.rx*.56,zz=Math.cos(theta)*m.rx*.64;ellipsoid(xx,fMin+14+Math.abs(Math.sin(theta))*8,zz,9+2*Math.cos(k*1.8),10,10,3);}
-  if(hairProfile.pony){ellipsoid(0,fMin+25,-m.rx*.90,15,17,17,3);ellipsoid(0,fMin+76,-m.rx*1.04,19,49,16,3);}
+  if(hairProfile.pony&&!hairProfile.grooming){ellipsoid(0,fMin+25,-m.rx*.90,15,17,17,3);ellipsoid(0,fMin+76,-m.rx*1.04,19,49,16,3);}
   if(spec.earrings)for(const side of [-1,1]){
    const cx=side*(m.cheekHalf+4),cy=16+12*earSize,cz=-8,major=7.4,minor=1.55,start=vertices.length,N=24,R=8;
    for(let i=0;i<N;i++)for(let j=0;j<R;j++){const th=i*2*Math.PI/N,ph=j*2*Math.PI/R;vertices.push({x:cx+(major+minor*Math.cos(ph))*Math.cos(th),y:cy+(major+minor*Math.cos(ph))*Math.sin(th),z:cz+minor*Math.sin(ph),ear:4,co:0,uvx:Math.cos(th),uvy:Math.sin(th),uvz:Math.sin(ph)});}
    for(let i=0;i<N;i++)for(let j=0;j<R;j++){const a=start+i*R+j,b=start+((i+1)%N)*R+j,c=start+((i+1)%N)*R+(j+1)%R,d=start+i*R+(j+1)%R;triangles.push([a,b,c],[a,c,d]);}
   }
  }
- const personalization=extendCartoon9Geometry({spec,m,fMin,fMax,frontAt:y=>at(fb,y),profileAt,vertices,triangles,legacy:CARTOON9_CAST.includes(spec.id)&&!spec.cartoon9Look});
- cached={vertices,triangles,fMin,fMax,N,VN,frontRanges:fb,profileRanges:pb,profileAt,frontAt:(y)=>at(fb,y),personalization};face8Cache.set(proxy,cached);return cached;
+ const groomVertices=addGroomingGeometry(hairProfile.grooming,{m,fMin,frontAt:y=>at(fb,y),profileAt,vertices,triangles});
+ const personalization=extendCartoon9Geometry({spec,m,fMin,fMax,frontAt:y=>at(fb,y),profileAt,vertices,triangles,legacy:!!hairProfile.grooming||(CARTOON9_CAST.includes(spec.id)&&!spec.cartoon9Look)});
+ cached={vertices,triangles,groomVertices,fMin,fMax,N,VN,frontRanges:fb,profileRanges:pb,profileAt,frontAt:(y)=>at(fb,y),personalization};face8Cache.set(proxy,cached);return cached;
 }
 export function cartoon9ContactPoint(ev,kind){
  if(typeof document==='undefined')return null;
@@ -73,7 +75,8 @@ export function renderCartoon9Head(c,ev){
  const {proxy,params,centerProj,scale}=ev,{spec,face,headM:m}=proxy,mesh=buildCartoon9HeadMesh(proxy),rawYaw=params.yaw||0,pitch=clamp(params.pitch||0,-.65,.75),cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(rawYaw),sy=Math.sin(rawYaw),sc=scale*(centerProj.k??(ev.camera?.scale??1));
  const style=resolveCartoon9Hair(spec),ciwa=spec.id==="ciwa",skin=spec.skin||"#cf8e66",hair=spec.hair||"#231c26",sk=parseRgb(skin),ha=parseRgb(hair),ink=parseRgb(INK);
  const custom=!!spec.cartoon9Look||!CARTOON9_CAST.includes(spec.id),pal=customLookPalette(spec).map(parseRgb),extra=["hat","horns","propeller","ears","crown"].includes(spec.headwear);
- const S=ev.cartoon9Quality==="preview"?1:2,x0=ciwa&&!custom?-104:extra?-148:-124,y0=ciwa&&!custom?-104:extra?-160:-135,W=-2*x0,H=-2*y0,w=W*S,h=H*S;
+ const groom=style.grooming;
+ const S=ev.cartoon9Quality==="preview"?1:2,x0=groom?-155:ciwa&&!custom?-104:extra?-148:-124,y0=groom?-165:ciwa&&!custom?-104:extra?-160:-135,W=-2*x0,H=-2*y0,w=W*S,h=H*S;
  // Facial illustration is painted ONCE in head-local UV space, preserving feature proportions.
  const len=w*h,resources=(mesh.resources??=new Map());let buf=resources.get(S);
  if(!buf){const tex=document.createElement('canvas'),cv=document.createElement('canvas');tex.width=cv.width=w;tex.height=cv.height=h;const tc=tex.getContext('2d',{willReadFrequently:true}),oc=cv.getContext('2d');buf={tex,tc,cv,oc,im:oc.createImageData(w,h),zbuf:new Float32Array(len),id:new Int8Array(len),ux:new Float32Array(len),uy:new Float32Array(len),uz:new Float32Array(len),co:new Float32Array(len),eyeDepth:new Float32Array(len),pts:mesh.vertices.map(p=>({...p}))};resources.set(S,buf);}
@@ -137,7 +140,7 @@ export function renderCartoon9Head(c,ev){
   if(mat===1){
    const y=uy[j],x=ux[j],l=Math.acos(clamp(co[j],-1,1)),yy=clamp((2*(y-mesh.fMin)/(mesh.fMax-mesh.fMin)-1),-1,1),phi=-Math.asin(yy);
    let hairA=0;
-   if(ciwa){const rear=smoothstep((l-1.55)/1.12),temple=smoothstep((l-1.18)/.39),upper=lerp(.29,.64,rear)+.025*Math.cos(l*2),lower=lerp(-.17,-1.04,rear),sideHair=temple*smoothstep((upper-phi+.025)/.10)*smoothstep((phi-lower+.035)/.17);
+   if(ciwa&&!style.grooming){const rear=smoothstep((l-1.55)/1.12),temple=smoothstep((l-1.18)/.39),upper=lerp(.29,.64,rear)+.025*Math.cos(l*2),lower=lerp(-.17,-1.04,rear),sideHair=temple*smoothstep((upper-phi+.025)/.10)*smoothstep((phi-lower+.035)/.17);
     // Short dark hair comes over the top; a softly receding hairline joins the temples.
     const hairline=lerp(.64,.27,smoothstep((l-.65)/1.05))+.075*Math.exp(-Math.pow((l-.66)/.35,2));
     const top=smoothstep((phi-hairline+.025)/.11),cover=1-(1-sideHair)*(1-top);
@@ -146,7 +149,7 @@ export function renderCartoon9Head(c,ev){
     const fade=1-.94*Math.exp(-Math.pow(angle/.43,2)),micro=.026*Math.sin(ux[j]*4.1+uy[j]*2.6)*Math.cos(ux[j]*3.7-uy[j]*4.3);
     hairA=clamp(cover*fade+(cover>0.03?micro*(1-fade):0),0,1);
    }
-   if(!ciwa){
+   if(!ciwa||style.grooming){
     // All fictional cast members retain their specified hairline and hair type, never Ciwa's crown fade.
     const hairline=(style.curls?.52:style.bun||style.pony?.43:.64)-(style.fade?.08:0);
     const frontLine=hairline+.045*Math.cos(l*2)+.025*Math.sin(l*10)*(style.curls?1:0);
@@ -154,7 +157,7 @@ export function renderCartoon9Head(c,ev){
     const nape=lerp(.02,-.64,smoothstep((l-1.35)/.90));
     const scalp=smoothstep((l-1.17)/.25)*smoothstep((phi-nape)/.07);
     const taper=style.fade?lerp(.12,.99,smoothstep((phi-nape)/.57)):1;
-    hairA=style.bald?0:clamp(1-(1-fullTop)*(1-scalp*taper),0,1);
+    hairA=style.bald?0:style.grooming?groomingCoverage(style.grooming,x,l,phi,m.rx,hairline):clamp(1-(1-fullTop)*(1-scalp*taper),0,1);
    }
    const light=clamp(1.025-.035*((X-w*.5)/(w*.5))-.048*Math.max(0,yy),.91,1.10),grain=.016*Math.sin(l*67+phi*43)*Math.sin(l*43-phi*51);
    const shade=light+grain*hairA,keep=1-hairA;r=(r*keep+ha[0]*hairA)*shade;g=(g*keep+ha[1]*hairA)*shade;b=(b*keep+ha[2]*hairA)*shade;
@@ -167,7 +170,7 @@ export function renderCartoon9Head(c,ev){
    }
    // Only the front surface receives the illustration. Far eye and lip disappear by actual 3D self-occlusion.
    if(co[j]>.02){const tx=clamp(Math.floor((x-x0)*S),0,w-1),ty=clamp(Math.floor((y-y0)*S),0,h-1),k=(ty*w+tx)*4,alpha=texture[k+3]/255;if(alpha>.01){r=lerp(r,texture[k],alpha);g=lerp(g,texture[k+1],alpha);b=lerp(b,texture[k+2],alpha);visibleFaceTex++;}}
-  }else if(mat===4){const f=.99+.045*Math.cos(ux[j]*15+uy[j]*13);r=ha[0]*f;g=ha[1]*f;b=ha[2]*f;}else if(mat===5){const f=1+.13*uz[j];r=212*f;g=161*f;b=65*f;}else if(mat>=6&&mat<=10){const rgb=pal[mat-6],f=clamp(.96+.10*uz[j],.83,1.12);r=rgb[0]*f;g=rgb[1]*f;b=rgb[2]*f;}else{
+  }else if(mat===4){const f=.99+.045*Math.cos(ux[j]*15+uy[j]*13)+(groom?.length? .16*clamp(uz[j],-.4,1):0);r=ha[0]*f;g=ha[1]*f;b=ha[2]*f;}else if(mat===5){const f=1+.13*uz[j];r=212*f;g=161*f;b=65*f;}else if(mat>=6&&mat<=10){const rgb=pal[mat-6],f=clamp(.96+.10*uz[j],.83,1.12);r=rgb[0]*f;g=rgb[1]*f;b=rgb[2]*f;}else{
    visibleEar++;const x=ux[j],y=uy[j],z=uz[j],outer=Math.abs(x),depress=Math.exp(-((z+.12)**2*9+(y-.10)**2*6)),f=clamp(1-.20*depress-.06*Math.max(0,y),.68,1.04);r*=f;g*=f;b*=f;
    const folds=Math.abs(Math.sqrt((z+.08)**2*1.4+(y-.05)**2)-.47);if(folds<.045&&outer>.32&&!(z>.08&&y>.06)){r=lerp(r,inkR,.44);g=lerp(g,inkG,.44);b=lerp(b,inkB,.44);}
   }
@@ -293,8 +296,23 @@ export function renderCartoon9Head(c,ev){
    napeBlendPixels++;
   }
  }
+ // Long locks behind the head also obey the posed torso/arm depth buffer.
+ let groomOcclusion=0;
+ if(groom&&up){
+  const groomIds=id.slice(),hr=Math.ceil(1.5*S);
+  const cs=Math.cos(params.roll||0),sn=Math.sin(params.roll||0);
+  for(let Y=Math.max(1,Math.floor((mesh.fMax*.35-y0)*S));Y<h-1;Y++)for(let X=1;X<w-1;X++){
+   const j=Y*w+X,o=j*4;if(!data[o+3])continue;
+   let z=groomIds[j]===4?zbuf[j]:-Infinity;
+   if(!groomIds[j])for(let v=-hr;v<=hr;v++)for(let u=-hr;u<=hr;u++){if(u*u+v*v>(1.5*S)**2||X+u<0||X+u>=w||Y+v<0||Y+v>=h)continue;const k=j+v*w+u;if(groomIds[k]===4)z=Math.max(z,zbuf[k]);}
+   if(!Number.isFinite(z))continue;
+   const dx=(x0+(X+.5)/S)*sc,dy=(y0+(Y+.5)/S)*sc;
+   const u=Math.floor((centerProj.x+cs*dx-sn*dy-up.x0)*up.S),v=Math.floor((centerProj.y+sn*dx+cs*dy-up.y0)*up.S);if(u<0||u>=up.w||v<0||v>=up.h)continue;
+   const k=v*up.w+u;if(up.ids[k]&&up.zbuf[k]>centerProj.z+scale*z+.5){data[o+3]=0;id[j]=0;groomOcclusion++;}
+  }
+ }
  const litPixels=shadeRaster(data,zbuf,id,w,h,S,(ev.sceneLighting&&sitcomFinish?{...ev.sceneLighting,toonHead:true}:ev.sceneLighting),ink,(_id,r,g,b)=>Math.max(r,g,b)<65?.045:.12,params.roll||0);
  if(ev.captureDepth)ev.depthSurface={x0,y0,S,w,h,zbuf,id,centerX:centerProj.x,centerY:centerProj.y,centerZ:centerProj.z,scale:sc,worldScale:scale,roll:params.roll||0};
  oc.putImageData(im,0,0);c.save();c.translate(centerProj.x,centerProj.y);c.rotate(params.roll||0);c.scale(sc,sc);c.drawImage(cv,x0,y0,W,H);c.restore();
- return {artVersion:"cartoon9",litPixels,napeBlendPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,eyeSides,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,customLook:custom};
+ return {artVersion:"cartoon9",litPixels,napeBlendPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,eyeSides,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,groomVertices:mesh.groomVertices,groomOcclusion,customLook:custom};
 }

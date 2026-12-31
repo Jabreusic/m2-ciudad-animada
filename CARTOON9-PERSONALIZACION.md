@@ -59,3 +59,21 @@ demos/cartoon9-satira-artistas.json: dos caricaturas ilustrativas basadas en ret
 node --test tests/cartoon9-personalization.test.mjs tests/cartoon9-raster.test.mjs tests/cartoon9-global-default.test.mjs
 node validate-project.mjs demos/cartoon9-satira-artistas.json --strict --json
 ```
+
+## Grooming V2: peinados y tatuajes
+
+Añadir `cartoon9Look.grooming` activa de forma explícita geometría de mechones anclados al cráneo, colas, moños y cerquillo con cobertura de pelo local al cráneo. Los personajes anteriores conservan su apariencia si no se configura este bloque. Los mechones giran en la misma malla, no son capas pegadas a cámara. La física secundaria dinámica todavía no está habilitada.
+
+```json
+{"cartoon9Look":{"grooming":{"fringe":"curtain","tail":"high","fade":"mid","lineup":"dominican","length":1.1},"marks":[{"kind":"star","x":-35,"y":25,"size":4}],"armTattoos":[{"kind":"rose","arm":"left","region":"forearm","position":0.5,"around":0,"size":1.3,"color":"#322b38"}]}}
+```
+
+- fringe: auto/none/wisps/bangs/curtain/sweep/locs/braids.
+- tail: auto/none/high/low/twin/bun/puffs.
+- fade: auto/none/low/mid/high/skin; lineup: auto/natural/straight/dominican/receding; length: 0.6–1.6.
+- Nuevos marks: star/cross/heart/bolt/wave/rose.
+- armTattoos: hasta 8, kind cross/star/heart/bolt/wave/rose/bands/diamond; arm left/right; region upper/forearm; position 0.15–0.85; around -180..180 grados; size 0.4–1.7; color #RRGGBB. Los tatuajes se proyectan sobre la malla del brazo en la pose real y se ocultan detrás de ropa o de otro brazo. Manga larga oculta los tatuajes de brazo.
+
+`node --test tests/cartoon9-grooming.test.mjs tests/cartoon9-personalization.test.mjs`
+
+En el editor abre Cartoon9 · accesorios avanzados y usa los selectores **Peinado detallado** y **Tatuaje de muestra**. El perfil JSON permite combinar y ajustar detalles sin cambiar los otros accesorios.

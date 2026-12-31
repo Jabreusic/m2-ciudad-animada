@@ -18,7 +18,7 @@ import {actionModes} from './action.js';
 import {combatMoves} from './combat.js';
 import {fxTypes} from './vfx.js';
 import {compositorCapabilities,validateCompositor} from './compositor.js';
-import {CARTOON9_HEADWEAR,CARTOON9_EYEWEAR,validateCartoon9Look} from './animation-lab/rig3d/cartoon9-look.js';
+import {CARTOON9_HEADWEAR,CARTOON9_EYEWEAR,GROOM_OPTIONS,TATTOO_KINDS,validateCartoon9Look} from './animation-lab/rig3d/cartoon9-look.js';
 import {voiceEffects} from './dubbing.js';
 import {MAX_ACTORS,defaultAudioMix} from './project.js';
 import {vehicleTypes} from './vehicles.js';
@@ -86,7 +86,7 @@ export function buildCapabilitiesManifest(){
   handSlots:['auto','left','right'],
   fxTypes:Object.keys(fxTypes),
   compositor:compositorCapabilities,
-  cartoon9Personalization:{path:'characters[].cartoon9Look',headwear3D:CARTOON9_HEADWEAR,eyewear3D:CARTOON9_EYEWEAR,customFields:['capStyle','headwearColor','brimColor','frameColor','lensColor','lensShape','metalColor','earSide','piercings','marks','chainLayers','chainColor','pendant','watch'],legacyFallback:'headwear not listed uses calibrated V3 head'},
+  cartoon9Personalization:{path:'characters[].cartoon9Look',headwear3D:CARTOON9_HEADWEAR,eyewear3D:CARTOON9_EYEWEAR,customFields:['capStyle','headwearColor','brimColor','frameColor','lensColor','lensShape','metalColor','earSide','piercings','marks','grooming','armTattoos','chainLayers','chainColor','pendant','watch'],groomingOptions:GROOM_OPTIONS,armTattooKinds:TATTOO_KINDS,legacyFallback:'headwear not listed uses calibrated V3 head'},
   zones:zones.map((z,i)=>({id:i,short:z.short,name:z.name,room:z.room})),
   spaces:Object.keys(spaces),
   genders:Object.keys(genders),

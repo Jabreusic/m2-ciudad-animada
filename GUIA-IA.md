@@ -466,7 +466,7 @@ La pista opcional metadata.m2Compositor añade textos animados de pantalla, plac
 
 
 ## Cartoon9: personalización extendida
-Cualquier ID nuevo con accesorios compatibles usa Cartoon9. El objeto opcional characters[].cartoon9Look añade gafas, gorras, marcas faciales, piercings, cadenas en capas y reloj. Consulta [CARTOON9-PERSONALIZACION.md](CARTOON9-PERSONALIZACION.md) y el proyecto [demos/cartoon9-satira-artistas.json](demos/cartoon9-satira-artistas.json). Los accesorios especializados no migrados mantienen fallback V3.
+Cualquier ID nuevo con accesorios compatibles usa Cartoon9. El objeto opcional characters[].cartoon9Look añade gafas, gorras, marcas faciales, piercings, cadenas en capas, reloj, peinados detallados y tatuajes de brazo. grooming y armTattoos son opcionales. Consulta [CARTOON9-PERSONALIZACION.md](CARTOON9-PERSONALIZACION.md) y el proyecto [demos/cartoon9-satira-artistas.json](demos/cartoon9-satira-artistas.json). Los accesorios especializados no migrados mantienen fallback V3.
 
 
 ### Papel y documentos: agarre 3D

@@ -56,7 +56,7 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
   const f=create(gl.FRAGMENT_SHADER,`#version 300 es
   precision highp float;precision highp int;
   uniform sampler2D geoA;uniform sampler2D geoB;uniform sampler2D faceTex;
-  uniform ivec2 size;uniform float S,x0,y0,fMin,fMax,cheekHalf;uniform vec3 skin,hair,ink,hatColor,brimColor,frameColor,lensColor,metalColor;uniform int isCiwa,curls,bun,fade,bald,facial;
+  uniform ivec2 size;uniform float S,x0,y0,fMin,fMax,cheekHalf;uniform vec3 skin,hair,ink,hatColor,brimColor,frameColor,lensColor,metalColor;uniform int isCiwa,curls,bun,fade,bald,facial,groom,fadeCode,lineCode;uniform float headRadius;
   out vec4 color;float sm(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
   const float pi=3.141592653589793;
   void main(){
@@ -73,7 +73,7 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
   if(mat==1){
    float x=A.y,y=A.z,l=acos(clamp(B.x,-1.,1.)),yy=clamp((2.*(y-fMin)/(fMax-fMin)-1.),-1.,1.),phi=-asin(yy);
    float hairA=0.;
-   if(isCiwa==1){
+   if(isCiwa==1&&groom==0){
     float rear=sm((l-1.55)/1.12),temple=sm((l-1.18)/.39),upper=mix(.29,.64,rear)+.025*cos(l*2.),lower=mix(-.17,-1.04,rear),sideHair=temple*sm((upper-phi+.025)/.10)*sm((phi-lower+.035)/.17);
     float hairline=mix(.64,.27,sm((l-.65)/1.05))+.075*exp(-(((l-.66)/.35)*((l-.66)/.35)));
     float top=sm((phi-hairline+.025)/.11),cover=1.-(1.-sideHair)*(1.-top),centerPhi=1.;
@@ -87,6 +87,18 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
     float nape=mix(.02,-.64,sm((l-1.35)/.90)),scalp=sm((l-1.17)/.25)*sm((phi-nape)/.07);
     float taper=fade==1?mix(.12,.99,sm((phi-nape)/.57)):1.;
     hairA=bald==1?0.:clamp(1.-(1.-fullTop)*(1.-scalp*taper),0.,1.);
+    if(groom==1&&bald==0){
+     float temple=sm((l-.48)/.36),rear=sm((l-1.30)/1.15),line=hairline;
+     if(lineCode==1)line=mix(.52,.40,temple);
+     if(lineCode==2)line=mix(.48,.73,temple);
+     if(lineCode==3)line=hairline+.19*temple*(1.-rear);
+     if(lineCode==2&&abs(x)/max(headRadius,1.)<.46)line=.48;
+     float top=sm((phi-mix(line,.08,sm((l-.75)/1.1))+.012)/.035);
+     float nape2=mix(.03,-.65,rear),side2=sm((l-1.03)/.29)*sm((phi-nape2)/.07);
+     float width=fadeCode==1?.36:fadeCode==2?.57:fadeCode==3?.86:1.05;
+     float grad=fadeCode==0?1.:mix(fadeCode==4?.035:.10,1.,sm((phi-nape2)/width));
+     hairA=clamp(1.-(1.-top)*(1.-side2*grad),0.,1.);
+    }
    }
    float light=clamp(1.025-.035*((float(p.x)-float(size.x)*.5)/(float(size.x)*.5))-.048*max(0.,yy),.91,1.10),grain=.016*sin(l*67.+phi*43.)*sin(l*43.-phi*51.);
    rgb=mix(rgb,hair,hairA)*(light+grain*hairA);
@@ -98,7 +110,7 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
    }
    if(B.x>.02){ivec2 t=clamp(ivec2(floor(vec2((x-x0)*S,(y-y0)*S))),ivec2(0),size-1);
     vec4 tex=texelFetch(faceTex,t,0);if(tex.a>.01){rgb=mix(rgb,tex.rgb*255.,tex.a);alpha=253.;}}
-  }else if(mat==4){rgb=hair*(.99+.045*cos(A.y*15.+A.z*13.));}
+  }else if(mat==4){rgb=hair*(.99+.045*cos(A.y*15.+A.z*13.)+(groom==1?.16*clamp(A.w,-.4,1.):0.));}
   else if(mat==5){rgb=vec3(212.,161.,65.)*(1.+.13*A.w);}
   else if(mat>=6&&mat<=10){vec3 v=mat==6?hatColor:mat==7?brimColor:mat==8?frameColor:mat==9?lensColor:metalColor;rgb=v*clamp(.96+.10*A.w,.83,1.12);}
   else{alpha=254.;float x=A.y,y=A.z,z=A.w,outer=abs(x),depress=exp(-((z+.12)*(z+.12)*9.+(y-.10)*(y-.10)*6.)),f=clamp(1.-.20*depress-.06*max(0.,y),.68,1.04);rgb*=f;
@@ -113,8 +125,8 @@ function gpuShadeHead(w,h,S,x0,y0,mesh,m,style,spec,ciwa,sk,ha,ink,texture,data)
  const u=(name)=>{if(!s.loc.has(name))s.loc.set(name,gl.getUniformLocation(s.prog,name));return s.loc.get(name);};
  for(const [i,t,n] of [[0,g.tex[0],'geoA'],[1,g.tex[1],'geoB'],[2,s.face,'faceTex']]){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);if(i===2)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(texture.buffer,texture.byteOffset,texture.byteLength));gl.uniform1i(u(n),i);}
  const palette=customLookPalette(spec).map(s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)));for(const [i,k] of ['hatColor','brimColor','frameColor','lensColor','metalColor'].entries())gl.uniform3f(u(k),...palette[i]);
- gl.uniform2i(u('size'),w,h);for(const [k,v] of Object.entries({S,x0,y0,fMin:mesh.fMin,fMax:mesh.fMax,cheekHalf:m.cheekHalf||10}))gl.uniform1f(u(k),v);
- for(const [k,v] of Object.entries({isCiwa:+ciwa,curls:+style.curls,bun:+(style.bun||style.pony),fade:+style.fade,bald:+style.bald,facial:spec.facialHair==='fullBeard'?1:spec.facialHair==='chinCurtain'?2:spec.facialHair==='stubble'?3:0}))gl.uniform1i(u(k),v);
+ gl.uniform2i(u('size'),w,h);for(const [k,v] of Object.entries({S,x0,y0,fMin:mesh.fMin,fMax:mesh.fMax,cheekHalf:m.cheekHalf||10,headRadius:m.rx||55}))gl.uniform1f(u(k),v);
+ for(const [k,v] of Object.entries({isCiwa:+ciwa,groom:+!!style.grooming,fadeCode:style.grooming?.fadeCode??0,lineCode:style.grooming?.lineCode??0,curls:+style.curls,bun:+(style.bun||style.pony),fade:+style.fade,bald:+style.bald,facial:spec.facialHair==='fullBeard'?1:spec.facialHair==='chinCurtain'?2:spec.facialHair==='stubble'?3:0}))gl.uniform1i(u(k),v);
  gl.uniform3fv(u('skin'),sk);gl.uniform3fv(u('hair'),ha);gl.uniform3fv(u('ink'),ink);
  gl.drawArrays(gl.TRIANGLES,0,3);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(data.buffer,data.byteOffset,data.byteLength));gl.enable(gl.DEPTH_TEST);return gl.getError()===gl.NO_ERROR;
 }

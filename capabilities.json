@@ -1232,10 +1232,58 @@
       "earSide",
       "piercings",
       "marks",
+      "grooming",
+      "armTattoos",
       "chainLayers",
       "chainColor",
       "pendant",
       "watch"
+    ],
+    "groomingOptions": {
+      "fringe": [
+        "auto",
+        "none",
+        "wisps",
+        "bangs",
+        "curtain",
+        "sweep",
+        "locs",
+        "braids"
+      ],
+      "tail": [
+        "auto",
+        "none",
+        "high",
+        "low",
+        "twin",
+        "bun",
+        "puffs"
+      ],
+      "fade": [
+        "auto",
+        "none",
+        "low",
+        "mid",
+        "high",
+        "skin"
+      ],
+      "lineup": [
+        "auto",
+        "natural",
+        "straight",
+        "dominican",
+        "receding"
+      ]
+    },
+    "armTattooKinds": [
+      "cross",
+      "star",
+      "heart",
+      "bolt",
+      "wave",
+      "rose",
+      "bands",
+      "diamond"
     ],
     "legacyFallback": "headwear not listed uses calibrated V3 head"
   },

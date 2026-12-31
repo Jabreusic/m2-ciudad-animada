@@ -1,3 +1,4 @@
+import {getCartoon9Look,tattooPaths} from './cartoon9-look.js';
 import {addNeck} from './neck-join.js';
 import {urbanShell,finishUpper,finishJeans} from '../../urban.js';
 // Cartoon9 fabric and shoes: shared 2D depth rasterization of the existing 3D skinned mesh.
@@ -237,6 +238,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  // not the same flat torso material. Only draw an internal edge where surfaces differ in Z.
  const clothSide=t=>{let l=0,r=0;for(const i of t){const w=m.vertices[i].weights||{};l+=(w.armleft||0)+(w.forearmleft||0);r+=(w.armright||0)+(w.forearmright||0);}return Math.max(l,r)>1.35?(l>r?1:2):0;};
  for(const side of [0,1,2])add(m.points,m.triangles.filter(t=>clothSide(t)===side),1,side);
+ const tattooSurfaces=new Map();
  const N=20,cross=d=>{let b=new V(0,0,1);if(Math.abs(b.dot(d))>.94)b.set(1,0,0);b.addScaledVector(d,-b.dot(d)).normalize();return [b,d.clone().cross(b).normalize()];};
  function tube(stations,mat,side,capWrist=false){const pts=[],tris=[];for(const [center,dir,r,ratio=1,basis] of stations){const [u,v]=basis||cross(dir);for(let j=0;j<N;j++){const th=j*2*Math.PI/N;pts.push(center.clone().addScaledVector(u,Math.cos(th)*r*ratio).addScaledVector(v,Math.sin(th)*r));}}
  for(let i=0;i<stations.length-1;i++)for(let j=0;j<N;j++){const a=i*N+j,b=i*N+(j+1)%N;tris.push([a,b,b+N],[a,b+N,a+N]);}
@@ -265,7 +267,10 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
   const terminal=[ha.clone().addScaledVector(d2,1.5),d2,wristThickness,wristWidth/wristThickness,basis];
   const approach=[el.clone().lerp(ha,.91),d2,wristThickness*1.18,wristWidth*1.12/(wristThickness*1.18),basis];
   stations[stations.length-1]=terminal;
-  /* Free long-sleeve wrists are drawn as a single continuous hand/forearm surface below the cuff; do not stamp a second skin cap. */ if(!(longSleeve&&!ar.hasPhone&&!ar.hasGlass&&!ar.hasGeneric))tube(longSleeve?[[el.clone().lerp(ha,.79),d2,fr*.78],approach,terminal]:stations,2,side,true);
+  /* Free long-sleeve wrists are drawn as a single continuous hand/forearm surface below the cuff; do not stamp a second skin cap. */ if(!(longSleeve&&!ar.hasPhone&&!ar.hasGlass&&!ar.hasGeneric)){
+   const rings=longSleeve?[[el.clone().lerp(ha,.79),d2,fr*.78],approach,terminal]:stations,points=tube(rings,2,side,true);
+   tattooSurfaces.set(k,{rings,points,side,el,ha,sh,longSleeve});
+  }
   depths[side]=(sh.z+el.z+ha.z)/3;
  }
  const collar=solved.bones3D.collar,head=solved.bones3D.headBase,nd=head.clone().sub(collar).normalize(),nw=s.neckWidth*.89;
@@ -318,6 +323,33 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  const relief=clamp(-dzx*.55-dzy*.28,-1,1);
  const light=1.025-.065*(xx/w)+relief*(mat===2?.035:.055),weight=f*light;img.data[o]=Math.min(255,Math.round(base[0]*weight));img.data[o+1]=Math.min(255,Math.round(base[1]*weight));img.data[o+2]=Math.min(255,Math.round(base[2]*weight));img.data[o+3]=255;
  }
+ const tattoos=getCartoon9Look(solved.actorRig.spec||{}).armTattoos;
+ let tattooPixels=0;const inkMask=tattoos.length?new Uint8Array(w*h):null;
+ for(const t of tattoos){
+  const ar=tattooSurfaces.get(t.arm);if(!ar||ar.longSleeve)continue;
+  const {rings,points,side,el,ha,sh}=ar;
+  const elbowIndex=rings.reduce((best,v,i)=>v[0].distanceTo(el)<rings[best][0].distanceTo(el)?i:best,0);
+  const from=t.region==='upper'?0:elbowIndex,to=t.region==='upper'?elbowIndex:rings.length-1;
+  if(to<=from)continue;
+  const center=lerp(from,to,t.position),extent=Math.min((to-from)*.5,.52*t.size),halfAngle=.49*t.size/(2*Math.PI)*N,bias=t.around/360*N;
+  const projected=(u,v)=>{
+    const a=clamp(center+v*extent,from,to-.001),i=Math.floor(a),f=a-i;
+    const b=((bias+u*halfAngle)%N+N)%N,j=Math.floor(b),q=b-j,j2=(j+1)%N;
+    const p=points[i*N+j].clone().lerp(points[i*N+j2],q).lerp(points[(i+1)*N+j].clone().lerp(points[(i+1)*N+j2],q),f);
+    return cam.project(p);
+  };
+  const rgb=parse(t.color),paint=p=>{
+   const X=Math.round((p.x-x0)*S),Y=Math.round((p.y-y0)*S);
+   for(let dy=-S;dy<=S;dy++)for(let dx=-S;dx<=S;dx++){if(dx*dx+dy*dy>S*S)continue;const xx=X+dx,yy=Y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const k=yy*w+xx,o=k*4;
+    if(ids[k]!==8+side||Math.abs(zbuf[k]-p.z)>2.25||!img.data[o+3]||inkMask[k])continue;inkMask[k]=1;
+    for(let ch=0;ch<3;ch++)img.data[o+ch]=Math.round(lerp(img.data[o+ch],rgb[ch],.54));tattooPixels++;
+   }
+  };
+  for(const path of tattooPaths(t.kind))for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i];for(let j=0;j<=16;j++){const u=j/16;paint(projected(lerp(a[0],b[0],u),lerp(a[1],b[1],u)));}
+  }
+ }
+ if(tattoos.length)solved.telemetry.tattooPixels=tattooPixels;
  const printed=finishUpper(m,parts,{w,h,x0,y0,S,ids,zbuf,data:img.data,outline:ln},solved);
  if(printed)solved.telemetry.printPixels=printed;
  const litPixels=shadeRaster(img.data,zbuf,ids,w,h,S,solved.sceneLighting,ln,id=>(id>>2)===2?.12:.035);
