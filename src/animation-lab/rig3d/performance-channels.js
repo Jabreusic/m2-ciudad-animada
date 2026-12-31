@@ -94,7 +94,7 @@ function evaluateCore(spec,index,pose,t,skel,director,config){
  const prevUpper=prev?.upperAction||previous;
  const blend=prev?clamp(pose.actionBlend??1,0,1):previous!==action?smooth((pose.elapsed??1)/.32):1;
  // Separate shot/action elapsed from speaking elapsed (story.js sets cueElapsed=0 for silent actors!).
- const actElapsed=Number.isFinite(pose.elapsed)?pose.elapsed:(pose.cueElapsed??0);
+ const actElapsed=Number.isFinite(pose.actionElapsed)?pose.actionElapsed:Number.isFinite(pose.elapsed)?pose.elapsed:(pose.cueElapsed??0);
  const elapsed=pose.speaking===true?(pose.cueElapsed??actElapsed):actElapsed, duration=pose.cueDuration??3;
  const speaking=pose.speaking===true, idle=pose.idle;
  const weighted=(tau)=>{
@@ -134,7 +134,7 @@ function evaluateCore(spec,index,pose,t,skel,director,config){
  let headPitch=head.neckBend+head.headNod,headRoll=head.headTilt+qTilt;
  if(headAction==='lookUp')headPitch-=.14;if(headAction==='lookDown')headPitch+=.16;
  if(headAction==='tiltLeft')headRoll-=.16;if(headAction==='tiltRight')headRoll+=.16;
- if(headAction==='shake')headRoll+=Math.sin(elapsed*11)*.032;
+ if(headAction==='shake')headRoll+=Math.sin((pose.headElapsed??elapsed)*11)*.032;
  if(idleGesture==='nod')headPitch+=Math.sin((idle.phase??0)*Math.PI*3)*.095*idleEnv;
  if(idleGesture==='checkWatch'||idleGesture==='rubChin'||idleGesture==='adjustCollar')headPitch+=.13*idleEnv;
  const torsoAction=pose.torsoAction;

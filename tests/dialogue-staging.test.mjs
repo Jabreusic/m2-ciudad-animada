@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalize} from '../src/project.js';
 import {direction} from '../src/story.js';
-import {applyDialogueStaging,priorDialogueCue} from '../src/dialogue-staging.js';
+import {applyDialogueStaging,priorDialogueCue,dialogueActionAge} from '../src/dialogue-staging.js';
 import {resolveSitcomCoverage,joinSitcomCoverage,resolveDialogueRail} from '../src/sitcom-camera.js';
 const mark=x=>({manual:true,visible:true,x,z:.9,endX:x,endZ:.9});
 const cue=(id,start,end,speaker,move,look)=>({id,start,end,speaker,text:'Mira.',world:'restauranteComedor',space:'inside',camera:'sitcomThree',move,actions:['talk','idle','idle'],angles:['partner','partner','partner'],blocking:[mark(-1.55),mark(0),mark(1.65)],layers:look.map(lookAt=>({lookAt}))});
@@ -36,4 +36,19 @@ test('group rail has no jumps at individual speaker boundaries',()=>{
  assert.ok(cameras.every(c=>c?.rail?.first===0&&c.rail.last===1&&!c.blocked&&!c.overlap));
  const steps=cameras.slice(1).map((v,i)=>Math.hypot(...v.pos.map((n,j)=>n-cameras[i].pos[j])));
  assert.ok(Math.max(...steps)<.035);
+});
+
+test('dialogue boundaries carry action clock onward but real gesture changes restart it',()=>{
+ const p=structuredClone(project);
+ p.captions[0].actions[0]='point';p.captions[1].actions[0]='point';
+ assert.ok(Math.abs(dialogueActionAge(p,1,0,2.001)-2.001)<1e-6);
+ const curr=direction(p,2.001),prev=direction(p,1.999);
+ applyDialogueStaging(p,curr,2.001,prev);
+ assert.ok(curr.actors[0].attentionSettled);assert.equal(curr.actors[0].attentionTurn,0);
+ assert.ok(curr.actors[0].actionElapsed>2);
+ p.captions[1].actions[0]='handsOnHead';
+ assert.ok(dialogueActionAge(p,1,0,2.001)<.01);
+ p.captions[1].actions[0]='point';p.events.push({type:'actorLayer',actor:0,start:2.5,end:3,upperAction:'think'});
+ assert.ok(Math.abs(dialogueActionAge(p,1,0,2.7)-.2)<1e-6);
+ assert.ok(Math.abs(dialogueActionAge(p,1,0,3.1)-.1)<1e-6);
 });

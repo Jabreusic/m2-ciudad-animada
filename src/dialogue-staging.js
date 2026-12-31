@@ -20,6 +20,35 @@ function desired(p,s,i){
  const torso=clamp(gaze*.45,-.80,.80);
  return {torso,gaze};
 }
+// Deterministic action clock: a speech boundary is NOT a new gesture.
+// Only free staged actors use it; anchored/contact/locomotion timing stays untouched.
+const layerKey=(q,i,which)=>{
+ const l=q.layers?.[i]??{};
+ return which==='head'?JSON.stringify([q.actions?.[i],l.upperAction,l.headAction]):
+  JSON.stringify([q.actions?.[i],l.locomotion,l.upperAction,l.torsoAction,q.props?.[i],l.prop]);
+};
+export function dialogueActionAge(project,index,i,t,which='body'){
+ const cue=project.captions[index];if(!cue)return 0;
+ const key=layerKey(cue,i,which);
+ let start=cue.start;
+ for(let j=index-1;j>=0;j--){
+  const prev=project.captions[j],next=project.captions[j+1];
+  if(Math.abs(prev.end-next.start)>.001||prev.world!==cue.world||prev.space!==cue.space||
+    prev.blocking?.[i]?.visible===false||layerKey(prev,i,which)!==key)break;
+  start=prev.start;
+ }
+ // An explicit action/reaction boundary starts its own clock.
+ for(const e of project.events??[]){
+  if(e.actor!==i||!['actorLayer','reaction','interrupt'].includes(e.type))continue;
+  if(which==='head'?!e.headAction:!(e.locomotion||e.upperAction||e.torsoAction||e.action))continue;
+  for(const edge of [e.start,e.end])if(Number.isFinite(edge)&&edge>=start&&edge<=t)start=edge;
+ }
+ return Math.max(0,t-start);
+}
+function withActingClocks(project,index,i,t,a){
+ if(!a)return a;
+ return {...a,actionElapsed:dialogueActionAge(project,index,i,t),headElapsed:dialogueActionAge(project,index,i,t,'head')};
+}
 export function applyDialogueStaging(project,scene,t,prior=null){
  if(project.metadata?.m2DialogueStaging?.enabled!==true)return scene;
  for(let i=0;i<scene.actors.length;i++){
@@ -29,6 +58,32 @@ export function applyDialogueStaging(project,scene,t,prior=null){
   const gaze=old?old.gaze+wrapAngle(d.gaze-old.gaze)*ease((t-scene.cue.start)/.26):d.gaze;
   a.worldYaw=yaw;a.attentionYaw=wrapAngle(gaze-yaw);a.gazeX=clamp(a.attentionYaw*4.8,-3.5,3.5);
   a.directedLook=true;a.dialogueStaged=true;
+  // Staging already blends the desired attention from the prior target; the
+  // renderer must not apply a second ramp from neutral at every dialogue line.
+  a.attentionSettled=true;
+  const gap=old?wrapAngle(d.gaze-old.gaze):0;
+  a.attentionTurn=Math.abs(gap)>.65&&t-scene.cue.start<.24?Math.abs(gap):0;
+  if(old){
+   const priorPose=prior.actors[i],p=Number.isFinite(priorPose.attentionPitch)?priorPose.attentionPitch:0,
+    n=Number.isFinite(a.attentionPitch)?a.attentionPitch:0,v=ease((t-scene.cue.start)/.32);
+   a.attentionPitch=p+(n-p)*v;
+   a.gazeY=(priorPose.gazeY??0)+((a.gazeY??0)-(priorPose.gazeY??0))*v;
+   // Use the actual opened-body turn rather than the former full-profile yaw.
+   const delta=wrapAngle(d.torso-old.torso),age=t-scene.cue.start;
+   a.turnOverlap=age<.48&&Math.abs(delta)>.05?{headLead:delta*(ease((age+.09)/.48)-u),pelvisLag:delta*(ease((age-.07)/.48)-u),yawVel:delta*(ease((age+.09)/.48)-ease((age-.07)/.48))/.16}:null;
+  }
+  const clocks=withActingClocks(project,scene.index,i,t,a);
+  a.actionElapsed=clocks.actionElapsed;a.headElapsed=clocks.headElapsed;
+  // The inertial blend samples actual preceding poses. Give those samples
+  // their original clocks too, otherwise the transition itself replays a gesture.
+  if(a.motionTransition&&scene.index>0){
+   const m=a.motionTransition,at=m.at,dt=m.dt;
+   a.motionTransition={...m,
+    old:withActingClocks(project,scene.index-1,i,at-1e-6,m.old),
+    old2:withActingClocks(project,scene.index-1,i,at-dt,m.old2),
+    next:withActingClocks(project,scene.index,i,at+1e-6,m.next),
+    next2:withActingClocks(project,scene.index,i,at+dt,m.next2)};
+  }
  }
  return scene;
 }

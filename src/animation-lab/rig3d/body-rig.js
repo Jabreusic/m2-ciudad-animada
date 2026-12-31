@@ -452,7 +452,11 @@ export function solveBodyRig3D(actorRig, pose = {}, camOpts = {}) {
     const surface=anchorLocal.multiplyScalar(scale).applyQuaternion(hqHead).add(headCenter);
     const palm=surface.clone().addScaledVector(normal,-pad);
     const pin=palm.clone().addScaledVector(up,-hr.palmLen*.48);
-    headContacts[slot]={w,q,pin,palm,normal,temple:surface,kind,handPose};
+    const prior=headContacts[slot];
+    if(pose.blendHeadContacts&&prior){
+      const total=prior.w+w,mix=w/total;
+      headContacts[slot]={w:clamp(total,0,1),q:prior.q.clone().slerp(q,mix),pin:prior.pin.clone().lerp(pin,mix),palm:prior.palm.clone().lerp(palm,mix),normal:prior.normal.clone().lerp(normal,mix).normalize(),temple:prior.temple.clone().lerp(surface,mix),kind:mix<.5?prior.kind:kind,handPose};
+    }else headContacts[slot]={w,q,pin,palm,normal,temple:surface,kind,handPose};
   };
   if(anatomy&&pose.headContactWeight>0){
     addHeadContact('left','temples',pose.headContactWeight);

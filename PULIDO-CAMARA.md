@@ -42,3 +42,7 @@ Activar con `"metadata": {"m2DialogueStaging": {"enabled": true}}` (conservar la
 - Los ángulos explícitos, el movimiento, las sillas, los objetos en mano y los contactos físicos mantienen su dirección específica.
 - Una conversación estática en el mismo plano de grupo (master, two o three), con marcas manuales estacionarias y todos los sujetos incluidos, conserva un recorrido de cámara para toda la toma. Se toma el movimiento de la primera intervención. Los cambios de plano siguen siendo cortes.
 - Las tomas normales quedan intactas si se omite esta opción. Validar acciones y posiciones antes de activarlo en material existente.
+
+### Continuidad de actuación (modo de diálogo abierto)
+El reloj de una intervención de voz se mantiene separado del reloj del gesto y la atención. El gesto conserva su edad mientras el código de acción siga igual; los cambios reales reinician solo el canal afectado. Los contactos de manos en sienes/frente se interpolan al pasar a otra pose, sin soltar el pin al comienzo de una línea.
+Prueba: `node --test tests/dialogue-staging.test.mjs` y `node tests/dialogue-boundary-browser.mjs` (requiere editor local y navegador WebGL). El modo sigue siendo opcional. En la escena de tres actores, el salto de cabeza medido justo en los seis límites pasó de 0.499 rad a 0; el peor salto de mano de Ciwa al salir de handsOnHead pasó de 1.040 a 0.002 unidades. Queda un cambio de rama de IK al pasar Joan de crossed a point, independiente de los objetivos de las manos.

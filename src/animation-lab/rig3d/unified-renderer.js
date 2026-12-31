@@ -417,7 +417,7 @@ export function createUnifiedActorRenderer(spec,index){
   const phoneLookPitch=isPhoneAction?.14:0;
   const browExtraL=upper==='eyebrowRaise'?-.08:0, browExtraR=upper==='eyebrowRaise'?.30:0;
   const attentive=organic&&!pose.speaking&&Number.isFinite(pose.listenerYaw)&&!pose.directedLook;
-  const authoredNod=organic&&pose.headAction==='nod'?Math.sin(Math.PI*clamp((pose.elapsed??0)/.7,0,1))*.105:0;
+  const authoredNod=organic&&pose.headAction==='nod'?Math.sin(Math.PI*clamp((pose.headElapsed??pose.elapsed??0)/.7,0,1))*.105:0;
   // Natural acting with hierarchical overlap: eyes saccade first (~0.11s), head follows (~0.28s),
   // chest follows (~0.42s), punctual micro-nods instead of constant sine bobbing, and saccadic off-camera poise.
   const eyeLead=naturalActing&&attentive?smoother((pose.elapsed??1)/.12):0;
@@ -425,8 +425,8 @@ export function createUnifiedActorRenderer(spec,index){
   const chestAttention=attentive?smoother((pose.elapsed??1)/.46):0;
   const poiseOff=naturalActing&&!pose.lookCamera&&!attentive&&!pose.directedLook?evalOffCameraPoise(pt,index):{head:0,eyeLead:0};
   const aimed=naturalActing&&Number.isFinite(pose.attentionYaw)&&!pose.lookCamera&&!pose.lookAway;
-  const aimedU=aimed?smoother((pose.elapsed??1)/.26):1;
-  const aimedEyeU=aimed?smoother((pose.elapsed??1)/.10):1;
+  const aimedU=aimed&&!pose.attentionSettled?smoother((pose.elapsed??1)/.26):1;
+  const aimedEyeU=aimed&&!pose.attentionSettled?smoother((pose.elapsed??1)/.10):1;
   const lookYaw=aimed?clamp(pose.attentionYaw,-.64,.64)*.78*aimedU+(d?.look??0)*.04:attentive?clamp(pose.listenerYaw,-.60,.60)*attention+(d?.look??0)*.10:(d?.look??0)*.19+poiseOff.head;
   const listenNod=naturalActing&&attentive?evalListenMicroNod(pt,index)*attention:0;
   const reaction=attentive?Math.sin(Math.PI*clamp((pose.elapsed??0)-.25,0,1))*.038+listenNod:0;
@@ -595,7 +595,7 @@ export function createUnifiedActorRenderer(spec,index){
   const turnEyeLead=tov?clamp(tov.headLead*7.2,-3.0,3.0):0;
   const turnChestLead=tov&&rawGenericProp!=='guitar'?clamp(tov.headLead*.18,-.14,.14):0;
   const turnPelvisLag=tov&&rawGenericProp!=='guitar'?clamp(tov.pelvisLag*.24,-.16,.16):0;
-  const bigShift=naturalActing&&pose.elapsed!=null&&pose.elapsed<.24&&(Math.abs(pose.listenerYaw||0)>.42||Math.abs(pose.attentionYaw||0)>.42);
+  const bigShift=naturalActing&&pose.elapsed!=null&&pose.elapsed<.24&&(pose.dialogueStaged?pose.attentionTurn>.65:(Math.abs(pose.listenerYaw||0)>.42||Math.abs(pose.attentionYaw||0)>.42));
   const velBlink=tov&&Math.abs(tov.yawVel)>1.2?smooth((Math.abs(tov.yawVel)-1.2)/1.4)*.92:0;
   const turnBlink=Math.max(velBlink,bigShift?Math.sin(Math.PI*clamp(pose.elapsed/.18,0,1))*.92:0);
   const organicBlink=naturalActing?evalOrganicBlink(pt,index,turnBlink):Math.max(0,1-Math.abs((pt+index*.47)%3.0-1.86)*16);
@@ -645,6 +645,19 @@ export function createUnifiedActorRenderer(spec,index){
   const [eMin,eMax]=elasticBoundsForSpec(spec);
   const elasticD=clamp(authoredElasticD+(elasticCanRun&&animeState?animeState.elasticityD:0),eMin,eMax);
   const elasticBlockedReason=elasticCanRun?null:(elasticBlocked?'contact_or_posture_guard':(!useAnatomy||!baseV2||config.visualVersion!=='cartoon9'||config.garmentVersion!=='mesh2'?'incompatible_rig_flags':'action_not_eligible'));
+  let headContactWeight=useAnatomy&&upper==='handsOnHead'?smooth((pose.actionElapsed??pose.elapsed??1)/.4):0;
+  let faceWeight=useAnatomy&&upper==='facepalm'?actionSmooth:0, blendHeadContacts=false;
+  // A semantic hand-to-skull pin is part of the pose, not a disposable cue effect.
+  // Release the old pin over the same continuous transition as the arms.
+  const oldContactPose=pose.motionTransition?.old??pose.previousPose;
+  const oldUpper=oldContactPose?.upperAction||oldContactPose?.action;
+  if(pose.dialogueStaged&&useAnatomy&&oldContactPose&&oldUpper!==upper){
+   const u=smoother((pose.elapsed??1)/(pose.motionTransition?.length??.30));
+   if(oldUpper==='handsOnHead'){headContactWeight=Math.max(headContactWeight,(1-u)*smooth((oldContactPose.actionElapsed??oldContactPose.elapsed??1)/.4));blendHeadContacts=true;}
+   if(oldUpper==='facepalm'){faceWeight=Math.max(faceWeight,1-u);blendHeadContacts=true;}
+   if(blendHeadContacts&&upper==='handsOnHead')headContactWeight=Math.max(headContactWeight,u);
+   if(blendHeadContacts&&upper==='facepalm')faceWeight=u;
+  }
   const deformedRig=deformCartoonRig(rig,elasticD,spec),solvePose={
    baseV2:baseV2&&!!wf,wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:1/24}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0)+seatTransfer*.11+(animeState?.lumbarPitch||0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0)+bagShoulderL,shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0)+bagShoulderR,clavicleThrustL:animeState?.clavicleThrustL||null,clavicleThrustR:animeState?.clavicleThrustR||null,torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag+(animeState?.pelvisTwist||0),chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0)+bagLeanX,
    chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+seatTransfer*.18+(body?.chest??0)+crouch*.16+(action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0)+(animeState?.chestLeanZ||0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+turnChestLead+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0)+(animeState?.chestTwist||0),
@@ -653,7 +666,7 @@ export function createUnifiedActorRenderer(spec,index){
    headRoll:social?social.roll||0:(d?.weight??0)*.045+(d?.lag??0)*.04+(body?.headRoll??0)+(naturalActing&&attentive?clamp(pose.listenerYaw,-.4,.4)*.08*attention:0)+seatedHeadTilt,browRaiseL:(body?.browL??0)+browExtraL,browRaiseR:(body?.browR??0)+browExtraR,blink:social?.blink??(Number.isFinite(pose.blink)?clamp(pose.blink,0,1):null)??d?.blink??organicBlink,
    expression:expr.mood,speaking:social?.kiss?false:pose.speaking===true||voice>.08,jawOpen:social?.kiss?0:voice,viseme:pose.speaking?(pose.viseme||sampled?.viseme||'A'):((upper==='dramaticGasp'||upper==='handsOnHead')?'O':upper==='laugh'||upper==='bellyLaugh'?'A':upper==='eat'?'E':'closed'),
    gazeX:aimed?clamp((pose.attentionYaw*aimedEyeU-lookYaw)*5.1+turnEyeLead+(d?.look??0)*.7,-4.5,4.5):(d?.look??0)*4.4+(organic?clamp((pose.gazeX||0)+(naturalActing&&attentive?pose.listenerYaw*4.5*eyeLead:lookYaw*2.6+poiseOff.eyeLead)+turnEyeLead+panicLook*8,-4.5,4.5):0),gazeY:(d?.down??0)*3.3+(isPhoneAction?2.4:0)+(organic?clamp(pose.gazeY||0,-3.5,3.5):0),
-   headContactWeight:useAnatomy&&upper==="handsOnHead"?smooth((pose.elapsed??1)/.4):0, facepalmContact:useAnatomy&&upper==='facepalm'?{slot:(perf?.profile?.dominantSide??1)<0?'left':'right',weight:actionSmooth}:null, headReach:pose.headReach||null, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
+   headContactWeight,blendHeadContacts,facepalmContact:faceWeight>0?{slot:(perf?.profile?.dominantSide??1)<0?'left':'right',weight:faceWeight}:null, headReach:pose.headReach||null, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
    leftGesture:handGestures.left,rightGesture:handGestures.right,leftHandOpts:handOpts('left'),rightHandOpts:handOpts('right'),propGlass:glass,propPhone:phone,propPlate:plate,propGeneric,propGeneric2
   },solveCam={originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&wf?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015};
   let solved=solveBodyRig3D(deformedRig,solvePose,solveCam);
