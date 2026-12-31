@@ -1,5 +1,5 @@
 import {syncArt,withPrints} from './art.js';
-import {isSitcomCoverage,resolveSitcomCoverage} from './sitcom-camera.js';
+import {isSitcomCoverage,resolveSitcomCoverage,plannedTravel} from './sitcom-camera.js';
 import {streetHeight,doorSwing,frontDoor} from './exteriores.js';
 import {drawScreen} from './sitcom.js';
 import {renderCallPortrait} from './video-call-portrait.js';
@@ -885,6 +885,24 @@ export class CityEngine {
     pos[0]=look[0]+dx*Math.cos(angle)+dz*Math.sin(angle);
     pos[2]=look[2]+dz*Math.cos(angle)-dx*Math.sin(angle);
    }
+   // New cinematic controls also work with standard (non-studio) lenses.
+   // In studio coverage the final safe camera path is selected below.
+   if(['smart','truckLeft','truckRight','craneLeft','craneRight'].includes(cue.move)&&!isSitcomCoverage(rawShot,set.inside)){
+    const u=progress*progress*progress*(10+progress*(-15+6*progress)),duration=cue.end-cue.start;
+    const a=clamp((duration-.55)/2.1,0,1),ox=pos[0]-look[0],oz=pos[2]-look[2],rad=Math.hypot(ox,oz)||1;
+    const moving=plannedTravel(cue,scene.actors.map((v,i)=>v.visible?i:-1).filter(i=>i>=0),c);
+    const close=shot==='speaker'||shot==='reaction'||shot==='ecu'||closeIdx>=0;
+    const explicit=cue.move!=='smart';
+    const strength=a*(explicit?1:.62);
+    if(!explicit&&(close||cue.text?.trim())&&!moving){
+     const d=1+.16*strength*(1-u);
+     pos=pos.map((v,i)=>look[i]+(v-look[i])*d);
+    }else if(explicit||moving||(!cue.text?.trim()&&['establishing','wide','medium','duo'].includes(shot))){
+     const dir=cue.move.endsWith('Left')?-1:1,delta=dir*(u-.5)*Math.min(1.35,rad*.16)*2*strength*(portrait?.70:1);
+     pos[0]+=oz/rad*delta;pos[2]-=ox/rad*delta;
+     if(cue.move.startsWith('crane')||cue.move==='smart'&&!moving)pos[1]+=u*Math.min(.72,rad*.14)*strength;
+    }
+   }
    if(cue.move==='handheld'){
     pos[0]+=.08*Math.sin(t*2.7)+.04*Math.cos(t*6.1);
     pos[1]+=.06*Math.sin(t*3.4+1);
@@ -942,7 +960,7 @@ export class CityEngine {
   // Explicit sitcom lenses, and the existing automatic sitcom mode for
   // interiors, use the final studio framing instead of the generic retreat.
   if(isSitcomCoverage(rawShot,set.inside)){
-   const studio=resolveSitcomCoverage({raw:rawShot,pick:shot,scene,characters:c.characters,targetActor:narTarget,aspect:this.camera.aspect,cue:cineCue});
+   const studio=resolveSitcomCoverage({raw:rawShot,pick:shot,scene,characters:c.characters,targetActor:narTarget,aspect:this.camera.aspect,cue:cineCue,time:t,project:c});
    if(studio){
     this.camera.position.set(...studio.pos);this.camera.lookAt(vec(studio.look));this.camera.fov=studio.fov;this.camera.zoom=1;this.camera.updateProjectionMatrix();
     scene.sitcomCamera=studio;

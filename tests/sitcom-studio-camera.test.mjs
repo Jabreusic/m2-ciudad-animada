@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';
 import {withComparatorPage} from '../src/performance-engine/verify-browser.mjs';
 import {validateProject} from '../src/schema.js';
+const evidenceDir=process.env.M2_SITCOM_EVIDENCE||path.resolve('evidence','sitcom-studio-camera');
+const evidence=(name,data)=>{fs.mkdirSync(evidenceDir,{recursive:true});fs.writeFileSync(path.join(evidenceDir,name),data);};
 const sample=JSON.parse(fs.readFileSync(new URL('../demos/animation-lab/cartoon9-duo.json',import.meta.url),'utf8'));
 const cap=JSON.parse(fs.readFileSync(new URL('../demos/animation-lab/cap03.json',import.meta.url),'utf8'));
 sample.characters.push(cap.characters.find(c=>c.id==='japosai'));
@@ -29,7 +31,7 @@ test('Studio coverage, real editor 16:9 and 9:16, stable seek and known modes',{
  return {rows,seek:a===JSON.stringify(E.sceneState.sitcomCamera),png:cv.toDataURL().split(',')[1]};
  })()`);
  assert.equal(r.seek,true);assert.equal(r.rows.length,16);assert.ok(r.rows.every(x=>x.fit.x<=.87&&x.fit.y<=.80&&x.pos[2]>-1.65-.001));assert.ok(r.rows.filter(x=>x.camera==='sitcomMaster').every(x=>x.subjects.length===3));assert.ok(r.rows.filter(x=>x.camera==='sitcomTwo').every(x=>x.subjects.length===2));assert.ok(r.rows.filter(x=>x.camera==='sitcomThree').every(x=>x.subjects.length===3));assert.ok(r.rows.filter(x=>x.camera==='sitcomSingle'||x.camera==='sitcomReaction').every(x=>x.subjects.length===1));assert.ok(r.rows.every(x=>x.blocked===0&&x.overlap===0));assert.ok(r.rows.filter(x=>x.camera==='sitcomInsert').every(x=>x.mode==='insert'));assert.ok(r.rows.filter(x=>x.camera==='sitcomOTS').every(x=>x.mode==='ots'&&x.foreground));assert.deepEqual(pageErrors,[]);
- fs.writeFileSync(path.join(process.env.USERPROFILE,'Downloads','M2-Sitcom-Planos.png'),Buffer.from(r.png,'base64'));console.log(JSON.stringify(r.rows));console.log('Stable seek');
+ evidence('M2-Sitcom-Planos.png',Buffer.from(r.png,'base64'));console.log(JSON.stringify(r.rows));console.log('Stable seek');
  },{page:'index',probe:'!!window.M2?.ready',webgl:true,timeout:120000});
 });
 
@@ -38,6 +40,6 @@ test('Coverage reuses the real Ciwa, Cris and studio sets without changing stagi
  const sets=['casaCiwaInt','casaCrisInt','estudioJabreuInt'];
  await withComparatorPage(async({evalJS,pageErrors})=>{
  const r=await evalJS(`(async()=>{const p=${JSON.stringify(sample)};p.objects=[];p.duration=18;p.captions=[];const base=${JSON.stringify(sample.captions[0])};const sets=${JSON.stringify(sets)};for(const [i,world] of sets.entries())for(const [j,camera] of ['sitcomMaster','sitcomSingle'].entries()){const t=i*6+j*3;p.captions.push({...base,id:world+j,world,camera,start:t,end:t+3,speaker:i%3,blocking:base.blocking.map((b,k)=>({...b,z:1.0,endZ:1.0}))});}M2.setProject(p);M2.resize(640,360);const E=M2.engine,cv=document.createElement('canvas');cv.width=1280;cv.height=1170;const c=cv.getContext('2d');c.fillStyle='#172233';c.fillRect(0,0,1280,1170);c.font='bold 20px system-ui';c.fillStyle='white';c.fillText('SETS REALES · MASTER Y PLANO INDIVIDUAL',20,26);let rows=[];for(let i=0;i<6;i++){M2.renderAt(i*3+1);const a=E.sceneState.sitcomCamera;rows.push({world:E.sceneState.set.world,mode:a.mode,fit:a.fit,blocked:a.blocked,overlap:a.overlap});const x=i%2*640,y=Math.floor(i/2)*380+32;c.fillText(p.captions[i].world+' | '+a.mode,x+12,y+17);c.drawImage(E.canvas,x,y+20,640,360);}return {rows,png:cv.toDataURL().split(',')[1]}})()`);
- assert.ok(r.rows.every(a=>a.blocked===0&&a.overlap===0&&a.fit.x<=.87&&a.fit.y<=.80));assert.deepEqual(pageErrors,[]);fs.writeFileSync(path.join(process.env.USERPROFILE,'Downloads','M2-Sitcom-Sets.png'),Buffer.from(r.png,'base64'));console.log(JSON.stringify(r.rows));
+ assert.ok(r.rows.every(a=>a.blocked===0&&a.overlap===0&&a.fit.x<=.87&&a.fit.y<=.80));assert.deepEqual(pageErrors,[]);evidence('M2-Sitcom-Sets.png',Buffer.from(r.png,'base64'));console.log(JSON.stringify(r.rows));
  },{page:'index',probe:'!!window.M2?.ready',webgl:true,timeout:120000});
 });

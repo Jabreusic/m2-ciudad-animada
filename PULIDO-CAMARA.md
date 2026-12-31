@@ -1,0 +1,36 @@
+# Cámara inteligente M2 — Sprint 03
+
+El defecto anterior era de orden de ejecución: el motor aplicaba primero push, paneo, grúa, órbita y zoom, pero la cobertura final sitcom descartaba ese movimiento y lo sustituía por un plano inmóvil.
+
+## Uso
+
+El selector **Movimiento de cámara** del editor y las escenas JSON aceptan:
+
+- `move:"smart"` / Inteligente (según acción): aproxima lentamente diálogo y reacción; acompaña el desplazamiento planificado, y utiliza una pequeña grúa de establecimiento cuando el plano maestro es silencioso. Los insertos de objeto se mantienen fijos.
+- `move:"truckLeft"` / `move:"truckRight"`: desplazamiento lateral manteniendo el objetivo visual.
+- `move:"craneLeft"` / `move:"craneRight"`: desplazamiento lateral combinado con elevación.
+- Los movimientos previos `push`, `pull`, `tracking`, `panLeft/Right`, `craneUp/Down`, `orbit/orbitRev`, `dollyZoom` y `handheld` ahora funcionan también en cobertura sitcom.
+- `move:"still"` conserva el encuadre anterior. El director de actuación y el modo libre mantienen sus funciones; no se fuerza movimiento en escenas viejas.
+
+Ejemplo: `{"camera":"sitcomSingle","move":"smart","speaker":0,"props":["phone","none"]}`.
+Para una toma de establecimiento dinámica: `{"camera":"sitcomMaster","move":"craneRight","speaker":-1,"text":""}`.
+
+## Seguridad visual
+
+Movimiento quintico con velocidad cero al inicio y final. La ruta se evalúa en nueve muestras más el tiempo actual y se recorta uniformemente si sale del encuadre, cruza la línea de los interlocutores, pierde la vista del sujeto, tapa una reacción o invade la geometría sólida registrada. Si no se encuentra una ruta clara, conserva cobertura fija; las tomas menores de 0,85 s no se mueven. La intención del movimiento y reserva de manos toman en cuenta las acciones/bloqueos y eventos programados del cue completo, incluida la recogida/soltado de objetos. La cámara no cambia el yaw, el movimiento corporal ni la interacción.
+
+En planos sitcom con objeto, la zona baja estimada de manos se mantiene hasta -0,68 NDC y el resto del encuadre hasta ±0,87 horizontal y ±0,80 vertical; estas son cotas del encuadre teórico, no una detección pixel perfecta de cada dedo o composición de subtítulo personalizado. Las lentes generales aceptan las opciones nuevas con autoencuadre y límites que ya tenían; la comprobación específica de línea/colisiones se aplica a cobertura sitcom. No se promete que todos los escenarios y poses dinámicas posibles estén corregidos.
+
+## Pruebas y evidencia
+
+```powershell
+node --test tests/smart-camera.test.mjs tests/sitcom-studio-camera.test.mjs tests/sitcom-direction.test.mjs
+node tests/smart-camera-export.mjs
+node sync-guide-catalog.mjs
+```
+
+- Prueba numérica de 15 movimientos × 2 formatos × 120 muestras (3.600 estados): límites y desplazamiento real; terminales con easing; sin bloqueos ni solapamientos en esos casos. También retroceso determinista, inserto, corte corto, obstáculo, recogida programada y seguimiento.
+- 30 fotogramas reales del editor (5 tipos × 3 instantes × 2 proporciones). Grúa: 1,78m de desplazamiento combinado en horizontal y 0,65m en vertical (se redujo a 48% para mantener el encuadre cuando era necesario). Travelling y acercamiento visibles.
+- Se comprobó el selector del editor, conservación JSON y exportación real MP4: 6 s, 144 cuadros 640×360 a 24 fps, H.264, sin pista de audio; FFmpeg decodificó los 144 cuadros.
+- Pruebas anteriores de cámara sitcom ahora guardan evidencia en `evidence/sitcom-studio-camera` o `M2_SITCOM_EVIDENCE`, sin escribir en Descargas.
+- Evidencia local: `evidence/smart-camera/CAMARAS.jpg`, `metrics.json`, `Camaras-6s-silencioso.mp4`, `export-metrics.json`. Al integrarse con otras ramas, regenerar capabilities.json desde buildCapabilitiesManifest para conservar sus adiciones.

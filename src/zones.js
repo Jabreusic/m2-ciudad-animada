@@ -32,10 +32,15 @@ export const lights={
 };
 export const moves={
  still:'Fija',
+ smart:'Inteligente (según acción)',
  push:'Acercamiento',
  pull:'Alejamiento',
  dollyZoom:'Dolly zoom (vértigo)',
  tracking:'Travelling (seguimiento)',
+ truckLeft:'Travelling lateral ←',
+ truckRight:'Travelling lateral →',
+ craneLeft:'Grúa lateral ←',
+ craneRight:'Grúa lateral →',
  pan:'Desplazamiento',
  panLeft:'Paneo ←',
  panRight:'Paneo →',
