@@ -103,21 +103,36 @@ export function withPrints(list,t,actor,render){
  prints=list.filter(k=>k.actor===actor&&k.mode==='shirt'&&active(k,t)&&ready.has(k.asset));
  try{return render()}finally{prints=previous}
 }
-export function paintPrints(mesh,part,buffer){
+export function paintPrints(mesh,part,buffer,style){
  if(!prints.length)return 0;
  let count=0;
- for(const k of prints)count+=stamp(mesh,part,buffer,k,ready.get(k.asset).pixels);
+ for(const k of prints)count+=stamp(mesh,part,buffer,k,ready.get(k.asset).pixels,style);
  return count;
 }
 
+// Fit to the actual central body panels instead of sleeve span, coat length
+// or the actor's total height. Oversized user graphics are gracefully reduced;
+// their chosen icon and placement are preserved within a garment-specific area.
+export function fitShirtPrint(mesh,k,style={}){
+ const torso=mesh.vertices.slice(0,112),ys=torso.map(v=>v.rest.y),bottom=Math.min(...ys),top=Math.max(...ys),height=top-bottom;
+ if(mesh.vertices.length<112)return {size:k.width*height,centerX:(k.x??0)*height,centerY:bottom+(.57+(k.y??0))*height,bottom,top,panel:0,collar:false};
+ const collar=['polo','shirt','blouse','doctor','coat','trench'].includes(style.outfit);
+ const panel=Math.max(2,...torso.slice(32,80).map(v=>Math.abs(v.rest.x)))*2;
+ const uniform=['doctor','coat','trench'].includes(style.outfit);
+ const maxSize=Math.min(panel*(uniform?.22:collar?.33:.56),height*(uniform?.19:collar?.26:.38));
+ const size=Math.max(.001,Math.min(k.width*height,maxSize));
+ const xLimit=Math.max(0,panel*.40-size*.5),placement=collar&&Math.abs(k.x??0)<.03?-panel*.19:(k.x??0)*height,centerX=Math.max(-xLimit,Math.min(xLimit,placement));
+ const localY=Math.max(.29+size/(2*height),Math.min((collar?.78:.83)-size/(2*height),(collar?.66:.60)+(k.y??0)));
+ return {size,centerX,centerY:bottom+localY*height,bottom,top,panel,collar};
+}
 // Interpolate bind-pose UVs at the same pixel centres as the depth pass.
-export function stamp(mesh,{points,tris},{ids,zbuf,w,h,S,x0,y0,data},k,pixels){
- let bottom=Infinity,top=-Infinity,count=0;
- for(const {rest} of mesh.vertices){bottom=Math.min(bottom,rest.y);top=Math.max(top,rest.y)}
- const height=top-bottom,size=k.width*height;
+export function stamp(mesh,{points,tris},{ids,zbuf,w,h,S,x0,y0,data,outline},k,pixels,style){
+ let count=0;
+ const {size,centerX,centerY,collar}=fitShirtPrint(mesh,k,style);
+ const base=typeof style?.color==='string'&&/^#[0-9a-f]{6}$/i.test(style.color)?[1,3,5].map(i=>parseInt(style.color.slice(i,i+2),16)):null;
  const uv=mesh.vertices.map(({rest:r})=>({
-  u:.5+(r.x-(k.x??0)*height)/size,
-  v:.5+(bottom+(.57+(k.y??0))*height-r.y)/size,z:r.z
+  u:.5+(r.x-centerX)/size,
+  v:.5+(centerY-r.y)/size,z:r.z
  }));
  for(const [i,j,l] of tris){
   const A=uv[i],B=uv[j],C=uv[l];
@@ -131,14 +146,18 @@ export function stamp(mesh,{points,tris},{ids,zbuf,w,h,S,x0,y0,data},k,pixels){
   for(let y=Math.max(0,Math.floor(ay+Math.min(0,by,cy)));y<end;y++)
    for(let x=Math.max(0,Math.floor(ax+Math.min(0,bx,cx)));x<right;x++){
     const p=y*w+x;
-    if(ids[p]!==4)continue;
+    if(ids[p]!==4||outline&&outline.every((v,j)=>data[4*p+j]===v))continue;
     const dx=x+.5-ax,dy=y+.5-ay,s=(dx*cy-dy*cx)/det,t=(bx*dy-by*dx)/det,r=1-s-t;
     if(Math.min(r,s,t)<-1e-6||Math.abs(a.z*r+b.z*s+c.z*t-zbuf[p])>.03||A.z*r+B.z*s+C.z*t<=0)continue;
     const u=Math.floor(192*(A.u*r+B.u*s+C.u*t)),v=Math.floor(192*(A.v*r+B.v*s+C.v*t));
     if(u<0||v<0||u>=192||v>=192)continue;
-    const o=4*(v*192+u),alpha=pixels[o+3]/255;
+    const o=4*(v*192+u),alpha=pixels[o+3]/255*(style?(collar?.75:.90):1);
     if(!alpha)continue;
-    for(let n=0;n<3;n++)data[4*p+n]+=alpha*(pixels[o+n]-data[4*p+n]);
+    // Ink inherits the cloth light and a little of its dye: no flat floating sticker.
+    const local=base?Math.max(.72,Math.min(1.13,(data[4*p]+data[4*p+1]+data[4*p+2]+3)/(base[0]+base[1]+base[2]+3))):1;
+    if(!style){for(let n=0;n<3;n++)data[4*p+n]+=alpha*(pixels[o+n]-data[4*p+n]);count++;continue;}
+    const tone=(pixels[o]+pixels[o+1]+pixels[o+2])/3;
+    for(let n=0;n<3;n++){const dye=base?.[n]??data[4*p+n],ink=collar?pixels[o+n]*.78+tone*.22:pixels[o+n],pigment=(ink*(collar?.80:.92)+dye*(collar?.20:.08))*local;data[4*p+n]+=alpha*(pigment-data[4*p+n]);}
     count++;
    }
  }

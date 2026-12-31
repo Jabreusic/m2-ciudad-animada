@@ -93,7 +93,7 @@ export function renderCartoon9Head(c,ev){
   if(!ciwa&&spec.gender==='female'&&blink<.75&&e.closed<.75){path(`M${side*7} ${-ry*.55} Q${side*12} ${-ry*.80} ${side*14} ${-ry*1.05}`,null,INK,1.6);}
   const br=(side>0?params.browRaiseR:params.browRaiseL)||0;tc.scale(side,1);if(custom){const bend=({flat:0,arched:-3,thick:-1,angled:-2,bushy:-1,thin:0}[face.browShape]??0);tc.lineWidth=3.2*(face.browThickness??1);tc.strokeStyle=INK;tc.stroke(new Path2D(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9+bend} 11 ${e.outer-br*4}`));}else path(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9} 11 ${e.outer-br*4}`,null,INK,3.2);tc.restore();
  }
- const eyeTexture=tc.getImageData(0,0,w,h).data;tc.clearRect(x0,y0,W,H);tc.save();const noseYaw=Math.abs(Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)));const noseDetailAlpha=(1-.76*smoothstep((noseYaw-.45)/.56))*(1-smoothstep((noseYaw-1.17)/.52));tc.globalAlpha=noseDetailAlpha;drawNose(dh,'front',0,face,skin,mix(skin,INK,.22),INK);tc.restore();
+ const eyeTexture=tc.getImageData(0,0,w,h).data;tc.clearRect(x0,y0,W,H);tc.save();const noseYaw=Math.abs(Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)));const noseDetailAlpha=(1-.58*smoothstep((noseYaw-.35)/.89))*(1-smoothstep((noseYaw-1.28)/.43));tc.globalAlpha=noseDetailAlpha;drawNose(dh,'front',0,face,skin,mix(skin,INK,.22),INK);tc.restore();
  drawCustomFaceDetails(tc,spec,face,skin,hair,!custom);
  const realMouth=speaking||params.jawOpen>.04?clamp(params.jawOpen||0,0,1):null,mouthVals=mouthMotion(tr.from,tr.to,tr.u,speaking?(params.jawOpen||0):0,face);
  // Derive the oral cavity parameters from the same viseme that drives the lips.
@@ -199,7 +199,8 @@ export function renderCartoon9Head(c,ev){
   if(Number.isFinite(ux0)&&Number.isFinite(lx0)&&Number.isFinite(midX)){
    const width=clamp(cavityW*.64,7.5,17)*S,nearTarget={x:midX-dir*width,y:mid},farTarget={x:midX-dir*.9*S,y:mid},topTarget={x:ux0-dir*1.75*S,y:tY},bottomTarget={x:lx0-dir*1.75*S,y:bY};
    const srcNear=jawProject(-dir*cavityW,cavityY),srcFar=jawProject(dir*cavityW,cavityY),srcTop=jawProject(0,cavityY-profileOpen*.84),srcBottom=jawProject(0,cavityY+profileOpen*.83);
-   const morph=(a,b)=>({x:lerp(a.x,b.x,profileMorph),y:lerp(a.y,b.y,profileMorph)}),near=morph(srcNear,nearTarget),far=morph(srcFar,farTarget),top=morph(srcTop,topTarget),bottom=morph(srcBottom,bottomTarget);
+   const inset3Q=4.2*S*Math.sin(Math.PI*clamp((az-.65)/.72,0,1));
+   const morph=(a,b)=>({x:lerp(a.x,b.x,profileMorph)-dir*inset3Q,y:lerp(a.y,b.y,profileMorph)}),near=morph(srcNear,nearTarget),far=morph(srcFar,farTarget),top=morph(srcTop,topTarget),bottom=morph(srcBottom,bottomTarget);
    tc.resetTransform();tc.clearRect(0,0,w,h);tc.lineJoin='round';tc.lineCap='round';
    const shape=new Path2D(),tx=(far.x-near.x)*.24,ty=(far.y-near.y)*.24,vx=(bottom.x-top.x)*.24,vy=(bottom.y-top.y)*.24;
    shape.moveTo(near.x,near.y);shape.bezierCurveTo(near.x-vx,near.y-vy,top.x-tx,top.y-ty,top.x,top.y);
@@ -227,18 +228,55 @@ export function renderCartoon9Head(c,ev){
    }
   }
  }
+ // Readable cartoon eye staging: the near eye retains its tangent rig. The far
+ // eye is a deliberately foreshortened panel, not a UV sliver pasted to the rim.
+ // Gaze, iris, blink and eyebrow remain in the same eye texture. Fade the entire
+ // far eye together before true profile, respecting skull/ear/hair occlusion.
+ const eyeSides={left:0,right:0};
  for(const side of [-1,1]){
-  const cx=side*26*esp,cy0=13,baseTilt=side*.52,normalZ=Math.cos(rawYaw+baseTilt)*cp;if(normalZ<=.13)continue;const viewAngle=Math.atan2(Math.sin(rawYaw+baseTilt),Math.cos(rawYaw+baseTilt)),correction=clamp(-viewAngle,-.26,.26)*smoothstep((1-normalZ)/.72),tilt=baseTilt+correction,tx=Math.tan(tilt),edgeScale=smoothstep((normalZ-.13)/.14);
-  const z0=surfaceZ(cx,cy0)-.8,verts=[],nearEye=side*Math.sin(rawYaw)<-.08&&Math.abs(Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)))<1.79;
-  for(const [dx,dy] of [[-18,-23],[18,-23],[18,20],[-18,20]]){const X=cx+dx*edgeScale,Y=cy0+dy,Z=z0-dx*edgeScale*tx;verts.push({...project(X,Y,Z),u:cx+dx,v:Y});}
+  const cx=side*26*esp,cy0=13,baseTilt=side*.52,yawSigned=Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)),absYaw=Math.abs(yawSigned);
+  const farEye=side*Math.sin(rawYaw)>.08;
+  const nearEye=side*Math.sin(rawYaw)<-.08&&absYaw<1.79;
+  const normalZ=Math.cos(rawYaw+baseTilt)*cp;
+  const reveal=farEye?1-smoothstep((absYaw-.90)/.18):1;
+  if(reveal<=.005||(!farEye&&normalZ<=.13)||absYaw>1.95)continue;
+  const viewAngle=Math.atan2(Math.sin(rawYaw+baseTilt),Math.cos(rawYaw+baseTilt)),correction=clamp(-viewAngle,-.26,.26)*smoothstep((1-normalZ)/.72),tilt=baseTilt+correction,tx=Math.tan(tilt);
+  const edgeScale=smoothstep((normalZ-.13)/.14),z0=surfaceZ(cx,cy0)-.8;
+  const anchor=project(cx,cy0,z0),farBlend=farEye?smoothstep((absYaw-.25)/.43):0;
+  let panelScale=lerp(Math.max(.5,Math.abs(Math.cos(rawYaw+tilt))),.66,farBlend)*reveal;
+  // Fit the far orbit into the facial strip between the near eye and visible
+  // rim, leaving negative space between the two eyelids even at large turns.
+  const dir=Math.sign(yawSigned),row=clamp(Math.floor(anchor.y),0,h-1),nearAnchor=project(-cx,cy0,surfaceZ(-cx,cy0)-.8);
+  let farCenter=anchor.x-dir*S*lerp(0,11.4,farBlend);
+  if(farBlend>.03){
+   let rim=dir>0?w-1:0;
+   for(;rim>=0&&rim<w;rim-=dir)if(id[row*w+rim]===1)break;
+   const nearR=12*eS*S*1.05,gap=3.2*S,edge=2.2*S,available=dir*(rim-nearAnchor.x)-nearR-gap-edge;
+   panelScale=Math.min(panelScale,Math.max(.02,available/(24*eS*S)));
+   const farR=12*eS*S*panelScale;
+   const min=nearR+gap+farR,max=dir*(rim-nearAnchor.x)-edge-farR;
+   farCenter=nearAnchor.x+dir*clamp(dir*(farCenter-nearAnchor.x),Math.min(min,max),max);
+   if(panelScale<.09)continue;
+  }
+  const verts=[];
+  for(const [dx,dy] of [[-18,-23],[18,-23],[18,20],[-18,20]]){
+   const X=cx+dx*Math.max(edgeScale,farBlend),Y=cy0+dy,Z=z0-dx*Math.max(edgeScale,farBlend)*tx;
+   const q=project(X,Y,Z);
+   if(farBlend>0){q.x=lerp(q.x,farCenter+dx*S*panelScale,farBlend);q.y=lerp(q.y,anchor.y+dy*S,farBlend);}
+   verts.push({...q,u:cx+dx,v:Y});
+  }
   for(const tri of [[0,1,2],[0,2,3]]){const [a,b,d]=tri.map(i=>verts[i]),den=(b.x-a.x)*(d.y-a.y)-(b.y-a.y)*(d.x-a.x);if(Math.abs(den)<1e-7)continue;
    const minX=Math.max(0,Math.floor(Math.min(a.x,b.x,d.x))),maxX=Math.min(w-1,Math.ceil(Math.max(a.x,b.x,d.x))),minY=Math.max(0,Math.floor(Math.min(a.y,b.y,d.y))),maxY=Math.min(h-1,Math.ceil(Math.max(a.y,b.y,d.y)));
-   for(let Y=minY;Y<=maxY;Y++)for(let X=minX;X<=maxX;X++){const px=X+.5-a.x,py=Y+.5-a.y,u=(px*(d.y-a.y)-py*(d.x-a.x))/den,v=((b.x-a.x)*py-(b.y-a.y)*px)/den;if(u<0||v<0||u+v>1)continue;const A=1-u-v,k=Y*w+X,z=a.z*A+b.z*u+d.z*v;if(id[k]!==1||z<eyeDepth[k])continue;const sameOrbit=(ux[k]*side>0&&Math.abs(ux[k]-cx)<21&&Math.abs(uy[k]-cy0)<30&&co[k]>.08);if(z<zbuf[k]-4.2&&!sameOrbit&&!nearEye)continue;
-    const U=a.u*A+b.u*u+d.u*v,V=a.v*A+b.v*u+d.v*v,ix=clamp(Math.floor((U-x0)*S),0,w-1),iy=clamp(Math.floor((V-y0)*S),0,h-1),i=(iy*w+ix)*4,alpha=eyeTexture[i+3]/255;if(alpha<.03)continue;eyeDepth[k]=z;for(let q=0;q<3;q++)im.data[k*4+q]=Math.round(lerp(im.data[k*4+q],eyeTexture[i+q],alpha));im.data[k*4+3]=255;eyePixels++;}
+   for(let Y=minY;Y<=maxY;Y++)for(let X=minX;X<=maxX;X++){const px=X+.5-a.x,py=Y+.5-a.y,u=(px*(d.y-a.y)-py*(d.x-a.x))/den,v=((b.x-a.x)*py-(b.y-a.y)*px)/den;if(u<0||v<0||u+v>1)continue;const A=1-u-v,k=Y*w+X,z=a.z*A+b.z*u+d.z*v;if(id[k]!==1||z<eyeDepth[k])continue;const sameOrbit=(ux[k]*side>0&&Math.abs(ux[k]-cx)<21&&Math.abs(uy[k]-cy0)<30&&co[k]>.08);
+    // The far panel may intentionally cheat depth inside its orbit, but never
+    // cover the external contour, the opposite eye, or the skull's rear.
+    const farOrbit=farBlend>.05&&co[k]>.08&&Math.abs(uy[k]-cy0)<31&&X>2*S&&X<w-2*S&&id[k-2*S]===1&&id[k+2*S]===1;
+    if(z<zbuf[k]-4.2&&!sameOrbit&&!nearEye&&!farOrbit)continue;
+    const U=a.u*A+b.u*u+d.u*v,V=a.v*A+b.v*u+d.v*v,ix=clamp(Math.floor((U-x0)*S),0,w-1),iy=clamp(Math.floor((V-y0)*S),0,h-1),i=(iy*w+ix)*4,alpha=eyeTexture[i+3]/255*smoothstep(reveal/.24);if(alpha<.03)continue;eyeDepth[k]=z;for(let q=0;q<3;q++)im.data[k*4+q]=Math.round(lerp(im.data[k*4+q],eyeTexture[i+q],alpha));im.data[k*4+3]=255;eyePixels++;eyeSides[side<0?'left':'right']++;}
   }
  }
  const litPixels=shadeRaster(data,zbuf,id,w,h,S,ev.sceneLighting,ink,(_id,r,g,b)=>Math.max(r,g,b)<65?.045:.12,params.roll||0);
  if(ev.captureDepth)ev.depthSurface={x0,y0,S,w,h,zbuf,id,centerX:centerProj.x,centerY:centerProj.y,centerZ:centerProj.z,scale:sc,worldScale:scale,roll:params.roll||0};
  oc.putImageData(im,0,0);c.save();c.translate(centerProj.x,centerProj.y);c.rotate(params.roll||0);c.scale(sc,sc);c.drawImage(cv,x0,y0,W,H);c.restore();
- return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,customLook:custom};
+ return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,eyeSides,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,customLook:custom};
 }

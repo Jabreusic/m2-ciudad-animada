@@ -16,8 +16,10 @@ function strokeCurve(c,points,color,width){
 // Pose-space clothing art: pin seams to the same rest triangles, then project
 // barycentric coordinates into the current pose. Hide the far side by depth.
 const clothFeatureCache=new WeakMap();
-function mesh3ArtFeatures(c,m,pts,camera,col,actorRig){
- const X=m.vertices.map(v=>v.rest.x),Y=m.vertices.map(v=>v.rest.y),minY=Math.min(...Y),h=Math.max(...Y)-minY,half=Math.max(...X.map(Math.abs));
+function mesh3ArtFeatures(c,m,pts,camera,col,actorRig,solved=null){
+ const upper=m.name==='shirt'||m.name==='coat';
+ const fabric=upper?m.vertices.slice(0,112):m.vertices;
+ const X=fabric.map(v=>v.rest.x),Y=fabric.map(v=>v.rest.y),minY=Math.min(...Y),h=Math.max(...Y)-minY,half=Math.max(...X.map(Math.abs));
  const bary=(x,y,a,b,d)=>{const ax=b.x-a.x,ay=b.y-a.y,bx=d.x-a.x,by=d.y-a.y,det=ax*by-ay*bx;if(Math.abs(det)<1e-7)return null;
  const u=((x-a.x)*by-(y-a.y)*bx)/det,v=(ax*(y-a.y)-ay*(x-a.x))/det,w=1-u-v;return u>=-.015&&v>=-.015&&w>=-.015?[w,u,v]:null;};
  let byRig=clothFeatureCache.get(actorRig);if(!byRig){byRig=new Map();clothFeatureCache.set(actorRig,byRig);}
@@ -38,11 +40,26 @@ function mesh3ArtFeatures(c,m,pts,camera,col,actorRig){
  };
  const dark=tint(col,.64),soft=tint(col,.77),hi=tint(col,1.13);
  c.save();c.globalAlpha=.7;
- if(m.name==='shirt'){
-  // Curved neckline and double hem stay on the fabric during turns.
-  line([[-.25,.92],[-.15,.86],[0,.84],[.15,.86],[.25,.92]],true,dark,1.6);
-  line([[-.25,.92],[-.12,.89],[.12,.89],[.25,.92]],false,dark,1.5);
-  for(const side of [true,false]){line([[-.65,.065],[-.30,.055],[.30,.055],[.65,.065]],side,dark,1.15);}
+ if(upper){
+  const outfit=actorRig.spec?.outfit||'polo',structured=['polo','shirt','blouse','doctor','coat','trench'].includes(outfit);
+  // Curved neckline and sewn hem stay on the fabric during turns. Keep each
+  // actor's shirt color, and give structured cuts a more restrained finish.
+  if(!structured)line([[-.25,.92],[-.15,.86],[0,.84],[.15,.86],[.25,.92]],true,dark,1.25);
+  line([[-.25,.92],[-.12,.89],[.12,.89],[.25,.92]],false,dark,1.10);
+  for(const side of [true,false]){line([[-.76,.075],[-.38,.06],[.38,.06],[.76,.075]],side,dark,1.12);line([[-.72,.095],[-.35,.085],[.35,.085],[.72,.095]],side,hi,.55);}
+  // Deliberate side panel seams and soft folds, tied to bind-pose cloth.
+  // Arm lift changes the armpit fold length, hip flex changes the hem fold;
+  // leave the chest center free for an appropriately scaled small print.
+  const arm=(key)=>{const a=solved?.arms?.[key];return a?clamp((a.elbow.y-a.shoulder.y+12)/42,0,1):0;};
+  const hip=(key)=>{const l=solved?.legs?.[key];return l?clamp((l.knee.y-l.hip.y+32)/30,0,1):0;};
+  for(const d of [-1,1]){
+   const k=d<0?'left':'right',lift=arm(k),flex=hip(k);
+   if(structured||outfit==='jersey')for(const face of [true,false])line([[d*.76,.71],[d*.84,.49],[d*.83,.24]],face,soft,.85);
+   c.globalAlpha=.35+.17*lift;
+   for(const face of [true,false])line([[d*.83,.70],[d*(.71-.08*lift),.67-.05*lift],[d*(.52-.04*lift),.62-.07*lift]],face,soft,.8);
+   if(flex>.10){c.globalAlpha=.25+.25*flex;line([[d*.72,.13],[d*.57,.18+.06*flex],[d*.38,.19+.04*flex]],true,soft,.85);}
+   c.globalAlpha=.7;
+  }
  }else if(m.name==='shorts'||m.name==='pants'){
   // Two editable denim pocket seams, a fly stitch, and back patch pocket.
   for(const d of [-1,1]){
@@ -239,7 +256,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  solved._upperDepth={x0,y0,w,h,S,ids,zbuf};
  // Surface seams clipped against depth-resolved fabric, never drawn across an arm.
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
- const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!m.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
+ const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!m.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig,solved);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
  if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)||(solved.pose.headReach?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
  solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,shortSleeveTrimmed,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
  return true;

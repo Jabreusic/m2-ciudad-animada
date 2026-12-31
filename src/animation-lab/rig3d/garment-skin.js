@@ -20,7 +20,7 @@ function baseFrames(solved){
 }
 function torsoWeights(v){if(v<.46){const f=smooth(v/.46);return {pelvis:1-f,lumbar:f};}const f=smooth((v-.46)/.54);return {lumbar:1-f,chest:f};}
 function blendW(a,b,f){let r={...a};for(let k in r)r[k]*=1-f;for(let k in b)r[k]=(r[k]||0)+b[k]*f;return norm(r);}
-function tee(s,F,longSleeve=false,outfit='polo'){
+function tee(s,F,longSleeve=false,outfit='polo',cartoon9=false){
  const isLongCoat=['doctor','coat','trench','cloak'].includes(outfit);
  const isDress=outfit==='dress', isGown=outfit==='gown';
  const isSleeveless=['tank','vest'].includes(outfit);
@@ -29,9 +29,13 @@ function tee(s,F,longSleeve=false,outfit='polo'){
  const stations=isCrop?[.24,.36,.52,.66,.80,.92,1.02]:[0,.16,.39,.60,.77,.92,1.02],ring=[];
  const hemW=Math.max(s.waistHalf*1.02,s.bellyHalf*.88,s.hipSpread+s.thighW*.51);
  const widths=[hemW,Math.max(s.waistHalf,hemW*.97),s.bellyHalf*.92,Math.max(s.chestHalf,s.waistHalf)*.99,s.shoulderHalf*.98,s.shoulderHalf*.94,Math.max(s.neckWidth*1.12,s.shoulderHalf*.47)];
+ // Per-cut ease profiles: retain the same welded armholes and bone weights.
+ // Values describe added fabric room, not a change in the underlying actor.
+ const ease=cartoon9?({polo:[1.015,1.025,1.035,1.04,1.02,1.015,.93],plainTee:[1.035,1.045,1.065,1.055,1.035,1.025,1],tee:[1.035,1.045,1.065,1.055,1.035,1.025,1],jersey:[1.06,1.045,1.055,1.08,1.05,1.025,1.02],shirt:[1.02,1.035,1.04,1.045,1.025,1.015,.94],hoodie:[1.075,1.11,1.125,1.10,1.055,1.03,1.03],sweater:[1.025,1.075,1.085,1.075,1.03,1.02,1.03],tank:[1,1.015,1.03,1.01,.97,.95,.98],crop:[1.025,1.035,1.03,1.035,1.02,1.015,.98]}[outfit]||[1,1,1,1,1,1,1]):[1,1,1,1,1,1,1];
+ for(let i=0;i<widths.length;i++)widths[i]*=ease[i];
  for(let j=0;j<stations.length;j++){const t=stations[j],rr=[];for(let i=0;i<N;i++){
   const th=i*2*Math.PI/N,side=Math.sin(th),z=Math.cos(th),width=widths[j];
-  const depthScale=j===6?.48:j===0?(z<0?.83:.93):.88;
+  const depthScale=(j===6?.48:j===0?(z<0?.83:.93):.88)*(j===6?1:Math.sqrt(ease[j]));
   const d=(z>0?s.profileChest:s.profileBack)*depthScale;
   let w=j===0?{pelvis:.90,lumbar:.10}:torsoWeights(clamp(t,0,1)),nearL=i>=11&&i<=13,nearR=i>=3&&i<=5;
   if(!isSleeveless&&j>=3&&j<=5&&(nearL||nearR)){const k=nearL?'left':'right',f=j===4?.34:.18;w=blendW(w,{['arm'+k]:1},f);}
@@ -243,7 +247,7 @@ export function buildSkinnedGarments(solved,opts={}){
  const outfit=spec.outfit||'polo',bottom=spec.bottom||'pants';
  const isSleeveless=['tank','vest'].includes(outfit);
  const longSleeve=!!(opts.cartoon9&&spec.urban)||!isSleeveless&&!['tee','plainTee','polo','jersey','crop','tattered'].includes(outfit);
- const a=skin(tee(s,F,longSleeve,outfit),F);
+ const a=skin(tee(s,F,longSleeve,outfit,opts.cartoon9&&!spec.urban),F);
  const isShorts=bottom==='shorts';
  const isSkirt=bottom==='skirt'||bottom==='longSkirt';
  const b=skin(isShorts?shorts(s,F):isSkirt?skirtMesh(s,F,bottom==='longSkirt'):trousers(s,F,bottom==='joggers',opts.cartoon9===true),F);

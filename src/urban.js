@@ -194,10 +194,10 @@ function jacketCoords(m){
  };
 }
 export function finishUpper(m,parts,buf,solved){
- if(!m.urban)return paintPrints(m,parts[0],buf);
+ if(!m.urban)return paintPrints(m,parts[0],buf,{outfit:solved.actorRig.spec.outfit,color:solved.actorRig.spec.color});
  const {base,shirt}=m.urban,coords=jacketCoords(m),shader=jacketShader(m.urban);
  solved.telemetry.urban.pixels=parts.slice(0,3).reduce((n,p)=>n+surface(p,buf,coords,shader),0);
- return paintPrints(base,{points:base.points.map(p=>solved.camera.project(p)),tris:shirt},buf);
+ return paintPrints(base,{points:base.points.map(p=>solved.camera.project(p)),tris:shirt},buf,{outfit:'plainTee',color:m.urban.style.tee});
 }
 
 export function finishJeans(m,parts,buf,solved){
