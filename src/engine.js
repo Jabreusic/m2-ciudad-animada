@@ -1,6 +1,7 @@
 import {syncArt,withPrints} from './art.js';
 import {isSitcomCoverage,resolveSitcomCoverage,plannedTravel,joinSitcomCoverage,resolveDialogueRail} from './sitcom-camera.js';
 import {applyDialogueStaging,priorDialogueCue} from './dialogue-staging.js';
+import {DialogueIKTrack} from './dialogue-ik-cache.js';
 import {streetHeight,doorSwing,frontDoor} from './exteriores.js';
 import {drawScreen} from './sitcom.js';
 import {renderCallPortrait} from './video-call-portrait.js';
@@ -119,8 +120,9 @@ export class CityEngine {
   this.camera=new THREE.PerspectiveCamera(48,1,.09,280);
   this.resize(540,960);this.setProject(raw);
  }
- resize(w,h){this.canvas.width=w;this.canvas.height=h;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
+ resize(w,h){if(this.camera.aspect!==w/h)this.dialogueIKTracks=new Map();this.canvas.width=w;this.canvas.height=h;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
  setProject(raw){
+  this.dialogueIKTracks=new Map();
   const next=normalize(raw);
   const world=JSON.stringify([next.setting,next.place,next.seed,next.traffic,next.crowd,next.palette,next.duration]);
   if(this.scene&&this.world===world){
@@ -718,7 +720,7 @@ export class CityEngine {
   g.restore();
  }
  setImage(index,img){this.actors[index]?.setImage(img)}
- setMouthSampler(fn){this.mouthSampler=fn}
+ setMouthSampler(fn){if(this.mouthSampler!==fn)this.dialogueIKTracks=new Map();this.mouthSampler=fn}
  renderAt(time){
   const tracks=this.config.metadata?.m2Compositor;
   if(!tracks){
@@ -731,8 +733,23 @@ export class CityEngine {
    return this.frameOverlay;
   });
  }
+ prepareDialogueIK(t){
+  const c=this.config,opt=c.metadata?.m2DialogueStaging;
+  if(opt?.enabled!==true||opt.ikContinuity===false||c.metadata?.m2UnifiedRig?.cartoonTiming==='expressive')return null;
+  const q=direction(c,t,false,false),cue=q.cue;
+  if(!cue)return null;
+  const cam=resolveDialogueRail({raw:cue.camera,pick:'duo',scene:q,characters:c.characters,aspect:this.camera.aspect,cue,time:t,project:c});
+  if(!cam?.rail)return null;
+  const {first,last}=cam.rail,key=first+':'+last+':'+this.camera.aspect;
+  this.dialogueIKTracks??=new Map();
+  if(!this.dialogueIKTracks.has(key))this.dialogueIKTracks.set(key,new DialogueIKTrack(c.captions[first].start,c.captions[last].end));
+  const track=this.dialogueIKTracks.get(key);
+  try{return track.ensure(t,(at,ctx)=>{this._dialogueIKWarmup=ctx;this.renderBaseAt(at,true);});}
+  finally{this._dialogueIKWarmup=null;}
+ }
  renderBaseAt(time,deferSubtitle=false){
   const c=this.config,t=clamp(time,0,c.duration),u=t/c.duration*15, camT=clamp(7.5+(u-7.5)*c.cameraSpeed,0,15);
+  const ikCtx=this._dialogueIKWarmup??this.prepareDialogueIK(t),ikWarm=!!this._dialogueIKWarmup,ikStates=[];
   // Four deterministic camera movements: establishing pan, dolly, impact shake,
   // and orbit. Position and look targets are independent keyframes.
   const shots=[
@@ -1068,7 +1085,7 @@ export class CityEngine {
    }
    // Offscreen non-speakers with no contact or held objects need no sprite rasterization.
    // Keep world state, shadows, camera targets and time deterministic; draw immediately on re-entry.
-   if(effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig.visualBackend==='gpu'&&!this.disableGpuOffscreenCulling&&!pose.speaking&&!managed&&!rigContacts.length&&(!pose.prop||pose.prop==='none')&&!Object.values(pose.heldHands||{}).some(Boolean)&&!scene.automatic?.shots?.length&&isSpriteOutsideCamera(p.sprite,this.camera)){
+   if(!ikWarm&&!ikCtx&&effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig.visualBackend==='gpu'&&!this.disableGpuOffscreenCulling&&!pose.speaking&&!managed&&!rigContacts.length&&(!pose.prop||pose.prop==='none')&&!Object.values(pose.heldHands||{}).some(Boolean)&&!scene.automatic?.shots?.length&&isSpriteOutsideCamera(p.sprite,this.camera)){
     p.sprite.visible=false;this.gpuRenderStats.offscreenCulled++;return;
    }
    const timingContext={contact:rigContacts.length>0,hitstop:scene.hitstop,combat:!!scene.combat?.active||!!cue?.combat?.length};
@@ -1087,8 +1104,12 @@ export class CityEngine {
    withPrints(c.metadata?.m2Art,t,k,()=>p.update(actingAnimT,night?2:1,power,flash,{...actingPose,relYaw:actingRelYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,managedPropIds:Object.values(pose.heldHands||{}).filter(h=>h&&unifiedInteractions.visuals.has(h.id)).map(h=>h.id),
       sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,
       m2UnifiedRig:effectiveUnifiedRig,urbanStyle:c.metadata?.m2Urban?.[k],performanceTime:actingTime,
+      solveOnly:ikWarm,anatomyPrevious:pose.dialogueStaged&&ikCtx?ikCtx.track.frames.get(ikCtx.previous)?.[k]:null,anatomyDt:ikCtx?.dt,
     clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)}));
+   if(pose.dialogueStaged&&p.unifiedReport?.temporalArmState)ikStates[k]=p.unifiedReport.temporalArmState;
   });
+  if(ikCtx?.exact)ikCtx.track.record(ikCtx.i,ikStates);
+  if(ikWarm)return;
   if(lit){
    const scale=c.characters[torchHolder].size;
    this.lamp.position.set(torchRelYaw<0?-.61:.61,1.63,.06).multiplyScalar(scale)
