@@ -28,7 +28,7 @@ import {headShapes,jawShapes,chinShapes,noseShapes,eyeShapes,browShapes,lipShape
 export const SCHEMA_VERSION='3.0';
 
 const KNOWN_ROOT_KEYS=new Set(['idleMode','schemaVersion','metadata','title','duration','demo','crowd','traffic','seed','setting','labels','showHud','place','palette','characters','worlds','objects','vehicles','events','audioMix','audioMarkers','lipSyncOffset','cameraSpeed','shake','powerCut','lightReturn','dubTts','captions']);
-const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly','cartoon9Look']);
+const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly','cartoon9Look','visualProfile']);
 const KNOWN_CUE_KEYS=new Set(['screen','actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','pauseAfter','autoReact','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
 
 export function buildCapabilitiesManifest(){
@@ -206,6 +206,7 @@ export function validateProject(raw){
   if(c?.bottom&&!Object.hasOwn(bottoms,c.bottom))warnings.push(`Prenda inferior desconocida en personaje #${i}: "${c.bottom}".`);
   if(c?.shoes&&!Object.hasOwn(shoeTypes,c.shoes))warnings.push(`Calzado desconocido en personaje #${i}: "${c.shoes}".`);
   for(const problem of validateCartoon9Look(c?.cartoon9Look))errors.push('Personaje #'+i+': '+problem);
+  if(c?.visualProfile!==undefined&&!['cartoon9','anime'].includes(c.visualProfile))errors.push(`Personaje #${i}: visualProfile inválido "${c.visualProfile}" (usa "cartoon9" o "anime").`);
   if(c?.headwear&&!Object.hasOwn(headwears,c.headwear))warnings.push(`Accesorio de cabeza desconocido en personaje #${i}: "${c.headwear}".`);
   if(c?.eyewear&&!Object.hasOwn(eyewears,c.eyewear))warnings.push(`Lentes desconocidos en personaje #${i}: "${c.eyewear}".`);
   if(c?.accessory&&!Object.hasOwn(accessories,c.accessory))warnings.push(`Accesorio desconocido en personaje #${i}: "${c.accessory}".`);

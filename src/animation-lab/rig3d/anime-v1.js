@@ -31,6 +31,10 @@ export function validateAnimeV1Config(config) {
   if (config.baseVersion !== 'v2') errors.push('Anime V1 requiere baseVersion="v2" para soporte y transferencia de peso.');
   if (config.anatomyVersion !== 'v1') errors.push('Anime V1 requiere anatomyVersion="v1" para IK anatómico y cintura escapular.');
   if (config.garmentVersion !== 'mesh2') errors.push('Anime V1 requiere garmentVersion="mesh2" para mallas de ropa sin colapsos.');
+  const raw = typeof config.animeV1 === 'object' && config.animeV1 ? config.animeV1 : {};
+  if (raw.visualProfile !== undefined && !['cartoon9', 'anime'].includes(raw.visualProfile)) {
+    errors.push(`Anime V1 visualProfile inválido "${raw.visualProfile}" (permitido: "cartoon9" o "anime", sin fallback silencioso).`);
+  }
   return { enabled: true, ok: errors.length === 0, errors };
 }
 
@@ -46,7 +50,8 @@ export function resolveAnimeV1Config(config) {
     version: ANIME_V1_VERSION,
     intensity: Number.isFinite(raw.intensity) ? clamp(raw.intensity, 0.2, 1.4) : 1.0,
     elasticity: raw.elasticity !== false,
-    clavicleCoupling: raw.clavicleCoupling !== false
+    clavicleCoupling: raw.clavicleCoupling !== false,
+    visualProfile: raw.visualProfile || null
   };
 }
 

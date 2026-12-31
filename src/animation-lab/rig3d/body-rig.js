@@ -15,6 +15,7 @@ import { buildHeadProxy3D, evaluateHeadProxy3D, renderHeadFromProxy3D } from './
 import { renderCalibratedV3Head } from './head-v3-morphed.js';
 import {buildSkinnedGarments,renderSkinnedGarment} from './garment-skin.js';
 import {supportsCartoon9Head,renderCartoon9Head} from './cartoon9-head.js';
+import {wantsAnimeVisualHead,renderAnimeHead} from './anime-head.js';
 import {renderCartoon9Lower,renderCartoon9Upper,correctCartoon9Cloth} from './cartoon9-garment.js';
 import { buildDeformedTorsoGeometry } from '../../performance-engine/deform.js';
 import { drawOrganicLegV4, drawOrganicArmV4, drawJoinedLowerGarment } from '../../character-limbs-v4.js';
@@ -1771,7 +1772,26 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       } else if (headMode === 'proxy') {
         renderHeadFromProxy3D(c, evalHead, debug);
       } else {
-        if(cartoon9&&supportsCartoon9Head(spec)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
+        if(wantsAnimeVisualHead(spec,opts)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
+          evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
+          solved.telemetry.animeHead=renderAnimeHead(c,evalHead);
+          const hd=evalHead.depthSurface,up=solved._upperDepth;
+          if(hd&&up?.canvas){
+            const cv=document.createElement('canvas');cv.width=up.w;cv.height=up.h;
+            const g=cv.getContext('2d');g.drawImage(up.canvas,0,0);const im=g.getImageData(0,0,up.w,up.h);
+            const cs=Math.cos(hd.roll),sn=Math.sin(hd.roll);let shown=0;
+            for(let y=0;y<up.h;y++)for(let x=0;x<up.w;x++){
+              const i=y*up.w+x,p=i*4,dx=up.x0+(x+.5)/up.S-hd.centerX,dy=up.y0+(y+.5)/up.S-hd.centerY;
+              const X=Math.floor(((cs*dx+sn*dy)/hd.scale-hd.x0)*hd.S),Y=Math.floor(((-sn*dx+cs*dy)/hd.scale-hd.y0)*hd.S);
+              const k=Y*hd.w+X,inside=X>=0&&X<hd.w&&Y>=0&&Y<hd.h&&hd.id[k]!==0;
+              if(!inside||!up.ids[i]||up.zbuf[i]<=hd.centerZ+hd.zbuf[k]*hd.worldScale+.4)im.data[p+3]=0;
+              else if(im.data[p+3])shown++;
+            }
+            g.putImageData(im,0,0);c.drawImage(cv,up.x0,up.y0,up.w/up.S,up.h/up.S);
+            solved.telemetry.headContactSleevePixels=shown;
+          }
+        }
+        else if(cartoon9&&supportsCartoon9Head(spec)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
           evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
           solved.telemetry.cartoon9Head=renderCartoon9Head(c,evalHead);
           // Recompose only cloth that is physically in front of the skull. The

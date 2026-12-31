@@ -178,4 +178,23 @@ test('Prioridad 2c: prototipo Anime V1 determinista a 24fps en 0/45/90/180° y r
   assert.throws(() => resolveAnimeV1Config(badAnime), /Anime V1 requiere/);
   const badProj = { schemaVersion: '3.0', duration: 10, characters: [castSpecs[0]], captions: [{ start: 0, end: 5, text: 'hola' }], metadata: { m2UnifiedRig: badAnime } };
   assert.equal(validateProject(badProj).ok, false);
+
+  // Separate anime visualProfile contract: accepts 'anime' / 'cartoon9', rejects invalid values without silent fallback
+  const validAnimeCharProj = {
+    schemaVersion: '3.0', duration: 10,
+    characters: [{ ...castSpecs[0], id: 'kenji_anime', visualProfile: 'anime' }],
+    captions: [{ start: 0, end: 5, text: 'hola' }],
+    metadata: { m2UnifiedRig: { ...DEFAULT_UNIFIED_RIG_CONFIG, animeV1: { enabled: true, visualProfile: 'anime' } } }
+  };
+  assert.equal(validateProject(validAnimeCharProj).ok, true);
+  const badVisualCharProj = {
+    schemaVersion: '3.0', duration: 10,
+    characters: [{ ...castSpecs[0], id: 'bad_actor', visualProfile: 'photoreal' }],
+    captions: [{ start: 0, end: 5, text: 'hola' }],
+    metadata: { m2UnifiedRig: DEFAULT_UNIFIED_RIG_CONFIG }
+  };
+  assert.equal(validateProject(badVisualCharProj).ok, false);
+  const badAnimeProfileCfg = { ...DEFAULT_UNIFIED_RIG_CONFIG, animeV1: { enabled: true, visualProfile: 'invalid_style' } };
+  assert.equal(validateAnimeV1Config(badAnimeProfileCfg).ok, false);
+  assert.throws(() => resolveAnimeV1Config(badAnimeProfileCfg), /visualProfile inválido/);
 });
