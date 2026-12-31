@@ -12,9 +12,13 @@ Usa `metadata.m2Compositor` (version 1). Todas las pistas tienen id único, star
 {"id":"cifra","mode":"screen","start":2,"end":4.8,"text":"{value}M+ VISTAS","animation":"countUp","from":0,"to":73,"intro":1.4,"outro":0.4,"x":0.5,"y":0.23,"size":90,"color":"#ffb039","stroke":"#10131a"}
 ```
 
-- `x/y`: posición normalizada 0..1. `size`: px relativos a 1080 del lado menor. `maxWidth`: fracción del ancho.
+- `x/y`: posición normalizada 0..1. `size`: px relativos a 1080 del lado menor. `maxWidth`: fracción del ancho. La posición pedida es el ancla creativa, no un permiso para recortar el rótulo.
+- `role` opcional: `free` (retrocompatible), `title`, `lowerThird` (rótulo inferior compacto con acento) o `caption`. Proporciona tamaño, posición, alineación y jerarquía predeterminados. Título se mantiene en la zona alta (máximo 3 líneas), rótulo y leyenda en la zona baja (rótulo máximo 2 líneas), para dejar el centro de actuación libre; `free` conserva anclaje creativo sin zona semántica. `off` permite cualquier posición intencional.
+- `align`: left/center/right. `accent`: color #RRGGBB para el acento del rótulo inferior.
+- `safeArea`: `auto` por defecto (horizontal 5.5% en cuatro lados; vertical 6.5% izquierda, 11% derecha, 7.5% superior y 13% inferior), `frame` (3.5% de margen) o `off` (coordenadas libres, sin evitar otras capas, úsalo solo si es intencional). Las dos primeras reservan espacio para subtítulos y otras capas, PiP y bandas de cine (efecto letterbox y filtro de escena cinema). En textos extremos ajustan tipografía para no recortarla. Si el cuadro está saturado, consulta el reporte del render; no es un detector automático de manos/rostros.
+- El panel Arte y composición permite mostrar/ocultar una guía de seguridad únicamente en la interfaz. No se imprime en PNG/MP4.
 - `font`: Arial, Montserrat, Impact, Georgia, monospace o sans-serif. Color, stroke, background y shadow usan hex #RRGGBB.
-- `animation`: none, fade, slideUp, slideLeft, pop, typewriter, wipe, countUp. El conteo usa el marcador {value}. `intro/outro`: tiempo de entrada y salida.
+- `animation`: none, fade, slideUp, slideLeft, pop, typewriter, wipe, countUp. El conteo usa el marcador {value}. `intro/outro`: tiempo de entrada y salida. Entrada, salida y keyframes con easing de quinto grado de velocidad continua; las líneas y caja del typewriter/pop se reservan desde el inicio para que el texto no salte al revelar. Los títulos de escena y subtítulos primarios salen una sola vez sobre las divisiones; los subtítulos automáticos son trazos legibles sin grandes placas opacas, con el mismo contenido y tiempos del diálogo.
 - `keyframes`: at relativo al inicio, estrictamente ascendente. Propiedades animables: x, y, opacity, scale, rotation (grados) y blur.
 
 ### Texto físicamente integrado en el escenario
@@ -54,4 +58,4 @@ node --test tests/compositor.test.mjs tests/project-preflight.test.mjs
 node validate-project.mjs demos/compositor-m2.json --strict --json
 ```
 
-Pendiente: panel gráfico de edición, keyframes visuales en timeline, máscaras de tracking por actor, verdaderos pases de profundidad, cámaras independientes sin ocupar la línea temporal de origen, mezcla secundaria y previsualización de rendimiento.
+Pendiente: máscaras de tracking por actor para evitar rostros/manos específicos, edición más avanzada de curvas, verdaderos pases de profundidad, cámaras independientes sin ocupar la línea temporal de origen y mezcla secundaria.

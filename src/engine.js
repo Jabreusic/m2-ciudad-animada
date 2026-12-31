@@ -19,6 +19,7 @@ import {civilianGrips} from './animation-lab/rig3d/civilian-grip.js';
 import {applyWeather,applyFilter,applyFx,applyBlur,applyTransition,drawIntertitle,drawSpeechBubble} from './vfx.js';
 import {createWorld} from './world-builder.js';
 import {renderCompositedFrame,syncCompositorWorld} from './compositor.js';
+import {drawScreenHeaders,subtitleLayout,drawSubtitle,subtitleOpacity} from './screen-graphics.js';
 import * as THREE from '../vendor/three.module.js';
 
 // Test the actual camera-facing sprite quad, not the actor's root. Conservative
@@ -718,10 +719,17 @@ export class CityEngine {
  setMouthSampler(fn){this.mouthSampler=fn}
  renderAt(time){
   const tracks=this.config.metadata?.m2Compositor;
-  if(!tracks)return this.renderBaseAt(time);
-  return renderCompositedFrame(this.ctx,Math.max(0,Math.min(this.config.duration,time)),this.config.duration,tracks,t=>this.renderBaseAt(t));
+  if(!tracks){
+   const r=this.renderBaseAt(time);
+   this.screenGraphicsReport=this.frameOverlay?.report??null;
+   return r;
+  }
+  return this.screenGraphicsReport=renderCompositedFrame(this.ctx,Math.max(0,Math.min(this.config.duration,time)),this.config.duration,tracks,t=>{
+   this.renderBaseAt(t,true);
+   return this.frameOverlay;
+  });
  }
- renderBaseAt(time){
+ renderBaseAt(time,deferSubtitle=false){
   const c=this.config,t=clamp(time,0,c.duration),u=t/c.duration*15, camT=clamp(7.5+(u-7.5)*c.cameraSpeed,0,15);
   // Four deterministic camera movements: establishing pan, dolly, impact shake,
   // and orbit. Position and look targets are independent keyframes.
@@ -771,7 +779,7 @@ export class CityEngine {
    this.mapView??=neighborhood(c.seed);
    const progress=intro?u/2.45:scene.cue?(t-scene.cue.start)/(scene.cue.end-scene.cue.start):0;
    this.mapView.render(this.renderer,this.ctx,t,intro||shot==='fly',smooth(progress),c.labels,set.place,set.customPoint?set.mapPoint:null);
-   this.overlay(t,1,true);this.fade();
+   this.overlay(t,1,true,deferSubtitle);this.fade();
    return;
   }
   this.activate(set);
@@ -1103,7 +1111,8 @@ export class CityEngine {
   applyBlur(this.ctx,this.canvas.width,this.canvas.height,cue?.blur??0,cue?.blurMode);
   const activeFilter=cue?.filter&&cue.filter!=='none'?cue.filter:(shot==='security'?'security':'none');
   applyFilter(this.ctx,this.canvas.width,this.canvas.height,t,activeFilter,cue?.dof??0);
-  this.overlay(t,power);
+  const baseLetterbox=activeFilter==='cinema'?Math.round(this.canvas.height*(this.canvas.width<this.canvas.height?.08:.11)):0;
+  this.overlay(t,power,false,deferSubtitle,baseLetterbox);
   applyTransition(this.ctx,this.canvas.width,this.canvas.height,t,cue,this.opacity);
  }
  fade(){
@@ -1111,20 +1120,22 @@ export class CityEngine {
   this.ctx.fillStyle='rgba(6,12,20,'+(1-this.opacity)+')';
   this.ctx.fillRect(0,0,this.canvas.width,this.canvas.height);
  }
- overlay(t,power,aerial=false){
+ overlay(t,power,aerial=false,deferSubtitle=false,letterbox=0){
   const g=this.ctx,w=this.canvas.width,h=this.canvas.height,portrait=w<h,s=Math.min(w,h)/1080;
+  const overlay=this.frameOverlay={subtitle:null,headers:[],reservations:[],letterbox,report:{subtitle:null,texts:[],letterbox}};
   // A subtle vignette, not a static character overlay.
   const grad=g.createRadialGradient(w*.51,h*.46,Math.min(w,h)*.18,w*.5,h*.5,Math.max(w,h)*.72);grad.addColorStop(0,'rgba(0,0,0,0)');grad.addColorStop(1,'rgba(6,12,24,.35)');g.fillStyle=grad;g.fillRect(0,0,w,h);
-  const top=portrait?64*s:38*s;const margin=portrait?62*s:54*s;
-  g.textBaseline='top';
   const showHud=!aerial&&this.config.showHud;
-  if(showHud){g.font='700 '+Math.round(23*s)+'px Montserrat,Arial';g.fillStyle='#ffdc86';g.fillText(this.sceneState.index<0?'M2':'M2  /  ESCENA '+String(this.sceneState.index+1).padStart(2,'0'),margin,top);
+  if(showHud){
+   const header=this.sceneState.index<0?'M2':'M2  /  ESCENA '+String(this.sceneState.index+1).padStart(2,'0');
+   overlay.headers.push({text:header,offset:0,size:23,color:'#ffdc86'});
   const {set,cue:current}=this.sceneState;
   const period=({day:'DÍA',dawn:'AMANECER',warm:'ATARDECER',overcast:'NUBLADO',night:'NOCHE',off:'SIN RED',dramatic:'DRAMÁTICO',horror:'TERROR',neon:'NEÓN',emergency:'ALERTA',backlight:'CONTRALUZ'})[current?.light]??(power<.2?'SIN RED':'ATARDECER');
-  const label=set.name.toUpperCase()+'  •  '+(set.inside?(set.space==='kitchen'?'COCINA':set.space==='bedroom'?'HABITACIÓN':'INTERIOR')+'  •  ':'')+period;g.font='400 '+Math.round(20*s)+'px Montserrat,Arial';g.fillStyle='#f3e9d9';g.fillText(label,margin,top+34*s);
+  const label=set.name.toUpperCase()+'  •  '+(set.inside?(set.space==='kitchen'?'COCINA':set.space==='bedroom'?'HABITACIÓN':'INTERIOR')+'  •  ':'')+period;overlay.headers.push({text:label,offset:34,size:20,weight:400,color:'#f3e9d9'});
   }
   const fade=clamp((2.4-t)/.7,0,1);
-  if(t<2.4&&this.config.title){g.globalAlpha=fade;if(aerial||!showHud){g.shadowColor='#111';g.shadowBlur=7*s;}g.fillStyle='#fff2d0';g.font='700 '+Math.round(43*s)+'px Montserrat,Arial';g.fillText(this.config.title.toUpperCase().slice(0,28),margin,showHud?top+77*s:top, w-2*margin);g.globalAlpha=1;g.shadowBlur=0;}
+  if(t<2.4&&this.config.title)overlay.headers.push({text:this.config.title.toUpperCase().slice(0,28),offset:showHud?77:0,size:43,color:'#fff2d0',alpha:fade,shadow:aerial||!showHud});
+  if(!deferSubtitle)overlay.reservations=drawScreenHeaders(g,w,h,overlay.headers,letterbox);
   const cue=this.sceneState.cue;
   drawScreen(g,this.sceneState.screen,{characters:this.config.characters,sceneState:this.sceneState,activeSpeaker:this.sceneState.activeSpeaker,unifiedRig:this.config.metadata?.m2UnifiedRig,renderPortrait:renderCallPortrait,mouthSampler:this.mouthSampler,lipSyncOffset:this.config.lipSyncOffset||0,time:t});
   // Render overlapping sub-dialogues / comic interjections as secondary speech bubbles
@@ -1159,15 +1170,13 @@ export class CityEngine {
    drawSpeechBubble(g,w,h,activeText,speakerName,anchor);
    return;
   }
-  const maxWidth=w*(portrait?.86:.74), font=Math.round((portrait?47:49)*s);
-  g.font='700 '+font+'px Montserrat,Arial';g.textAlign='left';
-  const speaker=activeSp>=0&&this.config.characters[activeSp]?this.config.characters[activeSp].name.toUpperCase()+': ':'';
-  const words=(speaker+activeText).split(/\s+/),lines=[];let line='';
-  for(const word of words){const next=line?line+' '+word:word;if(g.measureText(next).width>maxWidth-50*s&&line){lines.push(line);line=word;}else line=next;}
-  if(line)lines.push(line);const row=font*1.24, height=lines.length*row+38*s, bottom=h-(portrait?196:126)*s;
-  const widest=Math.min(maxWidth,Math.max(...lines.map(x=>g.measureText(x).width))+62*s),x=(w-widest)/2,y=bottom-height;
-  g.fillStyle='rgba(8,17,29,.86)';g.beginPath();g.roundRect(x,y,widest,height,18*s);g.fill();
-  g.fillStyle='#fad272';g.fillRect(x,y+15*s,5*s,height-30*s);
-  g.fillStyle='#fff8eb';g.textAlign='center';lines.forEach((l,i)=>g.fillText(l,w/2,y+19*s+i*row,widest-35*s));g.textAlign='left';
+  const speaker=activeSp>=0&&this.config.characters[activeSp]?this.config.characters[activeSp].name:'';
+  const match=cue?.text===activeText,interrupt=this.sceneState.narrative?.interrupt;
+  overlay.subtitle={text:activeText,speaker,start:match?cue?.start:interrupt?.start,end:match?cue?.end:interrupt?.end};
+  if(!deferSubtitle){
+   const sl=subtitleLayout(g,w,h,activeText,speaker,{letterbox});
+   drawSubtitle(g,sl,subtitleOpacity(t,overlay.subtitle.start,overlay.subtitle.end));
+   overlay.report.subtitle=sl?.bounds??null;
+  }
  }
 }

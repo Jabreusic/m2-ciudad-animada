@@ -1,6 +1,7 @@
 import {fabrics} from './urban.js';
 import {decals,prepareArt,validateArt} from './art.js';
-import {compositorCapabilities as cap,validateCompositor} from './compositor.js';
+import {compositorCapabilities as cap,validateCompositor,sampleClip} from './compositor.js';
+import {screenRole,screenSafeRect} from './screen-graphics.js';
 
 const tracks={art:'Arte',texts:'Texto',effects:'Efecto',splits:'División'};
 const groups=['Camisetas','Grafitis','Interiores','Rótulos','Expresiones'];
@@ -25,7 +26,23 @@ const title=k=>k.asset?.replaceAll('-',' ')||k.text||labels[k.kind]||labels[k.la
 export function mountMixer({project,time,seek,apply,scene,busy}){
  const panel=document.querySelector('#mixer'),lanes=document.querySelector('#lanes'),
   controls=document.querySelector('.controls'),toggle=document.querySelector('#mixToggle');
- let type='art',id,group=1,playhead,draft;
+ let type='art',id,group=1,playhead,draft,guideEnabled=false;
+ const canvas=document.querySelector('#preview'),stage=canvas?.parentElement;
+ const safeGuide=stage?el('div',stage,'ÁREA SEGURA','mx-safe-guide'):null;
+ if(safeGuide){safeGuide.hidden=true;safeGuide.setAttribute('aria-hidden','true');}
+ function updateGuide(){
+  if(!safeGuide)return;
+  safeGuide.hidden=!guideEnabled||panel.hidden||busy();
+  if(safeGuide.hidden)return;
+  const w=canvas.width,h=canvas.height,a=canvas.getBoundingClientRect(),b=stage.getBoundingClientRect();
+  if(!w||!h)return;
+  const split=project().metadata?.m2Compositor?.splits?.find(k=>time()>=k.start&&time()<k.end);
+  let letterbox=(!split||split.layout==='pip')&&scene()?.cue?.filter==='cinema'?Math.round(h*(w<h?.08:.11)):0;
+  for(const k of project().metadata?.m2Compositor?.effects??[])if(k.kind==='letterbox')letterbox=Math.max(letterbox,h*.12*(sampleClip(k,time())?.intensity??0));
+  const mode=draft?.mode==='screen'?(draft.safeArea??'auto'):'auto',r=screenSafeRect(w,h,mode,letterbox);
+  Object.assign(safeGuide.style,{left:(a.left-b.left+r.left*a.width/w)+'px',top:(a.top-b.top+r.top*a.height/h)+'px',width:(r.width*a.width/w)+'px',height:(r.height*a.height/h)+'px'});
+ }
+ if(stage&&globalThis.ResizeObserver){const ob=new ResizeObserver(updateGuide);ob.observe(stage);ob.observe(canvas);}
  const position=t=>100*t/project().duration+'%';
  const scope=()=>{
   const q=scene()?.set;
@@ -129,7 +146,9 @@ export function mountMixer({project,time,seek,apply,scene,busy}){
   timeline();panel.replaceChildren();panel.scrollTop=0;
   const head=el('div',panel,null,'mx-row');
   el('h2',head,'Arte y composición');
-  button(head,'Cerrar',()=>toggle.click());
+  const safeBtn=button(head,guideEnabled?'Ocultar área segura':'Mostrar área segura',()=>{guideEnabled=!guideEnabled;render();updateGuide()},guideEnabled?'mx-active':'');
+  safeBtn.setAttribute('aria-pressed',String(guideEnabled));
+  button(head,'Cerrar',()=>toggle.click());updateGuide();
   const wardrobe=el('details',panel);
   el('summary',wardrobe,'Vestuario · Chaqueta urbana');
   const actors=el('select',wardrobe);actors.setAttribute('aria-label','Actor de vestuario');
@@ -240,14 +259,22 @@ export function mountMixer({project,time,seek,apply,scene,busy}){
      if(k.mode!=='screen'){
       k.width??=2;k.euler=k.mode==='floor'?[-90,0,0]:[0,0,0];
       if(!['pop','fade','none'].includes(k.animation))k.animation='fade';
+      for(const n of ['role','align','safeArea','accent'])delete k[n];
      }
     });
     field(g,'animation','Animación','fade',k.mode==='screen'?cap.animations:['none','fade','pop'],k,()=>{if(k.animation==='countUp')k.to??=100});
     if(k.animation==='countUp'){field(g,'from','Desde',0);field(g,'to','Hasta',100)}
     field(g,'font','Fuente','Montserrat',['Montserrat','Arial','Impact','Georgia','monospace','sans-serif']);
-    field(g,'size','Tamaño',72);
+    field(g,'size','Tamaño',k.mode==='screen'?screenRole(k).size:72);
     if(k.mode!=='screen')spatial();
-    else field(g,'maxWidth','Ancho máximo',.88);
+    else {
+     field(g,'role','Jerarquía','free',[['free','Libre'],['title','Título superior'],['lowerThird','Rótulo inferior'],['caption','Leyenda']],k,()=>{});
+     if(k.role==='lowerThird')field(g,'accent','Acento','#f5c464',null,k,null,'color');
+     field(g,'safeArea','Área segura','auto',[['auto','Automática / redes'],['frame','Solo cuadro'],['off','Sin restricción']],k,updateGuide);
+     field(g,'align','Alineación',screenRole(k).align,[['left','Izquierda'],['center','Centro'],['right','Derecha']]);
+     field(g,'maxWidth','Ancho máximo',screenRole(k).width);
+     el('small',panel,'La guía de seguridad solo está en la vista previa; no se exporta. En automático, el texto evita otras capas y subtítulos.');
+    }
    }else{
     const g=grid();
     field(g,'kind','Efecto',null,cap.effects,k,()=>{});
@@ -261,7 +288,7 @@ export function mountMixer({project,time,seek,apply,scene,busy}){
    const g=grid();
    field(g,'intro','Entrada · s');field(g,'outro','Salida · s');
    const props=text?k.mode==='screen'?cap.keyframes.filter(n=>n!=='intensity'):['scale','opacity']:['intensity'];
-   const defaults={x:.5,y:.22,scale:1,opacity:1,rotation:0,blur:0,intensity:1};
+   const defaults={x:text&&k.mode==='screen'?screenRole(k).x:.5,y:text&&k.mode==='screen'?screenRole(k).y:.22,scale:1,opacity:1,rotation:0,blur:0,intensity:1};
    for(const n of props)field(g,n,labels[n],defaults[n]);
    const bar=el('div',panel,null,'mx-row');
    el('h3',bar,'Fotogramas clave');
@@ -288,7 +315,7 @@ export function mountMixer({project,time,seek,apply,scene,busy}){
   if(busy())return;
   panel.hidden=!panel.hidden;lanes.hidden=panel.hidden;controls.hidden=!panel.hidden;
   toggle.setAttribute('aria-pressed',String(!panel.hidden));
-  if(!panel.hidden)select(type,id);
+  if(!panel.hidden)select(type,id);updateGuide();
  };
- return {reset(){if(!panel.hidden)select(type,undefined)},tick(t){if(!panel.hidden&&playhead)playhead.style.left=position(t)}};
+ return {reset(){if(!panel.hidden)select(type,undefined)},tick(t){if(!panel.hidden&&playhead)playhead.style.left=position(t);updateGuide()}};
 }

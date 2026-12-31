@@ -1,10 +1,12 @@
 /* M2 Cinematic Compositor v1. Deterministic timeline, world decals, graphics, split-screen. */
 import * as THREE from '../vendor/three.module.js';
 import {applyBlur} from './vfx.js';
+import {screenRoles,safeModes,screenRole,layoutScreenText,drawScreenText,drawScreenHeaders,subtitleLayout,drawSubtitle,subtitleOpacity} from './screen-graphics.js';
 
 export const compositorCapabilities = Object.freeze({
  version:1, path:'metadata.m2Compositor', textModes:['screen','wall','floor'],
  animations:['none','fade','slideUp','slideLeft','pop','typewriter','wipe','countUp'],
+ screenRoles,safeModes,alignments:['left','center','right'],screenSafeByDefault:true,
  effects:['blur','flash','vignette','letterbox','glow'], splits:['vertical','horizontal','pip'], splitFit:['cover','contain'],
  keyframes:['x','y','scale','opacity','rotation','blur','intensity'],
  timeUnit:'seconds, global timeline; keyframes.at relative to clip start',
@@ -15,7 +17,7 @@ const CAP=compositorCapabilities;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const finite=Number.isFinite;
 const lerp=(a,b,u)=>a+(b-a)*u;
-const smooth=u=>u*u*(3-2*u);
+const smooth=u=>u*u*u*(10+u*(-15+6*u));
 const defaults={x:.5,y:.22,scale:1,opacity:1,rotation:0,blur:0,intensity:1};
 const bounds={x:[0,1],y:[0,1],scale:[.05,5],opacity:[0,1],rotation:[-360,360],blur:[0,10],intensity:[0,1]};
 const colorOK=v=>typeof v==='string'&&/^#[\da-f]{6}$/i.test(v);
@@ -52,11 +54,16 @@ export function validateCompositor(c,duration){
     if(!CAP.textModes.includes(k.mode))bad(n+' mode inválido.');
     if(typeof k.text!=='string'||k.text.length<1||k.text.length>240)bad(n+' text requiere 1–240 caracteres.');
     if(k.font!==undefined&&!fonts.includes(k.font))bad(n+' fuente no soportada.');
-    for(const p of ['color','stroke','background','shadow'])if(k[p]!==undefined&&k[p]!==null&&!colorOK(k[p]))bad(n+' '+p+' debe ser #RRGGBB.');
+    for(const p of ['color','stroke','background','shadow','accent'])if(k[p]!==undefined&&k[p]!==null&&!colorOK(k[p]))bad(n+' '+p+' debe ser #RRGGBB.');
     if(k.size!==undefined&&!inRange(k.size,12,220))bad(n+' size fuera de rango.');
     if(k.maxWidth!==undefined&&!inRange(k.maxWidth,.15,1))bad(n+' maxWidth inválido.');
+    if(k.role!==undefined&&!CAP.screenRoles.includes(k.role))bad(n+' role no soportado.');
+    if(k.safeArea!==undefined&&!CAP.safeModes.includes(k.safeArea))bad(n+' safeArea no soportada.');
+    if(k.align!==undefined&&!CAP.alignments.includes(k.align))bad(n+' align no soportado.');
+    if(k.animation==='countUp'&&k.from!==undefined&&!inRange(k.from,0,1000000000))bad(n+' countUp from inválido.');
     if(k.animation==='countUp'&&!inRange(k.to,0,1000000000))bad(n+' countUp necesita to válido.');
     if(k.mode!=='screen'){
+     if(k.role!==undefined||k.safeArea!==undefined||k.align!==undefined||k.accent!==undefined)bad(n+' opciones de pantalla requieren mode screen.');
      if(!vec3(k.position)||!inRange(k.width,.1,20)||!isObj(k.scope))bad(n+' world requiere position, width y scope.');
      if(k.euler!==undefined&&!vec3(k.euler))bad(n+' euler inválido.');
      if(!k.scope||(!Number.isInteger(k.scope.zone)&&typeof k.scope.world!=='string'))bad(n+' scope requiere zona o mundo.');
@@ -86,9 +93,10 @@ export function sampleClip(k,t){
  const local=t-k.start,d=k.end-k.start,entry=k.intro??Math.min(.35,d/3),exit=k.outro??Math.min(.25,d/3);
  const a=entry?clamp(local/entry):1,b=exit?clamp((d-local)/exit):1;
  const u=smooth(a),v=smooth(b);
- const s={...defaults,progress:clamp(local/d),entry:a,exit:b};
+ const role=screenRole(k),baseDefaults={...defaults,...(k.mode==='screen'?{x:role.x,y:role.y}:{})};
+ const s={...baseDefaults,progress:clamp(local/d),entry:a,exit:b};
  for(const p of Object.keys(defaults)){
-  const start=finite(k[p])?k[p]:defaults[p];
+  const start=finite(k[p])?k[p]:baseDefaults[p];
   const keys=(k.keyframes??[]).filter(f=>finite(f[p])).map(f=>({at:f.at,val:f[p]}));
   if(!keys.length){s[p]=start;continue;}
   const pts=keys[0].at>0?[{at:0,val:start},...keys]:keys;
@@ -96,15 +104,25 @@ export function sampleClip(k,t){
   const l=pts[j],r=pts[Math.min(j+1,pts.length-1)];
   s[p]=r.at===l.at?l.val:lerp(l.val,r.val,smooth(clamp((local-l.at)/(r.at-l.at))));
  }
+ // Reserve the settled anchor and full-size reference before animation;
+ // line breaks no longer change as glyphs or scale appear.
+ s.anchorX=s.x;s.anchorY=s.y;
+ s.layoutScale=Math.max(k.scale??1,...(k.keyframes??[]).map(f=>finite(f.scale)?f.scale:0))*(k.animation==='pop'?1.10:1);
+ s.layoutBlur=Math.max(k.blur??0,...(k.keyframes??[]).map(f=>finite(f.blur)?f.blur:0));
  if(k.animation!=='none'&&k.animation!=='typewriter'&&k.animation!=='wipe')s.opacity*=u*v;
- if(k.animation==='slideUp')s.y+=(1-u)*.09;
- if(k.animation==='slideLeft')s.x+=(1-u)*.18;
- if(k.animation==='pop')s.scale*=.72+.28*u+.1*Math.sin(a*Math.PI);
- if(k.animation==='typewriter')s.text=Array.from(k.text).slice(0,Math.ceil(Array.from(k.text).length*a)).join('');
- else if(k.animation==='countUp'){const value=Math.round((k.from??0)+((k.to??0)-(k.from??0))*u);s.text=k.text.replace('{value}',value.toLocaleString('es-DO'));}
- else s.text=k.text;
- if(k.animation==='wipe')s.reveal=a;
- if(k.animation==='typewriter'||k.animation==='wipe')s.opacity*=v;
+ if(k.animation==='slideUp')s.y+=(1-u)*.065-(1-v)*.045;
+ if(k.animation==='slideLeft')s.x+=(1-u)*.115-(1-v)*.07;
+ if(k.animation==='pop')s.scale*=(.80+.20*u+.105*16*a*a*(1-a)*(1-a))*(.94+.06*v);
+ s.layoutText=k.text;
+ if(k.animation==='typewriter')s.text=Array.from(k.text).slice(0,Math.floor(Array.from(k.text).length*a+1e-7)).join('');
+ else if(k.animation==='countUp'){
+  const value=Math.round((k.from??0)+((k.to??0)-(k.from??0))*u);
+  s.text=k.text.replace('{value}',value.toLocaleString('es-DO'));
+  const ref=Math.max(k.from??0,k.to??0).toLocaleString('es-DO').replace(/\d/g,'8');
+  s.layoutText=k.text.replace('{value}',ref);
+ }else s.text=k.text;
+ if(k.animation==='wipe')s.reveal=u;
+ if(k.animation==='typewriter'||k.animation==='wipe')s.opacity*=v*smooth(clamp(a/.10));
  s.intensity*=u*v;
  return s;
 }
@@ -140,22 +158,24 @@ function copy(ctx,key){const b=buffer(ctx,key),g=b.getContext('2d');g.clearRect(
 function fillPanel(g,source,x,y,w,h,fit){if(fit==='contain'){const r=Math.min(w/source.width,h/source.height);const dw=source.width*r,dh=source.height*r;g.drawImage(source,x+(w-dw)/2,y+(h-dh)/2,dw,dh);}else{const r=Math.max(w/source.width,h/source.height);const sw=w/r,sh=h/r;g.drawImage(source,(source.width-sw)/2,(source.height-sh)/2,sw,sh,x,y,w,h);}}
 export function renderCompositedFrame(ctx,t,duration,tracks,renderBase){
  const split=tracks?.splits?.find(k=>t>=k.start&&t<k.end);
+ let overlay=null;
  if(split){
   renderBase(clamp(t+split.offset,0,duration));const second=copy(ctx,'second');
-  renderBase(t);const first=copy(ctx,'first'),w=ctx.canvas.width,h=ctx.canvas.height;
+  overlay=renderBase(t);const first=copy(ctx,'first'),w=ctx.canvas.width,h=ctx.canvas.height;
   ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#11151c';ctx.fillRect(0,0,w,h);const gap=Math.max(3,Math.min(w,h)*.006);
   if(split.layout==='horizontal'){fillPanel(ctx,first,0,0,w,h/2-gap,split.fit);fillPanel(ctx,second,0,h/2+gap,w,h/2-gap,split.fit);}
   else if(split.layout==='pip'){ctx.drawImage(first,0,0);ctx.fillStyle='#11151c';ctx.fillRect(w*.62-gap,h*.08-gap,w*.34+2*gap,h*.34+2*gap);fillPanel(ctx,second,w*.62,h*.08,w*.34,h*.34,split.fit);}
   else {fillPanel(ctx,first,0,0,w/2-gap,h,split.fit);fillPanel(ctx,second,w/2+gap,0,w/2-gap,h,split.fit);}
   ctx.restore();
- }else renderBase(t);
+ }else overlay=renderBase(t);
  const w=ctx.canvas.width,h=ctx.canvas.height;
+ let letterbox=(!split||split.layout==='pip')?(overlay?.letterbox??0):0;
  for(const k of tracks?.effects??[]){
   const s=sampleClip(k,t);if(!s||s.intensity<=0)continue;const a=s.intensity;
   if(k.kind==='blur'){applyBlur(ctx,w,h,6*a,k.mode??'soft');continue;}
   ctx.save();
   if(k.kind==='flash'){ctx.globalAlpha=a*.72;ctx.fillStyle=k.color??'#ffffff';ctx.fillRect(0,0,w,h);}
-  if(k.kind==='letterbox'){ctx.fillStyle='#07090e';ctx.fillRect(0,0,w,h*.12*a);ctx.fillRect(0,h-h*.12*a,w,h*.12*a);}
+  if(k.kind==='letterbox'){letterbox=Math.max(letterbox,h*.12*a);ctx.fillStyle='#07090e';ctx.fillRect(0,0,w,h*.12*a);ctx.fillRect(0,h-h*.12*a,w,h*.12*a);}
   if(k.kind==='vignette'||k.kind==='glow'){
    const g=ctx.createRadialGradient(w*.5,h*.48,Math.min(w,h)*.12,w*.5,h*.5,Math.max(w,h)*.65);
    if(k.kind==='vignette'){g.addColorStop(0,'#00000000');g.addColorStop(1,k.color??'#000000');}
@@ -163,7 +183,23 @@ export function renderCompositedFrame(ctx,t,duration,tracks,renderBase){
    ctx.globalAlpha=a*(k.kind==='glow'?.35:.74);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
   }ctx.restore();
  }
- for(const k of tracks?.texts??[])if(k.mode==='screen')drawText(ctx,w,h,k,sampleClip(k,t));
+ const occupied=drawScreenHeaders(ctx,w,h,overlay?.headers,letterbox,split?.layout==='pip'?w*.60:w);
+ if(split?.layout==='pip')occupied.push({left:w*.62-8,top:h*.08-8,right:w*.96+8,bottom:h*.42+8});
+ const subtitle=overlay?.subtitle;
+ const sl=subtitle?subtitleLayout(ctx,w,h,subtitle.text,subtitle.speaker,{letterbox}):null;
+ if(sl){drawSubtitle(ctx,sl,subtitleOpacity(t,subtitle.start,subtitle.end));occupied.push(sl.bounds);}
+ const report={subtitle:sl?.bounds??null,texts:[],letterbox,split:split?.layout??null};
+ // Reserve layout even before the first glyph is visible.
+ for(const k of tracks?.texts??[]){
+  if(k.mode!=='screen')continue;
+  const s=sampleClip(k,t);if(!s)continue;
+  const l=layoutScreenText(ctx,w,h,k,s,{letterbox,occupied});
+  if(!l){report.texts.push({id:k.id,omitted:true});continue;}
+  drawScreenText(ctx,k,s,l);
+  report.texts.push({id:k.id,bounds:l.bounds,reserve:l.reserve,safe:l.safe,lines:l.lines,size:l.size,visible:s.opacity>0&&!!s.text});
+  if(l.mode!=='off')occupied.push(l.reserve);
+ }
+ return report;
 }
 
 function scoped(k,set){const q=k.scope??{};return (q.zone===undefined||q.zone===set?.place)&&(q.space===undefined||q.space===set?.space)&&(q.world===undefined||q.world===set?.world||q.world===set?.customWorld?.id);}

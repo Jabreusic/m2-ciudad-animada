@@ -36,3 +36,6 @@
 }
 .mx-lane button{touch-action:none;cursor:grab}
 .mx-lane button:active{cursor:grabbing;z-index:2}
+.stage{position:relative}
+.mx-safe-guide{position:absolute;border:1px dashed #ffe09b;color:#ffe09b;pointer-events:none;box-shadow:0 0 0 1px #000b;z-index:5;font-size:9px;font-weight:700;padding:3px;letter-spacing:.06em}
+.mx-safe-guide[hidden]{display:none}

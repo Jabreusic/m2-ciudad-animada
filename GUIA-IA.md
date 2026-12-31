@@ -462,7 +462,7 @@ Los objetos `shoppingBag`, `bag`, `bottle`, `waterBottle` y `glass` comparten la
 
 ## Compositor cinematográfico M2 v1
 
-La pista opcional metadata.m2Compositor añade textos animados de pantalla, placas de pared/suelo insertadas en 3D, efectos temporizados y divisiones horizontal/vertical/PiP. Consulta [M2-COMPOSITOR.md](M2-COMPOSITOR.md) para el contrato JSON, sus límites y el ejemplo demos/compositor-m2.json. La validación estricta revisa intervalos, nombres y fuentes. Los proyectos sin esta pista conservan su render.
+La pista opcional metadata.m2Compositor añade textos animados de pantalla, placas de pared/suelo insertadas en 3D, efectos temporizados y divisiones horizontal/vertical/PiP. Consulta [M2-COMPOSITOR.md](M2-COMPOSITOR.md) para el contrato JSON, sus límites y el ejemplo demos/compositor-m2.json. La validación estricta revisa intervalos, nombres y fuentes. Los proyectos sin esta pista no requieren cambios de JSON; usan subtítulos cinematográficos ligeros. Los rótulos de pantalla respetan el área segura por defecto. Opciones de pantalla: `role` free/title/lowerThird/caption, `align` left/center/right, `safeArea` auto/frame/off; no se aplican a pared/suelo. El editor muestra una guía de área segura que no forma parte del MP4.
 
 
 ## Cartoon9: personalización extendida

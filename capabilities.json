@@ -53,8 +53,8 @@
       "interactionVersion": "v1 desactiva contactos nuevos"
     },
     "cartoonElasticity": {
-      "status": "experimental",
-      "scope": "Ciwa only; standing free reactions, no held props or contact",
+      "status": "active",
+      "scope": "Full cast with per-anatomy safe bounds (Ciwa kid [-20%,+24%], slim/standard [-16%,+20%], heavy [-13%,+16%], elder [-12%,+14%]); standing free reactions, contact-guarded, no silent fallback",
       "path": "metadata.m2UnifiedRig.cartoonElasticity.cues",
       "cue": {
         "actor": "ciwa",
@@ -66,6 +66,17 @@
         "visualVersion": "cartoon9",
         "garmentVersion": "mesh2",
         "anatomyVersion": "v1"
+      }
+    },
+    "animeV1": {
+      "status": "active",
+      "scope": "Deterministic 24fps Anime V1 timing, line-of-action, scapular girdle coupling and anatomy-bounded elasticity; strict opt-in without silent fallback",
+      "path": "metadata.m2UnifiedRig.animeV1",
+      "requires": {
+        "engine": "m2-unified-rig-v1",
+        "baseVersion": "v2",
+        "anatomyVersion": "v1",
+        "garmentVersion": "mesh2"
       }
     },
     "tracks": [
@@ -1093,6 +1104,23 @@
       "wipe",
       "countUp"
     ],
+    "screenRoles": [
+      "free",
+      "title",
+      "lowerThird",
+      "caption"
+    ],
+    "safeModes": [
+      "auto",
+      "frame",
+      "off"
+    ],
+    "alignments": [
+      "left",
+      "center",
+      "right"
+    ],
+    "screenSafeByDefault": true,
     "effects": [
       "blur",
       "flash",
