@@ -65,14 +65,32 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
  const sideOf=tri=>{const x=tri.reduce((v,i)=>v+m.vertices[i].rest.x,0)/3;return x<0?1:2;};
  for(const side of [1,2])add(m.points,m.triangles.filter(t=>sideOf(t)===side),1,side);
  const N=20;
+ let shortsCuffTrimmed=0;
  if(m.name==='shorts')for(const [k,side] of [['left',1],['right',2]]){
    const leg=solved.legs[k],h=leg.hip,kn=leg.knee,a=leg.ankle,up=kn.clone().sub(h).normalize(),low=a.clone().sub(kn).normalize();
    const pts=[],tris=[];
-   // Upper skin starts inside the garment; an intermediate station rounds knee rather than draws two sticks.
+   // Fit exposed thigh skin cleanly inside the actual solved shorts legHem cuff so wide stances
+   // (powerUp, crouch, kick, sit) never poke bare thigh triangles through upper shorts cloth.
    const cross=(d)=>{let b=new V(0,0,1);if(Math.abs(b.dot(d))>.94)b.set(1,0,0);b.addScaledVector(d,-b.dot(d)).normalize();return [b,d.clone().cross(b).normalize()];};
    const thigh=s.thighW*.475,calf=s.calfW*.47;
    const blend=up.clone().add(low);if(blend.lengthSq()<.01)blend.copy(low);blend.normalize();
    const stations=[[h.clone().lerp(kn,.45),up,thigh],[h.clone().lerp(kn,.72),up,thigh*.92],[h.clone().lerp(kn,.91),up,calf*1.05],[kn,blend,calf*.99],[kn.clone().lerp(a,.30),low,calf*1.04],[kn.clone().lerp(a,.63),low,calf*.87],[a.clone().lerp(kn,.025),low,Math.max(5.5,calf*.65)]];
+   const rim=m.rims.find(r=>r.name==='legHem'&&Math.sign(r.ids.reduce((sum,i)=>sum+m.vertices[i].rest.x,0))===(side===1?-1:1));
+   if(rim&&rim.ids.length){
+     shortsCuffTrimmed++;
+     const hemCenter=rim.ids.reduce((v,i)=>v.add(m.points[i]),new V()).divideScalar(rim.ids.length);
+     const thighLen=Math.max(1e-3,h.distanceTo(kn));
+     const hemRadius=Math.min(...rim.ids.map(i=>{const v=m.points[i].clone().sub(hemCenter);return v.addScaledVector(up,-v.dot(up)).length();}));
+     const inset=Math.min(2.4,thighLen*.042);
+     const exitDist=Math.min(3.4,thighLen*.062);
+     const hemT=clamp(hemCenter.clone().sub(h).dot(up)/thighLen,.58,.82);
+     const exitCenter=hemCenter.clone().addScaledVector(up,exitDist);
+     stations.splice(0,2,
+       [hemCenter.clone().addScaledVector(up,-inset),up,Math.min(thigh*.86,hemRadius*.78)],
+       [exitCenter,up,Math.min(thigh*.92,Math.max(calf*1.04,hemRadius*.88))]
+     );
+     if(hemT+.09>.90)stations[2]=[h.clone().lerp(kn,clamp(hemT+.10,.88,.95)),up,calf*1.03];
+   }
    for(const [center,dir,r] of stations){const [u,v]=cross(dir);for(let j=0;j<N;j++){const th=j*2*Math.PI/N;pts.push(center.clone().addScaledVector(u,Math.cos(th)*r*.94).addScaledVector(v,Math.sin(th)*r));}}
    for(let i=0;i<stations.length-1;i++)for(let j=0;j<N;j++){const u=i*N+j,v=i*N+(j+1)%N;tris.push([u,v,v+N],[u,v+N,u+N]);}add(pts,tris,2,side);
  }
@@ -121,7 +139,7 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
    drawSegments(g.detail.toeCap,tint(shoeColor,.55),1.1);
    for(const p of g.detail.side)drawSegments(p.points.slice(0,4),tint(shoeColor,.55),1.1);
  }
- solved.telemetry.art4={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,covered,overlapEdges,depthSide,frontSide:near,meshDepth:true,shoesIntegrated:shoes.length,laceSegments};
+ solved.telemetry.art4={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,covered,overlapEdges,depthSide,frontSide:near,meshDepth:true,shoesIntegrated:shoes.length,laceSegments,shortsCuffTrimmed};
  return true;
 }
 
@@ -221,7 +239,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  // Surface seams clipped against depth-resolved fabric, never drawn across an arm.
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
  const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!m.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
- if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
+ if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)||(solved.pose.headReach?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
  solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,shortSleeveTrimmed,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
  return true;
 }

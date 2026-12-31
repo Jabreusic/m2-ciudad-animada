@@ -1,5 +1,7 @@
 import {validateArt} from './art.js';
 import {validChairArrangement} from './animation-lab/rig3d/chair-arrangement.js';
+import {validateAnimeV1Config} from './animation-lab/rig3d/anime-v1.js';
+import {validateElasticityConfig} from './animation-lab/rig3d/cartoon-elasticity.js';
 // M2 Universal JSON v2 Validator & Dynamic Capabilities Manifest.
 // Guarantees backward compatibility with v1 projects while validating references,
 // time ranges, overlaps, and unknown enum values with clear diagnostics.
@@ -27,7 +29,7 @@ import {headShapes,jawShapes,chinShapes,noseShapes,eyeShapes,browShapes,lipShape
 export const SCHEMA_VERSION='3.0';
 
 const KNOWN_ROOT_KEYS=new Set(['idleMode','schemaVersion','metadata','title','duration','demo','crowd','traffic','seed','setting','labels','showHud','place','palette','characters','worlds','objects','vehicles','events','audioMix','audioMarkers','lipSyncOffset','cameraSpeed','shake','powerCut','lightReturn','dubTts','captions']);
-const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly','cartoon9Look']);
+const KNOWN_CHAR_KEYS=new Set(['id','name','role','personality','gender','build','age','style','facialHair','outfit','bottom','shoes','headwear','eyewear','accessory','color','skin','hair','pants','cap','glasses','earrings','freckles','size','voice','anatomy','face','hairConfig','silhouetteOnly','cartoon9Look','visualProfile']);
 const KNOWN_CUE_KEYS=new Set(['screen','actionMode','poseSeconds','faceSeconds','idleMode','id','start','end','zone','space','world','setting','mapPoint','mapYaw','camera','move','zoom','camYaw','camPitch','camRoll','rig','speaker','text','subDialogue','textStyle','voiceGain','voiceStyle','pauseAfter','autoReact','light','lightTo','weather','filter','transition','transitionDur','fade','blur','blurMode','dof','timeScale','sceneShake','sfx','sfxGain','ambience','ambienceGain','crowdOn','trafficOn','crowdMode','crowdType','crowdSpeed','crowdDensity','crowdFocus','actions','angles','expressions','props','emotes','blocking','anchors','frameMode','autoFrame','focusObject','focusVehicle','layers','interactions','combat','fx']);
 
 export function buildCapabilitiesManifest(){
@@ -42,7 +44,8 @@ export function buildCapabilitiesManifest(){
    editorControl:'Proyecto y ciudad > Animación de personajes > Rig 3D Unificado (Motor Principal M2)',
    actors:'ID de personajes; si se omite, todo el reparto elegible',
    versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (predeterminado; cabezas parametrizadas por actor y accesorios compatibles; fallback V3 especializado) | classic (opt-out explícito)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
-   cartoonElasticity:{status:'experimental',scope:'Ciwa only; standing free reactions, no held props or contact',path:'metadata.m2UnifiedRig.cartoonElasticity.cues',cue:{actor:'ciwa',start:1,duration:1.6,strength:1},requires:{visualVersion:'cartoon9',garmentVersion:'mesh2',anatomyVersion:'v1'}},
+   cartoonElasticity:{status:'active',scope:'Full cast with per-anatomy safe bounds (Ciwa kid [-20%,+24%], slim/standard [-16%,+20%], heavy [-13%,+16%], elder [-12%,+14%]); standing free reactions, contact-guarded, no silent fallback',path:'metadata.m2UnifiedRig.cartoonElasticity.cues',cue:{actor:'ciwa',start:1,duration:1.6,strength:1},requires:{visualVersion:'cartoon9',garmentVersion:'mesh2',anatomyVersion:'v1'}},
+   animeV1:{status:'active',scope:'Deterministic 24fps Anime V1 timing, line-of-action, scapular girdle coupling and anatomy-bounded elasticity; strict opt-in without silent fallback',path:'metadata.m2UnifiedRig.animeV1',requires:{engine:'m2-unified-rig-v1',baseVersion:'v2',anatomyVersion:'v1',garmentVersion:'mesh2'}},
    tracks:['emotions','turns','acting','interactions','supports','socialContacts','chairArrangements'], socialContacts:{status:'experimental',kinds:['handshake','cheekKiss','romanticKiss','hug'],lane:{kind:'romanticKiss',a:'japosai',b:'lia',start:0,contact:1.5,release:4,end:5.5},scope:'two visible free standing characters; anatomical contact, no bone stretch'},
    eligibleActionScope:'Subconjunto base; anatomyActionCodes describe la aceptación por el guard con anatomyVersion v1, no validación universal.',
    eligibleActions:['auto','idle','right','left','runRight','runLeft','sit','standUp','talk','think','point','shrug','argue','carry','shock','sad','wave','crossed','eyebrowRaise','doubleTake','searchPocket','lean','crouch'],
@@ -157,6 +160,13 @@ export function validateProject(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)){
   return {ok:false,schemaVersion:SCHEMA_VERSION,errors:['El proyecto debe ser un objeto JSON.'],warnings};
  }
+ const rigMeta=raw.metadata?.m2UnifiedRig;
+ if(rigMeta&&typeof rigMeta==='object'){
+  const aCheck=validateAnimeV1Config(rigMeta);
+  if(aCheck.enabled&&!aCheck.ok)errors.push(...aCheck.errors);
+  const eCheck=validateElasticityConfig(rigMeta);
+  if(eCheck.enabled&&!eCheck.ok)errors.push(...eCheck.errors);
+ }
  const chairLanes=raw.metadata?.m2UnifiedRig?.chairArrangements;
  if(chairLanes!==undefined){
   if(!Array.isArray(chairLanes))errors.push('chairArrangements debe ser una lista generada por el compilador.');
@@ -198,6 +208,7 @@ export function validateProject(raw){
   if(c?.bottom&&!Object.hasOwn(bottoms,c.bottom))warnings.push(`Prenda inferior desconocida en personaje #${i}: "${c.bottom}".`);
   if(c?.shoes&&!Object.hasOwn(shoeTypes,c.shoes))warnings.push(`Calzado desconocido en personaje #${i}: "${c.shoes}".`);
   for(const problem of validateCartoon9Look(c?.cartoon9Look))errors.push('Personaje #'+i+': '+problem);
+  if(c?.visualProfile!==undefined&&!['cartoon9','anime'].includes(c.visualProfile))errors.push(`Personaje #${i}: visualProfile inválido "${c.visualProfile}" (usa "cartoon9" o "anime").`);
   if(c?.headwear&&!Object.hasOwn(headwears,c.headwear))warnings.push(`Accesorio de cabeza desconocido en personaje #${i}: "${c.headwear}".`);
   if(c?.eyewear&&!Object.hasOwn(eyewears,c.eyewear))warnings.push(`Lentes desconocidos en personaje #${i}: "${c.eyewear}".`);
   if(c?.accessory&&!Object.hasOwn(accessories,c.accessory))warnings.push(`Accesorio desconocido en personaje #${i}: "${c.accessory}".`);
