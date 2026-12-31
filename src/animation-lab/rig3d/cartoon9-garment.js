@@ -1,3 +1,4 @@
+import {palmPads} from './hand-volume.js';
 import {getCartoon9Look,tattooPaths} from './cartoon9-look.js';
 import {addNeck} from './neck-join.js';
 import {urbanShell,finishUpper,finishJeans} from '../../urban.js';
@@ -236,9 +237,11 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  // Torso and both sleeves, indexed welded mesh: material1. Material2 is anatomical skin.
  // Keep sleeve identity in the depth buffer. A sleeve crossing the chest is an occlusion,
  // not the same flat torso material. Only draw an internal edge where surfaces differ in Z.
+ // Fit the terminal fabric rim to the real wrist, not to the maximum forearm diameter.
+ if(longSleeve){m={...m,points:m.points.slice()};for(const rim of m.rims.filter(x=>x.name==='sleeve')){const k=rim.ids.reduce((v,i)=>v+m.vertices[i].rest.x,0)<0?'left':'right',ar=solved.arms[k],hand=solved.hands[k],hr=hand.handRig,d=ar.hand.clone().sub(ar.elbow).normalize();const n=hand.palmNormalWorld.clone().addScaledVector(d,-hand.palmNormalWorld.dot(d));if(n.lengthSq()<1e-5)n.set(0,0,1).addScaledVector(d,-d.z);if(n.lengthSq()<1e-5)n.set(1,0,0).addScaledVector(d,-d.x);n.normalize();const u=d.clone().cross(n).normalize(),old=rim.ids.reduce((v,i)=>v.add(m.points[i]),new V()).divideScalar(rim.ids.length),center=ar.hand.clone().addScaledVector(d,-Math.min(6,ar.hand.distanceTo(ar.elbow)*.09));const rx=Math.max(4.5,hr.palmWidth*.32)+2.3,rz=Math.max(3.4,hr.palmThick*.51)+2.2;for(const i of rim.ids){const delta=m.points[i].clone().sub(old),angle=Math.atan2(delta.dot(n),delta.dot(u));m.points[i]=center.clone().addScaledVector(u,Math.cos(angle)*rx).addScaledVector(n,Math.sin(angle)*rz);}}}
  const clothSide=t=>{let l=0,r=0;for(const i of t){const w=m.vertices[i].weights||{};l+=(w.armleft||0)+(w.forearmleft||0);r+=(w.armright||0)+(w.forearmright||0);}return Math.max(l,r)>1.35?(l>r?1:2):0;};
  for(const side of [0,1,2])add(m.points,m.triangles.filter(t=>clothSide(t)===side),1,side);
- const tattooSurfaces=new Map();
+ const tattooSurfaces=new Map(),wristJoins=[],fusedSamples=[];
  const N=20,cross=d=>{let b=new V(0,0,1);if(Math.abs(b.dot(d))>.94)b.set(1,0,0);b.addScaledVector(d,-b.dot(d)).normalize();return [b,d.clone().cross(b).normalize()];};
  function tube(stations,mat,side,capWrist=false){const pts=[],tris=[];for(const [center,dir,r,ratio=1,basis] of stations){const [u,v]=basis||cross(dir);for(let j=0;j<N;j++){const th=j*2*Math.PI/N;pts.push(center.clone().addScaledVector(u,Math.cos(th)*r*ratio).addScaledVector(v,Math.sin(th)*r));}}
  for(let i=0;i<stations.length-1;i++)for(let j=0;j<N;j++){const a=i*N+j,b=i*N+(j+1)%N;tris.push([a,b,b+N],[a,b+N,a+N]);}
@@ -264,13 +267,23 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
   }
   const hand=solved.hands[k],hr=hand.handRig,normal=hand.palmNormalWorld.clone();normal.addScaledVector(d2,-normal.dot(d2));if(normal.lengthSq()<1e-5)normal.copy(cross(d2)[0]);normal.normalize();
   const radial=d2.clone().cross(normal).normalize(),wristThickness=Math.max(3.1,hr.palmThick*.51),wristWidth=Math.max(4.0,hr.palmWidth*.31),basis=[radial,normal];
-  const terminal=[ha.clone().addScaledVector(d2,1.5),d2,wristThickness,wristWidth/wristThickness,basis];
+  // Continuous skin surface from forearm through the anatomical wrist and into the heel of the palm.
+  // The hand renderer supplies only palm/fingers, never a second forearm stump.
+  const distal=hand.distalAxisWorld.clone().normalize(),heelBasis=[hand.radialAxisWorld.clone().normalize(),hand.palmNormalWorld.clone().normalize()];
+  const palmT=hr.palmLen*.26,palmThick=hr.palmThick*.51,palmWidth=hr.palmWidth*.397;
+  const atWrist=[ha.clone(),d2,wristThickness,wristWidth/wristThickness,basis];
+  const heel=[ha.clone().addScaledVector(distal,palmT),distal,palmThick,palmWidth/palmThick,heelBasis];
   const approach=[el.clone().lerp(ha,.91),d2,wristThickness*1.18,wristWidth*1.12/(wristThickness*1.18),basis];
-  stations[stations.length-1]=terminal;
-  /* Free long-sleeve wrists are drawn as a single continuous hand/forearm surface below the cuff; do not stamp a second skin cap. */ if(!(longSleeve&&!ar.hasPhone&&!ar.hasGlass&&!ar.hasGeneric)){
-   const rings=longSleeve?[[el.clone().lerp(ha,.79),d2,fr*.78],approach,terminal]:stations,points=tube(rings,2,side,true);
-   tattooSurfaces.set(k,{rings,points,side,el,ha,sh,longSleeve});
-  }
+  // The forearm ends at the real wrist; the seamless palm heel is rasterized in the same skin buffer below.
+  stations[stations.length-1]=approach;stations.push(atWrist);
+  const exposed=Math.min(8,el.distanceTo(ha)*.13);
+  const rings=longSleeve?[[ha.clone().addScaledVector(d2,-exposed),d2,wristThickness*1.15,wristWidth*1.08/(wristThickness*1.15),basis],atWrist]:stations;
+  const points=tube(rings,2,side,true);tattooSurfaces.set(k,{rings,points,side,el,ha,sh,longSleeve});
+  const wrist=cam.project(ha),balls=[],fused=!!hand.wristJoinInUpper?.fused;
+  const ball=(world,radius,part)=>{const v=cam.project(world);fusedSamples.push({x:v.x,y:v.y,z:v.z,r:radius,k:v.k,part,side});if(part===1&&Math.hypot(v.x-wrist.x,v.y-wrist.y)<hr.palmLen*1.2)balls.push({x:v.x,y:v.y,r:radius*v.k});};
+  palmPads(hr,(p,radius)=>{if(fused||p.y<hr.palmLen*.33)ball(p.applyQuaternion(hand.handQuat).add(ha),radius,1);});
+  if(fused)for(const [j,f] of Object.values(hand.fingers).entries())for(let i=0;i<3;i++)for(let n=0;n<=12;n++){const t=n/12;ball(f.jointsWorld[i].clone().lerp(f.jointsWorld[i+1],t),f.radii[i]*(1-t)+f.radii[i+1]*t,j+2);}
+  wristJoins.push({side,wrist,balls,limit:hr.palmLen*.95,heel:cam.project(heel[0]),fused});
   depths[side]=(sh.z+el.z+ha.z)/3;
  }
  const collar=solved.bones3D.collar,head=solved.bones3D.headBase,nd=head.clone().sub(collar).normalize(),nw=s.neckWidth*.89;
@@ -294,7 +307,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
     add(annulus,faces,3,0);
   }
  }
- const all=parts.flatMap(p=>p.points),x0=Math.floor(Math.min(...all.map(p=>p.x)))-4,y0=Math.floor(Math.min(...all.map(p=>p.y)))-4,W=Math.ceil(Math.max(...all.map(p=>p.x)))-x0+5,H=Math.ceil(Math.max(...all.map(p=>p.y)))-y0+5;
+ const all=parts.flatMap(p=>p.points).concat(fusedSamples.flatMap(p=>[{x:p.x-p.r*p.k,y:p.y-p.r*p.k},{x:p.x+p.r*p.k,y:p.y+p.r*p.k}])),x0=Math.floor(Math.min(...all.map(p=>p.x)))-4,y0=Math.floor(Math.min(...all.map(p=>p.y)))-4,W=Math.ceil(Math.max(...all.map(p=>p.x)))-x0+5,H=Math.ceil(Math.max(...all.map(p=>p.y)))-y0+5;
  if(W<2||H<2||W>600||H>600)return false;
  const S=solved.cartoon9Quality==="preview"?1:2,w=W*S,h=H*S,zbuf=new Float32Array(w*h).fill(-Infinity),ids=new Uint8Array(w*h);
  let hidden=0,visibleSkin=0,behindShirt=0;
@@ -302,6 +315,10 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  if(!gpuUsed){ids.fill(0);zbuf.fill(-Infinity);}
  if(!gpuUsed) for(const part of parts)for(const t of part.tris){const a=part.points[t[0]],b=part.points[t[1]],d=part.points[t[2]],ax=(a.x-x0)*S,ay=(a.y-y0)*S,bx=(b.x-x0)*S,by=(b.y-y0)*S,dx=(d.x-x0)*S,dy=(d.y-y0)*S,den=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax);if(Math.abs(den)<1e-6)continue;const minx=Math.max(0,Math.floor(Math.min(ax,bx,dx))),maxx=Math.min(w-1,Math.ceil(Math.max(ax,bx,dx))),miny=Math.max(0,Math.floor(Math.min(ay,by,dy))),maxy=Math.min(h-1,Math.ceil(Math.max(ay,by,dy)));
  for(let yy=miny;yy<=maxy;yy++)for(let xx=minx;xx<=maxx;xx++){const px=xx+.5-ax,py=yy+.5-ay,u=(px*(dy-ay)-py*(dx-ax))/den,v=((bx-ax)*py-(by-ay)*px)/den;if(u<-.00001||v<-.00001||u+v>1.00001)continue;const j=yy*w+xx,z=a.z*(1-u-v)+b.z*u+d.z*v+(part.mat===3?.6:0),id=part.mat*4+part.side;if(z>zbuf[j]){if(ids[j]&&ids[j]!==id)hidden++;zbuf[j]=z;ids[j]=id;}else if(part.mat===2&&(ids[j]>>2)!==2)behindShirt++;}}
+ // Merge the hand anatomy into the same material/depth samples as the arm BEFORE outlining.
+ const handPart=new Uint8Array(w*h);let fusedHandPixels=0;
+ for(const p of fusedSamples){const cx=(p.x-x0)*S,cy=(p.y-y0)*S,r=p.r*p.k*S;if(r<=0)continue;for(let yy=Math.max(0,Math.floor(cy-r));yy<Math.min(h,Math.ceil(cy+r));yy++)for(let xx=Math.max(0,Math.floor(cx-r));xx<Math.min(w,Math.ceil(cx+r));xx++){const d=r*r-(xx+.5-cx)**2-(yy+.5-cy)**2;if(d<0)continue;let i=yy*w+xx,z=p.z+Math.sqrt(d)/(p.k*S);if(z>zbuf[i]){zbuf[i]=z;ids[i]=8+p.side;handPart[i]=p.part;}}}
+ for(const v of handPart)if(v)fusedHandPixels++;
  let lowerOcclusion=0,lowerSkinOcclusion=0;const blocked=new Uint8Array(w*h),lower=solved._lowerDepth;
  if(lower){const hipFlex=Math.max(...['left','right'].map(side=>Math.max(0,solved.legs[side].knee.clone().sub(solved.legs[side].hip).normalize().applyQuaternion(solved.bones3D.pelvisQuat.clone().invert()).z)));
  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const j=yy*w+xx;if(!ids[j])continue;const X=Math.floor((x0+xx/S-lower.x0)*lower.S),Y=Math.floor((y0+yy/S-lower.y0)*lower.S);if(X<0||Y<0||X>=lower.w||Y>=lower.h)continue;const k=Y*lower.w+X;if(!lower.ids[k]||lower.zbuf[k]<=zbuf[j]+1.0)continue;const lowerMat=lower.ids[k]>>1,py=y0+yy/S;let thighVisible=false;if(lowerMat===1&&hipFlex>.48&&py>solved.proj.pelvis.y-12&&m.name!=='coat'){const kneeNear=Math.min(Math.hypot(x0+xx/S-solved.proj.legL.knee.x,py-solved.proj.legL.knee.y),Math.hypot(x0+xx/S-solved.proj.legR.knee.x,py-solved.proj.legR.knee.y));thighVisible=kneeNear<s.thighW*1.65;}/* The far forearm must never paint through nearer trousers. Untucked shirt fabric retains its intentional hem priority. */const upperSkin=(ids[j]>>2)===2;if(lowerMat!==1||upperSkin||thighVisible){if(upperSkin)lowerSkinOcclusion++;blocked[j]=1;ids[j]=0;lowerOcclusion++;}}
@@ -323,6 +340,26 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  const relief=clamp(-dzx*.55-dzy*.28,-1,1);
  const light=1.025-.065*(xx/w)+relief*(mat===2?.035:.055),weight=f*light;img.data[o]=Math.min(255,Math.round(base[0]*weight));img.data[o+1]=Math.min(255,Math.round(base[1]*weight));img.data[o+2]=Math.min(255,Math.round(base[2]*weight));img.data[o+3]=255;
  }
+ // Remove only the artificial distal cap stroke where the upper skin genuinely joins the palm volume.
+ // Keep the outside contour and the real fabric/skin cuff boundary, even in profile.
+ let joinedInkPixels=0;
+ for(const q of wristJoins.filter(x=>!x.fused)){const r=q.limit*S;const cx=(q.heel.x-x0)*S,cy=(q.heel.y-y0)*S;
+  for(let yy=Math.max(0,Math.floor(cy-r));yy<Math.min(h,Math.ceil(cy+r));yy++)for(let xx=Math.max(0,Math.floor(cx-r));xx<Math.min(w,Math.ceil(cx+r));xx++){
+   const j=yy*w+xx,o=j*4;if(ids[j]!==8+q.side||img.data[o]!==ln[0]||img.data[o+1]!==ln[1]||img.data[o+2]!==ln[2])continue;
+   const px=x0+(xx+.5)/S,py=y0+(yy+.5)/S;if(!q.balls.some(b=>Math.hypot(px-b.x,py-b.y)<b.r*.94))continue;
+   const f=1-Math.min(.16,Math.max(0,depths[0]-depths[q.side])*.0033);for(let k=0;k<3;k++)img.data[o+k]=Math.round(sk[k]*f);joinedInkPixels++;
+  }
+ }
+ // Use the finer hand outline width on the shared skin surface. The torso outline is too wide for digits.
+ // In the wrist/heel region the underlying skin/cuff remains continuous, with no closed palm ring.
+ const fusedSides=new Set(wristJoins.filter(q=>q.fused).map(q=>q.side));const handMask=new Uint8Array(w*h);for(let j=0;j<ids.length;j++)if(handPart[j]&&(ids[j]>>2)===2&&fusedSides.has(ids[j]%4))handMask[j]=1;
+ const hEdge=boundaryCandidates(handMask,w,h,Math.ceil(1.6*S)),rHand=Math.max(1,Math.ceil(.85*S)),rOuter=Math.ceil(1.6*S);let fineInk=0;
+ for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const j=yy*w+xx,o=j*4,id=ids[j];if(blocked[j])continue;
+  if(!id&&hEdge[j]&&img.data[o+3]){let nearHand=false,nearBody=false;for(let dy=-rOuter;dy<=rOuter;dy++)for(let dx=-rOuter;dx<=rOuter;dx++){if(dx*dx+dy*dy>rOuter*rOuter)continue;const X=xx+dx,Y=yy+dy;if(X<0||X>=w||Y<0||Y>=h)continue;const k=Y*w+X;if(handMask[k])nearHand=true;else if(ids[k])nearBody=true;}if(nearHand&&!nearBody)img.data[o+3]=0;continue;}
+  if(!handMask[j])continue;let outer=false,crease=false;const p=handPart[j];for(let dy=-rHand;dy<=rHand;dy++)for(let dx=-rHand;dx<=rHand;dx++){if(dx*dx+dy*dy>rHand*rHand)continue;const X=xx+dx,Y=yy+dy;if(X<0||X>=w||Y<0||Y>=h){outer=true;continue;}const k=Y*w+X;if(!ids[k])outer=true;else if(ids[k]!==id&&p>1&&zbuf[j]>zbuf[k]+.7)outer=true;else if(p>1&&handPart[k]>1&&p!==handPart[k]&&zbuf[j]>zbuf[k]+.55)crease=true;}
+  const shade=1-Math.min(.16,Math.max(0,depths[0]-depths[id%4])*.0033);for(let ch=0;ch<3;ch++)img.data[o+ch]=outer?ln[ch]:crease?Math.round(sk[ch]*shade*.68+ln[ch]*.32):Math.round(sk[ch]*shade*.995);if(outer)fineInk++;img.data[o+3]=255;
+ }
+ solved.telemetry.wristJoinSurface={count:wristJoins.length,joinedInkPixels,duplicateCaps:0,fusedHands:wristJoins.filter(x=>x.fused).length,fusedHandPixels,fineInk};
  const tattoos=getCartoon9Look(solved.actorRig.spec||{}).armTattoos;
  let tattooPixels=0;const inkMask=tattoos.length?new Uint8Array(w*h):null;
  for(const t of tattoos){
@@ -358,7 +395,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  // Surface seams clipped against depth-resolved fabric, never drawn across an arm.
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
  const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!m.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig,solved);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
- if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)||(solved.pose.headReach?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
+ if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)||(solved.pose.headReach?.weight>0)||Object.values(solved.hands).some(h=>h.wristJoinInUpper?.fused&&h.palmCenterWorld.distanceTo(solved.bones3D.headCenter)<s.headScale*105)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
  solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,outfit:solved.actorRig.spec?.outfit||'polo',hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,shortSleeveTrimmed,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
  return true;
 }

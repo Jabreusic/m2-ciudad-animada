@@ -1295,7 +1295,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   const artLower=cartoon9&&meshGarment&&!meshGarment.isSkirt&&['shorts','pants','joggers'].includes(bottom)&&['sneakers','boots','formal','sandals','heels'].includes(spec.shoes||'sneakers');
   const artUpper=cartoon9&&meshGarment&&['plainTee','tee','polo','shirt','doctor','jersey','blouse','jacket','hoodie','sweater'].includes(outfit);
   if(artLower){meshGarment.lower=correctCartoon9Cloth(meshGarment.lower,solved);solved.telemetry.garmentMesh.lower=meshGarment.lower.stats;}
-  if(artUpper){meshGarment.shirt=correctCartoon9Cloth(meshGarment.shirt,solved);solved.telemetry.garmentMesh.shirt=meshGarment.shirt.stats;}
+  if(artUpper){meshGarment.shirt=correctCartoon9Cloth(meshGarment.shirt,solved);solved.telemetry.garmentMesh.shirt=meshGarment.shirt.stats;for(const [k,h] of Object.entries(hands)){h.wristJoinInUpper={side:k==='left'?1:2,exposed:meshGarment.longSleeve?Math.min(8,arms[k].elbow.distanceTo(arms[k].hand)*.13):0,heel:h.handRig.palmLen*.26,fused:opts.skipHand!==k&&!h.propSolid&&!arms[k].hasGlass&&!arms[k].hasPhone&&!arms[k].hasGeneric&&!arms[k].hasGeneric2&&!arms[k].hasPlate&&!arms[k].sheetSupport};}}else for(const h of Object.values(hands))delete h.wristJoinInUpper;
   // Group a trouser leg into a single contour with its shoe, while preserving inter-leg Z order.
   // This avoids drawing black rings at anatomical knee joints. The old fragment renderer remains available.
   let drawOrder=organic ? fragments.filter(f=>!(/^(thigh|shin|foot)[LR]$/.test(f.id))).concat(['L','R'].map(k=>{const leg=k==='L'?legs.left:legs.right;return {id:'leg'+k,z:(leg.hip.z+2*leg.knee.z+leg.ankle.z)*.25};})).sort((a,b)=>a.z-b.z) : fragments;
@@ -1303,6 +1303,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   const animeJoin=wantsAnimeVisualHead(spec,opts);
   solved.joinAnimeNeck=!!(artUpper&&(animeJoin||supportsCartoon9Head(spec))&&headMode==='calibrated'&&!debug.proxy&&!debug.landmarks&&!debug.bones);
   solved.neckJoinStyle=animeJoin?'anime':'cartoon9';
+  const handOverHead=artUpper&&Object.values(hands).some(h=>h.wristJoinInUpper?.fused&&h.palmCenterWorld.distanceTo(bones3D.headCenter)<skel.headScale*105);
   if(solved.joinAnimeNeck){
     const torso=drawOrder.findIndex(f=>f.id==='torso'),head=drawOrder.findIndex(f=>f.id==='head');
     if(head>=0&&head<torso)drawOrder.splice(torso,0,drawOrder.splice(head,1)[0]);
@@ -1823,7 +1824,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         renderHeadFromProxy3D(c, evalHead, debug);
       } else {
         if(wantsAnimeVisualHead(spec,opts)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
-          evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
+          evalHead.captureDepth=handOverHead||pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
           evalHead.neckSurface=solved.joinAnimeNeck?solved._upperDepth:null;
           solved.telemetry.animeHead=renderAnimeHead(c,evalHead);
           const hd=evalHead.depthSurface,up=solved._upperDepth;
@@ -1843,7 +1844,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           }
         }
         else if(cartoon9&&supportsCartoon9Head(spec)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
-          evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
+          evalHead.captureDepth=handOverHead||pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
           evalHead.neckSurface=solved.joinAnimeNeck?solved._upperDepth:null;
           solved.telemetry.cartoon9Head=renderCartoon9Head(c,evalHead);
           // Recompose only cloth that is physically in front of the skull. The
@@ -1901,12 +1902,13 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       const handCol = dbgFill || (isFarFrag ? skinFar : skin);
       if (handMode === 'rig3d' && shand && !debug.depth) {
         if(opts.skipHand===(isL?'left':'right'))continue;
+        if(artUpper&&shand.wristJoinInUpper?.fused&&!debug.bones&&!debug.landmarks&&!debug.occlusion)continue;
         if(arm.sheetSupport&&pose.anatomy&&!debug.bones&&!debug.landmarks&&!debug.occlusion)continue;
         if((arm.hasPhone&&solved.phoneSolidWorld||arm.hasGlass&&solved.glassSolidWorld||arm.hasGeneric&&solved.genericSolidWorld?.civilianId||arm.hasGeneric2&&solved.generic2SolidWorld?.civilianId)&&pose.anatomy&&!debug.bones&&!debug.landmarks&&!debug.occlusion)continue;
         const layer = isBackPass ? 'behindProp' : isFrontPass ? 'inFrontOfProp' : 'all';
         const propZ = (arm.hasGlass && solved.glassAnchorWorld) ? solved.glassAnchorWorld.z : (arm.hasPhone && solved.phoneAnchorWorld) ? solved.phoneAnchorWorld.z : shand.palmCenterWorld.z;
         renderHandRig3D(c, shand, { rig: !!debug.bones, contacts: !!debug.landmarks, occlusion: !!debug.occlusion }, {
-          skin: handCol, isFar: isFarFrag, layer, propDepthZ: propZ, upperDepth:artUpper&&meshGarment.longSleeve?solved._upperDepth:null,weldWrist:!!(artUpper&&meshGarment.longSleeve&&!arm.hasGeneric&&!arm.hasGeneric2&&!arm.hasPhone&&!arm.hasGlass)
+          skin: handCol, isFar: artUpper?false:isFarFrag, layer, propDepthZ: propZ, upperDepth:artUpper?solved._upperDepth:null,weldWrist:!!artUpper
         });
       } else if (!isBackPass) {
         const isBack = Math.cos(chestYaw) < -0.5;
@@ -2059,7 +2061,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
     }
   }
   if(pendingPhone){drawPhoneShared(pendingPhone.hand,pendingPhone.col);pendingPhone=null;} if(pendingGlass){drawGlassShared(pendingGlass.hand,pendingGlass.col);pendingGlass=null;} if(pendingGeneric){drawGenericShared(pendingGeneric.hand,pendingGeneric.col);pendingGeneric=null;} if(pendingGeneric2){drawGenericShared(pendingGeneric2.hand,pendingGeneric2.col);pendingGeneric2=null;}
-  if(cartoon9)solved.telemetry.wristWeld={left:hands.left?.telemetry?.weldWristLength||0,right:hands.right?.telemetry?.weldWristLength||0};
+  if(cartoon9)solved.telemetry.wristWeld={left:hands.left?.wristJoinInUpper?.fused?hands.left.wristJoinInUpper.exposed+hands.left.wristJoinInUpper.heel:hands.left?.telemetry?.weldWristLength||0,right:hands.right?.wristJoinInUpper?.fused?hands.right.wristJoinInUpper.exposed+hands.right.wristJoinInUpper.heel:hands.right?.telemetry?.weldWristLength||0};
   // Wristwatch accessory anchored cleanly to anatomical left wrist (proj.armR)
   if (!debug.depth && spec.accessory === 'watch'&&!pose.anatomy) {
     const wPos = proj.armR.ha, ePos = proj.armR.el;
