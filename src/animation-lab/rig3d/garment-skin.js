@@ -39,7 +39,19 @@ function tee(s,F,longSleeve=false,outfit='polo',cartoon9=false){
   const d=(z>0?s.profileChest:s.profileBack)*depthScale;
   let w=j===0?{pelvis:.90,lumbar:.10}:torsoWeights(clamp(t,0,1)),nearL=i>=11&&i<=13,nearR=i>=3&&i<=5;
   if(!isSleeveless&&j>=3&&j<=5&&(nearL||nearR)){const k=nearL?'left':'right',f=j===4?.34:.18;w=blendW(w,{['arm'+k]:1},f);}
-  rr.push(m.add(new V(side*width,H+t*L-(j===0&&!isCrop?5.5:0),z*d),w));
+  let vy=H+t*L-(j===0&&!isCrop?5.5:0),vx=side*width,vz=z*d;
+  if(cartoon9&&j===6&&['plainTee','tee','polo','shirt','doctor','jersey','blouse','jacket','hoodie','sweater'].includes(outfit)){
+   const structured=['polo','shirt','doctor','blouse','jacket'].includes(outfit);
+   const front=Math.max(0,z),back=Math.max(0,-z);
+   // Collar opening hugs the root of the neck in bind space. The front
+   // neckline drops subtly relative to the nape; shoulders stay separate.
+   const rx=Math.max(s.neckWidth*1.12,s.shoulderHalf*(structured?.38:.34));
+   vx=side*rx;
+   vz=z*Math.max(s.neckWidth*.79,(z>0?s.profileChest:s.profileBack)*.38);
+   vy=H+L*(.997-.020*back-(structured?.064:.035)*Math.pow(front,1.65));
+   if(outfit==='jersey')vy-=L*.032*Math.pow(front,4);
+  }
+  rr.push(m.add(new V(vx,vy,vz),w));
  }ring.push(rr);}
  let hemIds=ring[0];
  if(isLongCoat||isDress||isGown){

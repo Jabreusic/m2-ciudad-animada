@@ -1300,7 +1300,9 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   // This avoids drawing black rings at anatomical knee joints. The old fragment renderer remains available.
   let drawOrder=organic ? fragments.filter(f=>!(/^(thigh|shin|foot)[LR]$/.test(f.id))).concat(['L','R'].map(k=>{const leg=k==='L'?legs.left:legs.right;return {id:'leg'+k,z:(leg.hip.z+2*leg.knee.z+leg.ankle.z)*.25};})).sort((a,b)=>a.z-b.z) : fragments;
   if(joined)drawOrder=drawOrder.filter(f=>!['legL','legR','pelvis'].includes(f.id)).concat([{id:'lowerJoined',z:Math.min(proj.pelvis.z,torsoZ)-.9}]).sort((a,b)=>a.z-b.z);
-  solved.joinAnimeNeck=!!(artUpper&&wantsAnimeVisualHead(spec,opts)&&headMode==='calibrated'&&!debug.proxy&&!debug.landmarks&&!debug.bones);
+  const animeJoin=wantsAnimeVisualHead(spec,opts);
+  solved.joinAnimeNeck=!!(artUpper&&(animeJoin||supportsCartoon9Head(spec))&&headMode==='calibrated'&&!debug.proxy&&!debug.landmarks&&!debug.bones);
+  solved.neckJoinStyle=animeJoin?'anime':'cartoon9';
   if(solved.joinAnimeNeck){
     const torso=drawOrder.findIndex(f=>f.id==='torso'),head=drawOrder.findIndex(f=>f.id==='head');
     if(head>=0&&head<torso)drawOrder.splice(torso,0,drawOrder.splice(head,1)[0]);
@@ -1575,12 +1577,12 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         c.save();c.globalAlpha*=frontVis;
         const shiftX=sinY*waW*.42;
         c.translate(proj.collar.x+shiftX,proj.collar.y+4);c.scale(Math.max(.4,frontVis)*sc,1);
-        if(outfit==='polo'||outfit==='shirt'||outfit==='blouse'){
+        if((outfit==='polo'||outfit==='shirt'||outfit==='blouse')&&!(solved.joinAnimeNeck&&solved.neckJoinStyle==='cartoon9')){
           const colFill=outfit==='shirt'||outfit==='blouse'?CREAM:color;
           paint('M-22 -2 Q-11 10 0 15 L-8 24 L-26 6Z M22 -2 Q11 10 0 15 L8 24 L26 6Z',colFill,INK,2.6);
           const btns=outfit==='polo'?[26,41]:[26,42,58];
           for(const by of btns)oval(0,by,2.6,2.6,CREAM,INK,1.6);
-        }else if(outfit==='tee'){
+        }else if(outfit==='tee'&&!(solved.joinAnimeNeck&&solved.neckJoinStyle==='cartoon9')){
           // Crisp ribbed crewneck collar + stitched chest pocket
           paint('M-20 -1 Q0 14 20 -1 Q18 9 0 19 Q-18 9 -20 -1Z',mix(color,INK,.18),INK,2.0);
           paint('M10 30 H24 V44 Q17 48 10 44Z',mix(color,INK,.10),INK,1.6);
@@ -1595,7 +1597,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         }else if(outfit==='jersey'){
           // Athletic contrast V-neck + chest sport number + side trim
           const trim=CREAM;
-          paint('M-20 -1 L0 20 L20 -1 L14 -1 L0 12 L-14 -1Z',trim,INK,1.8);
+          if(!(solved.joinAnimeNeck&&solved.neckJoinStyle==='cartoon9'))paint('M-20 -1 L0 20 L20 -1 L14 -1 L0 12 L-14 -1Z',trim,INK,1.8);
           c.save();c.fillStyle=trim;c.strokeStyle=INK;c.lineWidth=3.0;c.font='900 28px Montserrat,Arial';c.textAlign='center';c.textBaseline='middle';
           const num=String(((actorRig.index||0)*7+10)%89+10);
           c.strokeText(num,0,48);c.fillText(num,0,48);c.restore();
@@ -1625,7 +1627,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           paint('M-34 2 Q0 28 34 2 L28 36 Q0 52 -28 36Z',mantle,INK,2.2);
           paint('M-16 14 Q0 26 16 14',null,'#f2c94c',2.6);
           oval(-16,14,5,5,'#f2c94c',INK,1.6);oval(16,14,5,5,'#f2c94c',INK,1.6);
-        }else if(outfit==='doctor'){
+        }else if(outfit==='doctor'&&!(solved.joinAnimeNeck&&solved.neckJoinStyle==='cartoon9')){
           // Lab coat inner shirt V, crisp lapels, front split down into coat skirt, chest pocket
           paint('M-15 0 L0 36 L15 0Z',color,INK,2.0);
           paint('M-24 -2 L-14 0 L0 36 L-12 42 L-27 12Z M24 -2 L14 0 L0 36 L12 42 L27 12Z','#fafcff',INK,2.2);
@@ -1842,6 +1844,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
         }
         else if(cartoon9&&supportsCartoon9Head(spec)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
           evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
+          evalHead.neckSurface=solved.joinAnimeNeck?solved._upperDepth:null;
           solved.telemetry.cartoon9Head=renderCartoon9Head(c,evalHead);
           // Recompose only cloth that is physically in front of the skull. The
           // original far sleeve stays behind; a profile arm must not vanish.
@@ -1854,7 +1857,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
               const i=y*up.w+x,p=i*4,dx=up.x0+(x+.5)/up.S-hd.centerX,dy=up.y0+(y+.5)/up.S-hd.centerY;
               const X=Math.floor(((cs*dx+sn*dy)/hd.scale-hd.x0)*hd.S),Y=Math.floor(((-sn*dx+cs*dy)/hd.scale-hd.y0)*hd.S);
               const k=Y*hd.w+X,inside=X>=0&&X<hd.w&&Y>=0&&Y<hd.h&&hd.id[k]!==0;
-              if(!inside||!up.ids[i]||up.zbuf[i]<=hd.centerZ+hd.zbuf[k]*hd.worldScale+.4)im.data[p+3]=0;
+              if(!inside||!up.ids[i]||(solved.joinAnimeNeck&&up.ids[i]===11)||up.zbuf[i]<=hd.centerZ+hd.zbuf[k]*hd.worldScale+.4)im.data[p+3]=0;
               else if(im.data[p+3])shown++;
             }
             g.putImageData(im,0,0);c.drawImage(cv,up.x0,up.y0,up.w/up.S,up.h/up.S);

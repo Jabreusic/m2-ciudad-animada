@@ -44,8 +44,23 @@ function mesh3ArtFeatures(c,m,pts,camera,col,actorRig,solved=null){
   const outfit=actorRig.spec?.outfit||'polo',structured=['polo','shirt','blouse','doctor','coat','trench','jacket'].includes(outfit);
   // Curved neckline and sewn hem stay on the fabric during turns. Keep each
   // actor's shirt color, and give structured cuts a more restrained finish.
-  if(!structured)line([[-.25,.92],[-.15,.86],[0,.84],[.15,.86],[.25,.92]],true,dark,1.25);
-  line([[-.25,.92],[-.12,.89],[.12,.89],[.25,.92]],false,dark,1.10);
+  if(!solved?.joinAnimeNeck&&!structured)line([[-.25,.92],[-.15,.86],[0,.84],[.15,.86],[.25,.92]],true,dark,1.25);
+  if(!solved?.joinAnimeNeck)line([[-.25,.92],[-.12,.89],[.12,.89],[.25,.92]],false,dark,1.10);
+  if(solved?.joinAnimeNeck&&solved.neckJoinStyle==='cartoon9'){
+   // The front collar lives entirely on the posed cloth. The neckline
+   // itself is the shared rim with the neck, not a painted oval.
+   const dot=(x,y,color,r)=>{const p=map(x*half,minY+y*h,true);if(!p)return;c.beginPath();c.arc(p.x,p.y,r,0,2*Math.PI);c.fillStyle=color;c.fill();c.strokeStyle=dark;c.lineWidth=.8;c.stroke();};
+   if(['polo','shirt','blouse','doctor'].includes(outfit)){
+    const doctor=outfit==='doctor',polo=outfit==='polo',tip=doctor?.64:polo?.77:.74;
+    const collarInk=tint(col,.34);c.globalAlpha=.94;
+    if(doctor){for(let i=0;i<=16;i++){const t=i/16,y=.69+.20*t,wide=.115*t;line([[-wide,y],[wide,y]],true,actorRig.spec.color||'#90c6cb',2.3);}}
+    for(const d of [-1,1])line([[d*.30,.92],[d*.34,.84],[d*.15,tip],[0,tip+.07]],true,collarInk,1.95);
+    line([[0,tip+.065],[0,doctor?.07:polo?.62:.18]],true,collarInk,1.25);
+    for(const y of doctor?[.55,.43,.31]:polo?[.70,.60]:[.65,.54,.42,.30])dot(doctor?.055:0,y,'#efe8da',1.65);
+    if(doctor)line([[.24,.59],[.44,.59],[.44,.47],[.24,.47],[.24,.59]],true,collarInk,1.2);c.globalAlpha=.7;
+   }else if(outfit==='jersey')line([[-.28,.93],[0,.78],[.28,.93]],true,hi,2.2);
+   else if(outfit==='tee')line([[.27,.65],[.44,.65],[.44,.51],[.27,.51],[.27,.65]],true,soft,1.2);
+  }
   for(const side of [true,false]){line([[-.76,.075],[-.38,.06],[.38,.06],[.76,.075]],side,dark,1.12);line([[-.72,.095],[-.35,.085],[.35,.085],[.72,.095]],side,hi,.55);}
   // Garment-specific seams track cloth and are masked by the sleeves.
   if(outfit==='jacket'){

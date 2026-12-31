@@ -275,8 +275,26 @@ export function renderCartoon9Head(c,ev){
     const U=a.u*A+b.u*u+d.u*v,V=a.v*A+b.v*u+d.v*v,ix=clamp(Math.floor((U-x0)*S),0,w-1),iy=clamp(Math.floor((V-y0)*S),0,h-1),i=(iy*w+ix)*4,alpha=eyeTexture[i+3]/255*smoothstep(reveal/.24);if(alpha<.03)continue;eyeDepth[k]=z;for(let q=0;q<3;q++)im.data[k*4+q]=Math.round(lerp(im.data[k*4+q],eyeTexture[i+q],alpha));im.data[k*4+3]=255;eyePixels++;eyeSides[side<0?'left':'right']++;}
   }
  }
+ // At the back of the skull the nape and neck share skin. Remove only
+ // the head's internal outline where the actual neck surface lies beneath.
+ // Preserve the front chin, beard, eyes, hair and external silhouette.
+ let napeBlendPixels=0;
+ const up=ev.neckSurface,rearBlend=smoothstep((az-1.68)/.85);
+ if(up&&rearBlend>.001){
+  const cs=Math.cos(params.roll||0),sn=Math.sin(params.roll||0);
+  for(let Y=Math.max(1,Math.floor((mesh.fMax*.47-y0)*S));Y<h-1;Y++)for(let X=1;X<w-1;X++){
+   const j=Y*w+X,o=j*4;
+   if(!data[o+3]||id[j]>1||Math.abs(data[o]-ink[0])+Math.abs(data[o+1]-ink[1])+Math.abs(data[o+2]-ink[2])>12)continue;
+   if(![j-1,j+1,j-w,j+w].some(k=>id[k]===1))continue;
+   const dx=(x0+(X+.5)/S)*sc,dy=(y0+(Y+.5)/S)*sc;
+   const u=Math.floor((centerProj.x+cs*dx-sn*dy-up.x0)*up.S),v=Math.floor((centerProj.y+sn*dx+cs*dy-up.y0)*up.S);
+   if(u<0||u>=up.w||v<0||v>=up.h||up.ids[v*up.w+u]!==11)continue;
+   for(let k=0;k<3;k++)data[o+k]=Math.round(lerp(data[o+k],sk[k]*.96,rearBlend));
+   napeBlendPixels++;
+  }
+ }
  const litPixels=shadeRaster(data,zbuf,id,w,h,S,(ev.sceneLighting&&sitcomFinish?{...ev.sceneLighting,toonHead:true}:ev.sceneLighting),ink,(_id,r,g,b)=>Math.max(r,g,b)<65?.045:.12,params.roll||0);
  if(ev.captureDepth)ev.depthSurface={x0,y0,S,w,h,zbuf,id,centerX:centerProj.x,centerY:centerProj.y,centerZ:centerProj.z,scale:sc,worldScale:scale,roll:params.roll||0};
  oc.putImageData(im,0,0);c.save();c.translate(centerProj.x,centerProj.y);c.rotate(params.roll||0);c.scale(sc,sc);c.drawImage(cv,x0,y0,W,H);c.restore();
- return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,eyeSides,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,customLook:custom};
+ return {artVersion:"cartoon9",litPixels,napeBlendPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,eyeSides,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,customLook:custom};
 }

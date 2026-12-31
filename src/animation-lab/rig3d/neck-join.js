@@ -9,7 +9,9 @@ export function addNeck(m,solved,add){
  for(const id of rim)points.push(m.points[m.urban?.inner.get(id)??id]);
  const up=new Vector3(0,1,0).applyQuaternion(chestQuat);
  const turn=new Quaternion().setFromUnitVectors(up,axis).multiply(chestQuat);
- for(const [t,dx,dz] of [[.15,1.03,.95],[.58,.86,.81],[1,.86,.86],[1.53,.98,.94],[2.05,1,1]]){
+ const cartoon=solved.neckJoinStyle==='cartoon9';
+ const stages=cartoon?[[.20,.99,.83],[.56,.87,.78],[.90,.84,.79],[1.20,.80,.74],[1.45,.72,.68]]:[[.15,1.03,.95],[.58,.86,.81],[1,.86,.86],[1.53,.98,.94],[2.05,1,1]];
+ for(const [t,dx,dz] of stages){
   const c=collar.clone().lerp(headBase,t),offset=points.length;
   for(let i=0;i<n;i++){
    const theta=i*2*Math.PI/n;
@@ -18,8 +20,13 @@ export function addNeck(m,solved,add){
    tris.push([a-n,b-n,b],[a-n,b,a]);
   }
  }
+ if(cartoon){
+  const last=points.length-n,center=points.slice(last).reduce((v,p)=>v.add(p),new Vector3()).divideScalar(n);
+  points.push(center);for(let i=0;i<n;i++)tris.push([last+i,last+(i+1)%n,points.length-1]);
+ }
  add(points,tris,2,3);
- solved.telemetry.neckJoin={segments:n,base:solved.camera.project(collar),top:solved.camera.project(headBase)};
+ const baseError=Math.max(...rim.map((id,i)=>points[i].distanceTo(m.points[m.urban?.inner.get(id)??id])));
+ solved.telemetry.neckJoin={segments:n,base:solved.camera.project(collar),top:solved.camera.project(headBase),style:cartoon?'cartoon9':'anime',sharedRimError:baseError,triangles:tris.length};
 }
 
 // Compare the underside of the jaw with the actual neck and collar, not the
