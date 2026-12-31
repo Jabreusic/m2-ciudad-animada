@@ -1,0 +1,609 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Piloto urbano",
+  "duration": 10,
+  "demo": false,
+  "seed": 2018,
+  "setting": "laia",
+  "place": 11,
+  "labels": false,
+  "showHud": false,
+  "crowd": 0,
+  "traffic": false,
+  "dubTts": false,
+  "characters": [
+    {
+      "id": "protagonista",
+      "name": "Actor M2",
+      "color": "#171c26",
+      "headwear": "cap",
+      "facialHair": "goatee",
+      "outfit": "tee",
+      "skin": "#8e563a",
+      "gender": "male",
+      "style": "buzz",
+      "pants": "#20232c",
+      "shoes": "sneakers",
+      "accessory": "chain",
+      "role": "Recreacion ilustrativa"
+    },
+    {
+      "id": "acompanante",
+      "name": "Actor 2",
+      "color": "#d9a438",
+      "headwear": "bandana",
+      "facialHair": "stubble",
+      "outfit": "hoodie",
+      "skin": "#b57952",
+      "gender": "male",
+      "style": "buzz",
+      "pants": "#24242d",
+      "shoes": "sneakers",
+      "accessory": "chain",
+      "role": "Personaje ficticio"
+    }
+  ],
+  "captions": [
+    {
+      "id": "urban-0",
+      "start": 0,
+      "end": 1,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "camera",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -0.75,
+          "z": 0,
+          "endX": -0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-1",
+      "start": 1,
+      "end": 2,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "celebrate",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "camera",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -0.75,
+          "z": 0,
+          "endX": -0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-2",
+      "start": 2,
+      "end": 3,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "right",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "camera",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": -0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-3",
+      "start": 3,
+      "end": 4,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "sit",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "right",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-4",
+      "start": 4,
+      "end": 5,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "crouch",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "camera",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-5",
+      "start": 5,
+      "end": 6,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "camera",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-6",
+      "start": 6,
+      "end": 7,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "right",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-7",
+      "start": 7,
+      "end": 8,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "profileRight",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-8",
+      "start": 8,
+      "end": 9,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "backRight",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    },
+    {
+      "id": "urban-9",
+      "start": 9,
+      "end": 10,
+      "zone": 11,
+      "space": "inside",
+      "camera": "duo",
+      "move": "still",
+      "speaker": -1,
+      "text": "",
+      "textStyle": "subtitle",
+      "light": "warm",
+      "filter": "cinema",
+      "frameMode": "group",
+      "autoFrame": true,
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "happy"
+      ],
+      "props": [
+        "none",
+        "none"
+      ],
+      "angles": [
+        "away",
+        "camera"
+      ],
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.75,
+          "z": 0,
+          "endX": 0.75,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": 0.65,
+          "z": 0.1,
+          "endX": 0.65,
+          "endZ": 0.1,
+          "visible": false
+        }
+      ],
+      "crowdOn": false,
+      "trafficOn": false,
+      "transition": "cut",
+      "idleMode": "natural"
+    }
+  ],
+  "metadata": {
+    "m2Art": [
+      {
+        "id": "tee",
+        "mode": "shirt",
+        "asset": "estrella-con-audifonos",
+        "actor": 0,
+        "start": 0,
+        "end": 10,
+        "width": 0.31,
+        "y": -0.03
+      }
+    ],
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "visualVersion": "cartoon9",
+      "visualBackend": "gpu"
+    },
+    "m2Urban": {
+      "0": {
+        "cut": "open",
+        "room": 1,
+        "jacket": "#137e87",
+        "tee": "#fff1ce",
+        "denim": "#38557d",
+        "trim": "#ffad39",
+        "rib": "#20324d"
+      }
+    }
+  }
+}
