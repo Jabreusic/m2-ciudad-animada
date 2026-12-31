@@ -1,3 +1,4 @@
+import {screenSafeRect} from './screen-graphics.js';
 export const screenTypes=['chat','notification','call','post','tv','videoCall'];
 const clean=(v,n=180)=>typeof v==='string'?v.trim().slice(0,n):'';
 export function screenSpec(raw){
@@ -48,16 +49,34 @@ export function screenAt(project,q,t){
   callElapsed:s.state==='ringing'?0:Math.max(0,(s.state==='ended'?q.start:t)-connectedStart)};
 }
 
+// Reserve the actual subtitle bounds before compositing story screens.
+export function narrativeScreenLayout(w,h,type,subtitle=null,letterbox=0,headers=[]){
+ const safe=screenSafeRect(w,h,'auto',letterbox),notice=type==='notification',tv=type==='tv';
+ const W=tv?860:480,H=tv?454:notice?150:690;
+ const gap=14*Math.min(w,h)/1080,frame=tv?0:9;
+ const bottom=Math.min(safe.bottom,subtitle?subtitle.top-gap:safe.bottom);
+ const available=Math.max(1,bottom-safe.top);
+ const scale=Math.min(safe.width/(W+2*frame),available/(H+2*frame),h*(notice?.23:.86)/H);
+ const portrait=w<h,top=safe.top+frame*scale,last=bottom-(H+frame)*scale;
+ let x=notice&&!portrait?safe.left+frame*scale:(safe.left+safe.right-W*scale)/2;
+ let y=notice?top:safe.top+(available-H*scale)/2;
+ if(notice&&headers?.length){
+  const intersects=(xx,yy)=>headers.some(b=>xx-frame*scale<b.right+gap&&xx+(W+frame)*scale>b.left-gap&&yy-frame*scale<b.bottom+gap&&yy+(H+frame)*scale>b.top-gap);
+  const right=safe.right-(W+frame)*scale;
+  if(intersects(x,y)&&!portrait&&!intersects(right,y))x=right;else if(intersects(x,y))y=Math.max(y,...headers.map(b=>b.bottom+gap+frame*scale));
+ }
+ y=Math.max(top,Math.min(last,y));
+ return {W,H,x,y,scale,bounds:{left:x-frame*scale,top:y-frame*scale,right:x+(W+frame)*scale,bottom:y+(H+frame)*scale}};
+}
 export function drawScreen(g,s,context={}){
- if(!s)return;
- if(s.type==='videoCall'){drawVideoCall(g,s,context);return;}
+ if(!s)return null;
+ if(s.type==='videoCall')return drawVideoCall(g,s,context);
  const {width:w,height:h}=g.canvas;
  const notice=s.type==='notification',tv=s.type==='tv';
- const W=tv?860:480,H=tv?454:notice?150:690;
- const scale=Math.min(w*.92/W,h*(notice?.23:.86)/H);
+ const {W,H,x,y,scale,bounds}=narrativeScreenLayout(w,h,s.type,context.subtitleBounds,context.letterbox,context.headerBounds);
  g.save();
  if(!notice&&!tv){g.fillStyle='#07131fe0';g.fillRect(0,0,w,h)}
- g.translate((w-W*scale)/2,notice?(w>h?h*.73:h*.055):(h-H*scale)/2);g.scale(scale,scale);
+ g.translate(x,y);g.scale(scale,scale);
  function rect(x,y,w,h,r,color){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=color;g.fill()}
  function font(size,bold=true){g.font=(bold?'700 ':'400 ')+size+'px Montserrat,Arial'}
  function label(str,x,y,size,color,max=W-60,align='left',bold=true){
@@ -120,7 +139,7 @@ export function drawScreen(g,s,context={}){
    label('♥   Me gusta      ·      Compartir',37,624,21,blue,414);
   }
  }
- g.restore();
+ g.restore();return bounds;
 }
 
 // A narrative screen (never a real call): deterministic 9:16 / 16:9 layout.

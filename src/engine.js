@@ -1199,7 +1199,13 @@ export class CityEngine {
   if(t<2.4&&this.config.title)overlay.headers.push({text:this.config.title.toUpperCase().slice(0,28),offset:showHud?77:0,size:43,color:'#fff2d0',alpha:fade,shadow:aerial||!showHud});
   if(!deferSubtitle)overlay.reservations=drawScreenHeaders(g,w,h,overlay.headers,letterbox);
   const cue=this.sceneState.cue;
-  drawScreen(g,this.sceneState.screen,{characters:this.config.characters,sceneState:this.sceneState,activeSpeaker:this.sceneState.activeSpeaker,unifiedRig:this.config.metadata?.m2UnifiedRig,renderPortrait:renderCallPortrait,mouthSampler:this.mouthSampler,lipSyncOffset:this.config.lipSyncOffset||0,time:t});
+  const screenText=this.sceneState.activeText!==undefined?this.sceneState.activeText:(cue?.text??'');
+  const screenSp=this.sceneState.activeSpeaker!==undefined?this.sceneState.activeSpeaker:(cue?.speaker??-1);
+  const screenSpeaker=this.config.characters[screenSp]?.name??'';
+  const screenSubtitle=screenText&&!['card','bubble'].includes(cue?.textStyle)?subtitleLayout(g,w,h,screenText,screenSpeaker,{letterbox}):null;
+  const screenBounds=drawScreen(g,this.sceneState.screen,{characters:this.config.characters,sceneState:this.sceneState,activeSpeaker:this.sceneState.activeSpeaker,unifiedRig:this.config.metadata?.m2UnifiedRig,renderPortrait:renderCallPortrait,mouthSampler:this.mouthSampler,lipSyncOffset:this.config.lipSyncOffset||0,time:t,letterbox,subtitleBounds:screenSubtitle?.bounds,headerBounds:overlay.reservations});
+  overlay.report.screen=screenBounds??null;
+  if(screenBounds)overlay.reservations.push(screenBounds);
   // Render overlapping sub-dialogues / comic interjections as secondary speech bubbles
   if(cue?.subDialogue?.length){
    for(const sd of cue.subDialogue){

@@ -188,7 +188,9 @@ export function renderCompositedFrame(ctx,t,duration,tracks,renderBase){
  const subtitle=overlay?.subtitle;
  const sl=subtitle?subtitleLayout(ctx,w,h,subtitle.text,subtitle.speaker,{letterbox}):null;
  if(sl){drawSubtitle(ctx,sl,subtitleOpacity(t,subtitle.start,subtitle.end));occupied.push(sl.bounds);}
- const report={subtitle:sl?.bounds??null,texts:[],letterbox,split:split?.layout??null};
+ const screen=!split?overlay?.report?.screen??null:null;
+ if(screen)occupied.push(screen);
+ const report={subtitle:sl?.bounds??null,screen,texts:[],letterbox,split:split?.layout??null};
  // Reserve layout even before the first glyph is visible.
  for(const k of tracks?.texts??[]){
   if(k.mode!=='screen')continue;
