@@ -303,6 +303,8 @@ En `vehicles` añade por ejemplo `{"id":"moto","type":"motorcycle","driver":"tit
 
 Usa `vehicleId` en los eventos. Ejemplo de desplazamiento dentro del plano exterior, `{"id":"viaje","type":"vehicleMove","vehicleId":"moto","at":1,"end":5,"endX":4,"endZ":0.4}`. Para subir, bajar o encender las luces usa `boardVehicle` con `actor,seat`, `exitVehicle` con `actor` o `vehicleLights` con `lights` booleano. Baja a los ocupantes antes de pasar a un interior. Para seguir el vehículo usa `camera:"followVehicle"` con `focusVehicle:"moto"`.
 
+**Motocicleta Cartoon9 (rig anatómico v1):** utiliza los anclajes físicos del asiento, dos reposapiés por persona y los dos puños del guía del conductor. El pasajero conserva las manos independientes; no agarra el guía. El cuerpo sigue el giro de la moto aunque el plano pida otro ángulo, y las piernas se ordenan por profundidad en relación con el chasis 3D. El modelo redondeado está inspirado en los dibujos originales de Jabreu de 2024. Probado con conductor y pasajero en varios ángulos, parados y en marcha. Usa `actions:["ride","ride"]` o `auto`, sin obligar a los actores a mirar a cámara. `boardVehicle` y `exitVehicle` aún cambian de estado instantáneamente: no prometen una transición animada de subir/bajar. Otros vehículos conservan su implementación anterior.
+
 ### 7. Ambiente, ritmo y sonido
 
 - `lightTo` interpola desde una luz explícita. `fade` va de 0 a 1 s y `transitionDur` de 0.08 a 1.2 s. `blur`, `dof` y `sceneShake` van de 0 a 1. `timeScale` 0.2–2.5 afecta a la animación visual, sin reescribir las marcas del guion ni retimar el audio.
