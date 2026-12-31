@@ -34,3 +34,11 @@ node sync-guide-catalog.mjs
 - Se comprobó el selector del editor, conservación JSON y exportación real MP4: 6 s, 144 cuadros 640×360 a 24 fps, H.264, sin pista de audio; FFmpeg decodificó los 144 cuadros.
 - Pruebas anteriores de cámara sitcom ahora guardan evidencia en `evidence/sitcom-studio-camera` o `M2_SITCOM_EVIDENCE`, sin escribir en Descargas.
 - Evidencia local: `evidence/smart-camera/CAMARAS.jpg`, `metrics.json`, `Camaras-6s-silencioso.mp4`, `export-metrics.json`. Al integrarse con otras ramas, regenerar capabilities.json desde buildCapabilitiesManifest para conservar sus adiciones.
+
+## Dirección de diálogo con puesta en escena abierta (opcional)
+
+Activar con `"metadata": {"m2DialogueStaging": {"enabled": true}}` (conservar las otras claves de metadata).
+- En planos de sitcom interiores, actores libres de pie con ángulo auto/partner abren el torso hacia el público, mantienen el interlocutor como objetivo de mirada y suavizan el giro al cambiar de interlocutor.
+- Los ángulos explícitos, el movimiento, las sillas, los objetos en mano y los contactos físicos mantienen su dirección específica.
+- Una conversación estática en el mismo plano de grupo (master, two o three), con marcas manuales estacionarias y todos los sujetos incluidos, conserva un recorrido de cámara para toda la toma. Se toma el movimiento de la primera intervención. Los cambios de plano siguen siendo cortes.
+- Las tomas normales quedan intactas si se omite esta opción. Validar acciones y posiciones antes de activarlo en material existente.

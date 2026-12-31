@@ -241,3 +241,48 @@ export function resolveSitcomCoverage({raw,pick,scene,characters,targetActor=-1,
  if(intent!=='still')return movingCoverage(best,{...context,mode:best.mode},cue,time,intent);
  return best;
 }
+
+// New optional dialogue mode joins adjacent group coverage without resetting
+// the camera on every line. Real shot changes stay cuts.
+export function joinSitcomCoverage(from,to,scene,characters,aspect,elapsed){
+ const duration=Math.min(.65,Math.max(.1,(scene.cue?.end-scene.cue?.start)*.8||.65));
+ if(!from||!to||elapsed>=duration||from.mode!==to.mode||from.blocked||to.blocked||from.overlap||to.overlap||
+ String([...from.subjects].sort())!==String([...to.subjects].sort()))return to;
+ const visible=scene.actors.map((a,i)=>a.visible?actorInfo(a,i,characters):null).filter(Boolean);
+ if(visible.some(b=>b.a.walking||b.a.running)||scene.solids?.some(s=>segmentBox(from.pos,to.pos,s)))return to;
+ const u=smoother(clamp(elapsed/duration,0,1)),mix=(a,b)=>a+(b-a)*u;
+ const cam={...to,pos:from.pos.map((v,i)=>mix(v,to.pos[i])),look:from.look.map((v,i)=>mix(v,to.look[i])),fov:mix(from.fov,to.fov)};
+ if(cam.pos[2]<Math.max(...visible.map(a=>a.z))+.70)return to;
+ const subjects=visible.filter(a=>to.subjects.includes(a.i)),rects=subjects.map(a=>fitRect(a,to.mode,!!(from.motion?.protectedHands||to.motion?.protectedHands)));
+ const ctx={rects,mode:to.mode,visible,subjects,primary:subjects[0],solidList:scene.solids??[],aspect};
+ // Entire interpolation is only accepted if both the path and current framing
+ // remain clear. Existing deliberate cuts are not touched.
+ const m=evaluateCoverage(cam,ctx);
+ if(m.blocked||m.overlap||m.maxX>.94||m.maxY>.88)return to;
+ return {...cam,fit:{x:m.maxX,y:m.maxY},join:u};
+}
+
+// A stationary group conversation has a single continuous dolly/rail over
+// the whole dialogue, not a freshly fitted camera for every line.
+export function resolveDialogueRail({raw,pick,scene,characters,aspect,cue,time,project}){
+ if(project.metadata?.m2DialogueStaging?.enabled!==true||!cue||!scene.set?.inside||!['sitcomMaster','sitcomThree','sitcomTwo'].includes(raw))return null;
+ const count=scene.actors.filter(a=>a.visible).length;
+ if(count<2||raw==='sitcomTwo'&&count>2||raw==='sitcomThree'&&count>3)return null;
+ const marks=cue.blocking??[];
+ if(scene.actors.some((a,i)=>a.visible&&(!marks[i]?.manual||a.walking||a.running||a.seatLocked||a.anchorId||a.vehicleId||a.interactionFacing||a.worldInteraction)))return null;
+ const sameMarks=q=>q?.camera===raw&&q.world===cue.world&&q.space===cue.space&&characters.every((_,i)=>{
+  const a=marks[i],b=q.blocking?.[i];return a?.manual&&b?.manual&&a.visible===b.visible&&Math.hypot(a.x-b.x,a.z-b.z)<.005&&Math.hypot(b.endX-b.x,b.endZ-b.z)<.005;
+ })&&!plannedTravel(q,characters.map((_,i)=>i),project);
+ const safeActions=new Set(['auto','idle','talk','point','crossed','think','shrug','wave','shock','doubleTake','handsOnHead','facepalm','bellyLaugh','laugh','sad','celebrate','searchPocket','present']);
+ const eligible=q=>sameMarks(q)&&q.actions.every(a=>safeActions.has(a))&&!q.interactions?.length;
+ if(!eligible(cue))return null;
+ let first=scene.index,last=scene.index;
+ while(first>0&&eligible(project.captions[first-1])&&Math.abs(project.captions[first-1].end-project.captions[first].start)<.001)first--;
+ while(last<project.captions.length-1&&eligible(project.captions[last+1])&&Math.abs(project.captions[last].end-project.captions[last+1].start)<.001)last++;
+ if(first===last)return null;
+ const q0=project.captions[first],q1=project.captions[last],move=mobileMoves.has(q0.move)?q0.move:'smart';
+ const fixed={...scene,activeSpeaker:scene.actors.findIndex(a=>a.visible),actors:scene.actors.map(a=>({...a,action:'point',jump:0}))};
+ const railCue={...q0,end:q1.end,move,actions:characters.map(()=> 'point'),speaker:fixed.activeSpeaker,text:q0.text||'Dialogue'};
+ const cam=resolveSitcomCoverage({raw,pick,scene:fixed,characters,aspect,cue:railCue,time,project});
+ return cam&&!cam.blocked&&!cam.overlap?{...cam,rail:{first,last}}:null;
+}

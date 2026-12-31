@@ -1,5 +1,6 @@
 import {syncArt,withPrints} from './art.js';
-import {isSitcomCoverage,resolveSitcomCoverage,plannedTravel} from './sitcom-camera.js';
+import {isSitcomCoverage,resolveSitcomCoverage,plannedTravel,joinSitcomCoverage,resolveDialogueRail} from './sitcom-camera.js';
+import {applyDialogueStaging,priorDialogueCue} from './dialogue-staging.js';
 import {streetHeight,doorSwing,frontDoor} from './exteriores.js';
 import {drawScreen} from './sitcom.js';
 import {renderCallPortrait} from './video-call-portrait.js';
@@ -958,10 +959,16 @@ export class CityEngine {
     }
    }
   }
+  const stagingPrev=priorDialogueCue(c,scene,t);
+  const stagingPrior=stagingPrev?direction(c,Math.max(0,stagingPrev.end-1e-6),false,false):null;
   // Explicit sitcom lenses, and the existing automatic sitcom mode for
   // interiors, use the final studio framing instead of the generic retreat.
   if(isSitcomCoverage(rawShot,set.inside)){
-   const studio=resolveSitcomCoverage({raw:rawShot,pick:shot,scene,characters:c.characters,targetActor:narTarget,aspect:this.camera.aspect,cue:cineCue,time:t,project:c});
+   let studio=resolveDialogueRail({raw:rawShot,pick:shot,scene,characters:c.characters,aspect:this.camera.aspect,cue:cineCue,time:t,project:c})??resolveSitcomCoverage({raw:rawShot,pick:shot,scene,characters:c.characters,targetActor:narTarget,aspect:this.camera.aspect,cue:cineCue,time:t,project:c});
+   if(studio&&!studio.rail&&stagingPrior&&stagingPrev.camera===rawShot&&!narCam&&["sitcomMaster","sitcomTwo","sitcomThree"].includes(rawShot)){
+    const previous=resolveSitcomCoverage({raw:rawShot,pick:shot,scene:stagingPrior,characters:c.characters,aspect:this.camera.aspect,cue:stagingPrev,time:stagingPrev.end-1e-6,project:c});
+    studio=joinSitcomCoverage(previous,studio,scene,c.characters,this.camera.aspect,t-cue.start);
+   }
    if(studio){
     this.camera.position.set(...studio.pos);this.camera.lookAt(vec(studio.look));this.camera.fov=studio.fov;this.camera.zoom=1;this.camera.updateProjectionMatrix();
     scene.sitcomCamera=studio;
@@ -998,6 +1005,7 @@ export class CityEngine {
   this.shopLight.position.set(set.inside?0:-1.6,set.inside?3.97:2.8,set.inside?-.95:-2.4);
   this.shopLight.intensity=(set.inside?11:7)*power;
   this.fog.color.copy(this.scene.background);
+  applyDialogueStaging(c,scene,t,stagingPrior);
   let torchHolder=-1, torchRelYaw=0;
   const actorViews=this.actors.map((p,k)=>{
    const pose=scene.actors[k],scale=getActorWorldScale(c.characters[k]),z=pose.z;
