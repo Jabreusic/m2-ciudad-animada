@@ -154,6 +154,7 @@
     "anatomyActionCodes": [
       "typePhone",
       "readPhone",
+      "readPaper",
       "searchPocket",
       "openDrawer",
       "serveFood",
@@ -354,14 +355,23 @@
       "guitar": "dos contactos calibrados para Japosai; otros actores necesitan revisión"
     },
     "functionalProps3D": {
-      "stage": 1,
+      "stage": 2,
       "objects": [
         "shoppingBag",
         "bag",
         "bottle",
         "waterBottle",
-        "glass"
+        "glass",
+        "paper",
+        "document",
+        "letter",
+        "receipt",
+        "sheetMusic",
+        "map",
+        "photo"
       ],
+      "readingAction": "readPaper",
+      "sheetEdgeGrip": true,
       "dualHand": true,
       "sharedStageHeldMesh": true,
       "flexibleBag": {
@@ -1438,6 +1448,7 @@
   "actions": [
     "typePhone",
     "readPhone",
+    "readPaper",
     "searchPocket",
     "openDrawer",
     "serveFood",

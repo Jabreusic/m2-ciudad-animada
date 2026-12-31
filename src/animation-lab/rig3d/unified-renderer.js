@@ -10,6 +10,7 @@ import { solveFootLockAndWeight } from '../../performance-engine/foot-lock.js';
 import { sampleTextViseme } from '../../character-v3.js';
 import { expressions, props as storyProps, outfits as storyOutfits } from '../../story.js';
 import { Vector3 as V, Quaternion, Matrix4 } from '../../../vendor/three.module.js';
+import {civilianSolid} from './civilian-grip.js';
 import { buildPropSolid3D, gripFrame } from './hand-rig.js';
 import { resolvePropArchetype } from './prop-archetypes.js';
 import { getFunctionalPropSpec, isFlexibleBagProp, computePropMass, evaluateBagInertia } from '../../functional-props-3d.js';
@@ -91,6 +92,7 @@ const legitMood=m=>typeof m==='string'&&m!=='auto'&&Object.hasOwn(expressions,m)
 const validMood=m=>legitMood(m)?m:'neutral';
 const supportActions=new Set(['auto','idle','right','left','runRight','runLeft','sit','standUp','talk','think','point','shrug','argue','carry','shock','sad','wave','crossed','eyebrowRaise','doubleTake','searchPocket','lean','crouch']);
 const supportActionsAnatomy=new Set([
+ 'readPaper',
  ...supportActions,
  'handsOnHead','phone','readPhone','typePhone','laugh','bellyLaugh','celebrate','facepalm','panic',
  'drink','eat','hug','clap','slowClap','whisper','interrupt','dramaticGasp','serveFood','openDrawer',
@@ -238,10 +240,12 @@ export function createUnifiedActorRenderer(spec,index){
   const handGestures={left:walking?'neutral':open>.16?'open':'neutral',right:walking?'neutral':open>.16?'open':'neutral'};
   if(perfHands){handGestures.left=perfHands.left.hand;handGestures.right=perfHands.right.hand;}else if(gesture==='point')handGestures.right='point';
   const held=pose.heldHands||{};
+  const managedIds=new Set(pose.managedPropIds||[]);
   const useAnatomy=config.anatomyVersion==='v1'||config.anatomy===true;
   const naturalActing=config.naturalActing===true||useAnatomy;
   const propOf=(kind)=>{if(kind==='glass'&&pose.interactionManaged)return null;const hand=held.right?.type===kind?'right':held.left?.type===kind?'left':pose.prop===kind?'right':null;return hand&&(pose.rigContacts||[]).some(q=>q.hand===hand&&q.weight>0)?null:hand;};
   const glassHand=propOf('glass');
+  const isReadPaper=useAnatomy&&upper==='readPaper';
   const isPhoneAction=useAnatomy&&(upper==='phone'||upper==='readPhone'||upper==='typePhone');
   const phoneHand=useAnatomy?(propOf('phone')||(isPhoneAction&&!glassHand?'right':null)):null;
   const plateHand=useAnatomy?(propOf('plate')||(upper==='serveFood'&&!glassHand&&!phoneHand?'right':null)):null;
@@ -255,7 +259,7 @@ export function createUnifiedActorRenderer(spec,index){
   if(useAnatomy){
    for(const hName of ['right','left']){
     const hObj=held[hName];
-    if(!hObj||!hObj.type||['none','glass','phone','plate'].includes(hObj.type))continue;
+    if(!hObj||!hObj.type||managedIds.has(hObj.id)||['none','glass','phone','plate'].includes(hObj.type))continue;
     const hSlot=anatomicalToRigSlot(hName);
     if(usedSlots.has(hSlot)||blockedHand(hName))continue;
     usedSlots.add(hSlot);
@@ -263,7 +267,7 @@ export function createUnifiedActorRenderer(spec,index){
    }
    if(!genericEntries.length&&!slot&&!phoneSlot&&!plateSlot){
     const fallbackId=upper==='playGuitar'?'guitar':((upper==='aim'||upper==='shoot')&&(!pose.prop||pose.prop==='none')?'gun':(pose.prop&&!['none','glass','phone','plate'].includes(pose.prop)?pose.prop:null));
-    if(fallbackId&&!blockedHand('right')){
+    if(fallbackId&&!blockedHand('right')&&!Object.values(held).some(h=>h?.type===fallbackId&&managedIds.has(h.id))){
      const fSlot=anatomicalToRigSlot('right');
      usedSlots.add(fSlot);
      genericEntries.push({id:fallbackId,handName:'right',slot:fSlot,obj:{id:fallbackId,type:fallbackId,color:pose.propColor||null,state:'intact',scale:1}});
@@ -296,10 +300,19 @@ export function createUnifiedActorRenderer(spec,index){
    const hObj=entry.obj||{};
    const isBag=isFlexibleBagProp(entry.id);
    const isBottle=entry.id==='bottle'||entry.id==='waterBottle';
+   const isSheet=['paper','document','letter','receipt','sheetMusic','map','photo'].includes(entry.id);
    let basePos=arch.offset(s,eSide,pelvisOffset[1]);
    let tilt=entry.id==='guitar'?Math.sin(pt*5)*.04:0;
    let bagInertia=null;
-   if(isBag){
+   if(isSheet){
+    const readWeight=isReadPaper?1:0;
+    const heavy=s.bellyHalf>s.chestHalf*1.25,small=s.shoulderHalf<49;
+    // Center the sheet when reading; otherwise hold to one side with subtle
+    // follow-through from breathing and stride, avoiding an independent float.
+    const drift=walking?Math.cos((entry.slot==='left'?leftPhase:rightPhase)*Math.PI*2)*3*walkWeight:Math.sin(pt*1.6)*1.3;
+    basePos=[eSide*lerp(shX*.52,0,readWeight),s.legSpan+pelvisOffset[1]+s.torsoLen*lerp(.50,(heavy?.62:.55),readWeight)+drift,lerp(49,(heavy?66:50),readWeight)];
+    tilt=eSide*(.08+Math.sin(pt*1.3)*.026);
+   }else if(isBag){
     const mass=computePropMass(entry.id,hObj);
     const armPhase=entry.slot==='left'?leftPhase:rightPhase;
     bagInertia=evaluateBagInertia({
@@ -328,9 +341,11 @@ export function createUnifiedActorRenderer(spec,index){
     hand:entry.slot,
     localPos:blendRetrieve(entry.handName,entry.slot,basePos),
     tilt,
+    reading:isSheet&&isReadPaper,
+    ...(isSheet&&isReadPaper?{readingPitch:s.bellyHalf>s.chestHalf*1.25?.5:1,readingAngle:entry.id==='letter'||s.bellyHalf>s.chestHalf*1.25?1.57:s.shoulderHalf<49?.6:.9}:{}),
     color:hObj.color||pose.propColor||null,
     state:hObj.state||'intact',
-    scale:Number.isFinite(hObj.scale)?hObj.scale:1,
+    scale:(Number.isFinite(hObj.scale)?hObj.scale:1)/(isSheet?(pose.scale||1):1),
     fill:Number.isFinite(hObj.fill)?hObj.fill:(hObj.containedCount>0?clamp(.45+hObj.containedCount*.22,.45,1):undefined),
     containedCount:hObj.containedCount||0,
     ...(bagInertia?{swayX:bagInertia.swayX,swayZ:bagInertia.swayZ,stretch:bagInertia.stretch,mass:bagInertia.mass,restFactor:0}:{}),
@@ -339,6 +354,15 @@ export function createUnifiedActorRenderer(spec,index){
   };
   const propGeneric=buildGenericDescriptor(primaryGen);
   const propGeneric2=buildGenericDescriptor(secondaryGen);
+  // One shared reading sheet, never a duplicate. Reserve a free support hand
+  // only for large sheets; both arms keep their normal handedness.
+  const readingProp=[propGeneric,propGeneric2].find(p=>p?.reading&&['paper','document','sheetMusic','map'].includes(p.id));
+  if(readingProp&&!pose.handover&&!pose.worldInteraction&&s.bellyHalf<=s.chestHalf*1.25){
+    const otherSlot=readingProp.hand==='left'?'right':'left';
+    if(!usedSlots.has(otherSlot)&&!blockedHand(otherSlot==='left'?'right':'left')){
+      readingProp.supportHand=otherSlot;usedSlots.add(otherSlot);
+    }
+  }
   if(genericSlot&&genericArch){
    handGestures[genericSlot]=genericArch.gripPose;
    if(genericArch.twoHanded){
@@ -533,12 +557,16 @@ export function createUnifiedActorRenderer(spec,index){
   if(social?.drop>0){pelvisOffset[1]-=social.drop;pelvisOffset[2]-=social.drop*.13;seatOverride=Math.max(seatOverride,Math.min(.6,social.drop/s.legSpan));groundedOverride=[true,true];}
   if(pose.chairArrangement?.stoop>0){const w=Math.min(1,pose.chairArrangement.stoop/.15);pelvisOffset[0]*=1-.82*w;pelvisOffset[1]-=pose.chairArrangement.stoop/(2.79/512*(pose.scale||1));pelvisOffset[2]+=5*w;}
   const glassHandSlot=slot;
-  const heldPropSlots=new Set([slot,phoneSlot,plateSlot,genericSlot,generic2Slot].filter(Boolean));
+  const heldPropSlots=new Set([slot,phoneSlot,plateSlot,genericSlot,generic2Slot,readingProp?.supportHand].filter(Boolean));
   const contactTargets={};
   const localToCam=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw),camToLocal=localToCam.clone().invert();
   for(const q of pose.rigContacts||[]){
-   const contactSlot=anatomicalToRigSlot(q.hand),hr=contactSlot==='left'?rig.handRigL:rig.handRigR,w=clamp(q.weight,0,1),point=new V(...q.centerRig);let pin,frame,solid=null,kind=q.kind==='glass'?'glass':q.kind==='bagHandle'?'bagHandle':q.kind==='phone'?'phone':q.kind==='chairGrip'?'grip':'open';
-   if(q.kind==='glass'||q.kind==='phone'||q.kind==='bagHandle'){
+   const contactSlot=anatomicalToRigSlot(q.hand),hr=contactSlot==='left'?rig.handRigL:rig.handRigR,w=clamp(q.weight,0,1),point=new V(...q.centerRig);let pin,frame,solid=null,kind=q.kind==='glass'?'glass':q.kind==='bagHandle'?'bagHandle':q.kind==='phone'?'phone':q.kind==='chairGrip'?'grip':q.kind==='sheetEdge'?'pinch':'open';
+   if(q.kind==='sheetEdge'){
+    const orientation=new Quaternion().setFromAxisAngle(new V(0,1,0),(q.yawRad||0)-(pose.cameraYaw||0));
+    const prop=civilianSolid(q.sheetType,point,orientation,0,{objectId:q.objectId,scale:(q.objectScale||1)/(pose.scale||1)});
+    if(!prop)continue;const gf=gripFrame(hr,prop,useAnatomy);pin=gf.pin;frame=gf.q;if(w>.999&&q.visible)solid=prop;
+   }else if(q.kind==='glass'||q.kind==='phone'||q.kind==='bagHandle'){
     const prop=buildPropSolid3D(q.kind,point,localToCam,{id:q.objectId,radius:q.radiusRig,halfHeight:q.halfHeightRig,wrapAngle:1.12});
     const gf=gripFrame(hr,prop,useAnatomy);pin=gf.pin;frame=gf.q;if(w>.999&&q.visible)solid=prop;
    }else{
@@ -580,7 +608,7 @@ export function createUnifiedActorRenderer(spec,index){
    const arc=Math.sin(Math.PI*u)*14;
    const hSlot=anatomicalToRigSlot((wiObj?.hand||ho?.hand)==='left'?'left':'right');
    const hSide=hSlot==='left'?-1:1;
-   const activePropOnSlot=(propGeneric&&propGeneric.hand===hSlot)?propGeneric:(propGeneric2&&propGeneric2.hand===hSlot)?propGeneric2:(glass&&glass.hand===hSlot)?glass:null;
+   const activePropOnSlot=(propGeneric&&propGeneric.hand===hSlot)?propGeneric:(propGeneric2&&propGeneric2.hand===hSlot)?propGeneric2:(glass&&glass.hand===hSlot)?glass:(phone&&phone.hand===hSlot)?phone:null;
    if(wi==='give'||pose.handover){
     handTargets[hSlot]=[hSide*(shX+20*u),s.legSpan+pelvisOffset[1]+s.torsoLen*.54+arc,lerp(36,72,u)];
     handGestures[hSlot]=genericArch?.gripPose||'open';

@@ -1,10 +1,11 @@
 import {Vector3 as V} from '../../../vendor/three.module.js';
 import {buildPropSolid3D, gripFrame} from './hand-rig.js';
-import {buildFunctionalPropMeshData, getFunctionalPropSpec} from '../../functional-props-3d.js';
+import {buildFunctionalPropMeshData, getFunctionalPropSpec, SHEET_DIMENSIONS} from '../../functional-props-3d.js';
 
 // Explicitly scoped to approved mundane & functional 3D props.
 // Shape, shared 3D mesh, dimensions and anatomical grasp travel together.
 export const civilianGrips=Object.freeze({
+ ...Object.fromEntries(Object.entries(SHEET_DIMENSIONS).map(([id,d])=>[id,{shape:'sheet',sheetEdge:true,...d,functional3d:true}])),
  bottle:{shape:'bottle',cylinder:true,radius:9,halfHeight:17,functional3d:true},
  waterBottle:{shape:'bottle',cylinder:true,radius:9,halfHeight:17,functional3d:true},
  shoppingBag:{shape:'plasticBag',bagHandle:true,radius:4.6,halfHeight:13.5,functional3d:true},
@@ -19,7 +20,12 @@ export function civilianSolid(id,center,quat,clearance=0,opts={}){
  const spec=civilianGrips[id];if(!spec)return null;
  const scale=Number.isFinite(opts.scale)?Math.max(0.3,Math.min(2.5,opts.scale)):1;
  let solid;
- if(spec.bagHandle){
+ if(spec.sheetEdge){
+  solid=buildPropSolid3D('phone',center,quat,{id:opts.objectId||id,halfW:spec.halfW*scale,halfH:spec.halfD*scale,halfD:spec.halfH*scale,gripClearance:clearance});
+  solid.propType='sheetEdge'; solid.sheetAngle=opts.readingAngle??Math.PI/2;
+  solid.meshData=opts.meshData||buildFunctionalPropMeshData(id,opts);
+  solid.propScale=scale;
+ }else if(spec.bagHandle){
   const meshData=opts.meshData||buildFunctionalPropMeshData(id,{
    color:opts.color,
    state:opts.state,

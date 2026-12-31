@@ -93,7 +93,7 @@ export function evaluateInteractionTracks(project,scene,t){
    if(idx>=0)result.managed.add(idx);
    const weight=activeWeight(c,t);if(weight<=0||!['left','right'].includes(c.hand))continue;
    if(!visible)continue;
-   add(idx,{kind:fSpec?.gripKind==='bagHandle'?'bagHandle':'glass',objectId:obj.id,hand:c.hand,weight,center,radius:rad*objScale,halfHeight:halfH*objScale,owner:obj.owner,visible});
+   add(idx,{kind:fSpec?.gripKind==='sheetEdge'?'sheetEdge':fSpec?.gripKind==='bagHandle'?'bagHandle':'glass',objectId:obj.id,hand:c.hand,weight,center,radius:rad*objScale,halfHeight:halfH*objScale,owner:obj.owner,visible,...(fSpec?.gripKind==='sheetEdge'?{sheetType:obj.type,objectScale:objScale,yawRad:(obj.yaw??0)*Math.PI/180}:{})});
   }
  }
  for(const c of cfg.supports||[]){

@@ -1043,7 +1043,7 @@ export class CityEngine {
    if(effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig.visualBackend==='gpu'&&!this.disableGpuOffscreenCulling&&!pose.speaking&&!managed&&!rigContacts.length&&(!pose.prop||pose.prop==='none')&&!Object.values(pose.heldHands||{}).some(Boolean)&&!scene.automatic?.shots?.length&&isSpriteOutsideCamera(p.sprite,this.camera)){
     p.sprite.visible=false;this.gpuRenderStats.offscreenCulled++;return;
    }
-   withPrints(c.metadata?.m2Art,t,k,()=>p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,
+   withPrints(c.metadata?.m2Art,t,k,()=>p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,managedPropIds:Object.values(pose.heldHands||{}).filter(h=>h&&unifiedInteractions.visuals.has(h.id)).map(h=>h.id),
       sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,
       m2UnifiedRig:effectiveUnifiedRig,urbanStyle:c.metadata?.m2Urban?.[k],performanceTime:t,
     clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)}));

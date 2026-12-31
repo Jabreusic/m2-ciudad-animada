@@ -10,7 +10,7 @@ import {applyChairArrangements} from './animation-lab/rig3d/chair-arrangement.js
 import {getActorWorldScale} from './character-v3.js';
 import {getHandheldPropsMap} from './object-catalog.js';
 export const actions={
- typePhone:'Escribir y enviar',readPhone:'Leer mensaje',searchPocket:'Buscar en bolsillo',
+ typePhone:'Escribir y enviar',readPhone:'Leer mensaje',readPaper:'Leer papel / documento',searchPocket:'Buscar en bolsillo',
  openDrawer:'Abrir gaveta',serveFood:'Servir comida',playGuitar:'Tocar guitarra',
  auto:'Automático',
  idle:'En reposo',
@@ -823,7 +823,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const anchorAction=seatPose?'ride':anchorPose?(anchorPose.mode==='lie'?'lie':anchorPose.mode==='sit'?'sit':anchorPose.mode==='lean'?'lean':null):null;
   const {chairContact,seated,standing}=seatStates[i];
   const action=seated&&!standing?'sit':cov?.action||layer?.locomotion||(baseAction!=='auto'?baseAction:anchorAction)||'auto';
-  const upperAction=cov?.action?null:(layer?.upperAction||(seated&&['talk','point','wave','shrug','think','crossed','laugh','sad','handsOnHead','facepalm','readPhone','typePhone','playGuitar','drink','eat','searchPocket'].includes(baseAction)?baseAction:null));
+  const upperAction=cov?.action?null:(layer?.upperAction||(seated&&['talk','point','wave','shrug','think','crossed','laugh','sad','handsOnHead','facepalm','readPhone','typePhone','readPaper','playGuitar','drink','eat','searchPocket'].includes(baseAction)?baseAction:null));
   const headAction=layer?.headAction||null;
   const torsoAction=layer?.torsoAction||null;
   const intensity=layer?.intensity??1;
@@ -1005,7 +1005,8 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const rightObj=actorHands.right&&Object.hasOwn(props,actorHands.right.type)?actorHands.right:null;
   const explicitProp=layer?.prop||(cue?.props?.[i]&&cue.props[i]!=='none'?cue.props[i]:null);
   const listed=explicitProp&&!worldState.released[i].has(explicitProp)?explicitProp:null;
-  const impliedProp=({typePhone:'phone',readPhone:'phone',playGuitar:'guitar'})[finalUpperAction||action];
+  const paperReleased=['paper','document','letter','receipt','sheetMusic','map','photo'].some(type=>worldState.released[i].has(type));
+  const impliedProp=({typePhone:'phone',readPhone:'phone',readPaper:paperReleased?null:'paper',playGuitar:'guitar'})[finalUpperAction||action];
   const prop=cov?.directed?cov.prop:handover?(handover.prop||'none'):(listed||(heldObj&&Object.hasOwn(props,heldObj.type)?heldObj.type:impliedProp||'none'));
   const leftProp=cov?.directed?'none':(leftObj?leftObj.type:'none');
   const rightProp=cov?.directed?'none':(rightObj?rightObj.type:'none');
@@ -1021,7 +1022,7 @@ export function direction(c,t,sampleDrops=true,blend=true){
   const clipId=isPrimarySpeaker?activeClipId:null;
 
   const business=finalUpperAction||action;
-  if(['typePhone','readPhone','searchPocket','openDrawer'].includes(business)&&layer?.lookAt==null)gazeY=4;
+  if(['typePhone','readPhone','readPaper','searchPocket','openDrawer'].includes(business)&&layer?.lookAt==null)gazeY=4;
   let autoReactAt=null;
   if(narrative.interrupt&&cue.autoReact&&i!==activeSpeaker&&i!==narrative.interrupt.target&&
      !finalUpperAction&&expression==='auto'&&business==='auto'){

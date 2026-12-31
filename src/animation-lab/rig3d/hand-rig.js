@@ -460,7 +460,7 @@ export function segmentGaps(fk,solid,iterations=14){
 export const activeDigits={
   glass:FINGER_NAMES,handlebar:FINGER_NAMES,knob:FINGER_NAMES,
   bagHandle:['index','middle','ring','pinky'],
-  guitar:['thumb','index','middle','ring'],phone:['thumb','index','middle','ring'],pinchFlat:['thumb','index']
+  guitar:['thumb','index','middle','ring'],phone:['thumb','index','middle','ring'],pinchFlat:['thumb','index'],sheetEdge:['thumb','index']
 };
 function solveFingerContactIK(rig,name,init,solid,target,active){
   const thumb=name==='thumb';
@@ -476,7 +476,7 @@ function solveFingerContactIK(rig,name,init,solid,target,active){
           cost+=((tip.y-solid.center.y-y)**2+(tip.z-solid.center.z+4+fk.radii[3])**2)*14;
         }
         const opposition=(thumb?-1:1)*(tip.y-solid.center.y);
-        if((!solid.strings||thumb)&&solid.propType!=="pinchFlat")cost+=Math.max(0,2-opposition)**2*2;
+        if((!solid.strings||thumb)&&solid.propType!=="pinchFlat"&&solid.propType!=="sheetEdge")cost+=Math.max(0,2-opposition)**2*2;
       }
       for(const g of segmentGaps(fk,solid,5))cost+=Math.min(0,g-.015)**2*450;
     }
@@ -514,6 +514,18 @@ export function gripFrame(rig,solid,anatomical=false){
     const center=new V(0,rig.palmLen*1.16,depth);
     const pin=solid.center.clone().sub(center.clone().applyQuaternion(q));
     return {pin,q};
+  }
+  if(type==='sheetEdge'){
+    // Wrist and edge are bound in one object frame. The sheet plane is XZ
+    // (normal +Y); near lower edge sits between the thumb and index finger.
+    const sign=rig.radialSign;
+    const contact=new V(-sign*(solid.halfExtents.x-1.1),0,solid.halfExtents.z*.60).applyQuaternion(q).add(solid.center);
+    q.multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2))
+     .multiply(new Quaternion().setFromAxisAngle(new V(0,0,1),-sign*(solid.sheetAngle??Math.PI/2)));
+    const angle=solid.sheetAngle??Math.PI/2;
+    const fit=angle<.75?[.24,1,1.2]:angle<1.15?[.16,1,.8]:[.08,1.05,.9];
+    const pinch=new V(sign*rig.palmWidth*fit[0],rig.palmLen*fit[1],rig.palmThick*fit[2]+(solid.gripClearance||0));
+    return {pin:contact.sub(pinch.applyQuaternion(q)),q};
   }
   if(type==="pinchFlat"){const c=new V(rig.radialSign*rig.palmWidth*.22,rig.palmLen*1.38,rig.palmThick*.9);return {pin:solid.center.clone().sub(c.applyQuaternion(q)),q};}
   if(solid.strings){
@@ -678,7 +690,10 @@ export function solveHandRig3D(handRig, opts = {}, camera) {
       handQuat=base.clone().slerp(handQuat.clone().normalize(),clamp(opts.frameBlend,0,1));
     }
     joint=wristProjection(handQuat,base,side,a.elbow??90,a);
-    handQuat=joint.q;
+    // A refitted sheet already uses the constrained wrist from the first solve.
+    // Projecting that quaternion again can introduce drift between palm and page.
+    handQuat=opts.frameSolved&&opts.frameQuat?opts.frameQuat.clone():joint.q;
+    if(opts.frameSolved&&opts.frameQuat)joint.q=handQuat;
     if(propSolid)joint.gripError=wristPos.distanceTo(gripFrame(handRig,propSolid,true).pin);
   }
   const active=opts.activeDigits??activeDigits[propSolid?.propType]??[];
@@ -944,7 +959,7 @@ export function renderHandRig3D(c, solved, debug = {}, opts = {}) {
   const propZ = opts.propDepthZ ?? palmCenterWorld.z;
 
   if(opts.surface!==false){
-    drawDepthHand(c,solved,fillBase,debug,opts.includeProp||false,layer,opts.upperDepth||null,opts.weldWrist===true);
+    drawDepthHand(c,solved,fillBase,debug,opts.includeProp||false,layer,opts.upperDepth||null,opts.weldWrist===true,opts.companion||null);
     if(!debug.rig&&!debug.joints&&!debug.contacts)return;
   }
   // Build depth-sorted draw queue of palm + 5 fingers (each finger uses its true 3D depth!)

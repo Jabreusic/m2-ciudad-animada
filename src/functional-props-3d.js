@@ -38,9 +38,27 @@ function hashSigned(n) {
   return (((x ^ (x >>> 16)) >>> 0) / 2147483648) - 1;
 }
 
+// The same sheet is world geometry (flat on XZ) and held geometry.
+export const SHEET_DIMENSIONS=Object.freeze({
+  paper:{halfW:20,halfH:28,halfD:.38},
+  document:{halfW:20,halfH:28,halfD:.75},
+  letter:{halfW:19,halfH:12,halfD:.65},
+  receipt:{halfW:8,halfH:21,halfD:.32},
+  sheetMusic:{halfW:21,halfH:29,halfD:.42},
+  map:{halfW:25,halfH:20,halfD:.45},
+  photo:{halfW:13,halfH:16,halfD:.52}
+});
+export const isSheetProp=type=>Object.hasOwn(SHEET_DIMENSIONS,type);
+function sheetSpec(type){
+ const {halfW,halfH,halfD}=SHEET_DIMENSIONS[type];
+ return {id:type,kind:'sheet',defaultColor:type==='map'?'#e8d8ad':'#fffdf5',emptyMass:.006,fullMass:.065,
+  gripKind:'sheetEdge',gripPose:'pinch',collider:[2*halfW*M_PER_RIG_PX,2*halfD*M_PER_RIG_PX,2*halfH*M_PER_RIG_PX],
+  restOffsetY:halfD*M_PER_RIG_PX,twoHanded:false,flexible:false,roughness:.92,metalness:0};
+}
 // Registry of functional 3D props (Stage 1: flexible plastic bag, bottles, glasses)
 // Physical dimensions in meters; rig coordinates multiply by RIG_PX_PER_M.
 export const FUNCTIONAL_PROPS = Object.freeze({
+  ...Object.fromEntries(Object.keys(SHEET_DIMENSIONS).map(type=>[type,sheetSpec(type)])),
   shoppingBag: {
     id: 'shoppingBag',
     kind: 'plasticBag',
@@ -747,6 +765,44 @@ export function buildGlassMeshData(opts = {}) {
   };
 }
 
+// Thin closed slab, front face printed with understated bars / paper details.
+// All coordinates match the collision box; print overlays sit just off surface.
+// Local +Y is print-facing, +Z is the bottom of the sheet in an upright hold.
+export function buildSheetMeshData(type,opts={}){
+ const spec=getFunctionalPropSpec(type),d=SHEET_DIMENSIONS[type];if(!d)return null;
+ const W=d.halfW*M_PER_RIG_PX,H=d.halfH*M_PER_RIG_PX,T=d.halfD*M_PER_RIG_PX;
+ const base=parseHexRgb(opts.color||spec.defaultColor,[254,251,241]),edge=mixRgb(base,[128,123,109],.22);
+ const vertices=[],triangles=[],partIds=[],vertexColors=[],normals=[];
+ const quad=(a,b,c,e,color,normal,id=1)=>{
+  const i=vertices.length;
+  for(const p of [a,b,c,e]){vertices.push(new V(...p));vertexColors.push(color);normals.push(new V(...normal));}
+  triangles.push([i,i+1,i+2],[i,i+2,i+3]);partIds.push(id,id);
+ };
+ quad([-W,T,-H],[-W,T,H],[W,T,H],[W,T,-H],base,[0,1,0]);
+ quad([-W,-T,-H],[W,-T,-H],[W,-T,H],[-W,-T,H],mixRgb(base,[210,205,190],.08),[0,-1,0]);
+ quad([-W,-T,-H],[-W,-T,H],[-W,T,H],[-W,T,-H],edge,[-1,0,0]);
+ quad([W,-T,-H],[W,T,-H],[W,T,H],[W,-T,H],edge,[1,0,0]);
+ quad([-W,-T,-H],[-W,T,-H],[W,T,-H],[W,-T,-H],edge,[0,0,-1]);
+ quad([-W,-T,H],[W,-T,H],[W,T,H],[-W,T,H],edge,[0,0,1]);
+ const mark=(x0,x1,z0,z1,col)=>quad([x0,T+.0001,z0],[x0,T+.0001,z1],[x1,T+.0001,z1],[x1,T+.0001,z0],col,[0,1,0],1);
+ const ink=[104,113,119],fine=mixRgb(base,ink,.48);
+ if(type==='letter'){
+  for(let j=0;j<7;j++){const u=j/7,v=(j+1)/7,z=-H+.025;const x0=-W*.92+W*.92*u,x1=-W*.92+W*.92*v;mark(x0,x1,z+H*1.2*u,z+H*1.2*u+.003,fine);mark(-x1,-x0,z+H*1.2*u,z+H*1.2*u+.003,fine);}
+ }else if(type==='photo'){mark(-W*.82,W*.82,-H*.82,H*.52,[120,160,173]);mark(-W*.65,W*.65,-H*.40,H*.5,[160,176,146]);}
+ else{
+  mark(-W*.76,W*.35,-H*.76,-H*.69,ink);
+  const n=type==='receipt'?7:5;
+  for(let i=0;i<n;i++){const z=-H*.48+i*H*1.02/n;mark(-W*.76,W*(i%3===2?.25:.70),z,z+Math.min(.003,H*.045),fine);}
+  if(type==='document')mark(W*.12,W*.74,H*.67,H*.71,[65,102,153]);
+ }
+ if(type!=='photo'&&type!=='letter'){
+    const reverse=mixRgb(base,ink,.26),y=-T-.0001;
+    for(let i=0;i<4;i++){const x0=-W*.66,x1=W*(i%2?.45:.68),z0=-H*.58+i*H*.26,z1=z0+Math.min(.0028,H*.04);
+      quad([x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],reverse,[0,-1,0],1);
+    }
+ }
+ return {type,vertices,triangles,partIds:new Uint8Array(partIds),vertexColors,normals,bounds:{minX:-W,maxX:W,minY:-T-.0001,maxY:T+.0001,minZ:-H,maxZ:H},restOffsetY:T,gripOriginY:0,material:{roughness:.92,metalness:0,specular:.015,transparent:false}};
+}
 /**
  * Unified dispatcher: build the shared 3D triangle mesh data for any functional prop.
  */
@@ -756,6 +812,7 @@ export function buildFunctionalPropMeshData(type, opts = {}) {
   if (spec.kind === 'plasticBag') return buildPlasticBagMeshData({ ...opts, type });
   if (spec.kind === 'bottle' || spec.kind === 'waterBottle') return buildBottleMeshData(type, opts);
   if (spec.kind === 'glass') return buildGlassMeshData(opts);
+  if (spec.kind === 'sheet') return buildSheetMeshData(type,opts);
   return null;
 }
 

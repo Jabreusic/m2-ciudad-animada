@@ -41,11 +41,12 @@ let patch;
 const lightDir=new V(-0.42,0.58,0.69).normalize();
 const halfVec=new V(-0.22,0.34,0.91).normalize();
 
-export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',upperDepth=null,weldWrist=false){
+export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',upperDepth=null,weldWrist=false,companion=null){
   const {handRig:r,wristPos:w,handQuat:q,camera:cam}=s,prop=s.propSolid;
   const hasMesh=Boolean(prop?.meshData?.vertices?.length);
   const anchor=cam.project(prop?.center||s.palmCenterWorld);
   const compact=includeProp==='compact',k=anchor.k;
+  const handList=companion?[s,companion]:[s];
 
   // Transform shared 3D prop mesh into world + projected screen space when present
   let meshWorldPts=null,meshProjPts=null,meshWorldNorms=null;
@@ -66,7 +67,7 @@ export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',
     }
     // Also ensure all hand fingers + wrist are comfortably inside the patch bounds
     const pad=20*r.scale*k;
-    for(const f of Object.values(s.fingers)){
+    for(const h of handList)for(const f of Object.values(h.fingers)){
       for(const jp of f.jointsProj){
         if(jp.x-pad<minSX)minSX=jp.x-pad; if(jp.x+pad>maxSX)maxSX=jp.x+pad;
         if(jp.y-pad<minSY)minSY=jp.y-pad; if(jp.y+pad>maxSY)maxSY=jp.y+pad;
@@ -108,20 +109,22 @@ export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',
       }
     }
   }
+  for(const sh of handList){
+  const r=sh.handRig,q=sh.handQuat,w=sh.wristPos;
   palmPads(r,(p,radius)=>ball(p.applyQuaternion(q).add(w),radius,1));
-  const forearm=s.elbowPos.clone().sub(w);
+  const forearm=sh.elbowPos.clone().sub(w);
   const length=Math.min(forearm.length(),includeProp&&!compact?54:(weldWrist?15:3)*r.scale);
-  forearm.normalize();s.telemetry.weldWristLength=weldWrist?length:0;
+  forearm.normalize();sh.telemetry.weldWristLength=weldWrist?length:0;
   // A wrist is elliptical, not a sphere with the full palm width. Keep the
   // near-wrist weld in the same anatomical plane as its actual palm/forearm.
-  const radial=s.radialAxisWorld.clone().addScaledVector(forearm,-s.radialAxisWorld.dot(forearm));
-  if(radial.lengthSq()<1e-5)radial.copy(s.palmNormalWorld).cross(forearm);radial.normalize();
+  const radial=sh.radialAxisWorld.clone().addScaledVector(forearm,-sh.radialAxisWorld.dot(forearm));
+  if(radial.lengthSq()<1e-5)radial.copy(sh.palmNormalWorld).cross(forearm);radial.normalize();
   for(let t=0;t<length;t+=.55){
     const width=r.palmWidth*(.30+.075*Math.min(1,t/24)),thick=r.palmThick*(.47+.15*Math.min(1,t/24)),spread=Math.max(0,width-thick);
     const center=w.clone().addScaledVector(forearm,t);
     for(let j=-3;j<=3;j++)ball(temp.copy(center).addScaledVector(radial,spread*j/3),thick,1);
   }
-  for(const [j,f] of Object.values(s.fingers).entries()){
+  for(const [j,f] of Object.values(sh.fingers).entries()){
     const points=f.jointsWorld;
     for(let i=0;i<3;i++){
       const a=points[i],b=points[i+1];
@@ -131,6 +134,7 @@ export function drawDepthHand(ctx,s,skin,debug={},includeProp=false,layer='all',
         ball(temp,f.radii[i]*(1-u)+f.radii[i+1]*u,j+2);
       }
     }
+  }
   }
   const color=rgb(skin),dark=color.map((v,i)=>Math.round(v*.78+ink[i]*.22));
   const palette=[null,color,color,color,color,color,color,[63,75,92],[99,195,221],[245,160,52],[194,126,78],[252,221,149],[164,208,215],[65,105,70],[238,231,199],[201,163,60],[92,166,107],[246,241,223],[35,31,41],[171,185,195]];
