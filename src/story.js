@@ -925,7 +925,8 @@ export function direction(c,t,sampleDrops=true,blend=true){
 
   // Smooth deterministic angular turn at scene boundaries (same set) or end of demo walk.
   let turnOverlap=null;
-  const turnTime=cue?Math.min(.28,cue.poseSeconds,(cue.end-cue.start)*.8):0;
+  const directedTurn=c.metadata?.m2UnifiedRig?.motionVersion==='v3'&&angle==='auto'&&cue?.layers?.[i]?.lookAt!=null;
+  const turnTime=cue?(directedTurn?Math.min(.85,Math.max(.5,cue.poseSeconds),(cue.end-cue.start)*.92):Math.min(.28,cue.poseSeconds,(cue.end-cue.start)*.8)):0;
   if(!cov?.directed&&sameSetPrev&&Math.abs(cue.start-prevCue.end)<.001&&elapsed<turnTime&&prevCue.blocking[i]?.visible!==false){
    let prevYaw=resolveWorldYaw(prevAngle,prevAction,prevWalking,isRunningAction(prevAction),prevSign,towards);
    if(prevMovedManual&&prevAngle==='auto')prevYaw=Math.atan2(prevManual.endX-prevManual.x,prevManual.endZ-prevManual.z);

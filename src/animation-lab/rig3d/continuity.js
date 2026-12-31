@@ -64,7 +64,10 @@ function build(project,index,sampler){
  }
  for(const [k,q] of channels.entries()){q.total=q.samples.at(-1).d;q.start=start;q.end=end;q.baseV2=baseV2;if(baseV2){const speed=q.total/Math.max(.05,span),normalized=speed/q.scale,cadence=clamp(1.0+.625*normalized,1.0,2.6);q.half=clamp(speed/cadence,.13*q.scale,.72*q.scale);q.cadence=cadence;q.stanceRatio=.62;q.phaseOffset=0;if(q.connected&&index>0&&q.total>.025){const prevTrack=build(project,index-1,sampler)[k];if(prevTrack?.total>.025&&prevTrack.half)q.phaseOffset=((prevTrack.phaseOffset||0)+prevTrack.total/(2*prevTrack.half))%1;}}
   if(q.opt&&!q.seated&&q.total>.025&&!['camera','away'].includes(cue.angles?.[k])){for(let j=0;j<q.samples.length;j++){const a=q.samples[Math.max(0,j-3)],b=q.samples[Math.min(q.samples.length-1,j+3)],p=q.samples[j],dt=Math.max(.01,b.t-a.t),speed=dist(a,b)/dt;if(speed>.015&&!p.interactionFacing){const heading=Math.atan2(b.x-a.x,b.z-a.z),weight=smooth(speed/.23)*smooth((p.t-start)/.20)*smooth((end-p.t)/.20)*.94;p.yaw=yawMix(p.yaw,heading,weight);}}}
-  if(q.opt&&motionV3&&!q.anchor&&!q.prevAnchor&&q.span>.5){
+  // A short directed adjustment is not a cut: walking backward while looking
+  // at a partner must retain the previous planted-foot and yaw track.
+  const directedPhase=cue.angles?.[k]==='auto'&&cue.layers?.[k]?.lookAt!=null;
+  if(q.opt&&motionV3&&!q.anchor&&!q.prevAnchor&&(q.span>.5||directedPhase)){
     const prev=q.connected&&dist(q.initial,q.prior)<1.85?build(project,index-1,sampler)[k]:null;
     planSteps(q,prev,cue,k);
   }
