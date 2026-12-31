@@ -96,7 +96,7 @@ export function renderCartoon9Head(c,ev){
   if(!ciwa&&spec.gender==='female'&&blink<.75&&e.closed<.75){path(`M${side*7} ${-ry*.55} Q${side*12} ${-ry*.80} ${side*14} ${-ry*1.05}`,null,INK,1.6);}
   const br=(side>0?params.browRaiseR:params.browRaiseL)||0;tc.scale(side,1);if(custom){const bend=({flat:0,arched:-3,thick:-1,angled:-2,bushy:-1,thin:0}[face.browShape]??0);tc.lineWidth=3.2*(face.browThickness??1);tc.strokeStyle=INK;tc.stroke(new Path2D(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9+bend} 11 ${e.outer-br*4}`));}else path(`M-11 ${e.inner-br*6} Q0 ${e.arc-br*9} 11 ${e.outer-br*4}`,null,INK,3.2);tc.restore();
  }
- const eyeTexture=tc.getImageData(0,0,w,h).data;tc.clearRect(x0,y0,W,H);tc.save();const noseYaw=Math.abs(Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)));const noseDetailAlpha=(1-.58*smoothstep((noseYaw-.35)/.89))*(1-smoothstep((noseYaw-1.28)/.43));tc.globalAlpha=noseDetailAlpha;drawNose(dh,'front',0,face,skin,mix(skin,INK,.22),INK);tc.restore();
+ const eyeTexture=tc.getImageData(0,0,w,h).data;tc.clearRect(x0,y0,W,H);tc.save();const noseYaw=Math.abs(Math.atan2(Math.sin(rawYaw),Math.cos(rawYaw)));const noseDetailAlpha=(1-.58*smoothstep((noseYaw-.35)/.89))*(1-smoothstep((noseYaw-.98)/.52));tc.globalAlpha=noseDetailAlpha;drawNose(dh,'front',0,face,skin,mix(skin,INK,.22),INK);tc.restore();
  drawCustomFaceDetails(tc,spec,face,skin,hair,!custom);
  const realMouth=speaking||params.jawOpen>.04?clamp(params.jawOpen||0,0,1):null,mouthVals=mouthMotion(tr.from,tr.to,tr.u,speaking?(params.jawOpen||0):0,face);
  // Derive the oral cavity parameters from the same viseme that drives the lips.

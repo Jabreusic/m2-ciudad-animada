@@ -33,6 +33,7 @@ test('Cartoon9 articulated jaw and occluded lateral mouth, CPU/GPU parity for se
   for(const x of r.rows){
    const msg=x.id+' '+x.deg+' '+x.viseme;
    assert.equal(x.cpu.artVersion,'cartoon9',msg);assert.ok(x.cpu.topologyStable,msg);
+   assert.equal(x.cpu.noseDetailAlpha,x.gpu.noseDetailAlpha,msg);if(x.deg===0)assert.equal(x.cpu.noseDetailAlpha,1,msg);if(Math.abs(x.deg)>=90)assert.equal(x.cpu.noseDetailAlpha,0,msg);
    assert.ok(x.changed<.01,'CPU/GPU image difference '+msg);
    assert.ok(['gpu','cpu-fallback','gpu-raster-cpu-shade'].includes(x.gpu.backend),msg);
    if(x.viseme==='closed'){assert.equal(x.cpu.jawAmount,0,msg);assert.equal(x.cpu.mouthPixels,0,msg);}
