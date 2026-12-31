@@ -894,19 +894,103 @@ export function createWorld(archetype,config={},customSpec=null){
   if(archetype==='rooftop')root.add(skyline.north,skyline.south);
   buildArena({root,backWall,archetype,box,cyl,sph,rand,spec,skyline});
  }else if(archetype==='hospital'){
-  // Medical bed, cross emblem, cabinets, IV stand & pulsing ECG monitor
-  box('#ffffff',0,.65,-2.6,3.2,.45,1.5);
-  box('#8bc6d4',.4,.9,-2.6,2.1,.16,1.45);
-  box('#e2edf2',-1.2,.98,-2.6,.65,.22,1.1);
-  box('#7c909c',-1.65,.8,-2.6,.12,1.3,1.55);
-  box('#7c909c',1.65,.6,-2.6,.12,.9,1.55);
-  box('#d94141',0,3.6,-4.1,1.1,.28,.08,0,'back');
-  box('#d94141',0,3.6,-4.1,.28,1.1,.08,0,'back');
-  box('#2b3b47',2.4,1.65,-3.1,.85,.65,.2);
-  const pulse=new T.Mesh(new T.BoxGeometry(.65,.42,.04),new T.MeshBasicMaterial({color:'#42f59b'}));
-  pulse.position.set(2.4,1.65,-2.98);root.add(pulse);
-  animated.push(t=>{pulse.material.color.setHex(Math.sin(t*7)>.65?0x9dffcc:0x22a866);});
-  box('#d2e4ea',-4.2,1.2,-3.3,2.2,2.2,.8);
+  // Consultation room: all new detailing either hangs on the perimeter or
+  // occupies the prior bed/cabinet/monitor footprint. Keep old actor marks.
+  // A lightly gridded polished terrazzo floor grounds the sprites.
+  const grout='#b5c7ce',seamY=.143;
+  for(let x=-8;x<=8;x+=1.6)box(grout,x,seamY,1.3,.018,.004,10.8,0,'floor');
+  for(let z=-3.9;z<7;z+=1.25)box(grout,0,seamY,z,17,.004,.018,0,'floor');
+  // Flush wall trim, protective bumper and washable contrasting panels.
+  box('#829da8',0,.19,-4.105,17.6,.095,.04,0,'back');
+  box('#bdd6d9',0,1.36,-4.104,17.5,.11,.04,0,'back');
+  box('#f9fcfc',0,1.43,-4.102,17.5,.035,.045,0,'back');
+  for(const x of [-6.3,-3.15,3.15,6.3])box('#d7e4e6',x,2.78,-4.115,.025,2.6,.035,0,'back');
+  // Consultation signage rather than an oversized logo in the actors' faces.
+  signboard(0,3.55,-4.07,3.4,.69,{bg:'#edf5f4',border:'#397d86',textColor:'#345661',title:'CONSULTA EXTERNA',subtitle:'ATENCIÓN AL PACIENTE',parent:backWall});
+  box('#b94e4c',-2.04,3.56,-4.03,.48,.12,.05,0,'back');
+  box('#b94e4c',-2.04,3.56,-4.03,.12,.48,.05,0,'back');
+  // High frosted window with layered recess; day and night remain distinct.
+  box('#77939e',-4.15,3.32,-4.13,2.55,1.62,.14,0,'back');
+  dayNightPane(-4.15,3.32,-4.045,2.31,1.38,'#aacbdc','#35495e',backWall);
+  for(const x of [-4.91,-4.15,-3.39])box('#e5eff1',x,3.32,-4.01,.045,1.39,.038,0,'back');
+  box('#e5eff1',-4.15,3.11,-4.01,2.30,.05,.04,0,'back');
+  for(let i=0;i<4;i++)box('#c1d5da',-4.15,3.53+i*.125,-3.985,2.28,.065,.025,0,'back');
+  // A flush closed consultation door (decorative, intentionally not an
+  // interactive world object); depth and frame stay behind all actor marks.
+  box('#829ea5',5.15,1.56,-4.12,1.68,2.86,.12,0,'back');
+  box('#c6d8da',5.15,1.55,-4.038,1.45,2.67,.05,0,'back');
+  box('#6d8b95',5.15,2.11,-4.004,.63,.82,.02,0,'back');
+  box('#9ebec8',5.15,2.11,-3.99,.53,.72,.014,0,'back');
+  box('#667e87',5.66,1.27,-3.985,.23,.06,.052,0,'back');
+  box('#9bb4b9',5.15,.4,-3.995,1.37,.23,.018,0,'back');
+  signboard(5.15,3.28,-4.06,1.55,.35,{bg:'#397d86',border:'#e1eeee',title:'CONSULTORIO 02',parent:backWall});
+  // Wall-mounted clinical information, not an obstructing prop.
+  signboard(3.17,2.65,-4.08,.94,1.16,{bg:'#f8faf8',border:'#91aeb3',textColor:'#397580',title:'HIGIENE',subtitle:'LAVA TUS MANOS',parent:backWall});
+  box('#9eafb3',3.19,1.6,-4.025,.27,.32,.09,0,'back');
+  box('#f7fafa',3.19,1.66,-3.972,.21,.20,.045,0,'back');
+  box('#91a7ae',0,2.24,-4.02,2.25,.25,.12,0,'back');
+  for(const x of [-.77,-.48,.48,.77]){
+   box('#f2f5f5',x,2.24,-3.948,.16,.14,.024,0,'back');
+   box(x<0?'#89aeb7':'#81a892',x,2.24,-3.932,.07,.07,.012,0,'back');
+  }
+  // One continuous examination headboard and compressed wall equipment.
+  // Existing bed and mattress dimensions/height are preserved.
+  box('#c4d8de',0,.65,-2.6,3.2,.45,1.5);
+  box('#f3f7f7',0,.89,-2.6,3.07,.10,1.46);
+  box('#82b4bd',.4,.9,-2.6,2.1,.16,1.45);
+  box('#9cc3c8',1.13,.99,-2.6,.56,.025,1.37);
+  box('#e9f0f1',-1.2,.98,-2.6,.65,.22,1.1);
+  box('#c8dce1',-1.2,1.105,-2.6,.59,.025,1.01);
+  box('#6b8996',-1.65,.8,-2.6,.12,1.3,1.55);
+  box('#6b8996',1.65,.6,-2.6,.12,.9,1.55);
+  for(const end of [-1.65,1.65])box('#dde8ea',end,end<0?1.46:1.06,-2.6,.125,.045,1.55);
+  for(const x of [-1.24,1.24])for(const z of [-3.12,-2.09]){
+   box('#758d98',x,.36,z,.13,.37,.13);
+   box('#829ba6',x,.19,z,.28,.10,.22);
+   cyl('#4a616d',x,.178,z,.12,.078);
+  }
+  box('#9bb1b9',0,.39,-2.59,2.52,.10,.10);
+  // Supply cupboard: realistic face panels, labels and recessed handles.
+  box('#c4d9de',-4.2,1.2,-3.3,2.2,2.2,.8);
+  box('#e8f0f0',-4.2,2.29,-3.3,2.22,.045,.82);
+  for(const side of [-1,1]){
+   const x=-4.2+side*.53;
+   box('#e6eeef',x,1.58,-2.865,1.005,1.34,.04);
+   box('#8ca7ae',x,1.66,-2.842,.84,.77,.014);
+   box('#d3e3e5',x,.62,-2.865,1.005,.52,.04);
+   box('#627d85',x-side*.32,1.55,-2.823,.05,.36,.065);
+   box('#627d85',x,.69,-2.823,.31,.043,.066);
+  }
+  // ECG device stands within the former monitor footprint. A static canvas
+  // trace + blinking status LED avoids repainting a texture each frame.
+  box('#80959e',2.4,.19,-3.1,.52,.10,.42);
+  box('#819ba6',2.4,.78,-3.1,.13,1.18,.12);
+  box('#31454e',2.4,1.65,-3.1,.85,.65,.2);
+  const monitorMat=new T.MeshBasicMaterial({color:'#1d3439'});
+  if(typeof document!=='undefined'){
+   const cv=document.createElement('canvas');cv.width=256;cv.height=160;
+   const g=cv.getContext('2d');g.fillStyle='#102b2d';g.fillRect(0,0,256,160);
+   g.strokeStyle='#234243';g.lineWidth=1;
+   for(let x=8;x<256;x+=16){g.beginPath();g.moveTo(x,0);g.lineTo(x,160);g.stroke();}
+   for(let y=8;y<160;y+=16){g.beginPath();g.moveTo(0,y);g.lineTo(256,y);g.stroke();}
+   g.strokeStyle='#76d7a4';g.lineWidth=3;g.beginPath();g.moveTo(5,83);
+   for(let i=0;i<=220;i+=44){
+    for(const [x,y] of [[i,83],[i+7,83],[i+13,73],[i+17,95],[i+19,43],[i+22,104],[i+26,83],[i+41,83]])g.lineTo(x+5,y);
+   }
+   g.stroke();g.fillStyle='#bce9d3';g.font='bold 20px Arial';g.fillText('ECG',12,25);
+   g.fillStyle='#83cbb0';g.font='15px Arial';g.fillText('MONITOR',12,149);
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+   monitorMat.map=map;monitorMat.color.set('#ffffff');
+  }
+  const monitor=new T.Mesh(new T.PlaneGeometry(.71,.46),monitorMat);
+  monitor.position.set(2.4,1.67,-2.994);root.add(monitor);
+  const pulse=new T.Mesh(new T.BoxGeometry(.055,.045,.015),new T.MeshBasicMaterial({color:'#42a77b'}));
+  pulse.position.set(2.72,1.385,-2.981);root.add(pulse);
+  const pulseHi=new T.Color(0xbbf7d2);
+  animated.push(t=>{pulse.material.color.setHex(0x42a77b).lerp(pulseHi,.5+.5*Math.sin(t*4));});
+  // Diffuse exam light: gentle, power-aware, no intrusive point light.
+  box('#bbcbd0',0,4.19,-4.095,2.56,.16,.16,0,'back');
+  box('#f7faf7',0,4.12,-3.99,2.36,.065,.075,0,'back');
  }else if(archetype==='school'){
   // Chalkboard, teacher desk, rows of student desks
   box('#1e4d3b',0,2.7,-4.1,6.4,2.3,.1,0,'back');

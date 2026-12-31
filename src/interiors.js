@@ -102,8 +102,12 @@ export function interior(place,space){
      box(cream,px,y+.25,-3.343,.27,.13,.02);
     }else if(j%3===1){
      box(col,px,y+.26,-3.54,.226,.44,.32);box(cream,px,y+.32,-3.37,.19,.13,.02);
+     if(id===0){
+      box('#c0a88a',px,y+.47,-3.54,.223,.024,.317);
+      box('#947954',px,y+.325,-3.357,.105,.017,.006);
+     }
     }else{
-     round(col,px,y+.23,-3.55,.108,.38);round(col,px,y+.452,-3.55,.052,.1);
+     round(col,px,y+.23,-3.55,.108,.38);round(id===0?(k%3===0?'#ddc69b':'#667967'):col,px,y+.452,-3.55,.052,.1);
      round(cream,px,y+.23,-3.55,.112,.138);
     }
    }
@@ -162,7 +166,57 @@ export function interior(place,space){
  if(id===0){
   rack(-1.52,4.67);rack(2.14,2.43);fridge(4.57);counter(-.45,-2.25,6.88);
   windowAt(-5.5,2.55);pot(-4.7,-2.1);
-  for(let i=0;i<4;i++)round(['#dd7e37','#60944c','#b94936','#eecc72'][i],-1.15+i*.36,1.62,-2.2,.16,.36);
+  // Distinct local store counter details: actual shelves, small product tags
+  // and candy jars, rather than adding furniture to the acting area.
+  // These caps/labels remain inside the existing jar and counter footprint.
+  for(let i=0;i<4;i++){
+   const x=-1.15+i*.36,col=['#c98a4b','#7ca273','#b96553','#c3ad68'][i];
+   round('#b7d3cb',x,1.59,-2.2,.16,.32);
+   round(col,x,1.58,-2.2,.144,.26);
+   round('#927a54',x,1.77,-2.2,.17,.06);
+   box('#f6ead2',x,1.61,-2.047,.20,.128,.014);
+   box('#6c7866',x,1.62,-2.036,.12,.015,.008);
+  }
+  // Small, low contrast department strips above stocked shelves. The
+  // prominent original COLMADO LAIA sign remains the focal point.
+  for(const [x,w,label] of [[-1.52,4.63,'COMESTIBLES'],[2.14,2.39,'BEBIDAS']]){
+   box('#684337',x,3.51,-3.64,w,.18,.14);
+   panel(x,3.51,-3.555,Math.min(w-.08,label==='BEBIDAS'?1.18:1.78),.17,(_r,_t,c)=>{
+    // Text measured in texture pixels rather than stretched virtual units.
+    // Preserve aspect ratio, even on this very wide narrow surface.
+    const cw=c.canvas.width,ch=c.canvas.height;c.setTransform(1,0,0,1,0,0);
+    c.fillStyle='#684337';c.fillRect(0,0,cw,ch);
+    c.fillStyle='#e1caa2';c.textAlign='center';c.textBaseline='middle';
+    c.font='bold '+Math.round(ch*.62)+'px Arial';c.fillText(label,cw/2,ch/2,cw*.88);
+   });
+  }
+  // Handwritten-style price notice and receipt board are wall-mounted.
+  box('#7e5e40',6.1,3.2,-4.08,.95,1.17,.14);
+  panel(6.1,3.2,-3.98,.83,1.03,(r,t,c)=>{
+   r(0,0,1000,500,'#eee5cb');r(35,18,930,99,'#46685a');
+   t('OFERTAS',500,94,88,'#fff7df');
+   const lines=['ARROZ','HABICHUELA','ACEITE','JUGOS'];
+   for(let i=0;i<lines.length;i++){
+    t(lines[i],365,184+i*73,54,'#42382f',630);
+    r(690,164+i*73,195,10,'#ac8964');
+   }
+  });
+  // A worn counter kickboard and small metal corner protectors give the
+  // foreground a practical finish without changing its dimensions.
+  box('#4f3c30',-.45,.19,-1.794,6.88,.13,.035);
+  for(const x of [-3.84,2.94])box('#a7a294',x,.74,-1.79,.045,1.05,.045);
+  // Small commodity price tabs and silhouettes share the instanced
+  // shelf geometry; no per-frame canvas repaint or additional lights.
+  for(const [cx,w] of [[-1.52,4.67],[2.14,2.43]]){
+   for(let row=0;row<5;row++){
+    const y=.37+row*.62, count=Math.floor(w/.265);
+    for(let k=1;k<count;k+=3){
+     const x=cx-w/2+(k+.5)*w/count;
+     box('#ffe5af',x,y,-3.265,.12,.039,.006);
+     box('#6d5944',x,y-.002,-3.259,.065,.012,.006);
+    }
+   }
+  }
  }else if(id===1){
   box('#924431',0,.23,-3.05,7,.21,2.2);box(accent,0,1.99,-4,3.32,3.27,.25);
   box(brass,0,2.54,-3.79,.16,1.98,.12);box(brass,0,2.94,-3.77,1.2,.18,.12);
