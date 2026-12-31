@@ -1,0 +1,158 @@
+{
+  "chrome": "159.0.8154.113",
+  "gl": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1070 (0x00001B81) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "before": [
+    {
+      "action": "idle",
+      "angle": 0,
+      "rgba": "e297e146e5dde9b2712bad6ad98cd4ebd84ce9bf4cd0f8322757c6e40f9da644"
+    },
+    {
+      "action": "idle",
+      "angle": 45,
+      "rgba": "562cb9ff04f91cdac275d6d47c5933084ee4d69fc277f97de920d8b2ea9390df"
+    },
+    {
+      "action": "idle",
+      "angle": 90,
+      "rgba": "892d7109836256deddd113fbfbc3117c295266f68dd5239dacfd6eeec952fd2a"
+    },
+    {
+      "action": "idle",
+      "angle": 135,
+      "rgba": "c35238399c1b77c682b92d9e8c3fc2aa352542ae50e5c1f28d30ca7ffd291864"
+    },
+    {
+      "action": "idle",
+      "angle": 180,
+      "rgba": "79640b81743b56fe1cb386677c0c02da37a60350f25524128b58379badeab453"
+    },
+    {
+      "action": "talk",
+      "angle": 0,
+      "rgba": "419313c27fe19df27fa469b444e307bb71d7604b0c97dceb0cdda75ab326bf14"
+    },
+    {
+      "action": "talk",
+      "angle": 45,
+      "rgba": "242b666f72f747ea9443132623265d6fc153b77902f55b860c95b043e292ecdc"
+    },
+    {
+      "action": "talk",
+      "angle": 90,
+      "rgba": "48a12d0ec1d6bfa1b9e21550d366353b44f29a26a50cfdf4f06b17fc27f6640b"
+    },
+    {
+      "action": "talk",
+      "angle": 135,
+      "rgba": "65ef1c4ebf717186252929b3d0c5f46aef28935646e059b37c5ea43d5660e3f6"
+    },
+    {
+      "action": "talk",
+      "angle": 180,
+      "rgba": "2bec5581901ca257e4744ecfcab9a99da83c671c18c5f6b3745ac821a5996d3b"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 0,
+      "rgba": "1de067849a6029e36d28c1e0d087b16f9ac936dc5aa17bdbaada786c3c0569f4"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 45,
+      "rgba": "49a7e03083b706149697ff5f547094a6fa7b9f0829ea61ca28b8cb844bd431c0"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 90,
+      "rgba": "9e729fbc9f0cbeacf6e33254baaa0e1aaf221f8aef625d97a42a65222ead9dd8"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 135,
+      "rgba": "6cf9bab5f4e626594569228c12559cbc947186786970fc148e74bca20179cd31"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 180,
+      "rgba": "ce062052ace9397208601c0859a4c295f21422a4598e7eaded50a65ca9fec89c"
+    }
+  ],
+  "after": [
+    {
+      "action": "idle",
+      "angle": 0,
+      "rgba": "e297e146e5dde9b2712bad6ad98cd4ebd84ce9bf4cd0f8322757c6e40f9da644"
+    },
+    {
+      "action": "idle",
+      "angle": 45,
+      "rgba": "562cb9ff04f91cdac275d6d47c5933084ee4d69fc277f97de920d8b2ea9390df"
+    },
+    {
+      "action": "idle",
+      "angle": 90,
+      "rgba": "892d7109836256deddd113fbfbc3117c295266f68dd5239dacfd6eeec952fd2a"
+    },
+    {
+      "action": "idle",
+      "angle": 135,
+      "rgba": "c35238399c1b77c682b92d9e8c3fc2aa352542ae50e5c1f28d30ca7ffd291864"
+    },
+    {
+      "action": "idle",
+      "angle": 180,
+      "rgba": "79640b81743b56fe1cb386677c0c02da37a60350f25524128b58379badeab453"
+    },
+    {
+      "action": "talk",
+      "angle": 0,
+      "rgba": "419313c27fe19df27fa469b444e307bb71d7604b0c97dceb0cdda75ab326bf14"
+    },
+    {
+      "action": "talk",
+      "angle": 45,
+      "rgba": "242b666f72f747ea9443132623265d6fc153b77902f55b860c95b043e292ecdc"
+    },
+    {
+      "action": "talk",
+      "angle": 90,
+      "rgba": "48a12d0ec1d6bfa1b9e21550d366353b44f29a26a50cfdf4f06b17fc27f6640b"
+    },
+    {
+      "action": "talk",
+      "angle": 135,
+      "rgba": "65ef1c4ebf717186252929b3d0c5f46aef28935646e059b37c5ea43d5660e3f6"
+    },
+    {
+      "action": "talk",
+      "angle": 180,
+      "rgba": "2bec5581901ca257e4744ecfcab9a99da83c671c18c5f6b3745ac821a5996d3b"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 0,
+      "rgba": "1de067849a6029e36d28c1e0d087b16f9ac936dc5aa17bdbaada786c3c0569f4"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 45,
+      "rgba": "49a7e03083b706149697ff5f547094a6fa7b9f0829ea61ca28b8cb844bd431c0"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 90,
+      "rgba": "9e729fbc9f0cbeacf6e33254baaa0e1aaf221f8aef625d97a42a65222ead9dd8"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 135,
+      "rgba": "6cf9bab5f4e626594569228c12559cbc947186786970fc148e74bca20179cd31"
+    },
+    {
+      "action": "handsOnHead",
+      "angle": 180,
+      "rgba": "ce062052ace9397208601c0859a4c295f21422a4598e7eaded50a65ca9fec89c"
+    }
+  ]
+}

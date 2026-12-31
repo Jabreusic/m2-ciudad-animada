@@ -1,3 +1,4 @@
+import {resolveJaw} from './neck-join.js';
 // Dedicated 3D Anime Visual Head & Sculpted Hair Profile (separate from Cartoon9 cast).
 // Preserves Cartoon9 identity 100% untouched; activates only via explicit opt-in
 // (spec.visualProfile === 'anime' or config.animeV1.visualProfile === 'anime').
@@ -1305,6 +1306,7 @@ export function renderAnimeHead(c, ev) {
     ev.depthSurface = { x0, y0, S, w, h, zbuf, id, centerX: centerProj.x, centerY: centerProj.y, centerZ: centerProj.z, scale: sc, worldScale: scale, roll: params.roll || 0 };
   }
 
+  if(ev.neckSurface)resolveJaw(ev.neckSurface,data,id,zbuf,{w,h,S,x0,y0,sc,scale,centerProj,skin:sk,roll:params.roll||0});
   oc.putImageData(im, 0, 0);
   c.save();
   c.translate(centerProj.x, centerProj.y);

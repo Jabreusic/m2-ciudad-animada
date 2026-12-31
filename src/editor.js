@@ -198,7 +198,7 @@ export function editor({refresh,seek,preview,exportScene,notify,image,onCastChan
 
  let actorMeta=[];
  function fillCastInputs(people){
-  actorMeta=people.map(({id,role,personality,anatomy,face,hairConfig,silhouetteOnly,cartoon9Look})=>({id,role,personality,anatomy,face,hairConfig,silhouetteOnly,cartoon9Look}));
+  actorMeta=people.map(({id,role,personality,anatomy,face,hairConfig,silhouetteOnly,cartoon9Look,visualProfile})=>({id,role,personality,anatomy,face,hairConfig,silhouetteOnly,cartoon9Look,visualProfile}));
   people.forEach((a,i)=>{
    const normalized={
     ...a,

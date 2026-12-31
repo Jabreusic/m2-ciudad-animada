@@ -210,6 +210,8 @@ export function normalize(raw={}){
     if(a.anatomy&&typeof a.anatomy==='object')p.anatomy=normalizeAnatomy(a.anatomy,p.build);
     if(a.face&&typeof a.face==='object')p.face=normalizeFace(a.face,{...p,anatomy:p.anatomy});
     if(a.hairConfig&&typeof a.hairConfig==='object')p.hairConfig=normalizeHairConfig(a.hairConfig);
+    if(['anime','cartoon9'].includes(a.visualProfile))p.visualProfile=a.visualProfile;
+    if(p.visualProfile==='anime'&&a.face?.jawShape==='sharp')p.face.jawShape='sharp';
     if(a.cartoon9Look!==undefined)p.cartoon9Look=normalizeCartoon9Look(a.cartoon9Look);
     if(typeof a.silhouetteOnly==='boolean')p.silhouetteOnly=a.silhouetteOnly;
     p.name=String(a.name??p.name).trim().slice(0,24)||p.name;

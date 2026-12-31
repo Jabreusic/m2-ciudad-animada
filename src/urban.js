@@ -67,10 +67,19 @@ export function urbanShell(m,solved){
  }
  // Close the lining at the front hem; the tee keeps its own longer hem.
  for(const [a,b] of [[1,2],[14,15]])quad(a,b,inner.get(b),inner.get(a));
+ if(solved.joinAnimeNeck){
+  const up=new Vector3(0,1,0).applyQuaternion(chestQuat);
+  for(let i=0;i<16;i++){
+   const front=Math.max(0,Math.cos(i*Math.PI/8)),a=96+i;
+   if(i)points[a].addScaledVector(up,-3-5*front);
+   if(inner.has(a))points[inner.get(a)]=points[inner.get(a)].clone().addScaledVector(up,-2-8*front*front);
+  }
+ }
  const collar=[];
  for(let i=1;i<16;i++){
   const a=96+i,h=Math.min(1,Math.min(i-1,15-i)/2);
-  const p=points[a].clone().add(new Vector3(Math.sin(i*Math.PI/8)*3,3+8*h,Math.cos(i*Math.PI/8)*3).applyQuaternion(chestQuat));
+  const flare=solved.joinAnimeNeck?-1:3;
+  const p=points[a].clone().add(new Vector3(Math.sin(i*Math.PI/8)*flare,solved.joinAnimeNeck?1+4*h:3+8*h,Math.cos(i*Math.PI/8)*(solved.joinAnimeNeck?4:3)).applyQuaternion(chestQuat));
   collar.push(add(a,p));
   if(i>1)quad(a-1,a,collar.at(-1),collar.at(-2));
  }
@@ -84,7 +93,7 @@ export function urbanShell(m,solved){
  for(const [a,b,c] of triangles)minArea=Math.min(minArea,ab.subVectors(points[b],points[a]).cross(ac.subVectors(points[c],points[a])).length()*.5);
  if(!(minArea>.02)){solved.telemetry.urbanFallback=true;return m}
  solved.telemetry.urban={minArea,triangles:triangles.length,vertices:points.length,load};
- return {...m,vertices,points,triangles,urban:{style,load,inner,collar,base:m,shirt}};
+ return {...m,vertices,points,triangles,urban:{joined:solved.joinAnimeNeck,style,load,inner,collar,base:m,shirt}};
 }
 
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
@@ -120,12 +129,12 @@ function surface({points,tris},buf,coordinates,shade,material=0){
 }
 const tone=(c,t)=>c.map(n=>n*t);
 const within=(x,a,b)=>x>=a&&x<=b;
-function jacketShader({style,load}){
+function jacketShader({style,load,joined}){
  const main=rgb(style.jacket),rib=rgb(style.rib),accent=rgb(style.trim),tee=rgb(style.tee);
  const dark=tone(main,.65),bright=tone(main,1.24),welt=tone(rib,1.45),shadow=tone(tee,.78);
  return (u,v,kind,side)=>{
   const f=load[side];
-  if(kind==='inside')return v>.88-.04*abs(u)?rib:abs(u)>1.05?shadow:tee;
+  if(kind==='inside')return joined?(v>.983?shadow:tee):v>.88-.04*abs(u)?rib:abs(u)>1.05?shadow:tee;
   if(kind==='return')return rib;
   if(kind==='collar')return v>.82?ink:v>.62?accent:rib;
   if(kind==='arm'){

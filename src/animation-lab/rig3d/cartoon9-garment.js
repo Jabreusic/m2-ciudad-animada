@@ -1,3 +1,4 @@
+import {addNeck} from './neck-join.js';
 import {urbanShell,finishUpper,finishJeans} from '../../urban.js';
 // Cartoon9 fabric and shoes: shared 2D depth rasterization of the existing 3D skinned mesh.
 import {Vector3 as V,Quaternion} from '../../../vendor/three.module.js';
@@ -182,10 +183,10 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
   depths[side]=(sh.z+el.z+ha.z)/3;
  }
  const collar=solved.bones3D.collar,head=solved.bones3D.headBase,nd=head.clone().sub(collar).normalize(),nw=s.neckWidth*.89;
- // keep calibrated neck on its original occlusion-aware fragment; do not merge with the arms.
+ if(solved.joinAnimeNeck)addNeck(m,solved,add);
  depths[3]=(head.z+collar.z)/2;
  // Collar and cuff bands use the real current mesh rims; no independent overlay stuck on the camera plane.
- for(const rim of m.rims.filter(r=>r.name==='sleeve'||r.name==='neck')){
+ for(const rim of m.rims.filter(r=>r.name==='sleeve'||(!solved.joinAnimeNeck&&r.name==='neck'))){
   const ids=rim.ids,n=ids.length,center=ids.reduce((v,i)=>v.add(m.points[i]),new V()).divideScalar(n),restX=ids.reduce((v,i)=>v+m.vertices[i].rest.x,0)/n,side=restX<0?1:2;
   const arm=solved.arms[side===1?'left':'right'];
   const cuff=rim.name==='sleeve'&&longSleeve;

@@ -1258,6 +1258,11 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   // This avoids drawing black rings at anatomical knee joints. The old fragment renderer remains available.
   let drawOrder=organic ? fragments.filter(f=>!(/^(thigh|shin|foot)[LR]$/.test(f.id))).concat(['L','R'].map(k=>{const leg=k==='L'?legs.left:legs.right;return {id:'leg'+k,z:(leg.hip.z+2*leg.knee.z+leg.ankle.z)*.25};})).sort((a,b)=>a.z-b.z) : fragments;
   if(joined)drawOrder=drawOrder.filter(f=>!['legL','legR','pelvis'].includes(f.id)).concat([{id:'lowerJoined',z:Math.min(proj.pelvis.z,torsoZ)-.9}]).sort((a,b)=>a.z-b.z);
+  solved.joinAnimeNeck=!!(artUpper&&wantsAnimeVisualHead(spec,opts)&&headMode==='calibrated'&&!debug.proxy&&!debug.landmarks&&!debug.bones);
+  if(solved.joinAnimeNeck){
+    const torso=drawOrder.findIndex(f=>f.id==='torso'),head=drawOrder.findIndex(f=>f.id==='head');
+    if(head>=0&&head<torso)drawOrder.splice(torso,0,drawOrder.splice(head,1)[0]);
+  }
   function shoe(lp,leg,isFarFrag,dbgFill,roll=0){
     if(pose.wardrobeV4||pose.baseV2){
        const shoeKind=spec.shoes||'sneakers';
@@ -1764,6 +1769,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       c.restore();
       paint(tp, null, INK, 4.8);
     } else if (frag.id === 'neck') {
+      if(solved.joinAnimeNeck)continue;
       const nw = skel.neckWidth;
       drawTaperedFragment(c, [proj.collar.x, proj.collar.y + 4], [proj.headBase.x, proj.headBase.y - 4], nw * 0.94, nw * 0.86, dbgFill || shade, INK, 4.2);
     } else if (frag.id === 'head') {
@@ -1774,6 +1780,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       } else {
         if(wantsAnimeVisualHead(spec,opts)&&!debug.proxy&&!debug.landmarks&&!debug.bones){
           evalHead.captureDepth=pose.headContactWeight>0||(pose.facepalmContact?.weight>0)||(pose.headReach?.weight>0);
+          evalHead.neckSurface=solved.joinAnimeNeck?solved._upperDepth:null;
           solved.telemetry.animeHead=renderAnimeHead(c,evalHead);
           const hd=evalHead.depthSurface,up=solved._upperDepth;
           if(hd&&up?.canvas){
@@ -1784,7 +1791,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
               const i=y*up.w+x,p=i*4,dx=up.x0+(x+.5)/up.S-hd.centerX,dy=up.y0+(y+.5)/up.S-hd.centerY;
               const X=Math.floor(((cs*dx+sn*dy)/hd.scale-hd.x0)*hd.S),Y=Math.floor(((-sn*dx+cs*dy)/hd.scale-hd.y0)*hd.S);
               const k=Y*hd.w+X,inside=X>=0&&X<hd.w&&Y>=0&&Y<hd.h&&hd.id[k]!==0;
-              if(!inside||!up.ids[i]||up.zbuf[i]<=hd.centerZ+hd.zbuf[k]*hd.worldScale+.4)im.data[p+3]=0;
+              if(!inside||!up.ids[i]||(solved.joinAnimeNeck&&up.ids[i]===11)||up.zbuf[i]<=hd.centerZ+hd.zbuf[k]*hd.worldScale+.4)im.data[p+3]=0;
               else if(im.data[p+3])shown++;
             }
             g.putImageData(im,0,0);c.drawImage(cv,up.x0,up.y0,up.w/up.S,up.h/up.S);

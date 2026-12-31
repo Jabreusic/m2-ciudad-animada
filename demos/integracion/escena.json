@@ -1,0 +1,738 @@
+{
+  "schemaVersion": "3.0",
+  "title": "Turno de tarde",
+  "duration": 10,
+  "demo": false,
+  "setting": "laia",
+  "crowd": 0,
+  "traffic": false,
+  "dubTts": false,
+  "labels": false,
+  "showHud": false,
+  "seed": 2018,
+  "characters": [
+    {
+      "id": "kenji_anime",
+      "name": "Kenji",
+      "gender": "male",
+      "build": "athletic",
+      "age": "adult",
+      "style": "spiky",
+      "outfit": "jacket",
+      "bottom": "pants",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "color": "#2e5d9e",
+      "pants": "#222838",
+      "hair": "#1b2438",
+      "skin": "#e8bf9c",
+      "size": 1.03,
+      "visualProfile": "anime",
+      "face": {
+        "eyeColor": "#2c7be5",
+        "eyeSize": 1.08,
+        "eyeSpacing": 1,
+        "jawShape": "sharp",
+        "chinShape": "pointed"
+      }
+    },
+    {
+      "id": "ciwa",
+      "name": "Ciwa",
+      "role": "El que siempre anda moca",
+      "personality": "Descuidado, pierde pertenencias de forma insólita, debe dinero y anda moca.",
+      "gender": "male",
+      "age": "adult",
+      "build": "average",
+      "skin": "#603921",
+      "color": "#3AA7A7",
+      "hair": "#171319",
+      "pants": "#45434E",
+      "style": "monkBald",
+      "hairConfig": {
+        "front": "none",
+        "sides": "short",
+        "back": "short",
+        "hairline": "receding",
+        "volume": 0.6
+      },
+      "facialHair": "stubble",
+      "outfit": "plainTee",
+      "bottom": "shorts",
+      "shoes": "sneakers",
+      "headwear": "none",
+      "eyewear": "none",
+      "accessory": "none",
+      "earrings": false,
+      "size": 1,
+      "anatomy": {
+        "height": 0.88,
+        "weight": 0.87,
+        "shoulders": 0.89,
+        "belly": 1.02,
+        "waist": 0.93,
+        "neckWidth": 0.85,
+        "neckLength": 0.94,
+        "legLength": 0.94,
+        "armLength": 0.95,
+        "muscle": 0.15,
+        "tail": "none"
+      },
+      "face": {
+        "headShape": "round",
+        "headWidth": 0.96,
+        "headHeight": 0.96,
+        "jawShape": "soft",
+        "jawWidth": 0.88,
+        "chinShape": "rounded",
+        "chinLength": 0.92,
+        "cheekFullness": 0.32,
+        "cheekbones": 0.35,
+        "doubleChin": 0,
+        "noseShape": "flat",
+        "noseWidth": 1.22,
+        "noseLength": 0.86,
+        "eyeShape": "wide",
+        "eyeSize": 1.1,
+        "eyeSpacing": 1.05,
+        "eyeTilt": 0.04,
+        "eyeColor": "#2c1a12",
+        "browShape": "arched",
+        "browThickness": 1.08,
+        "lipShape": "plump",
+        "lipFullness": 1.18,
+        "mouthWidth": 1.08,
+        "earShape": "protruding",
+        "earSize": 1.18,
+        "eyeBags": 0.3,
+        "wrinkles": 0,
+        "complexion": "smooth"
+      },
+      "voice": {
+        "uri": "",
+        "profile": "studio-aguda",
+        "pitch": 1,
+        "rate": 1,
+        "fx": "none"
+      }
+    }
+  ],
+  "objects": [
+    {
+      "id": "asiento",
+      "type": "chair",
+      "world": "restauranteComedor",
+      "x": 0.86,
+      "z": -0.18
+    }
+  ],
+  "metadata": {
+    "m2Art": [
+      {
+        "id": "chest",
+        "mode": "shirt",
+        "asset": "estrella-con-audifonos",
+        "actor": 0,
+        "start": 0,
+        "end": 10,
+        "width": 0.31,
+        "y": -0.03
+      }
+    ],
+    "m2Urban": {
+      "0": {
+        "cut": "open",
+        "room": 1
+      }
+    },
+    "m2UnifiedRig": {
+      "enabled": true,
+      "engine": "m2-unified-rig-v1",
+      "baseVersion": "v2",
+      "motionVersion": "v3",
+      "skinVersion": "v3",
+      "wardrobeVersion": "v4",
+      "garmentVersion": "mesh2",
+      "anatomyVersion": "v1",
+      "visualVersion": "cartoon9",
+      "naturalActing": true,
+      "visualBackend": "gpu",
+      "animeV1": {
+        "enabled": true,
+        "intensity": 1
+      }
+    }
+  },
+  "captions": [
+    {
+      "id": "toma-0",
+      "start": 0,
+      "end": 0.75,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-1",
+      "start": 0.75,
+      "end": 1.125,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "left",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-2",
+      "start": 1.125,
+      "end": 1.5,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "profileLeft",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-3",
+      "start": 1.5,
+      "end": 1.875,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "backLeft",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-4",
+      "start": 1.875,
+      "end": 2.25,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "back",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-5",
+      "start": 2.25,
+      "end": 2.625,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "backRight",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-6",
+      "start": 2.625,
+      "end": 3,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "profileRight",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-7",
+      "start": 3,
+      "end": 3.375,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "right",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-8",
+      "start": 3.375,
+      "end": 3.75,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "idle"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "front",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-9",
+      "start": 3.75,
+      "end": 5.2,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "handsOnHead",
+        "wave"
+      ],
+      "expressions": [
+        "shock",
+        "happy"
+      ],
+      "angles": [
+        "front",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-10",
+      "start": 5.2,
+      "end": 6.55,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "shock",
+        "talk"
+      ],
+      "expressions": [
+        "confused",
+        "neutral"
+      ],
+      "angles": [
+        "left",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-11",
+      "start": 6.55,
+      "end": 7.4,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "idle",
+        "point"
+      ],
+      "expressions": [
+        "happy",
+        "neutral"
+      ],
+      "angles": [
+        "left",
+        "right"
+      ],
+      "speaker": -1,
+      "text": ""
+    },
+    {
+      "id": "toma-12",
+      "start": 7.4,
+      "end": 8.9,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "auto",
+        "talk"
+      ],
+      "expressions": [
+        "neutral",
+        "neutral"
+      ],
+      "angles": [
+        "auto",
+        "right"
+      ],
+      "speaker": -1,
+      "text": "",
+      "anchors": [
+        "asiento",
+        null
+      ]
+    },
+    {
+      "id": "toma-13",
+      "start": 8.9,
+      "end": 10,
+      "world": "restauranteComedor",
+      "camera": "duo",
+      "move": "still",
+      "transition": "cut",
+      "poseSeconds": 0.28,
+      "blocking": [
+        {
+          "manual": true,
+          "x": 0.86,
+          "z": 0,
+          "endX": 0.86,
+          "endZ": 0
+        },
+        {
+          "manual": true,
+          "x": -0.86,
+          "z": 0,
+          "endX": -0.86,
+          "endZ": 0
+        }
+      ],
+      "actions": [
+        "talk",
+        "idle"
+      ],
+      "expressions": [
+        "happy",
+        "neutral"
+      ],
+      "angles": [
+        "auto",
+        "right"
+      ],
+      "speaker": -1,
+      "text": "",
+      "anchors": [
+        "asiento",
+        null
+      ]
+    }
+  ]
+}

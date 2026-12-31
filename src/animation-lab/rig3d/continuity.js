@@ -50,7 +50,7 @@ function build(project,index,sampler){
    const snapshot=(source,at,cu)=>({...source,previousPose:null,prevAction:source.action,actionBlend:1,cueElapsed:Math.max(0,at-cu.start),cueDuration:cu.end-cu.start});
    correction={delta,vel,poseSamples:{old:snapshot(p,start-round,prevCue),old2:snapshot(prevEarlier.actors[k],start-step,prevCue),next:snapshot(a,start+round,cue),next2:snapshot(nextLater.actors[k],start+step,cue),at:start,dt:step},duration:Math.min(span*.65,Math.max(.32,bridge,turn)),priorYawVel:clamp(wrap(prior.yaw-prev0.yaw)/step,-5,5)};
   }
-  return {opt,connected,prior,initial,final,bridge,turn,angleTarget,span,samples:[],scale,skel,motionV3,correction,anchor:a.anchorId,prevAnchor:p?.anchorId??null,seatYaw:a.chair?Math.atan2(a.chair.s,a.chair.c):final.yaw};
+  return {opt,connected,prior,initial,final,bridge,turn,angleTarget,span,samples:[],scale,skel,motionV3,correction,seated:a.seatLocked,anchor:a.anchorId,prevAnchor:p?.anchorId??null,seatYaw:a.chair?Math.atan2(a.chair.s,a.chair.c):final.yaw};
  });
  for(let j=0;j<=n;j++){
   const t=start+span*j/n,raw=sampler(Math.min(end-round,t+round));
@@ -63,7 +63,7 @@ function build(project,index,sampler){
   }
  }
  for(const [k,q] of channels.entries()){q.total=q.samples.at(-1).d;q.start=start;q.end=end;q.baseV2=baseV2;if(baseV2){const speed=q.total/Math.max(.05,span),normalized=speed/q.scale,cadence=clamp(1.0+.625*normalized,1.0,2.6);q.half=clamp(speed/cadence,.13*q.scale,.72*q.scale);q.cadence=cadence;q.stanceRatio=.62;q.phaseOffset=0;if(q.connected&&index>0&&q.total>.025){const prevTrack=build(project,index-1,sampler)[k];if(prevTrack?.total>.025&&prevTrack.half)q.phaseOffset=((prevTrack.phaseOffset||0)+prevTrack.total/(2*prevTrack.half))%1;}}
-  if(q.opt&&q.total>.025&&!['camera','away'].includes(cue.angles?.[k])){for(let j=0;j<q.samples.length;j++){const a=q.samples[Math.max(0,j-3)],b=q.samples[Math.min(q.samples.length-1,j+3)],p=q.samples[j],dt=Math.max(.01,b.t-a.t),speed=dist(a,b)/dt;if(speed>.015&&!p.interactionFacing){const heading=Math.atan2(b.x-a.x,b.z-a.z),weight=smooth(speed/.23)*smooth((p.t-start)/.20)*smooth((end-p.t)/.20)*.94;p.yaw=yawMix(p.yaw,heading,weight);}}}
+  if(q.opt&&!q.seated&&q.total>.025&&!['camera','away'].includes(cue.angles?.[k])){for(let j=0;j<q.samples.length;j++){const a=q.samples[Math.max(0,j-3)],b=q.samples[Math.min(q.samples.length-1,j+3)],p=q.samples[j],dt=Math.max(.01,b.t-a.t),speed=dist(a,b)/dt;if(speed>.015&&!p.interactionFacing){const heading=Math.atan2(b.x-a.x,b.z-a.z),weight=smooth(speed/.23)*smooth((p.t-start)/.20)*smooth((end-p.t)/.20)*.94;p.yaw=yawMix(p.yaw,heading,weight);}}}
   if(q.opt&&motionV3&&!q.anchor&&!q.prevAnchor&&q.span>.5){
     const prev=q.connected&&dist(q.initial,q.prior)<1.85?build(project,index-1,sampler)[k]:null;
     planSteps(q,prev,cue,k);
@@ -199,6 +199,8 @@ export function sampleContinuity(project,scene,t,sampler){
  for(let k=0;k<scene.actors.length;k++){
   const a=scene.actors[k],q=tracks[k];if(!q?.opt||!a.visible||a.vehicleId)continue;
   const elapsed=t-q.start,pos=atTime(q,t),isBridge=!a.chairArrangement&&q.bridge>0&&elapsed<q.bridge;
+  // A short backward seat transfer follows the authored chair yaw, not the travel heading.
+  if(a.seatLocked&&a.seatPhase==='sitDown')pos.yaw=a.worldYaw;
   if(a.chairArrangement){pos.x=a.x;pos.z=a.z;pos.y=a.y;pos.yaw=a.worldYaw;}
   const probe=atTime(q,Math.min(q.end-round,t+.045)),speed=dist(probe,pos)/.045;
   // Deterministic eyes->head->chest->pelvis turn overlap sampled purely from the track clock (100% scrub-safe)
