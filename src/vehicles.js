@@ -348,23 +348,37 @@ export function createVehicleMesh(spec){
 
  if(spec.type==='motorcycle'){
   // Authentic Bajaj Boxer / Yamaha RX-115 silhouette proportioned to 2.79m characters
-  const stripeMat=new THREE.MeshLambertMaterial({color:'#f4f6fa'});
   const blackMat=new THREE.MeshLambertMaterial({color:'#191d24'});
   const finMat=new THREE.MeshLambertMaterial({color:'#8b96a3'});
 
+  // Side profiles interpreted from Jabreu's 2024 Illustrator motorcycle drawings.
+  // These are real closed 3D surfaces; the independent contacts remain unchanged.
+  function sculptedPart(stations,material,exponent=1){
+   const N=24,vertices=[],triangles=[];
+   const signedPow=(v,e)=>Math.sign(v)*Math.pow(Math.abs(v),e);
+   for(const [z,y,rx,ry] of stations)for(let i=0;i<N;i++){const a=i/N*Math.PI*2;vertices.push(rx*signedPow(Math.cos(a),exponent),y+ry*signedPow(Math.sin(a),exponent),z);}
+   for(let j=0;j<stations.length-1;j++)for(let i=0;i<N;i++){let a=j*N+i,b=j*N+(i+1)%N,c=b+N,d=a+N;triangles.push(a,b,c,a,c,d);}
+   for(let i=1;i<N-1;i++){triangles.push(0,i+1,i);let k=(stations.length-1)*N;triangles.push(k,k+i,k+i+1);}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(triangles);g.computeVertexNormals();const m=new THREE.Mesh(g,material);bodyGroup.add(m);return m;
+  }
+  function pipe(a,b,r1,r2,mat){const from=new THREE.Vector3(...a),to=new THREE.Vector3(...b),d=to.clone().sub(from),m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),12),mat);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.position.copy(from.add(to).multiplyScalar(.5));bodyGroup.add(m);return m;}
+  function wheelGuard(z,angleStart,angleEnd,material){const pos=[],idx=[],N=22,W=8;
+   for(let j=0;j<=N;j++){const a=angleStart+(angleEnd-angleStart)*j/N;for(let i=0;i<=W;i++){const u=i/W*2-1,r=.505-.025*u*u;pos.push(u*.125,.46+Math.cos(a)*r,z+Math.sin(a)*r);}}
+   for(let j=0;j<N;j++)for(let i=0;i<W;i++){const a=j*(W+1)+i,b=a+W+1;idx.push(a,b,a+1,a+1,b,b+1);}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const mat=material.clone();mat.side=THREE.DoubleSide;const m=new THREE.Mesh(g,mat);bodyGroup.add(m);return m;
+  }
   // Slender spoked wheels (front & rear)
   addWheel(0,.46,1.04,.46,.14);
   addWheel(0,.46,-1.0,.46,.16);
 
   // Tubular frame backbone & downtube
-  const frameTop=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,1.35,8),blackMat);
-  frameTop.rotation.x=Math.PI/2-.08;frameTop.position.set(0,.98,.12);bodyGroup.add(frameTop);
-  const frameDown=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,.92,8),blackMat);
-  frameDown.rotation.x=.55;frameDown.position.set(0,.78,.56);bodyGroup.add(frameDown);
+  pipe([0,.94,-.68],[0,1.28,.61],.034,.036,blackMat);
+  pipe([0,1.28,.61],[0,.48,.36],.035,.035,blackMat);
+  pipe([0,.48,.36],[0,.43,-.28],.035,.035,blackMat);
 
   // Air-cooled 115/150cc engine block + silver cooling fins + crankcase
-  const crank=new THREE.Mesh(new THREE.BoxGeometry(.34,.28,.56),finMat);
-  crank.position.set(0,.52,.02);bodyGroup.add(crank);
+  sculptedPart([[-.30,.54,.09,.075],[-.21,.54,.19,.15],[.01,.51,.20,.17],[.23,.52,.15,.13],[.29,.53,.06,.06]],finMat,.65);
+  for(const side of [-1,1]){const cover=new THREE.Mesh(new THREE.CylinderGeometry(.115,.115,.045,20),chromeMat);cover.rotation.z=Math.PI/2;cover.position.set(side*.20,.54,.02);bodyGroup.add(cover);}
   const cylBlock=new THREE.Mesh(new THREE.BoxGeometry(.26,.34,.28),blackMat);
   cylBlock.position.set(0,.76,.16);cylBlock.rotation.x=.14;bodyGroup.add(cylBlock);
   for(let f=0;f<4;f++){
@@ -378,43 +392,37 @@ export function createVehicleMesh(spec){
   pegRear.rotation.z=Math.PI/2;pegRear.position.set(0,motorcycleContactLayout.pegY[1]-.022,motorcycleContactLayout.pegZ[1]);bodyGroup.add(pegRear);
 
   // Iconic Bajaj Boxer / RX-115 contoured fuel tank + racing stripe + cap
-  const tankMain=new THREE.Mesh(new THREE.BoxGeometry(.42,.3,.72),mainMat);
-  tankMain.position.set(0,1.14,.28);tankMain.rotation.x=-.14;bodyGroup.add(tankMain);
-  const tankTop=new THREE.Mesh(new THREE.CylinderGeometry(.18,.21,.68,10),mainMat);
-  tankTop.rotation.x=Math.PI/2-.14;tankTop.position.set(0,1.22,.28);bodyGroup.add(tankTop);
-  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.44,.065,.62),stripeMat);
-  stripe.position.set(0,1.14,.28);stripe.rotation.x=-.14;bodyGroup.add(stripe);
-  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.04,10),chromeMat);
-  cap.position.set(0,1.34,.34);bodyGroup.add(cap);
+  sculptedPart([[-.075,1.105,.055,.055],[-.025,1.15,.135,.10],[.12,1.18,.202,.137],[.28,1.195,.224,.151],[.44,1.20,.213,.145],[.58,1.17,.164,.12],[.66,1.13,.06,.055],[.69,1.12,.012,.014]],mainMat,.72);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.051,.051,.024,16),chromeMat);
+  cap.position.set(0,1.35,.30);bodyGroup.add(cap);
 
   // Side battery cover panels (classic 115 triangle/trapezoid side cover)
-  const sideCover=new THREE.Mesh(new THREE.BoxGeometry(.36,.28,.46),blackMat);
-  sideCover.position.set(0,.84,-.26);bodyGroup.add(sideCover);
-  const badge=new THREE.Mesh(new THREE.BoxGeometry(.38,.07,.24),mainMat);
-  badge.position.set(0,.86,-.26);bodyGroup.add(badge);
+  sculptedPart([[-.65,.89,.07,.055],[-.56,.875,.185,.12],[-.33,.81,.21,.15],[-.14,.835,.175,.10],[-.08,.89,.045,.045]],blackMat,.40);
+  for(const side of [-1,1]){const sh=new THREE.Shape();sh.moveTo(-.56,.955);sh.quadraticCurveTo(-.50,.97,-.40,.96);sh.lineTo(-.13,.94);sh.lineTo(-.27,.77);sh.quadraticCurveTo(-.40,.79,-.56,.89);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:.018,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.015,bevelThickness:.015,curveSegments:10});g.rotateY(-Math.PI/2);const m=new THREE.Mesh(g,mainMat);m.position.x=side*.196+(side===1?.018:0);bodyGroup.add(m);}
 
   // Flat ribbed Bajaj/115 seat + chrome rear grab rail (parrilla)
-  const seat=new THREE.Mesh(new THREE.BoxGeometry(.38,.15,1.08),seatMat);
-  seat.position.set(0,motorcycleContactLayout.saddleY-.075,-.56);bodyGroup.add(seat);
-  const parrilla=new THREE.Mesh(new THREE.BoxGeometry(.34,.04,.34),chromeMat);
-  parrilla.position.set(0,1.06,-1.18);bodyGroup.add(parrilla);
+  const sy=motorcycleContactLayout.saddleY;
+  sculptedPart([[-1.12,sy-.015,.16,.07],[-1.05,sy-.05,.198,.07],[-.88,sy-.065,.205,.065],[-.56,sy-.065,.202,.065],[-.16,sy-.065,.188,.065],[-.04,sy-.085,.145,.052],[-.008,sy-.10,.04,.028]],seatMat,.44);
+  for(const side of [-1,1]){pipe([side*.19,1.04,-1.05],[side*.21,1.14,-1.33],.023,.023,chromeMat);pipe([side*.21,1.14,-1.33],[side*.14,1.14,-1.44],.023,.023,chromeMat);}
+  pipe([-.14,1.14,-1.44],[.14,1.14,-1.44],.023,.023,chromeMat);
 
   // Twin angled chrome rear shock absorbers
   for(const sx of [-.17,.17]){
-   const shock=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,.66,8),chromeMat);
-   shock.position.set(sx,.74,-.88);shock.rotation.x=.34;bodyGroup.add(shock);
+   pipe([sx,.46,-1.0],[sx,1.00,-.72],.035,.035,chromeMat);
+   pipe([sx,.63,-.91],[sx,.91,-.77],.048,.048,blackMat);
   }
 
   // Twin chrome front telescopic forks
   for(const sx of [-.12,.12]){
-   const fork=new THREE.Mesh(new THREE.CylinderGeometry(.034,.034,1.08,8),chromeMat);
-   fork.position.set(sx,.96,.84);fork.rotation.x=.36;bodyGroup.add(fork);
+   pipe([sx,.46,1.04],[sx,1.40,.64],.038,.032,chromeMat);
+   pipe([sx,.49,1.025],[sx,.94,.835],.057,.052,blackMat);
   }
+  pipe([-.15,1.40,.64],[.15,1.40,.64],.044,.044,blackMat);
+  pipe([0,1.40,.64],[0,motorcycleContactLayout.gripY,motorcycleContactLayout.gripZ],.045,.034,chromeMat);
+  pipe([0,1.04,.56],[0,1.40,.64],.05,.045,blackMat);
   // Curved front & rear mudguards (guardalodos)
-  const fenderF=new THREE.Mesh(new THREE.BoxGeometry(.2,.06,.56),chromeMat);
-  fenderF.position.set(0,.95,1.02);fenderF.rotation.x=.12;bodyGroup.add(fenderF);
-  const fenderR=new THREE.Mesh(new THREE.BoxGeometry(.22,.06,.52),chromeMat);
-  fenderR.position.set(0,.92,-1.14);fenderR.rotation.x=-.42;bodyGroup.add(fenderR);
+  wheelGuard(1.04,-.95,1.13,mainMat);
+  wheelGuard(-1.0,-1.18,.82,blackMat);
 
   // Handlebars, grips, twin gauges & mirrors
   const bars=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.88,8),chromeMat);
@@ -434,10 +442,12 @@ export function createVehicleMesh(spec){
 
   // Round chrome classic headlight + black bucket + rear tail light
   const lampBucket=new THREE.Mesh(new THREE.CylinderGeometry(.14,.11,.16,14),blackMat);
-  lampBucket.rotation.x=Math.PI/2;lampBucket.position.set(0,1.26,.94);bodyGroup.add(lampBucket);
+  lampBucket.rotation.x=Math.PI/2;lampBucket.position.set(0,1.26,.83);bodyGroup.add(lampBucket);
+  pipe([-.12,1.25,.705],[0,1.25,.83],.022,.022,blackMat);
+  pipe([.12,1.25,.705],[0,1.25,.83],.022,.022,blackMat);
   const lampRim=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,.04,14),chromeMat);
-  lampRim.rotation.x=Math.PI/2;lampRim.position.set(0,1.26,1.02);bodyGroup.add(lampRim);
-  addLight(0,1.26,1.04,.125,true);
+  lampRim.rotation.x=Math.PI/2;lampRim.position.set(0,1.26,.91);bodyGroup.add(lampRim);
+  addLight(0,1.26,.93,.125,true);
   addLight(0,1.02,-1.28,.08,false);
 
   // Classic angled chrome exhaust pipe (mofle 115 / Bajaj) on right side
