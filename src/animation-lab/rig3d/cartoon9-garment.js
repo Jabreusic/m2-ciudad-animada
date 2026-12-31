@@ -41,12 +41,24 @@ function mesh3ArtFeatures(c,m,pts,camera,col,actorRig,solved=null){
  const dark=tint(col,.64),soft=tint(col,.77),hi=tint(col,1.13);
  c.save();c.globalAlpha=.7;
  if(upper){
-  const outfit=actorRig.spec?.outfit||'polo',structured=['polo','shirt','blouse','doctor','coat','trench'].includes(outfit);
+  const outfit=actorRig.spec?.outfit||'polo',structured=['polo','shirt','blouse','doctor','coat','trench','jacket'].includes(outfit);
   // Curved neckline and sewn hem stay on the fabric during turns. Keep each
   // actor's shirt color, and give structured cuts a more restrained finish.
   if(!structured)line([[-.25,.92],[-.15,.86],[0,.84],[.15,.86],[.25,.92]],true,dark,1.25);
   line([[-.25,.92],[-.12,.89],[.12,.89],[.25,.92]],false,dark,1.10);
   for(const side of [true,false]){line([[-.76,.075],[-.38,.06],[.38,.06],[.76,.075]],side,dark,1.12);line([[-.72,.095],[-.35,.085],[.35,.085],[.72,.095]],side,hi,.55);}
+  // Garment-specific seams track cloth and are masked by the sleeves.
+  if(outfit==='jacket'){
+    line([[0,.09],[0,.40],[0,.72],[0,.90]],true,dark,2.4);
+    for(const d of [-1,1]){line([[d*.27,.92],[d*.36,.82],[d*.15,.69],[0,.76]],true,dark,1.6);line([[d*.63,.36],[d*.31,.30],[d*.28,.24]],true,dark,1.5);}
+  }else if(outfit==='hoodie'){
+    line([[-.28,.94],[-.21,.80],[.21,.80],[.28,.94]],true,dark,1.6);
+    for(const d of [-1,1])line([[d*.12,.81],[d*.15,.66],[d*.13,.59]],true,hi,1.6);
+    line([[-.48,.19],[-.33,.39],[.33,.39],[.48,.19],[-.48,.19]],true,dark,1.7);
+    line([[-.44,.92],[-.45,.76],[0,.62],[.45,.76],[.44,.92]],false,dark,2.0);
+  }else if(outfit==='sweater'){
+    for(const y of [.10,.125,.15])for(const face of [true,false])line([[-.70,y],[0,y-.015],[.70,y]],face,soft,.8);
+  }
   // Deliberate side panel seams and soft folds, tied to bind-pose cloth.
   // Arm lift changes the armpit fold length, hip flex changes the hem fold;
   // leave the chest center free for an appropriately scaled small print.
@@ -77,6 +89,41 @@ function mesh3ArtFeatures(c,m,pts,camera,col,actorRig,solved=null){
  c.restore();
 }
 
+// All footwear materials use the same depth buffer as trousers and the
+// ankle/sole points that determine floor contact. No separate painted shoe.
+export function shoePalette(kind,color,skin,pants){
+ const col=parse(color),bare=parse(skin),dark=parse(pants).map(v=>Math.round(v*.42));
+ if(kind==='boots')return {shoe:[67,48,39],soleColor:[31,27,31],midColor:[44,36,36],cuffColor:[57,42,37]};
+ if(kind==='formal')return {shoe:[44,40,51],soleColor:[20,18,26],midColor:[33,30,40],cuffColor:dark};
+ if(kind==='sandals')return {shoe:[138,93,59],soleColor:[43,37,40],midColor:[110,80,56],cuffColor:bare};
+ if(kind==='heels')return {shoe:col.map(v=>Math.round(v*.76+13)),soleColor:[35,24,36],midColor:[59,39,53],cuffColor:bare};
+ return {shoe:col,soleColor:[250,246,230],midColor:[236,233,218],cuffColor:[229,222,206]};
+}
+export function shoeSurfaces(kind,g,leg,roll=0){
+ const classify=surface=>({points:surface.points,mat:surface.layer<=0?3:surface.layer===1?4:5});
+ if(kind==='sneakers')return g.surfaces.map(surface=>({...classify(surface),points:surface.points.map(v=>(g.mid.includes(v)||g.upper.includes(v))?v.clone().add(new V(0,1.6,0)):v)}));
+ if(kind==='boots')return [...g.surfaces,...g.detail.bootShaft].map(classify);
+ if(kind==='formal')return g.surfaces.map(classify);
+ if(kind==='sandals')return [...g.surfaces.map(surface=>({...classify(surface),mat:surface.layer>=2?2:surface.layer===1?4:3})),...g.detail.sandalStraps.map(points=>({points,mat:5}))];
+ if(kind!=='heels')return g.surfaces.map(classify);
+ const f=leg.toeDir,r=g.right,a=leg.ankle,h=g.half,cs=Math.cos(roll),sn=Math.sin(roll);
+ const at=(x,y,z)=>a.clone().addScaledVector(r,x*h).addScaledVector(f,z*cs+y*sn).add(new V(0,y*cs-z*sn,0));
+ const parts=[];
+ const ring=(z,y,w)=>[at(-w,y,z),at(w,y,z)];
+ // Two closed longitudinal shells: outsole carries the stiletto from
+ // heel contact to forefoot; toe box and heel cup sit above the arch.
+ function shell(stations,mat){
+   const rings=stations.map(([z,y,top,w])=>[...ring(z,y,w),...ring(z,top,w*.86).reverse()]);
+   for(let i=0;i<rings.length-1;i++)for(let j=0;j<4;j++)parts.push({points:[rings[i][j],rings[i][(j+1)%4],rings[i+1][(j+1)%4],rings[i+1][j]],mat});
+   parts.push({points:rings[0],mat},{points:rings.at(-1),mat});
+ }
+ shell([[-13,-10,0,.29],[-8,-3,2,.31]],3);
+ shell([[-13,0,2,.57],[-5,-4,-2,.66],[8,-10,-7,.87],[23,-10,-7,.42]],3);
+ shell([[-13,2,6,.61],[-6,-3,6,.65],[3,-6,3,.71],[12,-7,1,.76],[23,-7,-3,.40]],2);
+ shell([[-13,0,7,.65],[-6,-3,4,.76]],5);
+ shell([[6,-7,-2,.82],[14,-7,1,.83],[23,-7,-3,.44]],5);
+ return parts;
+}
 export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,shoeColor='#3aa7a7'){
  const s=solved.actorRig.skel,cam=solved.camera,parts=[],add=(pts,tris,mat,side)=>parts.push({points:pts.map(p=>cam.project(p)),tris,mat,side});
  // Real garment vertices; assign each visible face its anatomical side. No contour per triangle.
@@ -112,12 +159,15 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
    for(const [center,dir,r] of stations){const [u,v]=cross(dir);for(let j=0;j<N;j++){const th=j*2*Math.PI/N;pts.push(center.clone().addScaledVector(u,Math.cos(th)*r*.94).addScaledVector(v,Math.sin(th)*r));}}
    for(let i=0;i<stations.length-1;i++)for(let j=0;j<N;j++){const u=i*N+j,v=i*N+(j+1)%N;tris.push([u,v,v+N],[u,v+N,u+N]);}add(pts,tris,2,side);
  }
- const shoes=[];
+ const shoes=[],kind=solved.actorRig.spec?.shoes||'sneakers';
+ const palette=shoePalette(kind,shoeColor,skin,pants);
  if(shoeGeometry){
   for(const [k,side] of [['left',1],['right',2]]){const leg=solved.legs[k],roll=solved.pose[k==='left'?'leftFootRoll':'rightFootRoll']||0,g=shoeGeometry(s,leg.ankle,leg.toeDir,roll,leg.knee.clone().sub(leg.ankle));
-   // Use the unchanged geometry whose sole vertices are also used by foot-contact solver.
-   for(const surface of g.surfaces){const q=surface.points.map(v=>(g.mid.includes(v)||g.upper.includes(v))?v.clone().add(new V(0,1.6,0)):v),tris=q.length===3?[[0,1,2]]:[[0,1,2],[0,2,3]];add(q,tris,surface.layer<=0?3:surface.layer===1?4:5,side);}
-   const axis=leg.knee.clone().sub(leg.ankle).normalize(),rc=g.collarRing.reduce((v,p)=>v.add(p),new V()).divideScalar(g.collarRing.length),ring=g.collarRing.map(v=>v.clone().sub(rc).multiplyScalar(1.06).add(rc).addScaledVector(axis,2.5)),lower=ring.map(v=>v.clone().addScaledVector(axis,-7.7)),n=ring.length,sock=[...lower,...ring],tris=[];for(let i=0;i<n;i++){const j=(i+1)%n;tris.push([i,j,j+n],[i,j+n,i+n]);}add(sock,tris,6,side);shoes.push({g,side,leg,roll});
+   for(const surface of shoeSurfaces(kind,g,leg,roll)){
+     const q=surface.points,tris=[];for(let i=1;i<q.length-1;i++)tris.push([0,i,i+1]);add(q,tris,surface.mat,side);
+   }
+   const axis=leg.knee.clone().sub(leg.ankle).normalize(),rc=g.collarRing.reduce((v,p)=>v.add(p),new V()).divideScalar(g.collarRing.length),ring=g.collarRing.map(v=>v.clone().sub(rc).multiplyScalar(1.06).add(rc).addScaledVector(axis,2.5)),lower=ring.map(v=>v.clone().addScaledVector(axis,-7.7)),n=ring.length,sock=[...lower,...ring],tris=[];for(let i=0;i<n;i++){const j=(i+1)%n;tris.push([i,j,j+n],[i,j+n,i+n]);}
+   add(sock,tris,kind==='sandals'||kind==='heels'?2:6,side);shoes.push({g,side,leg,roll});
   }
  }
  const pts=parts.flatMap(p=>p.points),x0=Math.floor(Math.min(...pts.map(p=>p.x)))-3,y0=Math.floor(Math.min(...pts.map(p=>p.y)))-3,W=Math.ceil(Math.max(...pts.map(p=>p.x)))-x0+4,H=Math.ceil(Math.max(...pts.map(p=>p.y)))-y0+4;
@@ -129,15 +179,15 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
   const minx=Math.max(0,Math.floor(Math.min(ax,bx,dx))),maxx=Math.min(w-1,Math.ceil(Math.max(ax,bx,dx))),miny=Math.max(0,Math.floor(Math.min(ay,by,dy))),maxy=Math.min(h-1,Math.ceil(Math.max(ay,by,dy)));
   for(let yy=miny;yy<=maxy;yy++)for(let xx=minx;xx<=maxx;xx++){const px=xx+.5-ax,py=yy+.5-ay,u=(px*(dy-ay)-py*(dx-ax))/den,v=((bx-ax)*py-(by-ay)*px)/den;if(u<-.0001||v<-.0001||u+v>1.0001)continue;const z=a.z*(1-u-v)+b.z*u+d.z*v,i=yy*w+xx;if(z>zbuf[i]){zbuf[i]=z;ids[i]=part.mat*2+(part.side-1);}}
  }
- const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d'),img=ctx.createImageData(w,h),cloth=parse(pants),bare=parse(skin),line=parse(ink),shoeRGB=parse(shoeColor);let overlapEdges=0,covered=0;
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d'),img=ctx.createImageData(w,h),cloth=parse(pants),bare=parse(skin),line=parse(ink),shoeRGB=palette.shoe;let overlapEdges=0,covered=0;
  // Stable ink: outer silhouette 3.2px, genuine occlusion boundaries / cuff 2.0px, no triangle lines.
- const stats={},gpuShade=gpuUsed&&tryGPUGarmentShade(w,h,S,ids,zbuf,null,{color0:cloth,color1:bare,ink:line,shoe:shoeRGB},depthSide,near,false,false,img.data,stats);if(!gpuShade)img.data.fill(0);else{overlapEdges=stats[251]||0;covered=(stats[252]||0)+(stats[253]||0);}
+ const stats={},gpuShade=gpuUsed&&tryGPUGarmentShade(w,h,S,ids,zbuf,null,{color0:cloth,color1:bare,ink:line,...palette},depthSide,near,false,false,img.data,stats);if(!gpuShade)img.data.fill(0);else{overlapEdges=stats[251]||0;covered=(stats[252]||0)+(stats[253]||0);}
  const radius=1.5*S,R=Math.ceil(radius),inner=S,edgeMask=gpuShade?null:boundaryCandidates(ids,w,h,R);
  if(!gpuShade)for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
    const j=yy*w+xx,id=ids[j];if(!id&&!edgeMask[j])continue;let isOuter=false,isInner=false;
    if(edgeMask[j])for(let oy=-R;oy<=R&&!isOuter;oy++)for(let ox=-R;ox<=R;ox++){if(ox*ox+oy*oy>radius*radius)continue;const X=xx+ox,Y=yy+oy;if(X<0||Y<0||X>=w||Y>=h)continue;const k=Y*w+X,other=ids[k];if((id===0)!==(other===0)){if(id||other)isOuter=true;}else if(id&&other!==id&&other&&ox*ox+oy*oy<=inner*inner){const diff=Math.abs(zbuf[j]-zbuf[k]);if((id>>1)!==(other>>1)||diff>3.5)isInner=true;}}
    if(!id&&!isOuter)continue;const o=j*4;if(isOuter||isInner){img.data[o]=line[0];img.data[o+1]=line[1];img.data[o+2]=line[2];img.data[o+3]=255;if(isInner)overlapEdges++;continue;}covered++;
-   const side=(id%2)+1,mat=id>>1,base=mat===1?cloth:mat===2?bare:mat===3?[250,246,230]:mat===4?[236,233,218]:mat===5?shoeRGB:[229,222,206];
+   const side=(id%2)+1,mat=id>>1,base=mat===1?cloth:mat===2?bare:mat===3?palette.soleColor:mat===4?palette.midColor:mat===5?shoeRGB:palette.cuffColor;
    const delta=Math.abs(depthSide[1]-depthSide[2]),f=side===near?1:1-Math.min(.15,delta*.004);
    const light=1.025-.075*(xx/w),weight=f*light;
    img.data[o]=Math.min(255,Math.round(base[0]*weight));img.data[o+1]=Math.min(255,Math.round(base[1]*weight));img.data[o+2]=Math.min(255,Math.round(base[2]*weight));img.data[o+3]=255;
@@ -153,11 +203,14 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
  for(const {g,side,leg} of shoes){
    const vis=p=>{const X=Math.floor((p.x-x0)*S),Y=Math.floor((p.y-y0)*S);if(X<0||Y<0||X>=w||Y>=h)return false;const j=Y*w+X,id=ids[j];return (id>>1)===5&&((id%2)+1)===side&&p.z>=zbuf[j]-2.4;};
    const drawSegments=(points,col,width)=>{for(let i=0;i<points.length-1;i++){let seg=[];for(let n=0;n<=12;n++){const p=cam.project(points[i].clone().lerp(points[i+1],n/12));if(vis(p)){seg.push(p);}else{if(seg.length>1){strokeCurve(c,seg,col,width);laceSegments++;}seg=[];}}if(seg.length>1){strokeCurve(c,seg,col,width);laceSegments++;}}};
-   const color=side===near?'#fff4df':'#cbc9c1';for(const pair of g.detail.laces)drawSegments(pair,color,1.25);
-   drawSegments(g.detail.toeCap,tint(shoeColor,.55),1.1);
-   for(const p of g.detail.side)drawSegments(p.points.slice(0,4),tint(shoeColor,.55),1.1);
+   if(kind==='sneakers'||kind==='boots'||kind==='formal'){
+     const color=kind==='sneakers'?(side===near?'#fff4df':'#cbc9c1'):kind==='boots'?'#a18a76':'#a6a1ad';
+     for(const pair of g.detail.laces)drawSegments(pair,color,kind==='formal'?.75:1.25);
+     drawSegments(g.detail.toeCap,kind==='sneakers'?tint(shoeColor,.55):color,1.1);
+     if(kind==='sneakers')for(const p of g.detail.side)drawSegments(p.points.slice(0,4),tint(shoeColor,.55),1.1);
+   }
  }
- solved.telemetry.art4={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,covered,overlapEdges,depthSide,frontSide:near,meshDepth:true,shoesIntegrated:shoes.length,laceSegments,shortsCuffTrimmed};
+ solved.telemetry.art4={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,covered,overlapEdges,depthSide,frontSide:near,meshDepth:true,shoesIntegrated:shoes.length,shoeKind:kind,laceSegments,shortsCuffTrimmed};
  return true;
 }
 
@@ -176,6 +229,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  if(capWrist){const ring=(stations.length-1)*N,center=pts.length;pts.push(stations.at(-1)[0].clone());for(let j=0;j<N;j++)tris.push([ring+j,ring+(j+1)%N,center]);}
  add(pts,tris,mat,side);return pts;}
  const depths=[solved.bones3D.spineMid.z,0,0,0];let shortSleeveTrimmed=0;
+ const outerwear=['jacket','hoodie','sweater'].includes(solved.actorRig.spec?.outfit),strongSleeveEdges=longSleeve&&!outerwear;
  for(const [k,side] of [['left',1],['right',2]]){const ar=solved.arms[k],sh=ar.shoulder,el=ar.elbow,ha=ar.hand,d1=el.clone().sub(sh).normalize(),d2=ha.clone().sub(el).normalize(),mid=d1.clone().add(d2);if(mid.lengthSq()<.01)mid.copy(d2);mid.normalize();const ur=s.upperArmW*.48,fr=s.forearmW*.48;
   const stations=[[sh.clone().lerp(el,.24),d1,ur*.96],[sh.clone().lerp(el,.48),d1,ur*.95],[sh.clone().lerp(el,.76),d1,fr*1.02],[sh.clone().lerp(el,.92),d1,fr*.91],[el,mid,fr*.92],[el.clone().lerp(ha,.22),d2,fr],[el.clone().lerp(ha,.55),d2,fr*.90],[el.clone().lerp(ha,.84),d2,fr*.72],[ha.clone().addScaledVector(d2,1.2),d2,Math.max(4.4,fr*.66)]];
   // The skin of a sleeved upper arm begins inside its actual garment cuff.
@@ -237,10 +291,10 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  if(S===2)for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){const j=y*w+x,id=original[j];if(!smoothMask[j])continue;let zero=0,filled=0,best=-1,bestZ=-Infinity;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(dx*dx+dy*dy>5)continue;const k=(y+dy)*w+x+dx;if(original[k]){filled++;if(zbuf[k]>bestZ){best=k;bestZ=zbuf[k];}}else zero++;}
  if(id&&zero>=16){ids[j]=0;}else if(!id&&!blocked[j]&&filled>=16&&best>=0){ids[j]=original[best];zbuf[j]=bestZ;}}
  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const ctx=cv.getContext('2d'),img=ctx.createImageData(w,h),cl=parse(shirt),sk=parse(skin),ln=parse(ink);
- let outline=0,internal=0,clothPixels=0;const stats={},gpuShade=gpuUsed&&tryGPUGarmentShade(w,h,S,ids,zbuf,blocked,{color0:cl,color1:sk,ink:ln,shoe:[0,0,0]},depths,0,true,longSleeve,img.data,stats);if(!gpuShade)img.data.fill(0);else{outline=stats[250]||0;internal=stats[251]||0;visibleSkin=stats[252]||0;clothPixels=stats[253]||0;}
+ let outline=0,internal=0,clothPixels=0;const stats={},gpuShade=gpuUsed&&tryGPUGarmentShade(w,h,S,ids,zbuf,blocked,{color0:cl,color1:sk,ink:ln,shoe:[0,0,0]},depths,0,true,strongSleeveEdges,img.data,stats);if(!gpuShade)img.data.fill(0);else{outline=stats[250]||0;internal=stats[251]||0;visibleSkin=stats[252]||0;clothPixels=stats[253]||0;}
  const radius=1.5*S,R=Math.ceil(radius),edgeMask=gpuShade?null:boundaryCandidates(ids,w,h,R);
  if(!gpuShade)for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){const j=yy*w+xx,id=ids[j],mat=id>>2,side=id%4;if(blocked[j]||(!id&&!edgeMask[j]))continue;let outer=false,inner=false;
-  if(edgeMask[j])for(let oy=-R;oy<=R&&!outer;oy++)for(let ox=-R;ox<=R;ox++){const r2=ox*ox+oy*oy;if(r2>radius*radius)continue;const X=xx+ox,Y=yy+oy;if(X<0||Y<0||X>=w||Y>=h)continue;const k=Y*w+X,other=ids[k],om=other>>2;if(!!id!==!!other&&!blocked[k])outer=true;else if(id&&other&&id!==other&&r2<=Math.max(1,2.5*(S/2)**2)){if((mat===2)!==(om===2)||(mat===2&&om===2&&Math.abs(zbuf[j]-zbuf[k])>3.5)||(mat===1&&om===1&&(side!==other%4)&&Math.abs(zbuf[j]-zbuf[k])>(longSleeve?1.3:3.5)))inner=true;}}
+  if(edgeMask[j])for(let oy=-R;oy<=R&&!outer;oy++)for(let ox=-R;ox<=R;ox++){const r2=ox*ox+oy*oy;if(r2>radius*radius)continue;const X=xx+ox,Y=yy+oy;if(X<0||Y<0||X>=w||Y>=h)continue;const k=Y*w+X,other=ids[k],om=other>>2;if(!!id!==!!other&&!blocked[k])outer=true;else if(id&&other&&id!==other&&r2<=Math.max(1,2.5*(S/2)**2)){if((mat===2)!==(om===2)||(mat===2&&om===2&&Math.abs(zbuf[j]-zbuf[k])>3.5)||(mat===1&&om===1&&(side!==other%4)&&Math.abs(zbuf[j]-zbuf[k])>(strongSleeveEdges?1.3:3.5)))inner=true;}}
   if(!id&&!outer)continue;const o=j*4;if(outer||inner){img.data[o]=ln[0];img.data[o+1]=ln[1];img.data[o+2]=ln[2];img.data[o+3]=255;if(outer)outline++;else internal++;continue;}
   if(mat===2)visibleSkin++;else clothPixels++;
   const base=mat===2?sk:cl,rel=mat===2?Math.max(0,depths[0]-depths[side]):0,f=mat===3?.86:1-Math.min(.16,rel*.0033);
@@ -258,7 +312,7 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
  const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!m.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig,solved);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
  if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)||(solved.pose.headReach?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
- solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,shortSleeveTrimmed,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
+ solved.telemetry.shirt5={backend:gpuUsed?"gpu":wantsGPU?"cpu-fallback":"cpu",shadeBackend:gpuShade?"gpu":"cpu",litPixels,depth:true,outfit:solved.actorRig.spec?.outfit||'polo',hidden:gpuUsed?null:hidden,behindShirt:gpuUsed?null:behindShirt,visibleSkin,clothPixels,outline,internal,lowerOcclusion,lowerSkinOcclusion,shortSleeveTrimmed,sleeves:m.rims.filter(r=>r.name==='sleeve').length,neck:m.rims.filter(r=>r.name==='neck').length};
  return true;
 }
 

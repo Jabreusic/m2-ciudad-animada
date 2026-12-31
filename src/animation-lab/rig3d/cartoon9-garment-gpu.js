@@ -66,7 +66,7 @@ function shadeGarment(w,h,S,ids,zbuf,blocked,colors,depths,near,upper,longSleeve
   gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
   precision highp int;precision highp float;
   uniform sampler2D geo;uniform ivec2 size;uniform float scale;
-  uniform vec3 color0,color1,ink,shoe;uniform vec4 depths;
+  uniform vec3 color0,color1,ink,shoe,soleColor,midColor,cuffColor;uniform vec4 depths;
   uniform int nearSide,upper,longSleeve;
   out vec4 color;
   bool inside(ivec2 p){return all(greaterThanEqual(p,ivec2(0)))&&all(lessThan(p,size));}
@@ -88,7 +88,7 @@ function shadeGarment(w,h,S,ids,zbuf,blocked,colors,depths,near,upper,longSleeve
    if(id==0){color=vec4(0.);return;}
    vec3 rgb;float weight;float xx=float(p.x)/float(size.x);
    if(upper==0){
-    rgb=mat==1?color0:mat==2?color1:mat==3?vec3(250.,246.,230.):mat==4?vec3(236.,233.,218.):mat==5?shoe:vec3(229.,222.,206.);
+    rgb=mat==1?color0:mat==2?color1:mat==3?soleColor:mat==4?midColor:mat==5?shoe:cuffColor;
     float delta=abs(depths.y-depths.z);float f=side==nearSide?1.:1.-min(.15,delta*.004);weight=f*(1.025-.075*xx);
    }else{
     rgb=mat==2?color1:color0;float rel=mat==2?max(0.,depths.x-depths[side]):0.;float f=mat==3?.86:1.-min(.16,rel*.0033);
@@ -113,7 +113,7 @@ function shadeGarment(w,h,S,ids,zbuf,blocked,colors,depths,near,upper,longSleeve
  gl.bindFramebuffer(gl.FRAMEBUFFER,s.fbo);gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.useProgram(s.program);gl.bindVertexArray(s.vao);
  const u=k=>{if(!s.loc.has(k))s.loc.set(k,gl.getUniformLocation(s.program,k));return s.loc.get(k);};
  gl.uniform1i(u('geo'),0);gl.uniform2i(u('size'),w,h);gl.uniform1f(u('scale'),S);gl.uniform1i(u('upper'),+upper);gl.uniform1i(u('longSleeve'),+longSleeve);gl.uniform1i(u('nearSide'),near||0);
- for(const [k,v] of Object.entries(colors))gl.uniform3fv(u(k),v);gl.uniform4fv(u('depths'),[depths[0]||0,depths[1]||0,depths[2]||0,depths[3]||0]);
+ for(const [k,v] of Object.entries({soleColor:[250,246,230],midColor:[236,233,218],cuffColor:[229,222,206],...colors}))gl.uniform3fv(u(k),v);gl.uniform4fv(u('depths'),[depths[0]||0,depths[1]||0,depths[2]||0,depths[3]||0]);
  gl.drawArrays(gl.TRIANGLES,0,3);gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(data.buffer,data.byteOffset,data.byteLength));gl.enable(gl.DEPTH_TEST);
  if(gl.getError()!==gl.NO_ERROR)return false;
  for(let k=3;k<data.length;k+=4){const v=data[k];if(!v)continue;counters[v]=(counters[v]||0)+1;data[k]=255;}

@@ -1292,8 +1292,8 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
   const cartoon9=opts.visualVersion==='cartoon9'&&!debug.depth&&typeof document!=='undefined';
   if(cartoon9){solved.cartoon9Quality=opts.visualQuality==='preview'?'preview':'full';evalHead.cartoon9Quality=solved.cartoon9Quality;evalHead.cartoon9Backend=opts.visualBackend==="gpu"?"gpu":"cpu";solved.cartoon9Backend=evalHead.cartoon9Backend;solved.telemetry.cartoon9Quality=solved.cartoon9Quality;}
   const organic=opts.organicSurface===true&&!debug.depth;const joined=organic&&opts.joinedSurface===true;const meshGarment=joined&&(pose.garmentMesh==='all'||(pose.garmentMesh===true&&spec.id==='ciwa'&&bottom==='shorts'))?buildSkinnedGarments(solved,{cartoon9}):null;if(meshGarment)solved.telemetry.garmentMesh=meshGarment.stats;
-  const artLower=cartoon9&&meshGarment&&!meshGarment.isSkirt&&['shorts','pants','joggers'].includes(bottom)&&(spec.shoes||'sneakers')==='sneakers';
-  const artUpper=cartoon9&&meshGarment&&['plainTee','tee','polo','shirt','doctor','jersey','blouse'].includes(outfit);
+  const artLower=cartoon9&&meshGarment&&!meshGarment.isSkirt&&['shorts','pants','joggers'].includes(bottom)&&['sneakers','boots','formal','sandals','heels'].includes(spec.shoes||'sneakers');
+  const artUpper=cartoon9&&meshGarment&&['plainTee','tee','polo','shirt','doctor','jersey','blouse','jacket','hoodie','sweater'].includes(outfit);
   if(artLower){meshGarment.lower=correctCartoon9Cloth(meshGarment.lower,solved);solved.telemetry.garmentMesh.lower=meshGarment.lower.stats;}
   if(artUpper){meshGarment.shirt=correctCartoon9Cloth(meshGarment.shirt,solved);solved.telemetry.garmentMesh.shirt=meshGarment.shirt.stats;}
   // Group a trouser leg into a single contour with its shoe, while preserving inter-leg Z order.
@@ -1584,7 +1584,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           // Crisp ribbed crewneck collar + stitched chest pocket
           paint('M-20 -1 Q0 14 20 -1 Q18 9 0 19 Q-18 9 -20 -1Z',mix(color,INK,.18),INK,2.0);
           paint('M10 30 H24 V44 Q17 48 10 44Z',mix(color,INK,.10),INK,1.6);
-        }else if(outfit==='sweater'){
+        }else if(outfit==='sweater'&&!artUpper){
           // Cozy ribbed crewneck + knit chest stripe band + ribbed bottom hem
           const rib=mix(color,INK,.22), band=mix(color,CREAM,.58);
           paint('M-22 -2 Q0 14 22 -2 Q20 11 0 21 Q-20 11 -22 -2Z',rib,INK,2.2);
@@ -1642,12 +1642,12 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
           const byBelt=torsoH*.74;
           paint(`M${-waW/sc*.84} ${byBelt} H${waW/sc*.84} V${byBelt+9} H${-waW/sc*.84}Z`,beltCol,INK,1.8);
           paint(`M-6 ${byBelt-1} H6 V${byBelt+10} H-6Z`,'#d9b56b',INK,1.5);
-        }else if(outfit==='jacket'){
+        }else if(outfit==='jacket'&&!artUpper){
           // Open jacket center tee strip + collar lapels + vertical edge trim
           const innerTee=mix(color,CREAM,.82);
           paint(`M-11 2 H11 V${torsoH+4} H-11Z`,innerTee,INK,2.0);
           paint('M-23 -2 L-11 2 L-11 32 L-25 14Z M23 -2 L11 2 L11 32 L25 14Z',mix(color,INK,.15),INK,2.0);
-        }else if(outfit==='hoodie'){
+        }else if(outfit==='hoodie'&&!artUpper){
           // Draped hoodie collar fold + cream drawstrings + front kangaroo pocket
           const hoodCol=mix(color,INK,.16);
           paint('M-24 -2 Q0 16 24 -2 Q22 14 0 21 Q-22 14 -24 -2Z',hoodCol,INK,2.2);
@@ -1736,7 +1736,7 @@ export function renderBodyRig3D(c, solved, debug = {}, opts = {}) {
       if(!debug.depth&&Math.cos(chestYaw)<-.15){
         const bVis=Math.max(0,-Math.cos(chestYaw));
         c.save();c.globalAlpha*=bVis;c.translate(proj.collar.x,proj.collar.y+4);
-        if(outfit==='hoodie'){
+        if(outfit==='hoodie'&&!artUpper){
           const hw=skel.shoulderHalf*.62;
           paint(`M${-hw} 0 Q0 -8 ${hw} 0 Q${hw*1.04} 28 0 38 Q${-hw*1.04} 28 ${-hw} 0 Z`,mix(color,INK,.18),INK,2.2);
         }

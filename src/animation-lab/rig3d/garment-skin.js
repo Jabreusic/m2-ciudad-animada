@@ -31,7 +31,7 @@ function tee(s,F,longSleeve=false,outfit='polo',cartoon9=false){
  const widths=[hemW,Math.max(s.waistHalf,hemW*.97),s.bellyHalf*.92,Math.max(s.chestHalf,s.waistHalf)*.99,s.shoulderHalf*.98,s.shoulderHalf*.94,Math.max(s.neckWidth*1.12,s.shoulderHalf*.47)];
  // Per-cut ease profiles: retain the same welded armholes and bone weights.
  // Values describe added fabric room, not a change in the underlying actor.
- const ease=cartoon9?({polo:[1.015,1.025,1.035,1.04,1.02,1.015,.93],plainTee:[1.035,1.045,1.065,1.055,1.035,1.025,1],tee:[1.035,1.045,1.065,1.055,1.035,1.025,1],jersey:[1.06,1.045,1.055,1.08,1.05,1.025,1.02],shirt:[1.02,1.035,1.04,1.045,1.025,1.015,.94],hoodie:[1.075,1.11,1.125,1.10,1.055,1.03,1.03],sweater:[1.025,1.075,1.085,1.075,1.03,1.02,1.03],tank:[1,1.015,1.03,1.01,.97,.95,.98],crop:[1.025,1.035,1.03,1.035,1.02,1.015,.98]}[outfit]||[1,1,1,1,1,1,1]):[1,1,1,1,1,1,1];
+ const ease=cartoon9?({polo:[1.015,1.025,1.035,1.04,1.02,1.015,.93],plainTee:[1.035,1.045,1.065,1.055,1.035,1.025,1],tee:[1.035,1.045,1.065,1.055,1.035,1.025,1],jersey:[1.06,1.045,1.055,1.08,1.05,1.025,1.02],shirt:[1.02,1.035,1.04,1.045,1.025,1.015,.94],jacket:[1.055,1.075,1.09,1.085,1.055,1.035,.98],hoodie:[1.075,1.11,1.125,1.10,1.055,1.03,1.03],sweater:[1.025,1.075,1.085,1.075,1.03,1.02,1.03],tank:[1,1.015,1.03,1.01,.97,.95,.98],crop:[1.025,1.035,1.03,1.035,1.02,1.015,.98]}[outfit]||[1,1,1,1,1,1,1]):[1,1,1,1,1,1,1];
  for(let i=0;i<widths.length;i++)widths[i]*=ease[i];
  for(let j=0;j<stations.length;j++){const t=stations[j],rr=[];for(let i=0;i<N;i++){
   const th=i*2*Math.PI/N,side=Math.sin(th),z=Math.cos(th),width=widths[j];
@@ -72,6 +72,7 @@ function tee(s,F,longSleeve=false,outfit='polo',cartoon9=false){
   const n=(i+1)%N;m.quad(ring[j][i],ring[j][n],ring[j+1][n],ring[j+1][i]);
  }
  if(!isSleeveless){
+  const thick=cartoon9?({jacket:1.13,hoodie:1.17,sweater:1.09}[outfit]||1):1;
   const sleeveStops=longSleeve
    ? [[.18,1.02,{arm:.64,chest:.36}],[.44,.98,{arm:.92,chest:.08}],[.74,.93,{arm:.88,fore:.12}],[1.0,.88,{arm:.50,fore:.50}],[1.32,.83,{arm:.14,fore:.86}],[1.68,.76,{fore:1}],[1.92,.70,{fore:1}]]
    : [[.16,1.02,{arm:.64,chest:.36}],[.34,.98,{arm:.89,chest:.11}],[.50,.95,{arm:1}]];
@@ -81,9 +82,22 @@ function tee(s,F,longSleeve=false,outfit='polo',cartoon9=false){
     const rr=[];
     const yOff=t<=1?-s.upperArmLen*t:-s.upperArmLen-s.lowerArmLen*(t-1);
     const wObj={};if(wt.chest)wObj.chest=wt.chest;if(wt.arm)wObj['arm'+k]=wt.arm;if(wt.fore)wObj['forearm'+k]=wt.fore;
-    for(let i=0;i<8;i++){const th=(i-1)*Math.PI/4,rx=-side*Math.cos(th),rz=Math.sin(th),r=(t<=1?s.upperArmW:s.forearmW)*.53*rad+1.4,v=sh.clone().add(new V(side*1.2+rx*r,yOff,rz*r*.92));rr.push(m.add(v,wObj));}m.bridge(old,rr);old=rr;
+    for(let i=0;i<8;i++){const th=(i-1)*Math.PI/4,rx=-side*Math.cos(th),rz=Math.sin(th),r=(t<=1?s.upperArmW:s.forearmW)*.53*rad*thick+1.4,v=sh.clone().add(new V(side*1.2+rx*r,yOff,rz*r*.92));rr.push(m.add(v,wObj));}m.bridge(old,rr);old=rr;
    }m.rims.push({name:'sleeve',ids:old});
   }
+ }
+ // Folded hood is an actual attached fabric panel behind the collar.
+ // The top starts on the rear half of the neck ring; the sides and lower
+ // tip follow chest and lumbar bones as the actor leans and turns.
+ if(cartoon9&&outfit==='hoodie'){
+  const back=ring[6].slice(5,12),rows=[back];
+  for(const [height,width,depth] of [[.94,.53,1.00],[.80,.60,1.14],[.68,.44,1.09],[.59,.16,.96]]){
+   const rr=[];for(let i=0;i<7;i++){
+    const u=(i-3)/3,round=1-u*u;
+    rr.push(m.add(new V(width*s.shoulderHalf*u,H+L*(height+.035*round),-s.profileBack*(depth+.10*round)),torsoWeights(height)));
+   }rows.push(rr);
+  }
+  for(let j=0;j<rows.length-1;j++)for(let i=0;i<6;i++)m.quad(rows[j][i],rows[j][i+1],rows[j+1][i+1],rows[j+1][i]);
  }
  return m;
 }
