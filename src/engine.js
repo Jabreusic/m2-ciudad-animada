@@ -11,6 +11,7 @@ import {interior} from './interiors.js';
 import {neighborhood} from './neighborhood.js';
 import {direction,wrapAngle,cameraTarget} from './story.js';
 import {sampleContinuity} from './animation-lab/rig3d/continuity.js';
+import {selectCartoonExposure,compatibleCartoonPose} from './animation-lab/rig3d/cartoon-timing.js';
 import {evaluateInteractionTracks} from './animation-lab/rig3d/interaction-track.js';
 import {applySocialContacts} from './animation-lab/rig3d/social-contact.js';
 import {resolveEffectiveUnifiedRig,createUnifiedActorRenderer,wantsUnifiedRig} from './animation-lab/rig3d/unified-renderer.js';
@@ -1012,6 +1013,7 @@ export class CityEngine {
   const lit=torchHolder>=0&&Math.abs(torchRelYaw)<2.15;
   this.camera.updateMatrixWorld();
   this.gpuRenderStats={offscreenCulled:0};
+  scene.cartoonTiming=[];const cartoonSamples=new Map();
   actorViews.forEach((v,k)=>{
    if(!v)return;
    const p=this.actors[k],{pose,scale,z,relYaw,pitch}=v;
@@ -1061,9 +1063,22 @@ export class CityEngine {
    if(effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig.visualBackend==='gpu'&&!this.disableGpuOffscreenCulling&&!pose.speaking&&!managed&&!rigContacts.length&&(!pose.prop||pose.prop==='none')&&!Object.values(pose.heldHands||{}).some(Boolean)&&!scene.automatic?.shots?.length&&isSpriteOutsideCamera(p.sprite,this.camera)){
     p.sprite.visible=false;this.gpuRenderStats.offscreenCulled++;return;
    }
-   withPrints(c.metadata?.m2Art,t,k,()=>p.update(animT,night?2:1,power,flash,{...pose,relYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,managedPropIds:Object.values(pose.heldHands||{}).filter(h=>h&&unifiedInteractions.visuals.has(h.id)).map(h=>h.id),
+   const timingContext={contact:rigContacts.length>0,hitstop:scene.hitstop,combat:!!scene.combat?.active||!!cue?.combat?.length};
+   let timing=selectCartoonExposure(wantsUnifiedRig(effectiveUnifiedRig,c.characters[k])?effectiveUnifiedRig:null,pose,cue,t,timingContext),actingPose=pose,actingRelYaw=relYaw,actingTime=t,actingAnimT=animT;
+   if(timing.exposure>1&&timing.time<t-1e-7){
+    let sampled=cartoonSamples.get(timing.time);if(!sampled){sampled=sampleContinuity(c,direction(c,timing.time),timing.time,at=>direction(c,at,false,false));cartoonSamples.set(timing.time,sampled);}
+    const q=sampled.actors[k];
+    if(sampled.index===scene.index&&compatibleCartoonPose(pose,q,timingContext)){
+     actingTime=timing.time;actingAnimT=cue&&cue.timeScale!==1?cue.start+(actingTime-cue.start)*cue.timeScale:actingTime;
+     // Use the authored pose at its exposure time, but retain live physical anchors.
+     actingPose={...q,x:pose.x,z:pose.z,y:pose.y,jump:pose.jump,worldFeet:pose.worldFeet,heldHands:pose.heldHands,prop:pose.prop,visible:pose.visible,speaking:pose.speaking,clipId:pose.clipId};
+     actingRelYaw=pose.lookCamera?0:pose.lookAway?Math.PI:wrapAngle(q.worldYaw-v.camYaw);
+    }else timing={time:t,exposure:1,fps:24,reason:"protected-transition"};
+   }
+   scene.cartoonTiming[k]={...timing,poseTime:actingTime};
+   withPrints(c.metadata?.m2Art,t,k,()=>p.update(actingAnimT,night?2:1,power,flash,{...actingPose,relYaw:actingRelYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,managedPropIds:Object.values(pose.heldHands||{}).filter(h=>h&&unifiedInteractions.visuals.has(h.id)).map(h=>h.id),
       sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,
-      m2UnifiedRig:effectiveUnifiedRig,urbanStyle:c.metadata?.m2Urban?.[k],performanceTime:t,
+      m2UnifiedRig:effectiveUnifiedRig,urbanStyle:c.metadata?.m2Urban?.[k],performanceTime:actingTime,
     clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)}));
   });
   if(lit){

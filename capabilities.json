@@ -52,6 +52,33 @@
       "continuityVersion": "v1 desactiva continuidad nueva",
       "interactionVersion": "v1 desactiva contactos nuevos"
     },
+    "cartoonFinish": {
+      "status": "opt-in",
+      "values": [
+        "original",
+        "sitcom"
+      ],
+      "default": "original",
+      "path": "metadata.m2UnifiedRig.cartoonFinish",
+      "description": "Ojos estilizados y sombreado suave del laboratorio aprobado de Ciwa. No usa las vistas dibujadas rechazadas."
+    },
+    "cartoonTiming": {
+      "status": "opt-in",
+      "values": [
+        "continuous",
+        "expressive"
+      ],
+      "default": "continuous",
+      "fps": 24,
+      "exposure": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "guard": "Locomocion, apoyos, objetos, sillas, vehiculos, contacto social y combate continuos; camara y audio a tiempo real.",
+      "path": "metadata.m2UnifiedRig.cartoonTiming"
+    },
     "cartoonElasticity": {
       "status": "active",
       "scope": "Full cast with per-anatomy safe bounds (Ciwa kid [-20%,+24%], slim/standard [-16%,+20%], heavy [-13%,+16%], elder [-12%,+14%]); standing free reactions, contact-guarded, no silent fallback",

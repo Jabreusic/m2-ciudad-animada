@@ -83,11 +83,11 @@ export function renderCartoon9Head(c,ev){
  const oval=(x,y,rx,ry,fill,stroke=null,width=2,rot=0)=>{const p=new Path2D();p.ellipse(x,y,Math.max(.5,rx),Math.max(.5,ry),rot,0,Math.PI*2);paint(p,fill,stroke,width);};
  const line=(a,b,width,col)=>{tc.beginPath();tc.moveTo(...a);tc.lineTo(...b);tc.lineWidth=width>=2.8?3.2:1.6;tc.strokeStyle=col;tc.stroke();};
  const dh={c:tc,path,oval,paint,line},mood=params.expression||'neutral',speaking=!!params.speaking,tr=params.track??{from:{mood,action:'idle',speaking},to:{mood,action:'idle',speaking},u:1},blink=clamp(params.blink||0,0,1);
- const eS=face.eyeSize||1,esp=face.eyeSpacing||1;
- for(const side of [-1,1]){const e=eyeMotion(tr.from,tr.to,tr.u,false,side,face),x=side*26*esp,y=13,rx=12*eS,ry=Math.max(2,e.height*(1-blink)*eS*(custom?({almond:.86,hooded:.78,narrow:.67,wide:1.13,droopy:.83,sharp:.74}[face.eyeShape]??1):1)),gx=clamp(params.gazeX||0,-5.5,5.5),gy=clamp((e.gaze||0)+(params.gazeY||0),-5.5,5.5);
+ const eS=face.eyeSize||1,esp=face.eyeSpacing||1,sitcomFinish=ev.cartoon9Finish==="sitcom";
+ for(const side of [-1,1]){const e=eyeMotion(tr.from,tr.to,tr.u,false,side,face),x=side*26*esp,y=13,rx=(sitcomFinish?13:12)*eS,ry=Math.max(2,e.height*(sitcomFinish?.80:1)*(1-blink)*eS*(custom?({almond:.86,hooded:.78,narrow:.67,wide:1.13,droopy:.83,sharp:.74}[face.eyeShape]??1):1)),gx=clamp(params.gazeX||0,-5.5,5.5),gy=clamp((e.gaze||0)+(params.gazeY||0),-5.5,5.5);
   tc.save();tc.translate(x,y);if(face.eyeTilt)tc.rotate(-side*face.eyeTilt);
   if(blink>.87||e.closed>.87)path('M-10 2 Q0 6 10 1',null,INK,3.2);else{
-   oval(0,0,rx,ry,'#fffcf4',INK,2.1);tc.save();tc.beginPath();tc.ellipse(0,0,rx,ry,0,0,Math.PI*2);tc.clip();const p=e.pupil*eS,ih=Math.min(e.iris,e.height*.85)*eS;oval(gx,gy,p,ih,face.eyeColor||INK);oval(gx+.4,gy,p*.52,ih*.58,INK);oval(gx-2.2,gy-3.8,2.7,2.7,'white');tc.restore();
+   let eyePath; if(sitcomFinish){eyePath=new Path2D();eyePath.moveTo(-rx,0);eyePath.bezierCurveTo(-rx*.76,-ry*1.20,rx*.72,-ry*1.20,rx,0);eyePath.bezierCurveTo(rx*.72,ry*1.14,-rx*.73,ry*1.14,-rx,0);eyePath.closePath();paint(eyePath,'#fffcf4',INK,2.1);}else{eyePath=new Path2D();eyePath.ellipse(0,0,rx,ry,0,0,Math.PI*2);paint(eyePath,'#fffcf4',INK,2.1);}tc.save();tc.clip(eyePath);const p=e.pupil*(sitcomFinish?.78:1)*eS,ih=sitcomFinish?Math.min(e.iris*.78,ry*.91):Math.min(e.iris,e.height*.85)*eS;oval(gx,gy,p,ih,face.eyeColor||INK);oval(gx+(sitcomFinish?0:.4),gy,p*(sitcomFinish?.62:.52),ih*(sitcomFinish?.65:.58),INK);oval(gx-(sitcomFinish?1.7:2.2),gy-(sitcomFinish?2.5:3.8),sitcomFinish?1.5:2.7,sitcomFinish?1.5:2.7,'white');tc.restore();
    const lid=clamp((e.lid||0)+(params.squint||0),0,.85);if(lid>.06){const ly=lerp(-ry,-ry*.12,lid);tc.save();tc.beginPath();tc.ellipse(0,0,rx,ry,0,0,Math.PI*2);tc.clip();path(`M${-rx-1} ${ly} H${rx+1} V${-ry-3} H${-rx-1}Z`,skin,null);line([-rx,ly],[rx,ly],1.6,INK);tc.restore();}
   }
   if(!ciwa&&spec.gender==='female'&&blink<.75&&e.closed<.75){path(`M${side*7} ${-ry*.55} Q${side*12} ${-ry*.80} ${side*14} ${-ry*1.05}`,null,INK,1.6);}
@@ -238,12 +238,12 @@ export function renderCartoon9Head(c,ev){
   const farEye=side*Math.sin(rawYaw)>.08;
   const nearEye=side*Math.sin(rawYaw)<-.08&&absYaw<1.79;
   const normalZ=Math.cos(rawYaw+baseTilt)*cp;
-  const reveal=farEye?1-smoothstep((absYaw-.90)/.18):1;
+  const reveal=farEye?1-smoothstep((absYaw-(sitcomFinish?.88:.90))/(sitcomFinish?.16:.18)):1;
   if(reveal<=.005||(!farEye&&normalZ<=.13)||absYaw>1.95)continue;
   const viewAngle=Math.atan2(Math.sin(rawYaw+baseTilt),Math.cos(rawYaw+baseTilt)),correction=clamp(-viewAngle,-.26,.26)*smoothstep((1-normalZ)/.72),tilt=baseTilt+correction,tx=Math.tan(tilt);
   const edgeScale=smoothstep((normalZ-.13)/.14),z0=surfaceZ(cx,cy0)-.8;
   const anchor=project(cx,cy0,z0),farBlend=farEye?smoothstep((absYaw-.25)/.43):0;
-  let panelScale=lerp(Math.max(.5,Math.abs(Math.cos(rawYaw+tilt))),.66,farBlend)*reveal;
+  let panelScale=lerp(Math.max(sitcomFinish?.64:.5,Math.abs(Math.cos(rawYaw+tilt))),sitcomFinish?.78:.66,farBlend)*reveal;
   // Fit the far orbit into the facial strip between the near eye and visible
   // rim, leaving negative space between the two eyelids even at large turns.
   const dir=Math.sign(yawSigned),row=clamp(Math.floor(anchor.y),0,h-1),nearAnchor=project(-cx,cy0,surfaceZ(-cx,cy0)-.8);
@@ -251,17 +251,17 @@ export function renderCartoon9Head(c,ev){
   if(farBlend>.03){
    let rim=dir>0?w-1:0;
    for(;rim>=0&&rim<w;rim-=dir)if(id[row*w+rim]===1)break;
-   const nearR=12*eS*S*1.05,gap=3.2*S,edge=2.2*S,available=dir*(rim-nearAnchor.x)-nearR-gap-edge;
-   panelScale=Math.min(panelScale,Math.max(.02,available/(24*eS*S)));
-   const farR=12*eS*S*panelScale;
+   const nearR=(sitcomFinish?13:12)*eS*S*1.05,gap=(sitcomFinish?4:3.2)*S,edge=(sitcomFinish?3:2.2)*S,available=dir*(rim-nearAnchor.x)-nearR-gap-edge;
+   panelScale=Math.min(panelScale,Math.max(.02,available/((sitcomFinish?26:24)*eS*S)));
+   const farR=(sitcomFinish?13:12)*eS*S*panelScale;
    const min=nearR+gap+farR,max=dir*(rim-nearAnchor.x)-edge-farR;
    farCenter=nearAnchor.x+dir*clamp(dir*(farCenter-nearAnchor.x),Math.min(min,max),max);
-   if(panelScale<.09)continue;
+   if(panelScale<(sitcomFinish?.16:.09))continue;
   }
   const verts=[];
   for(const [dx,dy] of [[-18,-23],[18,-23],[18,20],[-18,20]]){
    const X=cx+dx*Math.max(edgeScale,farBlend),Y=cy0+dy,Z=z0-dx*Math.max(edgeScale,farBlend)*tx;
-   const q=project(X,Y,Z);
+   const q=project(X,Y,Z);if(sitcomFinish&&nearEye)q.x-=Math.sign(yawSigned)*S*4.5*smoothstep((absYaw-.45)/.8);
    if(farBlend>0){q.x=lerp(q.x,farCenter+dx*S*panelScale,farBlend);q.y=lerp(q.y,anchor.y+dy*S,farBlend);}
    verts.push({...q,u:cx+dx,v:Y});
   }
@@ -275,7 +275,7 @@ export function renderCartoon9Head(c,ev){
     const U=a.u*A+b.u*u+d.u*v,V=a.v*A+b.v*u+d.v*v,ix=clamp(Math.floor((U-x0)*S),0,w-1),iy=clamp(Math.floor((V-y0)*S),0,h-1),i=(iy*w+ix)*4,alpha=eyeTexture[i+3]/255*smoothstep(reveal/.24);if(alpha<.03)continue;eyeDepth[k]=z;for(let q=0;q<3;q++)im.data[k*4+q]=Math.round(lerp(im.data[k*4+q],eyeTexture[i+q],alpha));im.data[k*4+3]=255;eyePixels++;eyeSides[side<0?'left':'right']++;}
   }
  }
- const litPixels=shadeRaster(data,zbuf,id,w,h,S,ev.sceneLighting,ink,(_id,r,g,b)=>Math.max(r,g,b)<65?.045:.12,params.roll||0);
+ const litPixels=shadeRaster(data,zbuf,id,w,h,S,(ev.sceneLighting&&sitcomFinish?{...ev.sceneLighting,toonHead:true}:ev.sceneLighting),ink,(_id,r,g,b)=>Math.max(r,g,b)<65?.045:.12,params.roll||0);
  if(ev.captureDepth)ev.depthSurface={x0,y0,S,w,h,zbuf,id,centerX:centerProj.x,centerY:centerProj.y,centerZ:centerProj.z,scale:sc,worldScale:scale,roll:params.roll||0};
  oc.putImageData(im,0,0);c.save();c.translate(centerProj.x,centerProj.y);c.rotate(params.roll||0);c.scale(sc,sc);c.drawImage(cv,x0,y0,W,H);c.restore();
  return {artVersion:"cartoon9",litPixels,jawAmount,oralCavity:open>1,mouthMode:projectedMouth?"projected":"uv",noseDetailAlpha,mouthPixels,teethPixels,tonguePixels,backend:gpuShaded?"gpu":gpuUsed?"gpu-raster-cpu-shade":wantsGPU?"cpu-fallback":"cpu",id:spec.id,style:style.kind,vertices:mesh.vertices.length,triangles:mesh.triangles.length,textureSamples:visibleFaceTex,eyePixels,eyeSides,earSamples:visibleEar,yaw:rawYaw,frontHeight:mesh.fMax-mesh.fMin,topologyStable:true,personalization:mesh.personalization,customLook:custom};

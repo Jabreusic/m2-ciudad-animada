@@ -2,6 +2,7 @@ import {validateArt} from './art.js';
 import {validChairArrangement} from './animation-lab/rig3d/chair-arrangement.js';
 import {validateAnimeV1Config} from './animation-lab/rig3d/anime-v1.js';
 import {validateElasticityConfig} from './animation-lab/rig3d/cartoon-elasticity.js';
+import {validateCartoonTiming} from './animation-lab/rig3d/cartoon-timing.js';
 // M2 Universal JSON v2 Validator & Dynamic Capabilities Manifest.
 // Guarantees backward compatibility with v1 projects while validating references,
 // time ranges, overlaps, and unknown enum values with clear diagnostics.
@@ -44,6 +45,8 @@ export function buildCapabilitiesManifest(){
    editorControl:'Proyecto y ciudad > Animación de personajes > Rig 3D Unificado (Motor Principal M2)',
    actors:'ID de personajes; si se omite, todo el reparto elegible',
    versionFlags:{baseVersion:'v2',motionVersion:'v3',skinVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh1 (Ciwa) | mesh2 (reparto)',visualVersion:'cartoon9 (predeterminado; cabezas parametrizadas por actor y accesorios compatibles; fallback V3 especializado) | classic (opt-out explícito)',sceneLighting:'subtle (luz ambiental sutil sobre profundidad Cartoon9, opt-in)',visualBackend:'gpu (profundidad y sombreado de rostro y ropa Cartoon9 experimental; CPU fallback y preferencia H.264 acelerada)',anatomyVersion:'v1',naturalActing:true,surfaceVersion:'v1 desactiva superficie organica',qualityVersion:'v1 desactiva actuacion restaurada',continuityVersion:'v1 desactiva continuidad nueva',interactionVersion:'v1 desactiva contactos nuevos'},
+   cartoonFinish:{status:'opt-in',values:['original','sitcom'],default:'original',path:'metadata.m2UnifiedRig.cartoonFinish',description:'Ojos estilizados y sombreado suave del laboratorio aprobado de Ciwa. No usa las vistas dibujadas rechazadas.'},
+   cartoonTiming:{status:'opt-in',values:['continuous','expressive'],default:'continuous',fps:24,exposure:[1,2,3,4],guard:'Locomocion, apoyos, objetos, sillas, vehiculos, contacto social y combate continuos; camara y audio a tiempo real.',path:'metadata.m2UnifiedRig.cartoonTiming'},
    cartoonElasticity:{status:'active',scope:'Full cast with per-anatomy safe bounds (Ciwa kid [-20%,+24%], slim/standard [-16%,+20%], heavy [-13%,+16%], elder [-12%,+14%]); standing free reactions, contact-guarded, no silent fallback',path:'metadata.m2UnifiedRig.cartoonElasticity.cues',cue:{actor:'ciwa',start:1,duration:1.6,strength:1},requires:{visualVersion:'cartoon9',garmentVersion:'mesh2',anatomyVersion:'v1'}},
    animeV1:{status:'active',scope:'Deterministic 24fps Anime V1 timing, line-of-action, scapular girdle coupling and anatomy-bounded elasticity; strict opt-in without silent fallback',path:'metadata.m2UnifiedRig.animeV1',requires:{engine:'m2-unified-rig-v1',baseVersion:'v2',anatomyVersion:'v1',garmentVersion:'mesh2'}},
    tracks:['emotions','turns','acting','interactions','supports','socialContacts','chairArrangements'], socialContacts:{status:'experimental',kinds:['handshake','cheekKiss','romanticKiss','hug'],lane:{kind:'romanticKiss',a:'japosai',b:'lia',start:0,contact:1.5,release:4,end:5.5},scope:'two visible free standing characters; anatomical contact, no bone stretch'},
@@ -164,6 +167,8 @@ export function validateProject(raw){
  if(rigMeta&&typeof rigMeta==='object'){
   const aCheck=validateAnimeV1Config(rigMeta);
   if(aCheck.enabled&&!aCheck.ok)errors.push(...aCheck.errors);
+  errors.push(...validateCartoonTiming(rigMeta));
+  if(rigMeta.cartoonFinish!=null&&!["original","sitcom"].includes(rigMeta.cartoonFinish))errors.push("cartoonFinish debe ser original o sitcom.");
   const eCheck=validateElasticityConfig(rigMeta);
   if(eCheck.enabled&&!eCheck.ok)errors.push(...eCheck.errors);
  }

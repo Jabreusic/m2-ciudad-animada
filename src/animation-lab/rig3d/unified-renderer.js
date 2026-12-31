@@ -676,7 +676,7 @@ export function createUnifiedActorRenderer(spec,index){
   solved.telemetry.elasticityStatus={active:Math.abs(elasticD)>1e-6,d:elasticD,volume:Math.abs(elasticD)>1e-6?+((1+elasticD)*(1/Math.sqrt(1+elasticD))**2).toFixed(6):1,bounds:[eMin,eMax],blockedReason:elasticBlockedReason,actorId:spec.id};
   solved.telemetry.animeV1=animeState;
   solved.evalHead.params.track=expr.track;
-  solved.sceneLighting=pose.sceneLighting||null;solved.evalHead.sceneLighting=solved.sceneLighting;for(const h of Object.values(solved.hands))h.sceneLighting=solved.sceneLighting;
+  solved.sceneLighting=pose.sceneLighting?(config.cartoonFinish==="sitcom"?{...pose.sceneLighting,cartoonFinish:"sitcom"}:pose.sceneLighting):null;solved.evalHead.cartoon9Finish=config.cartoonFinish;solved.evalHead.sceneLighting=solved.sceneLighting;for(const h of Object.values(solved.hands))h.sceneLighting=solved.sceneLighting;
   if(perf)solved.evalHead.params.hairSway=clamp(perf.body.hairSway+perf.secondary.hair.x*.25,-4,4);
   if(!pose.solveOnly)renderBodyRig3D(c,solved,{}, {headMode:'calibrated',handMode:'rig3d',organicSurface:organic,performanceSurface:restored,joinedSurface:baseV2&&config.skinVersion==='v3',visualVersion:config.visualVersion,visualQuality:config.visualQuality,visualBackend:config.visualBackend,animeVisualProfile:animeCfg?.visualProfile||null,silhouetteOnly:!!(pose.silhouetteOnly||spec.silhouetteOnly)});
   const holder=slot?solved.hands[slot]:null;

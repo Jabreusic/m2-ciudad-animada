@@ -15,6 +15,7 @@ export function sampleActorLight(key,fill,hemi,point,origin,camYaw,extra=null){
 }
 export function shadeRaster(data,z,ids,w,h,S,light,ink,material,roll=0){
  if(!light)return 0;
+ if(light.cartoonFinish==="sitcom")return shadeToonRaster(data,z,ids,w,h,S,light,ink,material,roll,"flat");
  const step=Math.max(1,Math.round(S*2)),cs=Math.cos(roll),sn=Math.sin(roll);
  const lights=light.lights.map(l=>({...l,x:l.x*cs-l.y*sn,y:l.x*sn+l.y*cs}));
  const sky=light.sky,ground=light.ground,amb=light.ambient;let shaded=0;
@@ -46,4 +47,22 @@ export function shadeRaster(data,z,ids,w,h,S,light,ink,material,roll=0){
   shaded++;
  }
  return shaded;
+}
+
+export function shadeToonRaster(data,z,ids,w,h,S,light,ink,material,roll=0,style="cel"){
+ const step=Math.max(1,Math.round(S*4)),cs=Math.cos(roll),sn=Math.sin(roll),key=light?.lights?.[0]??{x:-.50,y:.62,z:.61},kx=key.x*cs-key.y*sn,ky=key.x*sn+key.y*cs,kz=Math.max(.28,key.z),n=Math.hypot(kx,ky,kz)||1;
+ const lx=kx/n,ly=ky/n,lz=kz/n;const sat=(x)=>Math.max(0,Math.min(1,x));let count=0;
+ for(let y=step;y<h-step;y++)for(let x=step;x<w-step;x++){
+ const i=y*w+x,o=i*4,id=ids[i],r=data[o],g=data[o+1],b=data[o+2];if(!id||!data[o+3]||!Number.isFinite(z[i])||Math.max(r,g,b)<52||Math.min(r,g,b)>206)continue;
+ if(Math.abs(r-ink[0])+Math.abs(g-ink[1])+Math.abs(b-ink[2])<27)continue;
+ const l=i-step,rr=i+step,u=i-step*w,d=i+step*w;
+ // One-sided derivatives at material boundaries avoid unshaded seams.
+ let dx=ids[l]===id&&ids[rr]===id?-(z[rr]-z[l])*S/(2*step):ids[rr]===id?-(z[rr]-z[i])*S/step:ids[l]===id?-(z[i]-z[l])*S/step:0;
+ let dy=ids[u]===id&&ids[d]===id?(z[d]-z[u])*S/(2*step):ids[d]===id?(z[d]-z[i])*S/step:ids[u]===id?(z[i]-z[u])*S/step:0;
+ dx=clamp(dx,-2.5,2.5);dy=clamp(dy,-2.5,2.5);const len=Math.hypot(dx,dy,1);let v=(dx*lx+dy*ly+lz)/len;if(light?.toonHead){const nx=(x-w*.5)/(w*.5),ny=(y-h*.5)/(h*.5);v=.68+Math.sign(lx||-1)*nx*.92+ny*-.10;}
+ const strong=style==='cel',edge=sat((v-.26)/.07),mid=sat((v-.63)/.07),shadow=strong?.81:.92,normal=strong?.96:1;
+ const factor=shadow+(normal-shadow)*edge+(strong?.035:0)*mid;
+ for(let k=0;k<3;k++){const raw=data[o+k],q=Math.round(raw/3)*3;data[o+k]=clamp(q*factor,0,255);}
+ count++;
+ }return count;
 }

@@ -471,3 +471,9 @@ Cualquier ID nuevo con accesorios compatibles usa Cartoon9. El objeto opcional c
 
 ### Papel y documentos: agarre 3D
 Usa `readPaper` con `prop:"paper"` o `document` (también letter, receipt, sheetMusic, map, photo). Los objetos comparten malla entre escenario y mano, tienen borde agarrable, siguen el movimiento anatómico y conservan su orientación al soltarse. Las hojas grandes en lectura procuran apoyo con la otra mano libre; no se inventa un segundo agarre cuando la geometría no alcanza. `pickup`, `give`, `switchHand` y `drop` siguen siendo los eventos de propiedad.
+
+## Cadencia Cartoon9 expresiva (opt-in)
+
+Usa metadata.m2UnifiedRig.cartoonTiming: "expressive" (o la casilla Cadencia cartoon expresiva en el editor). El video sigue exportando a 24 FPS: poses ordinarias en doses (12), pausas en tres/cuatro cuadros (8/6), anticipacion y reaccion en unos (24) en el golpe comico. Las muestras no cruzan cortes y son deterministas al buscar. Marcha, asientos, sujetos con objetos, manos en contactos fisicos, vehiculos, interacciones sociales y combate permanecen continuos. La camara, audio, subtitulos, labios muestreados y mundo usan el tiempo real. "continuous" o ausencia del campo conserva el comportamiento anterior. No se cambian guiones anteriores automaticamente.
+
+El acabado opt-in metadata.m2UnifiedRig.cartoonFinish: "sitcom" conserva la cabeza Cartoon9 y aplica los ojos estilizados del recorrido de Ciwa. Con sceneLighting: "subtle" aplica el sombreado plano suave aprobado. "original" o ausencia del flag deja el arte previo intacto. No activa las vistas 2D dibujadas del laboratorio.
