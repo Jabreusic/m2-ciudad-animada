@@ -3338,6 +3338,27 @@ export function character(spec,index){
  let draw=model(c,spec,index,recordMuzzle);
  const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.minFilter=map.magFilter=THREE.LinearFilter;map.generateMipmaps=false;
  const material=new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,alphaTest:.025});
+ // A seated rider needs real near/far leg depth against the motorcycle mesh, not a camera-facing offset.
+ let mountMaterial=null,mountDepth=null,mountDepthBytes=null,mountUniform={value:0};
+ function setMountDepth(depth,scale){
+  if(!depth){sprite.material=material;return;}
+  if(!mountMaterial){
+   mountDepthBytes=new Uint8Array(CANVAS_W*CANVAS_H*4);mountDepth=new THREE.DataTexture(mountDepthBytes,CANVAS_W,CANVAS_H,THREE.RGBAFormat);mountDepth.flipY=true;mountDepth.minFilter=mountDepth.magFilter=THREE.NearestFilter;mountDepth.generateMipmaps=false;
+   mountMaterial=material.clone();mountMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.mountDepthMap={value:mountDepth};shader.uniforms.mountUnit=mountUniform;
+    shader.vertexShader='varying vec3 vMountDepth;\n'+shader.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;','vMountDepth = vec3(mvPosition.z,projectionMatrix[2][2],projectionMatrix[3][2]);\n gl_Position = projectionMatrix * mvPosition;');
+    shader.fragmentShader='uniform sampler2D mountDepthMap;\nuniform float mountUnit;\nvarying vec3 vMountDepth;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>','#include <alphatest_fragment>\n vec4 md = texture2D(mountDepthMap,vMapUv);\n gl_FragDepth = gl_FragCoord.z;\n if(md.a > .5){float rigZ=(md.r*65280.0+md.g*255.0)/65535.0*512.0-256.0;float eyeZ=vMountDepth.x+rigZ*mountUnit;gl_FragDepth=clamp((vMountDepth.y*eyeZ+vMountDepth.z)/(-eyeZ)*.5+.5,0.0,1.0);}');
+   };mountMaterial.customProgramCacheKey=()=> 'motorcycle-lower-depth-v1';
+  }
+  const {x0,y0,w,h,S,zbuf}=depth;mountDepthBytes.fill(0);
+  for(let yy=Math.max(0,y0+PAD_TOP-2);yy<Math.min(CANVAS_H,y0+PAD_TOP+Math.ceil(h/S)+2);yy++)for(let xx=Math.max(0,x0+PAD_X-2);xx<Math.min(CANVAS_W,x0+PAD_X+Math.ceil(w/S)+2);xx++){
+   const X=Math.floor((xx-PAD_X-x0+.5)*S),Y=Math.floor((yy-PAD_TOP-y0+.5)*S);let z=-Infinity;
+   if(X>=0&&X<w&&Y>=0&&Y<h)z=zbuf[Y*w+X];
+   if(!Number.isFinite(z)){for(let dy=-2*S;dy<=2*S;dy+=S)for(let dx=-2*S;dx<=2*S;dx+=S){let a=X+dx,b=Y+dy;if(a>=0&&a<w&&b>=0&&b<h)z=Math.max(z,zbuf[b*w+a]);}}
+   if(!Number.isFinite(z))continue;const n=Math.round((Math.max(-256,Math.min(256,z))+256)/512*65535),i=(yy*CANVAS_W+xx)*4;mountDepthBytes[i]=n>>8;mountDepthBytes[i+1]=n&255;mountDepthBytes[i+3]=255;
+  }
+  mountUniform.value=2.79/512*(scale||1);mountDepth.needsUpdate=true;sprite.material=mountMaterial;
+ }
  const sprite=new THREE.Sprite(material);sprite.scale.set(SPRITE_W,SPRITE_H,1);sprite.center.set(.5,SPRITE_CENTER_Y);
  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.64,24),new THREE.MeshBasicMaterial({color:'#15232c',transparent:true,opacity:.27,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.scale.set(1,.55,1);shadow.position.y=.155;
  let custom=null;
@@ -3360,9 +3381,11 @@ export function character(spec,index){
    if(reason){unifiedReport={enabled:true,used:false,reason};draw(t,phase,flash,pose);}
    else {unified??=createUnifiedActorRenderer(urbanSpec(activeSpec,pose.m2UnifiedRig.visualVersion==='cartoon9'?pose.urbanStyle:null),index);unifiedReport=unified(c,t,pose,pose.m2UnifiedRig);}
   }else draw(t,phase,flash,pose);
+  setMountDepth(unifiedReport?.mountDepth,pose?.scale);if(unifiedReport)delete unifiedReport.mountDepth;
   const illuminated=flash||pose?.lit;
   material.color.set('#ffffff').multiplyScalar(custom?1:.55+.45*Math.max(power,illuminated?.86:0));
+  if(mountMaterial)mountMaterial.color.copy(material.color);
   map.needsUpdate=true;
  };
- return {sprite,shadow,update,get muzzle(){return muzzle},get widthFactor(){return getActorWidthFactor(baseSpec)},get unifiedReport(){return unifiedReport},configure(next){baseSpec=next;activeSpec=next;unified=null;outfitKey='';draw=model(c,next,index,recordMuzzle)},setImage(img){custom=img;map.needsUpdate=true;}};
+ return {sprite,shadow,update,dispose(){map.dispose();material.dispose();mountMaterial?.dispose();mountDepth?.dispose();},get muzzle(){return muzzle},get widthFactor(){return getActorWidthFactor(baseSpec)},get unifiedReport(){return unifiedReport},configure(next){baseSpec=next;activeSpec=next;unified=null;outfitKey='';draw=model(c,next,index,recordMuzzle)},setImage(img){custom=img;map.needsUpdate=true;}};
 }

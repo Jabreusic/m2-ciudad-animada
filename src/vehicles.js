@@ -22,12 +22,24 @@ export const vehicleTypes={
  bus:'Autobús / Guagua'
 };
 
+// Motorcycle contact coordinates are shared by the actual mesh and the actor IK.
+export const motorcycleContactLayout=Object.freeze({saddleY:1.115,seatZ:[-.16,-.88],pegY:[.444,.482],pegZ:[.08,-.64],pegX:[.30,.28],gripY:1.44,gripZ:.49,gripX:.38,gripRadius:.034});
+export function motorcycleMountWorld(v,seat,t){
+ if(v?.type!=='motorcycle')return null;
+ const l=motorcycleContactLayout,i=seat>0?1:0;
+ const body=new THREE.Quaternion().setFromEuler(new THREE.Euler(v.pitch||0,0,v.tilt||0));
+ const yaw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),v.yaw);
+ const offset=(v.engineOn?Math.sin(t*36)*.008:0)+(v.speed>.05?Math.sin(t*14)*.025:0);
+ const point=(x,y,z)=>new THREE.Vector3(x,y,z).applyQuaternion(body).add(new THREE.Vector3(0,offset,0)).applyQuaternion(yaw).add(new THREE.Vector3(v.x,.14,v.z)).toArray();
+ return {driver:i===0,yaw:v.yaw,seat:point(0,l.saddleY,l.seatZ[i]),feet:[point(-l.pegX[i],l.pegY[i],l.pegZ[i]),point(l.pegX[i],l.pegY[i],l.pegZ[i])],grips:i===0?[point(-l.gripX,l.gripY,l.gripZ),point(l.gripX,l.gripY,l.gripZ)]:[],radius:l.gripRadius};
+}
+
 // Local-space seat offsets (sprite feet anchor at y = 0.15 + seat.y;
 // hips sit ~0.68m above feet in sit/ride pose, so seat.y places feet on footpegs/floor
 // while hips rest squarely on the saddle/cushion).
 export const vehicleSeatLayouts={
  motorcycle:[
-  {x:0,y:.14,z:-.22,role:'driver',exitX:1.05,exitZ:-.15},
+  {x:0,y:.14,z:motorcycleContactLayout.seatZ[0],role:'driver',exitX:1.05,exitZ:-.15},
   {x:0,y:.20,z:-.88,role:'passenger',exitX:-1.05,exitZ:-.75}
  ],
  scooter:[
@@ -361,9 +373,9 @@ export function createVehicleMesh(spec){
   }
   // Rider & passenger footpegs sticking out both sides
   const pegFront=new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.66,8),blackMat);
-  pegFront.rotation.z=Math.PI/2;pegFront.position.set(0,.42,.08);bodyGroup.add(pegFront);
+  pegFront.rotation.z=Math.PI/2;pegFront.position.set(0,motorcycleContactLayout.pegY[0]-.024,motorcycleContactLayout.pegZ[0]);bodyGroup.add(pegFront);
   const pegRear=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.62,8),blackMat);
-  pegRear.rotation.z=Math.PI/2;pegRear.position.set(0,.46,-.64);bodyGroup.add(pegRear);
+  pegRear.rotation.z=Math.PI/2;pegRear.position.set(0,motorcycleContactLayout.pegY[1]-.022,motorcycleContactLayout.pegZ[1]);bodyGroup.add(pegRear);
 
   // Iconic Bajaj Boxer / RX-115 contoured fuel tank + racing stripe + cap
   const tankMain=new THREE.Mesh(new THREE.BoxGeometry(.42,.3,.72),mainMat);
@@ -383,7 +395,7 @@ export function createVehicleMesh(spec){
 
   // Flat ribbed Bajaj/115 seat + chrome rear grab rail (parrilla)
   const seat=new THREE.Mesh(new THREE.BoxGeometry(.38,.15,1.08),seatMat);
-  seat.position.set(0,1.04,-.56);bodyGroup.add(seat);
+  seat.position.set(0,motorcycleContactLayout.saddleY-.075,-.56);bodyGroup.add(seat);
   const parrilla=new THREE.Mesh(new THREE.BoxGeometry(.34,.04,.34),chromeMat);
   parrilla.position.set(0,1.06,-1.18);bodyGroup.add(parrilla);
 
@@ -406,18 +418,18 @@ export function createVehicleMesh(spec){
 
   // Handlebars, grips, twin gauges & mirrors
   const bars=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.88,8),chromeMat);
-  bars.position.set(0,1.44,.6);bars.rotation.z=Math.PI/2;bodyGroup.add(bars);
+  bars.position.set(0,motorcycleContactLayout.gripY,motorcycleContactLayout.gripZ);bars.rotation.z=Math.PI/2;bodyGroup.add(bars);
   for(const sx of [-.38,.38]){
    const grip=new THREE.Mesh(new THREE.CylinderGeometry(.034,.034,.18,8),blackMat);
-   grip.position.set(sx,1.44,.6);grip.rotation.z=Math.PI/2;bodyGroup.add(grip);
+   grip.position.set(sx,motorcycleContactLayout.gripY,motorcycleContactLayout.gripZ);grip.rotation.z=Math.PI/2;bodyGroup.add(grip);
    const stem=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.22,6),blackMat);
-   stem.position.set(sx*.75,1.55,.62);stem.rotation.z=-sx*.45;bodyGroup.add(stem);
+   stem.position.set(sx*.75,1.55,motorcycleContactLayout.gripZ+.02);stem.rotation.z=-sx*.45;bodyGroup.add(stem);
    const mirror=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.03),blackMat);
-   mirror.position.set(sx*.88,1.66,.62);bodyGroup.add(mirror);
+   mirror.position.set(sx*.88,1.66,motorcycleContactLayout.gripZ+.02);bodyGroup.add(mirror);
   }
   for(const sx of [-.07,.07]){
    const gauge=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.06,10),blackMat);
-   gauge.position.set(sx,1.42,.74);gauge.rotation.x=.55;bodyGroup.add(gauge);
+   gauge.position.set(sx,1.42,motorcycleContactLayout.gripZ+.14);gauge.rotation.x=.55;bodyGroup.add(gauge);
   }
 
   // Round chrome classic headlight + black bucket + rear tail light

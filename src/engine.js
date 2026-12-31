@@ -8,7 +8,7 @@ import {renderCallPortrait} from './video-call-portrait.js';
 import {createActionStage,drawShots} from './action-stage.js';
 import {evaluateRig} from './camera-rig.js';
 import {chooseAutoShot,chooseConversationShot,resolveCinematicShot,computeSafeAutoFrame,clampInteriorCamera,lightingPresets} from './director.js';
-import {createVehicleMesh} from './vehicles.js';
+import {createVehicleMesh,motorcycleMountWorld} from './vehicles.js';
 import {interior} from './interiors.js';
 import {neighborhood} from './neighborhood.js';
 import {direction,wrapAngle,cameraTarget} from './story.js';
@@ -132,7 +132,7 @@ export class CityEngine {
    }else{
     for(const a of this.actors){
      this.scene.remove(a.sprite,a.shadow);
-     a.sprite.material.map?.dispose();a.sprite.material.dispose();
+     a.dispose();
      a.shadow.geometry.dispose();a.shadow.material.dispose();
     }
     this.actors=next.characters.map((p,i)=>character(p,i));
@@ -1024,16 +1024,17 @@ export class CityEngine {
   this.fog.color.copy(this.scene.background);
   applyDialogueStaging(c,scene,t,stagingPrior);
   let torchHolder=-1, torchRelYaw=0;
+  const vMotor=(pose,scene,time)=>pose.vehicleId&&pose.vehicleType==='motorcycle'?motorcycleMountWorld(scene.vehicleState?.vehicles?.get(pose.vehicleId),pose.seat,time):null;
   const actorViews=this.actors.map((p,k)=>{
    const pose=scene.actors[k],scale=getActorWorldScale(c.characters[k]),z=pose.z;
    p.sprite.visible=p.shadow.visible=pose.visible;
    if(!pose.visible)return null;
    const dx=this.camera.position.x-pose.x, dz=this.camera.position.z-z;
    const camYaw=Math.atan2(dx,dz);
-   const relYaw=pose.seatLocked?wrapAngle(pose.worldYaw-camYaw):pose.lookCamera?0:pose.lookAway?Math.PI:wrapAngle(pose.worldYaw-camYaw);
+   const moto=vMotor(pose,scene,animT);const relYaw=moto?wrapAngle(moto.yaw-camYaw):pose.seatLocked?wrapAngle(pose.worldYaw-camYaw):pose.lookCamera?0:pose.lookAway?Math.PI:wrapAngle(pose.worldYaw-camYaw);
    const pitch=Math.atan2(this.camera.position.y-(1.45*scale+pose.jump),Math.hypot(dx,dz)||1);
    if(pose.prop==='torch'||(k===1&&flash&&pose.action==='auto')){torchHolder=k;torchRelYaw=relYaw;}
-   return {pose,scale,z,relYaw,pitch,camYaw};
+   return {pose,scale,z,relYaw,pitch,camYaw,moto};
   });
   const lit=torchHolder>=0&&Math.abs(torchRelYaw)<2.15;
   this.camera.updateMatrixWorld();
@@ -1041,7 +1042,7 @@ export class CityEngine {
   scene.cartoonTiming=[];const cartoonSamples=new Map();
   actorViews.forEach((v,k)=>{
    if(!v)return;
-   const p=this.actors[k],{pose,scale,z,relYaw,pitch}=v;
+   const p=this.actors[k],{pose,scale,z,relYaw,pitch,moto}=v;const mount=moto&&wantsUnifiedRig(effectiveUnifiedRig,c.characters[k])&&effectiveUnifiedRig?.anatomyVersion==='v1'?moto:null;
    const pavement=streetHeight(set.world,pose.x,z);
    const elev=(pose.y??0)+pavement;
    const liftScale=1-Math.min(.36,(pose.jump+elev*.3)*.55);
@@ -1049,7 +1050,7 @@ export class CityEngine {
    // When riding a 2-wheeler (motorcycle/scooter/bicycle), nudge the rider sprite slightly toward
    // the camera so the rider's near leg and boot on the footpeg are never occluded by the bike's midline!
    let sx=pose.x, sz=z;
-   if(pose.vehicleType==='motorcycle'||pose.vehicleType==='scooter'||pose.vehicleType==='bicycle'){
+   if(!mount&&(pose.vehicleType==='motorcycle'||pose.vehicleType==='scooter'||pose.vehicleType==='bicycle')){
     const cdx=this.camera.position.x-pose.x, cdz=this.camera.position.z-z;
     const clen=Math.hypot(cdx,cdz)||1;
     const offset=pose.seat===1?.26:.32;
@@ -1063,7 +1064,11 @@ export class CityEngine {
     const offset=Math.max(0,chair.d+.07-depth);
     sx+=chair.s*offset;sz+=chair.c*offset;
    }
-   p.sprite.position.set(sx,.15+elev+pose.jump,sz);
+   if(mount){sx=mount.seat[0];sz=mount.seat[2];}
+   const spriteY=mount?mount.seat[1]-.88:.15+elev+pose.jump;
+   p.sprite.position.set(sx,spriteY,sz);
+   // Project mounted anatomy through the same real camera as the vehicle mesh.
+   let mountProjection=null;if(mount){const inv=this.camera.quaternion.clone().invert(),co=Math.cos(v.camYaw),si=Math.sin(v.camYaw);mountProjection={origin:p.sprite.position.clone().sub(this.camera.position).applyQuaternion(inv).toArray(),axes:[[co,0,-si],[0,1,0],[si,0,co]].map(a=>new THREE.Vector3(...a).applyQuaternion(inv).toArray()),unit:2.79/512*scale};}
    p.shadow.visible=pose.visible&&!pose.vehicleId&&elev<.35;
    const wF=p.widthFactor??1;
    p.shadow.position.set(pose.x,set.world ? .147+pavement : .14,z);p.shadow.scale.set(scale*liftScale*Math.max(.85,wF*.95),.55*scale*liftScale*Math.max(.85,wF*.85),1);
@@ -1101,7 +1106,7 @@ export class CityEngine {
     }else timing={time:t,exposure:1,fps:24,reason:"protected-transition"};
    }
    scene.cartoonTiming[k]={...timing,poseTime:actingTime};
-   withPrints(c.metadata?.m2Art,t,k,()=>p.update(actingAnimT,night?2:1,power,flash,{...actingPose,relYaw:actingRelYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:.15+elev+pose.jump},interactionManaged:managed,rigContacts,managedPropIds:Object.values(pose.heldHands||{}).filter(h=>h&&unifiedInteractions.visuals.has(h.id)).map(h=>h.id),
+   withPrints(c.metadata?.m2Art,t,k,()=>p.update(actingAnimT,night?2:1,power,flash,{...actingPose,relYaw:actingRelYaw,pitch,mouth,viseme,lit,scale,listenerYaw,cameraYaw:v.camYaw,spriteWorld:{x:sx,z:sz,y:spriteY},motorcycleMount:mount,mountProjection,interactionManaged:managed,rigContacts,managedPropIds:Object.values(pose.heldHands||{}).filter(h=>h&&unifiedInteractions.visuals.has(h.id)).map(h=>h.id),
       sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,
       m2UnifiedRig:effectiveUnifiedRig,urbanStyle:c.metadata?.m2Urban?.[k],performanceTime:actingTime,
       solveOnly:ikWarm,anatomyPrevious:pose.dialogueStaged&&ikCtx?ikCtx.track.frames.get(ikCtx.previous)?.[k]:null,anatomyDt:ikCtx?.dt,

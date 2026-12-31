@@ -4,7 +4,7 @@
 
 import { Vector3 as V } from '../../../vendor/three.module.js';
 
-export function createCamera2D({ originX = 160, originY = 487, scale = 1, perspective = 0.00022 } = {}) {
+export function createCamera2D({ originX = 160, originY = 487, scale = 1, perspective = 0.00022, mountProjection = null } = {}) {
   return {
     originX,
     originY,
@@ -15,6 +15,12 @@ export function createCamera2D({ originX = 160, originY = 487, scale = 1, perspe
      * Positive z = closer to camera.
      */
     project(p) {
+      if(mountProjection){
+        const {origin,axes,unit}=mountProjection;
+        const d=origin.map((_,i)=>axes[0][i]*p.x+axes[1][i]*p.y+axes[2][i]*p.z);
+        const k=origin[2]/Math.min(-.05,origin[2]+d[2]*unit);
+        return {x:originX+(origin[0]*(k-1)/unit+d[0]*k),y:originY-(origin[1]*(k-1)/unit+d[1]*k),z:d[2],k};
+      }
       const k = scale / Math.max(0.55, 1 - p.z * perspective);
       return {
         x: originX + p.x * k,

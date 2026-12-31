@@ -185,7 +185,8 @@ export function createUnifiedActorRenderer(spec,index){
   const motion=resolveActionDirective(action,{...pose,t:pt},s);
   const perf=restored?evaluateUnifiedPerformance(spec,index,pose,pt,s,director,performance):null;
   const expr=resolvePersistentMood(config,spec.id,pt,pose);
-  const yaw=turnYaw(config,spec.id,pt,pose.relYaw||0);
+  const mount=pose.motorcycleMount&&pose.spriteWorld?pose.motorcycleMount:null;
+  const yaw=mount?pose.relYaw:turnYaw(config,spec.id,pt,pose.relYaw||0);
   const walking=pose.worldFeet?!!(pose.walking||pose.running):pose.walking||pose.running||['right','left','runRight','runLeft','limp','sneak','sneakLeft'].includes(action);
   const walkWeight=walking?clamp(Number.isFinite(pose.walkWeight)?pose.walkWeight:1,0,1):0;
   const gait=sampleUnifiedGait(pose.distance||(['limp','sneak','sneakLeft'].includes(action)?pt*.8:0),pose.scale,s,pose.running||action.startsWith('run'),walkWeight,organic);
@@ -549,8 +550,8 @@ export function createUnifiedActorRenderer(spec,index){
      footL.splice(0,3,-s.footSpread*1.95,28,16);footR.splice(0,3,s.footSpread*1.95,28,16);
      handTargets.left=[-(shX+16),s.legSpan+pelvisOffset[1]+s.torsoLen*.60+steer*.4,62-steer];
      handTargets.right=[shX+16,s.legSpan+pelvisOffset[1]+s.torsoLen*.60-steer*.4,62+steer];
-     handGestures.left='handlebar';handGestures.right='handlebar';
-     vehicleMount={type:'motorcycle',steer};
+     if(isDriver){handGestures.left='handlebar';handGestures.right='handlebar';}else{handTargets.left=[-shX,s.legSpan+pelvisOffset[1]+12,35];handTargets.right=[shX,s.legSpan+pelvisOffset[1]+12,35];handGestures.left='neutral';handGestures.right='neutral';}
+     vehicleMount={type:'motorcycle',steer:isDriver?steer:0};
     }
    }
   }
@@ -576,7 +577,7 @@ export function createUnifiedActorRenderer(spec,index){
    contactTargets[contactSlot]={...q,pin,point,frame,solid,handPose:q.kind==='socialPalm'?(q.handPose||'open'):kind};
   }
   const flatPlatePose={thumb:[0,1.15,-.15,-.2],index:[0,0,0,0],middle:[0,0,0,0],ring:[0,0,0,0],pinky:[0,0,0,0]};
-  const handOpts=(slot)=>{const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid,positionPriority:c.kind==="chairGrip"};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&!heldPropSlots.has(slot)?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend,palmHintLocal:perfHands[slot].palmHintLocal||null,wristDofs:perfHands[slot].wristDofs||null,fingerOverrides:perfHands[slot].fingerOverrides||null}:null;};
+  const handOpts=(slot)=>{const m=motoGrips[slot];if(m)return {pose:'handlebar',frameQuat:m.frame,frameBlend:1,propSolid:m.solid,positionPriority:true};if(mount)return {pose:'neutral'};const c=contactTargets[slot];if(c){return {pose:c.weight>.999?c.handPose:'neutral',poseTo:c.weight>.999?null:c.handPose,blend:c.weight,frameQuat:c.frame,frameBlend:baseV2?c.weight:undefined,propSolid:c.solid,positionPriority:c.kind==="chairGrip"};}if(slot===plateSlot){const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw+Math.PI+.22).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2));return {pose:flatPlatePose,frameQuat:q};}return perfHands&&!heldPropSlots.has(slot)?{pose:perfHands[slot].from,poseTo:perfHands[slot].hand,blend:perfHands[slot].blend,palmHintLocal:perfHands[slot].palmHintLocal||null,wristDofs:perfHands[slot].wristDofs||null,fingerOverrides:perfHands[slot].fingerOverrides||null}:null;};
   const body=perf?.body;
   const restWeight=wf&&!walking&&sit<.1&&!pose.speaking?(perf?.hold?.weightDrift??0):0;
   // Natural listening poise while seated or standing: eyes lead -> head tracks -> gentle upper-chest follow
@@ -635,6 +636,22 @@ export function createUnifiedActorRenderer(spec,index){
     if(activePropOnSlot)activePropOnSlot.localPos=[lerp(activePropOnSlot.localPos[0],0,sw),lerp(activePropOnSlot.localPos[1],s.legSpan+pelvisOffset[1]+s.torsoLen*.36+sw*14,sw),lerp(activePropOnSlot.localPos[2],52,sw)];
    }
   }
+  // Mounted actors follow the model's saddle, footrests and grip cylinders.
+  const motoGrips={};
+  if(mount){
+   const root=pose.spriteWorld,unit=2.79/512*(pose.scale||1),si=Math.sin(mount.yaw),co=Math.cos(mount.yaw),q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw);
+   const local=p=>{const x=(p[0]-root.x)/unit,z=(p[2]-root.z)/unit;return [x*co-z*si,(p[1]-root.y)/unit,x*si+z*co];};
+   const seat=local(mount.seat);seatOverride=1;groundedOverride=[false,false];kneeFlare=.73;
+   pelvisOffset.splice(0,3,seat[0],seat[1]+Math.min(.115/unit,s.thighW*.52)-(s.footY-s.hipY),seat[2]);
+   for(const [j,slot] of ['left','right'].entries()){
+    const f=local(mount.feet[j]);f[1]+=gFlat.lift;f[2]+=gFlat.pivot;const ft=j===0?footL:footR;ft.splice(0,3,...f);
+    if(mount.driver){const center=new V(...local(mount.grips[j])).applyQuaternion(q),hr=j===0?rig.handRigL:rig.handRigR;
+     const frame=q.clone().multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),Math.PI/2));
+     const solid=buildPropSolid3D('handlebar',center,frame,{radius:mount.radius/unit,halfHeight:.09/unit});const gf=gripFrame(hr,solid,useAnatomy);
+     handTargets[slot]=gf.pin.clone().applyQuaternion(q.clone().invert()).toArray();handGestures[slot]='handlebar';motoGrips[slot]={pin:gf.pin,frame:gf.q,solid};
+    }else{handTargets[slot]=[(j===0?-1:1)*s.hipSpread*1.55,seat[1]+30,28];handGestures[slot]='neutral';}
+   }
+  }
   const animeCfg=resolveAnimeV1Config(config);
   const elasticCheck=validateElasticityConfig(config);
   if(elasticCheck.enabled&&!elasticCheck.ok)throw new Error(elasticCheck.errors.join(' '));
@@ -659,8 +676,8 @@ export function createUnifiedActorRenderer(spec,index){
    if(blendHeadContacts&&upper==='facepalm')faceWeight=u;
   }
   const deformedRig=deformCartoonRig(rig,elasticD,spec),solvePose={
-   baseV2:baseV2&&!!wf,wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:pose.anatomyPrevious?pose.anatomyDt??1/24:1/24,previous:pose.anatomyPrevious??null,temporalFreeArms:!!pose.anatomyPrevious}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0)+seatTransfer*.11+(animeState?.lumbarPitch||0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0)+bagShoulderL,shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0)+bagShoulderR,clavicleThrustL:animeState?.clavicleThrustL||null,clavicleThrustR:animeState?.clavicleThrustR||null,torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag+(animeState?.pelvisTwist||0),chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0)+bagLeanX,
-   chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+seatTransfer*.18+(body?.chest??0)+crouch*.16+(action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0)+(animeState?.chestLeanZ||0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+turnChestLead+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0)+(animeState?.chestTwist||0),
+   baseV2:baseV2&&(!!wf||!!mount),wardrobeV4:config.wardrobeVersion==='v4',garmentMesh:garmentOpt,anatomy:useAnatomy?{limits:config.anatomyLimits,dt:pose.anatomyPrevious?pose.anatomyDt??1/24:1/24,previous:pose.anatomyPrevious??null,temporalFreeArms:!!pose.anatomyPrevious}:null,groundedFeet:groundedOverride,walkingBase:walking,seatWeight:seatOverride,bodyYaw:yaw,bodyPitch,bodyRoll,airborne,kneeFlare,vehicleMount:pose.showVehicleMount?vehicleMount:null,pelvisOffset,softElbow:true,pelvisTilt:(body?.pelvisTilt??0)+(naturalActing&&!walking?contrapposto*.035:0),lumbarPitch:(body?.lumbar??0)+crouch*.22+(action==='bow'?.32:0)+seatTransfer*.11+(animeState?.lumbarPitch||0),shoulderLiftL:(body?.shoulderL??0)-restWeight*2.4-(naturalActing?contrapposto*1.6:0)+bagShoulderL,shoulderLiftR:(body?.shoulderR??0)+restWeight*2.4+(naturalActing?contrapposto*1.6:0)+bagShoulderR,clavicleThrustL:animeState?.clavicleThrustL||null,clavicleThrustR:animeState?.clavicleThrustR||null,torsoSquash:body?.squash??1,secondary:perf?.secondary??null,pelvisTwist:(organic&&walking?Math.cos(stridePhase)*.095*walkWeight:(naturalActing?-contrapposto*.04:0))+turnPelvisLag+(animeState?.pelvisTwist||0),chestLeanX:(d?.weight??0)*.028+(organic?transfer*.006:0)+(body?.lateral??0)+bagLeanX,
+   chestLeanZ:(social?.lean||0)+(walking?(organic?.065:.035):sit?.02:0)+seatTransfer*.18+(body?.chest??0)+crouch*.16+(mount?(mount.driver ? .48 : .10):action==='bow'?.36:action==='dash'?.42:action==='ride'&&vehicleMount?.type==='motorcycle'?.24:0)+(animeState?.chestLeanZ||0),chestTwist:(walking?(organic?-Math.cos(stridePhase-.18)*.115*walkWeight:Math.sin(stridePhase)*.045):0)+naturalChestTwist+turnChestLead+(action==='punch'||action==='combo'?.24:action==='parry'?-.22:action==='aim'||action==='shoot'?-.16:0)+(animeState?.chestTwist||0),
    leftFootRoll:ground?.left.roll??(organic?gait.left.roll:0),rightFootRoll:ground?.right.roll??(organic?gait.right.roll:0),leftToeYaw:ground?.left.yaw??0,rightToeYaw:ground?.right.yaw??0,
    headYaw:social?social.yawOffset||0:lookYaw+turnHeadLead+panicLook,headPitch:social?social.pitch||0:(d?.down??0)*.20+clamp(pose.pitch||0,-.3,.5)*.2+reaction+seatedListenNod+authoredNod+phoneLookPitch+(aimed&&Number.isFinite(pose.attentionPitch)?pose.attentionPitch*.36:organic?clamp(pose.gazeY||0,-3.5,3.5)*.025:0)+(body?.headPitch??0),
    headRoll:social?social.roll||0:(d?.weight??0)*.045+(d?.lag??0)*.04+(body?.headRoll??0)+(naturalActing&&attentive?clamp(pose.listenerYaw,-.4,.4)*.08*attention:0)+seatedHeadTilt,browRaiseL:(body?.browL??0)+browExtraL,browRaiseR:(body?.browR??0)+browExtraR,blink:social?.blink??(Number.isFinite(pose.blink)?clamp(pose.blink,0,1):null)??d?.blink??organicBlink,
@@ -668,8 +685,13 @@ export function createUnifiedActorRenderer(spec,index){
    gazeX:aimed?clamp((pose.attentionYaw*aimedEyeU-lookYaw)*5.1+turnEyeLead+(d?.look??0)*.7,-4.5,4.5):(d?.look??0)*4.4+(organic?clamp((pose.gazeX||0)+(naturalActing&&attentive?pose.listenerYaw*4.5*eyeLead:lookYaw*2.6+poiseOff.eyeLead)+turnEyeLead+panicLook*8,-4.5,4.5):0),gazeY:(d?.down??0)*3.3+(isPhoneAction?2.4:0)+(organic?clamp(pose.gazeY||0,-3.5,3.5):0),
    headContactWeight,blendHeadContacts,facepalmContact:faceWeight>0?{slot:(perf?.profile?.dominantSide??1)<0?'left':'right',weight:faceWeight}:null, headReach:pose.headReach||null, leftFootTarget:footL,rightFootTarget:footR,leftHandTarget:handTargets.left,rightHandTarget:handTargets.right,
    leftGesture:handGestures.left,rightGesture:handGestures.right,leftHandOpts:handOpts('left'),rightHandOpts:handOpts('right'),propGlass:glass,propPhone:phone,propPlate:plate,propGeneric,propGeneric2
-  },solveCam={originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&wf?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015};
+  },solveCam={originX:Math.abs(bodyPitch)>.35?160+Math.sin(yaw)*68:160,originY:baseV2&&(wf||mount)?512:s.footY+2,scale:Math.abs(bodyPitch)>.35?.74:1,perspective:.00015,mountProjection:pose.mountProjection};
   let solved=solveBodyRig3D(deformedRig,solvePose,solveCam);
+  if(mount?.driver){
+   const error=r=>Math.max(...Object.entries(motoGrips).map(([k,m])=>r.arms[k].hand.distanceTo(m.pin)));
+   let best=error(solved);
+   if(best>2){for(const [lean,lumbar] of [[.65,.10],[.78,.16],[.93,.22],[1.05,.28]]){const trial={...solvePose,chestLeanZ:lean,lumbarPitch:lumbar},candidate=solveBodyRig3D(deformedRig,trial,solveCam),e=error(candidate);if(e<best){solved=candidate;best=e;}if(best<2)break;}}
+  }
   const railContacts=Object.entries(contactTargets).filter(([,q])=>q.kind==='chairGrip'&&q.weight>.97);
   if(railContacts.length){
    const score=r=>railContacts.reduce((v,[slot,q])=>v+r.hands[slot].palmCenterWorld.distanceToSquared(q.point),0);
@@ -686,6 +708,7 @@ export function createUnifiedActorRenderer(spec,index){
   }
   if(railContacts.length)solved.telemetry.chairGrip=Object.fromEntries(railContacts.map(([slot,q])=>{const a=solved.arms[slot],h=solved.hands[slot];return [slot,{goal:a.goal.toArray(),wrist:a.hand.toArray(),palm:h.palmCenterWorld.toArray(),point:q.point.toArray(),reachError:a.error3D,gap:a.torsoGap3D,normalDot:h.palmNormalWorld.dot(new V(...q.normalRig)),angles:a.joint?.angles,shoulder:a.shoulder.toArray(),elbow:a.elbow.toArray()}];}));
   solved.telemetry.cartoonElasticity=elasticD;
+  if(mount){solved.telemetry.motorcycleMount={driver:mount.driver,pelvis:solved.bones3D.pelvis.toArray(),feet:Object.fromEntries(['left','right'].map(k=>[k,solved.legs[k].ankle.distanceTo(solved.legs[k].goal)])),grips:Object.fromEntries(Object.entries(motoGrips).map(([k,m])=>[k,solved.arms[k].hand.distanceTo(m.pin)]))};}
   solved.telemetry.elasticityStatus={active:Math.abs(elasticD)>1e-6,d:elasticD,volume:Math.abs(elasticD)>1e-6?+((1+elasticD)*(1/Math.sqrt(1+elasticD))**2).toFixed(6):1,bounds:[eMin,eMax],blockedReason:elasticBlockedReason,actorId:spec.id};
   solved.telemetry.animeV1=animeState;
   solved.evalHead.params.track=expr.track;
@@ -697,7 +720,7 @@ export function createUnifiedActorRenderer(spec,index){
   const socialRig=(social||pose.socialProbe)&&pose.spriteWorld?(()=>{const root=pose.spriteWorld,unit=2.79/512*(pose.scale||1),a=pose.cameraYaw??0,co=Math.cos(a),si=Math.sin(a),P=v=>[root.x+(v.x*co+v.z*si)*unit,root.y+v.y*unit,root.z+(-v.x*si+v.z*co)*unit],N=v=>[v.x*co+v.z*si,v.y,-v.x*si+v.z*co],land={};for(const key of ["mouth","cheekL","cheekR","nose"]){const ev=solved.evalHead,pt=wantsAnimeVisualHead(spec,{animeVisualProfile:animeCfg?.visualProfile||null})?animeContactPoint(ev,key):(config.visualVersion==="cartoon9"&&supportsCartoon9Head(spec)?cartoon9ContactPoint(ev,key):null);land[key]=P(pt||ev.landmarks[key==="mouth"?"mouthCenter":key==="nose"?"noseTip":key].world);}const hands={};for(const [k,h] of Object.entries(solved.hands))hands[h.handRig.hand]={palm:P(h.palmCenterWorld),normal:N(h.palmNormalWorld),thickness:h.handRig.palmThick*unit,shoulder:P(solved.arms[k].shoulder),elbow:P(solved.arms[k].elbow)};return {land,hands,head:P(solved.bones3D.headCenter),pelvis:P(solved.bones3D.pelvis),unit};})():null;
   const contacts=Object.entries(contactTargets).map(([slot,q])=>{const h=solved.hands[slot],arm=solved.arms[slot];const error=q.kind==='glass'?arm.hand.distanceTo(q.pin):h.palmCenterWorld.distanceTo(q.point);return {objectId:q.objectId,kind:q.kind,weight:q.weight,hand:h.handRig.hand,errorRig:error,errorWorld:error*q.unit,penetration:h.telemetry.maxPropPenetration,owner:q.owner};});
   const actualWorld=wf?Object.fromEntries(['left','right'].map(k=>{const a=solved.legs[k].ankle,cam=pose.cameraYaw??0,co=Math.cos(cam),si=Math.sin(cam),g=ground[k],f=wf[k];const wx=wf.root.x+(a.x*co+a.z*si)*wf.unit-Math.sin(f.yaw)*g.pivot*wf.unit,wz=wf.root.z+(-a.x*si+a.z*co)*wf.unit-Math.cos(f.yaw)*g.pivot*wf.unit;return [k,{x:wx,z:wz,y:a.y*wf.unit-g.lift*wf.unit,targetX:f.x,targetZ:f.z,grounded:f.grounded,contactId:f.contactId,error:Math.hypot(wx-f.x,wz-f.z)}];})):pose.spriteWorld?Object.fromEntries(['left','right'].map(k=>{const a=solved.legs[k].ankle,cam=pose.cameraYaw??0,co=Math.cos(cam),si=Math.sin(cam),unit=2.79/512*(pose.scale||1),g=gait[k],cycle=(pose.running?.45:.29)*(pose.scale||1)*2,phase=k==='left'?0:.5;return [k,{x:pose.spriteWorld.x+(a.x*co+a.z*si)*unit,z:pose.spriteWorld.z+(-a.x*si+a.z*co)*unit,y:a.y*unit,grounded:g.grounded,contactId:(walking?'walk:'+k+':'+Math.floor((pose.distance||0)/cycle+phase):'idle:'+k),error:null}];})):null;
-  return {enabled:true,used:true,id:spec.id,time:pt,action,yaw,sit,temporalArmState:pose.dialogueStaged&&useAnatomy?{arms:Object.fromEntries(Object.entries(solved.arms).map(([k,a])=>[k,{joint:{angles:a.joint?.angles?.slice(),clavicle:a.joint?.clavicle?.clone(),gap:a.torsoGap3D,error:a.error3D}}])),hands:Object.fromEntries(Object.entries(solved.hands).map(([k,h])=>[k,{telemetry:{joint:{angles:h.telemetry?.joint?.angles?.slice()}}}]))}:null,walking:!!walking,mood:expr.mood,previousMood:expr.track.from.mood,speaking:pose.speaking===true,organicSurface:organic,performanceRestored:restored,continuity:!!wf,worldFeet:actualWorld,root:pose.spriteWorld??null,restWeight,shoulderRest:restWeight*2.4,performanceBody:body??null,motionC1:perf?.motionC1===true,jointWorld,gesture:perf?.gesture??gesture,gestureBlend:perf?.blend??1,listenerIdle:perf?.listenerIdle??null,handTargets,listenerYaw:attentive?pose.listenerYaw:null,headYaw:lookYaw,attentionYaw:aimed?pose.attentionYaw:null,transfer,
+  return {enabled:true,used:true,id:spec.id,time:pt,action,yaw,sit,mountDepth:mount?solved._lowerDepth:null,temporalArmState:pose.dialogueStaged&&useAnatomy?{arms:Object.fromEntries(Object.entries(solved.arms).map(([k,a])=>[k,{joint:{angles:a.joint?.angles?.slice(),clavicle:a.joint?.clavicle?.clone(),gap:a.torsoGap3D,error:a.error3D}}])),hands:Object.fromEntries(Object.entries(solved.hands).map(([k,h])=>[k,{telemetry:{joint:{angles:h.telemetry?.joint?.angles?.slice()}}}]))}:null,walking:!!walking,mood:expr.mood,previousMood:expr.track.from.mood,speaking:pose.speaking===true,organicSurface:organic,performanceRestored:restored,continuity:!!wf,worldFeet:actualWorld,root:pose.spriteWorld??null,restWeight,shoulderRest:restWeight*2.4,performanceBody:body??null,motionC1:perf?.motionC1===true,jointWorld,gesture:perf?.gesture??gesture,gestureBlend:perf?.blend??1,listenerIdle:perf?.listenerIdle??null,handTargets,listenerYaw:attentive?pose.listenerYaw:null,headYaw:lookYaw,attentionYaw:aimed?pose.attentionYaw:null,transfer,
     hands:{leftRig:solved.hands.left.handRig.hand,rightRig:solved.hands.right.handRig.hand},holder:holder?.handRig.hand??null,heldProps:{glass:!!slot,phone:!!phoneSlot,plate:!!plateSlot,generic:rawGenericProp,generic2:secondaryGen?.id||null},contacts,
     fingerGaps:holder?Object.values(holder.telemetry.tips).filter(k=>k.active).map(k=>Math.abs(k.signedGap)):[],
     feet:{left:{...gait.left,rigY:solved.legs.left.ankle.y,goalY:solved.legs.left.goal.y,groundError:solved.legs.left.groundError3D},right:{...gait.right,rigY:solved.legs.right.ankle.y,goalY:solved.legs.right.goal.y,groundError:solved.legs.right.groundError3D}},
