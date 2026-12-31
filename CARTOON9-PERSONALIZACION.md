@@ -77,3 +77,8 @@ Añadir `cartoon9Look.grooming` activa de forma explícita geometría de mechone
 `node --test tests/cartoon9-grooming.test.mjs tests/cartoon9-personalization.test.mjs`
 
 En el editor abre Cartoon9 · accesorios avanzados y usa los selectores **Peinado detallado** y **Tatuaje de muestra**. El perfil JSON permite combinar y ajustar detalles sin cambiar los otros accesorios.
+
+
+## Formas de cabello y barba del EP5
+
+`cartoon9Look.hairForm: "frohawk"` con `style:"mohawk"` conserva la cresta afro original de Jabreu; `cartoon9Look.beardForm: "chinTuft"` con `facialHair:"goatee"` conserva la chiva debajo del mentón. Ambos campos admiten "default", y se conservan al abrir los proyectos del capítulo 5 sin una migración manual. Para conservar la forma exacta deja grooming sin valor; los peinados esculpidos nuevos son una opción distinta.

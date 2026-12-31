@@ -15,7 +15,7 @@ function normalizeArmTattoos(v){return (Array.isArray(v)?v:[]).filter(t=>t&&TATT
 const extras=['noseStud','noseRing','earStud','earHoop'];
 export function normalizeCartoon9Look(raw){
  const v=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
- return {capStyle:one(v.capStyle,['forward','backward','side'],'forward'),
+ return {hairForm:one(v.hairForm,['default','frohawk'],'default'),beardForm:one(v.beardForm,['default','chinTuft'],'default'),capStyle:one(v.capStyle,['forward','backward','side'],'forward'),
   headwearColor:hex(v.headwearColor,'#282936'),brimColor:hex(v.brimColor,'#45454e'),
   frameColor:hex(v.frameColor,'#31313b'),lensColor:hex(v.lensColor,'#51494b'),
   lensShape:one(v.lensShape,['rounded','round','narrow','square'],'rounded'),
@@ -32,7 +32,7 @@ export function validateCartoon9Look(raw){
  const norm=normalizeCartoon9Look(raw);
  for(const k of Object.keys(raw))if(!Object.hasOwn(norm,k))errors.push('cartoon9Look campo desconocido '+k);
  for(const k of ['headwearColor','brimColor','frameColor','lensColor','metalColor','chainColor'])if(raw[k]!==undefined&&hex(raw[k],null)===null)errors.push(k+' necesita #RRGGBB');
- for(const [k,list] of Object.entries({capStyle:['forward','backward','side'],lensShape:['rounded','round','narrow','square'],earSide:['left','right','both'],pendant:['none','round','square','diamond']}))if(raw[k]!==undefined&&!list.includes(raw[k]))errors.push(k+' valor inválido');
+ for(const [k,list] of Object.entries({hairForm:['default','frohawk'],beardForm:['default','chinTuft'],capStyle:['forward','backward','side'],lensShape:['rounded','round','narrow','square'],earSide:['left','right','both'],pendant:['none','round','square','diamond']}))if(raw[k]!==undefined&&!list.includes(raw[k]))errors.push(k+' valor inválido');
  if(raw.chainLayers!==undefined&&(!Number.isInteger(raw.chainLayers)||raw.chainLayers<1||raw.chainLayers>3))errors.push('chainLayers: 1–3');
  if(raw.grooming!==undefined&&raw.grooming!==null){
   const g=raw.grooming;
@@ -71,7 +71,10 @@ export function extendCartoon9Geometry({spec,m,fMin,fMax,frontAt,profileAt,verti
   // Different silhouettes: high styled quiff, Afro, locs/braids and shoulder-length hair.
   if(['pompadour','spiky','flatTop','mohawk'].includes(style)||['quiff','spiky','afroCrown'].includes(spec.hairConfig?.front)){
    const vol=spec.hairConfig?.volume??1;
-   if(style==='mohawk')ell(0,fMin+3,-4,rx*.22,23*vol,rx*.70,3);
+   if(style==='mohawk'&&look.hairForm==='frohawk'){
+    const clump=(x,y,z,wx,hy,dz,seed)=>addGrid(13,32,(u,t)=>{const ph=(u-.5)*Math.PI,ct=Math.cos(ph),r=1+.035*Math.sin(9*t+seed)*Math.cos(11*ph+seed);return [x+Math.sin(t)*ct*wx*r,y+Math.sin(ph)*hy*r,z+Math.cos(t)*ct*dz*r];},3);
+    clump(0,fMin+12,rx*.18,rx*.77,23*vol,rx*.80,0);clump(0,fMin+19,-rx*.35,rx*.66,22*vol,rx*.65,2);clump(0,fMin+37,-rx*.77,rx*.53,25*vol,rx*.36,4);clump(0,fMin+59,-rx*.80,rx*.34,18*vol,rx*.26,5);
+   }else if(style==='mohawk')ell(0,fMin+3,-4,rx*.22,23*vol,rx*.70,3);
    else if(style==='flatTop')ell(0,fMin+7,0,rx*.72,18*vol,rx*.76,3);
    else {addGrid(18,40,(u,t)=>{const ph=(u-.5)*Math.PI,xx=Math.sin(t)*Math.cos(ph)*rx*.91,yy=Math.sin(ph)*23*vol;return [xx,fMin+20+yy+xx*.095,11+Math.cos(t)*Math.cos(ph)*rz*.87-yy*.24];},3);}
   }
@@ -100,6 +103,9 @@ export function extendCartoon9Geometry({spec,m,fMin,fMax,frontAt,profileAt,verti
  if(headwear==='ears')for(const s of [-1,1])ell(s*rx*.68,fMin-1,-5,18,25,10,5);
  if(headwear==='bow'){ell(-16,fMin+9,rz*.55,19,10,7,5);ell(16,fMin+9,rz*.55,19,10,7,5);ell(0,fMin+9,rz*.65,7,8,7,6);}
  if(headwear==='propeller'){shell(fMin-6,cy,rx*1.04,5);tube([0,fMin-5,0],[0,fMin-21,0],3,9);ell(0,fMin-22,0,rx*.59,3,10,6);}
+ if(look.beardForm==='chinTuft'&&spec.facialHair==='goatee'){
+  const y=fMax-11,z=zAt(0,y);addGrid(13,32,(u,t)=>{const ph=(u-.5)*Math.PI,ct=Math.cos(ph),r=1+.055*Math.sin(13*t)*Math.cos(10*ph);return [Math.sin(t)*ct*19*r,y+5+Math.sin(ph)*10*r,z-3+Math.cos(t)*ct*8*r];},3);
+ }
  const eyewear=spec.eyewear||'none',esp=spec.face?.eyeSpacing??1;
  if(eyewear!=='none'){
   const shaded=['sunglasses','visor','goggles'].includes(eyewear),narrow=look.lensShape==='narrow',round=eyewear==='round'||look.lensShape==='round',w=round?15.5:narrow?17:19,h=narrow?9:round?15.5:13,y=narrow?17:13,x0=26*esp;
@@ -124,8 +130,10 @@ export function drawCustomFaceDetails(c,spec,face,skin,hair,legacy=false){
  if(legacy&&!spec.cartoon9Look)return;
  const look=getCartoon9Look(spec),fh=spec.facialHair??'none';c.save();c.lineCap='round';c.lineJoin='round';c.fillStyle=hair;c.strokeStyle=hair;
  const shape=(d)=>{const p=new Path2D(d);c.fill(p);};
- if(['mustache','handlebar','goatee','vanDyke','beard','fullBeard'].includes(fh)){shape('M-17 35 Q-10 30 0 34 Q10 30 17 35 L15 40 Q6 35 0 38 Q-7 35 -15 40 Z');}
- if(['goatee','vanDyke','soulPatch','beard'].includes(fh)){
+ const tuft=look.beardForm==='chinTuft'&&fh==='goatee';
+ if(tuft){c.globalAlpha=.18;shape('M-13 36 Q-6 33 0 36 Q6 33 13 36 L12 38 Q5 36 0 37 Q-5 36 -12 38 Z');c.globalAlpha=1;shape('M-3 51 Q0 53 3 51 L1 57 Q-3 56 -3 51 Z');}
+ else if(['mustache','handlebar','goatee','vanDyke','beard','fullBeard'].includes(fh)){shape('M-17 35 Q-10 30 0 34 Q10 30 17 35 L15 40 Q6 35 0 38 Q-7 35 -15 40 Z');}
+ if(!tuft&&['goatee','vanDyke','soulPatch','beard'].includes(fh)){
   if(fh!=='soulPatch')shape('M-16 51 Q-15 65 0 68 Q15 65 16 51 L12 51 Q11 59 0 61 Q-11 59 -12 51 Z');
   shape('M-4 49 Q0 52 4 49 L2 55 H-2 Z');
  }

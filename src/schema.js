@@ -86,7 +86,7 @@ export function buildCapabilitiesManifest(){
   handSlots:['auto','left','right'],
   fxTypes:Object.keys(fxTypes),
   compositor:compositorCapabilities,
-  cartoon9Personalization:{path:'characters[].cartoon9Look',headwear3D:CARTOON9_HEADWEAR,eyewear3D:CARTOON9_EYEWEAR,customFields:['capStyle','headwearColor','brimColor','frameColor','lensColor','lensShape','metalColor','earSide','piercings','marks','grooming','armTattoos','chainLayers','chainColor','pendant','watch'],groomingOptions:GROOM_OPTIONS,armTattooKinds:TATTOO_KINDS,legacyFallback:'headwear not listed uses calibrated V3 head'},
+  cartoon9Personalization:{path:'characters[].cartoon9Look',headwear3D:CARTOON9_HEADWEAR,eyewear3D:CARTOON9_EYEWEAR,customFields:['hairForm','beardForm','capStyle','headwearColor','brimColor','frameColor','lensColor','lensShape','metalColor','earSide','piercings','marks','grooming','armTattoos','chainLayers','chainColor','pendant','watch'],groomingOptions:GROOM_OPTIONS,armTattooKinds:TATTOO_KINDS,legacyFallback:'headwear not listed uses calibrated V3 head'},
   zones:zones.map((z,i)=>({id:i,short:z.short,name:z.name,room:z.room})),
   spaces:Object.keys(spaces),
   genders:Object.keys(genders),
