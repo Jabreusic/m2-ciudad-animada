@@ -69,7 +69,7 @@ function build(project,index,sampler){
   const directedPhase=cue.angles?.[k]==='auto'&&cue.layers?.[k]?.lookAt!=null;
   if(q.opt&&motionV3&&!q.anchor&&!q.prevAnchor&&(q.span>.5||directedPhase)){
     const prev=q.connected&&dist(q.initial,q.prior)<1.85?build(project,index-1,sampler)[k]:null;
-    planSteps(q,prev,cue,k);
+    planSteps(q,prev,cue,k,directedPhase);
   }
  }
  memo.set(key,channels);return channels;
@@ -77,7 +77,7 @@ function build(project,index,sampler){
 // A stride has a take-off, a single support interval and a double support
 // interval. Pins are world positions computed once, independent of playback order.
 const ease5=x=>{x=clamp(x,0,1);return x*x*x*(10+x*(6*x-15));};
-function planSteps(q,previous,cue,k){
+function planSteps(q,previous,cue,k,directedPhase){
  const {start,end,span,skel,scale}=q,unit=2.79/512*scale;
  const walk=q.total>.025;
  const from=previous?.samples.at(-1),fromYaw=from?.yaw??q.initial.yaw;
@@ -87,7 +87,7 @@ function planSteps(q,previous,cue,k){
  const goal=walk&&!sideStep?heading:q.final.yaw;
  const yaw0=from?fromYaw:goal;
  const turn=wrap(goal-yaw0);
- const turnTime=Math.min(span*.78,Math.max(.48,Math.abs(turn)*.48));
+ const turnTime=Math.min(span*(directedPhase?.99:.78),Math.max(.48,Math.abs(turn)*.48));
  if(!walk&&Math.abs(turn)<.04&&!previous?.steps&&!q.connected)return;
  if(walk&&!sideStep&&Math.hypot(dx,dz)<.75*q.total)return;
  for(const p of q.samples)if(!p.interactionFacing)p.yaw=yaw0+turn*ease5((p.t-start)/turnTime);
@@ -98,7 +98,9 @@ function planSteps(q,previous,cue,k){
  const duration=walk?span:Math.min(span,Math.max(.92,turnTime+.42));
  const delay=Math.min(.14,duration*.08),interval=(duration-delay*2)/count;
  const first=Math.abs(lateral)>.04?Math.sign(lateral):turn<0?1:-1;
- const steps={left:[],right:[],interval,first,start:start+delay,walk,count};
+ // Directed short adjustments shift weight rather than restart a full heel-strike cycle.
+ const shuffle=directedPhase&&q.total>.025&&q.total<.35*scale;
+ const steps={left:[],right:[],interval,first,start:start+delay,walk:walk&&!shuffle,count};
  const beatTime=(idx)=>{
   const u=clamp(idx/count,0,1);
   // Subtle start/stop cadence easing on multi-step walks (first & closing steps breathe slightly longer than mid-stride)
@@ -123,7 +125,7 @@ function planSteps(q,previous,cue,k){
   const travel=dist(old,to);
   if(!walk&&travel<.024&&Math.abs(wrap(to.yaw-old.yaw))<.13)continue;
   lane.push({begin,land,from:old,to,id:'pin:'+start+':'+side+':'+j,
-   lift:clamp(travel*(walk?.132:.19),.028*scale,(walk?.072:.105)*scale)});
+   lift:shuffle?Math.min(.018*scale,travel*.065):clamp(travel*(walk?.132:.19),.028*scale,(walk?.072:.105)*scale)});
  }
  q.steps=steps;
 }
