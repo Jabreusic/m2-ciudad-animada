@@ -1,0 +1,61 @@
+diff --git a/src/animation-lab/rig3d/cartoon9-garment.js b/src/animation-lab/rig3d/cartoon9-garment.js
+index c498a50..ad0ee09 100644
+--- a/src/animation-lab/rig3d/cartoon9-garment.js
++++ b/src/animation-lab/rig3d/cartoon9-garment.js
+@@ -1,2 +1,2 @@
+-import {paintPrints} from '../../art.js';
++import {urbanShell,finishUpper,finishJeans} from '../../urban.js';
+ // Cartoon9 fabric and shoes: shared 2D depth rasterization of the existing 3D skinned mesh.
+@@ -108,2 +108,3 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
+  }
++ if(solved.actorRig.spec?.urban)finishJeans(m,parts,{x0,y0,S,w,h,ids,zbuf,data:img.data,outline:line},solved);
+  const litPixels=shadeRaster(img.data,zbuf,ids,w,h,S,solved.sceneLighting,line,id=>(id>>1)===2?.12:.035);
+@@ -113,3 +114,3 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
+  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),im=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>1)===1)im.data[i*4+3]=255;mc.putImageData(im,0,0);
+- const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,pants,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
++ const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!solved.actorRig.spec?.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,pants,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
+  let laceSegments=0;
+@@ -127,2 +128,3 @@ export function renderCartoon9Lower(c,m,solved,pants,skin,ink,shoeGeometry=null,
+ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
++ if(solved.actorRig.spec?.urban)m=urbanShell(m,solved);
+  const s=solved.actorRig.skel,cam=solved.camera,parts=[],add=(pts,tris,mat,side)=>parts.push({points:pts.map(p=>cam.project(p)),tris,mat,side});
+@@ -213,3 +215,3 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
+  }
+- const printed=paintPrints(m,parts[0],{w,h,x0,y0,S,ids,zbuf,data:img.data});
++ const printed=finishUpper(m,parts,{w,h,x0,y0,S,ids,zbuf,data:img.data,outline:ln},solved);
+  if(printed)solved.telemetry.printPixels=printed;
+@@ -220,3 +222,3 @@ export function renderCartoon9Upper(c,m,solved,shirt,skin,ink,longSleeve=false){
+  const mask=document.createElement('canvas');mask.width=w;mask.height=h;const mc=mask.getContext('2d'),mi=mc.createImageData(w,h);for(let i=0;i<ids.length;i++)if((ids[i]>>2)===1)mi.data[i*4+3]=255;mc.putImageData(mi,0,0);
+- const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
++ const overlay=document.createElement('canvas');overlay.width=w;overlay.height=h;const oc=overlay.getContext('2d');oc.scale(S,S);oc.translate(-x0,-y0);if(!m.urban)mesh3ArtFeatures(oc,m,m.points.map(p=>cam.project(p)),cam,shirt,solved.actorRig);oc.resetTransform();oc.globalCompositeOperation='destination-in';oc.drawImage(mask,0,0);c.drawImage(overlay,x0,y0,W,H);
+  if(solved.pose.headContactWeight>0||(solved.pose.facepalmContact?.weight>0)){ctx.drawImage(overlay,0,0);solved._upperDepth.canvas=cv;}
+diff --git a/src/animation-lab/rig3d/garment-skin.js b/src/animation-lab/rig3d/garment-skin.js
+index eee837d..2c03b0f 100644
+--- a/src/animation-lab/rig3d/garment-skin.js
++++ b/src/animation-lab/rig3d/garment-skin.js
+@@ -244,3 +244,3 @@ export function buildSkinnedGarments(solved,opts={}){
+  const isSleeveless=['tank','vest'].includes(outfit);
+- const longSleeve=!isSleeveless&&!['tee','plainTee','polo','jersey','crop','tattered'].includes(outfit);
++ const longSleeve=!!(opts.cartoon9&&spec.urban)||!isSleeveless&&!['tee','plainTee','polo','jersey','crop','tattered'].includes(outfit);
+  const a=skin(tee(s,F,longSleeve,outfit),F);
+diff --git a/src/characters.js b/src/characters.js
+index 989ad24..b18c866 100644
+--- a/src/characters.js
++++ b/src/characters.js
+@@ -1 +1,2 @@
++import {urbanSpec} from './urban.js';
+ import * as THREE from '../vendor/three.module.js';
+@@ -3359,3 +3360,3 @@ export function character(spec,index){
+    if(reason){unifiedReport={enabled:true,used:false,reason};draw(t,phase,flash,pose);}
+-   else {unified??=createUnifiedActorRenderer(activeSpec,index);unifiedReport=unified(c,t,pose,pose.m2UnifiedRig);}
++   else {unified??=createUnifiedActorRenderer(urbanSpec(activeSpec,pose.m2UnifiedRig.visualVersion==='cartoon9'?pose.urbanStyle:null),index);unifiedReport=unified(c,t,pose,pose.m2UnifiedRig);}
+   }else draw(t,phase,flash,pose);
+diff --git a/src/engine.js b/src/engine.js
+index 8156751..1c31435 100644
+--- a/src/engine.js
++++ b/src/engine.js
+@@ -1039,3 +1039,3 @@ export class CityEngine {
+       sceneLighting:effectiveUnifiedRig?.visualVersion==='cartoon9'&&effectiveUnifiedRig?.sceneLighting==='subtle'?sampleActorLight(this.key,this.fill,this.hemi,this.shopLight,{x:sx,y:1.3*scale+elev,z:sz},v.camYaw):null,
+-      m2UnifiedRig:effectiveUnifiedRig,performanceTime:t,
++      m2UnifiedRig:effectiveUnifiedRig,urbanStyle:c.metadata?.m2Urban?.[k],performanceTime:t,
+     clearance:armClearance(scene.solids,{...pose,x:sx,z:sz},v.camYaw)}));

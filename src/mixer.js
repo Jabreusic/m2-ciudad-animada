@@ -1,3 +1,4 @@
+import {fabrics} from './urban.js';
 import {decals,prepareArt,validateArt} from './art.js';
 import {compositorCapabilities as cap,validateCompositor} from './compositor.js';
 
@@ -129,6 +130,40 @@ export function mountMixer({project,time,seek,apply,scene,busy}){
   const head=el('div',panel,null,'mx-row');
   el('h2',head,'Arte y composición');
   button(head,'Cerrar',()=>toggle.click());
+  const wardrobe=el('details',panel);
+  el('summary',wardrobe,'Vestuario · Chaqueta urbana');
+  const actors=el('select',wardrobe);actors.setAttribute('aria-label','Actor de vestuario');
+  project().characters.forEach((a,i)=>actors.add(new Option(a.name,i)));
+  const settings=el('div',wardrobe);
+  function customize(){
+   settings.replaceChildren();
+   const i=+actors.value,style=project().metadata?.m2Urban?.[i];
+   const controls=el('div',settings,null,'mx-row');
+   const inputs={};
+   for(const [key,name] of Object.entries({jacket:'Chaqueta',tee:'Interior',denim:'Jeans',trim:'Franja',rib:'Puños'})){
+    const input=el('input',el('label',controls,name));
+    input.type='color';input.value=style?.[key]??fabrics[key];inputs[key]=input;
+   }
+   const room=el('input',el('label',settings,'Holgura'));
+   Object.assign(room,{type:'range',min:.6,max:1.4,step:.05,value:style?.room??1});
+   const row=el('div',settings,null,'mx-row');
+   function commit(enable){
+    if(busy())return;
+    const meta=structuredClone(project().metadata??{});
+    if(enable){
+     meta.m2Urban??={};
+     meta.m2Urban[i]={cut:'open',room:+room.value,...Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.value]))};
+    }else{
+     delete meta.m2Urban[i];
+     if(!Object.keys(meta.m2Urban).length)delete meta.m2Urban;
+    }
+    apply(meta,time());customize();
+   }
+   button(row,style?'Actualizar conjunto':'Vestir personaje',()=>commit(true),'primary');
+   if(style)button(row,'Restaurar ropa',()=>commit(false));
+   el('small',settings,'Cartoon9 · Añade un estampado en Arte → Estampado. Ancho sugerido 0.32.');
+  }
+  actors.onchange=customize;customize();
   const add=el('div',panel,null,'mx-row');
   for(const [key,name] of Object.entries(tracks))button(add,'+ '+name,()=>start(key),type===key?'mx-active':'');
   if(!draft){
