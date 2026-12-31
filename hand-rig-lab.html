@@ -19,8 +19,8 @@ output{font-variant-numeric:tabular-nums;color:#ffc57f}
 @media(max-width:760px){main{flex-direction:column}}
 </style>
 <header>
-  <h1><b>M2</b> Rig de Manos y Dedos 3D Invisible → 2D <small style="font-size:13px;color:#9db4c4">(Fase 2 Opt-In)</small></h1>
-  <select id="actor"><option value="joan">Joan</option><option value="ciwa">Ciwa</option><option value="japosai">Japosai</option><option value="lia">Lía</option><option value="yeya">Doña Yeya</option><option value="alex">Alex</option><option value="chris">Cris</option></select>
+  <h1><b>M2</b> Rig de Manos y Dedos 3D Invisible → 2D <small style="font-size:13px;color:#9db4c4">(21 Juntas · Props 3D Funcionales · Funda Deformable)</small></h1>
+  <select id="actor"><option value="joan">Joan</option><option value="ciwa">Ciwa</option><option value="kenji_anime">Kenji (Anime)</option><option value="japosai">Japosai</option><option value="lia">Lía</option><option value="yeya">Doña Yeya</option><option value="alex">Alex</option><option value="chris">Cris</option></select>
   <select id="hand"><option value="right">Mano Derecha</option><option value="left">Mano Izquierda</option><option value="both">Ambas manos</option></select>
   <select id="pose">
     <option value="open">Mano abierta (open)</option>
@@ -29,19 +29,26 @@ output{font-variant-numeric:tabular-nums;color:#ffc57f}
     <option value="fist">Puño (fist)</option>
     <option value="pinch">Pinza (pinch)</option>
     <option value="cylinder">Agarre cilíndrico (cylinder)</option>
+    <option value="bagHandle">Asas funda plástica (bagHandle)</option>
     <option value="wave">Saludo (wave)</option>
     <option value="thumbsUp">Pulgar arriba (thumbsUp)</option>
     <option value="type">Escribir / teclear (type)</option>
     <option value="phone">Agarrar móvil (phone)</option>
-    <option value="glass">Vaso (glass)</option>
+    <option value="glass">Vaso / Botella (glass)</option>
     <option value="knob">Pomo (knob)</option>
     <option value="guitar">Guitarra (guitar)</option>
     <option value="handlebar">Manillar (handlebar)</option>
   </select>
   <select id="prop">
     <option value="none">Sin objeto</option>
-    <option value="glass">Vaso 3D (cilindro)</option>
+    <option value="shoppingBag">Funda plástica negra 3D (deformable)</option>
+    <option value="bottle">Botella 3D funcional</option>
+    <option value="glass">Vaso 3D funcional (malla + líquido)</option>
     <option value="phone">Teléfono 3D (caja)</option>
+    <option value="can">Lata 3D</option>
+    <option value="domino">Ficha de dominó</option>
+    <option value="money">Billete / dinero</option>
+    <option value="keys">Llaves</option>
     <option value="guitar">Mástil guitarra 3D</option>
     <option value="handlebar">Manillar 3D</option>
     <option value="knob">Pomo 3D (esfera)</option>
@@ -58,12 +65,15 @@ output{font-variant-numeric:tabular-nums;color:#ffc57f}
   <label><input type="checkbox" id="dbgRig">Rig / huesos 3D</label>
   <label><input type="checkbox" id="dbgContacts">Contactos yemas</label>
   <label><input type="checkbox" id="dbgOcc">Mapa oclusión (delante/detrás)</label>
+  <label><input type="checkbox" id="optLight">Luz ambiental sutil</label>
 </nav>
 <section class="grid">
   <label>Órbita Yaw: <span id="vYaw">0°</span><input id="yaw" type="range" min="-180" max="180" step="1" value="0"></label>
   <label>Pronación / Roll: <span id="vPron">0°</span><input id="pron" type="range" min="-85" max="85" step="1" value="0"></label>
   <label>Flexión muñeca: <span id="vFlex">0°</span><input id="flex" type="range" min="-60" max="65" step="1" value="0"></label>
   <label>Desviación muñeca: <span id="vDev">0°</span><input id="dev" type="range" min="-22" max="30" step="1" value="0"></label>
+  <label>Relleno funda: <span id="vBagFill">0.68</span><input id="bagFill" type="range" min="0.1" max="1" step="0.02" value="0.68"></label>
+  <label>Balanceo funda: <span id="vBagSway">0.00</span><input id="bagSway" type="range" min="-1" max="1" step="0.05" value="0"></label>
   <label>Pulgar oposición: <span id="vThumbOpp">auto</span><input id="thumbOpp" type="range" min="-1" max="1.25" step="0.02" value="-1"></label>
   <label>Pulgar flexión: <span id="vThumbCurl">auto</span><input id="thumbCurl" type="range" min="-1" max="1" step="0.02" value="-1"></label>
   <label>Índice curl: <span id="vIdx">auto</span><input id="fIndex" type="range" min="-1" max="1" step="0.02" value="-1"></label>
@@ -73,10 +83,12 @@ output{font-variant-numeric:tabular-nums;color:#ffc57f}
 </section>
 <footer>
   <output id="log"></output>
+  <a href="index.html">← Editor Principal</a>
   <a href="character-lab.html">Laboratorio de Personajes ↗</a>
-  <a href="spatial-2d-rig-lab.html">← Rig 3D Unificado</a>
+  <a href="spatial-2d-rig-lab.html">Rig 3D Unificado ↗</a>
   <a href="lab.html">Lab de Escenas ↗</a>
   <a href="animation-lab.html">Animation Lab ↗</a>
+  <a href="acting-review.html">Revisión MP4 ↗</a>
 </footer>
 <script type="module" src="src/animation-lab/rig3d/hand-demo.js"></script>
 </html>

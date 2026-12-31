@@ -1,48 +1,55 @@
 <!doctype html>
 <html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:,">
-<title>M2 Rig 3D Invisible → 2D Cartoon (Prototipo Opt-In)</title>
+<title>M2 Rig 3D Unificado → Cartoon9 / Anime 3D / Urbano</title>
 <style>
-*{box-sizing:border-box}body{background:#101821;color:#e9f1ef;margin:0 auto;max-width:1440px;padding:2.5vw;font:15px system-ui}
-header,nav,section,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-h1{font-size:clamp(20px,2.8vw,32px);letter-spacing:-.04em;margin:0 auto 0 0}
+*{box-sizing:border-box}body{background:#101821;color:#e9f1ef;margin:0 auto;max-width:1440px;padding:2vw;font:14px system-ui}
+header,nav,section,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(19px,2.6vw,30px);letter-spacing:-.04em;margin:0 auto 0 0}
 b,a{color:#7be4bf}a{text-decoration:none}
-button,select{background:#23313f;color:inherit;border:1px solid #415262;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer}
+button,select{background:#23313f;color:inherit;border:1px solid #415262;border-radius:8px;padding:8px 11px;font:inherit;cursor:pointer}
 button{background:#91ebc7;color:#132231;font-weight:700}
-main{display:flex;gap:12px;margin:18px 0}figure{flex:1;min-width:0;margin:0}
+main{display:flex;gap:12px;margin:16px 0}figure{flex:1;min-width:0;margin:0}
 canvas{width:100%;display:block;border-radius:10px;background:#efe2c8}
 figcaption{margin:0 0 8px;color:#a9c2cd;font-size:13px;letter-spacing:.06em}
-.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;width:100%;margin-top:12px}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;width:100%;margin-top:12px}
 .sliders label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#b8cdd8}
-input{accent-color:#71dbba}section,footer{margin-top:16px;padding-top:14px;border-top:1px solid #344657}
+.bar-group{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%;padding:10px 12px;background:#15222f;border:1px solid #2b3f52;border-radius:10px;margin-top:10px}
+.bar-group label{display:flex;align-items:center;gap:5px;font-size:13px;color:#cfe2ec}
+input{accent-color:#71dbba}section,footer{margin-top:14px;padding-top:12px;border-top:1px solid #344657}
 output{font-variant-numeric:tabular-nums;color:#ffc57f}
 @media(max-width:760px){main{flex-direction:column}}
 </style>
 <header>
-  <h1><b>M2</b> Rig 3D Unificado → 2D Cartoon <small style="font-size:14px;color:#9db4c4">(Anatomía + Mesh2 + Tenis · Opt-In)</small></h1>
+  <h1><b>M2</b> Rig 3D Unificado <small style="font-size:13px;color:#9db4c4">(Cartoon9 · Anime 3D · Urbano · Elasticidad · GPU)</small></h1>
   <select id="actor" aria-label="Personaje">
-    <option value="joan">Joan (Fase A + B)</option>
-    <option value="ciwa">Ciwa (Fase A + B)</option>
-    <option value="chris">Cris (Calibración Fase 1)</option>
-    <option value="japosai">Japosai (Calibración Fase 1)</option>
-    <option value="alex">Alex (Calibración Fase 1)</option>
-    <option value="lia">Lía (Calibración Fase 1)</option>
-    <option value="yeya">Doña Yeya (Calibración Fase 1)</option>
+    <option value="joan">Joan (Cartoon9)</option>
+    <option value="ciwa">Ciwa (Cartoon9)</option>
+    <option value="kenji_anime">Kenji (Anime 3D · Cuello continuo)</option>
+    <option value="chris">Cris (Cartoon9)</option>
+    <option value="japosai">Japosai (Cartoon9)</option>
+    <option value="alex">Alex (Cartoon9)</option>
+    <option value="lia">Lía (Cartoon9)</option>
+    <option value="yeya">Doña Yeya (Cartoon9)</option>
   </select>
   <select id="preset" aria-label="Ensayo">
-    <option value="head">Cabeza 360° (orejas 3D / ±105° / arete)</option>
+    <option value="head">Cabeza 360° (Cartoon9 / Anime 3D / boca y perfil)</option>
     <option value="walk">Caminata 3D + tenis talón-planta-punta</option>
     <option value="sneaker">Close-up Tenis + tobillo-caña + rodilla</option>
-    <option value="sit">Sentarse + rodillas + ropa Mesh2</option>
+    <option value="sit">Sentarse + continuidad + ropa Mesh2</option>
     <option value="crouch">Agacharse 125° + flexión profunda</option>
     <option value="sidestep">Paso lateral + desplazamiento COM</option>
-    <option value="toast">Brindis con vaso 3D + órbita</option>
-    <option value="phone">Teléfono 3D (agarre anatómico)</option>
-    <option value="plate">Plato palma arriba (supinación)</option>
+    <option value="handsOnHead">Alcance cabeza · Sienes (cintura escapular)</option>
+    <option value="facepalm">Alcance cabeza · Frente (Facepalm)</option>
+    <option value="think">Alcance cabeza · Mentón (Pensar)</option>
+    <option value="shoppingBag">Prop 3D · Funda plástica negra deformable</option>
+    <option value="bottle">Prop 3D · Botella compartida</option>
+    <option value="toast">Prop 3D · Brindis con vaso + órbita</option>
+    <option value="phone">Prop 3D · Teléfono (agarre anatómico)</option>
+    <option value="plate">Prop 3D · Plato palma arriba (supinación)</option>
     <option value="gesture">Gesto abierto / apuntar natural</option>
     <option value="typePhone">Fase 1 · Escribir en celular (2 manos)</option>
     <option value="celebrate">Fase 1 · Celebrar</option>
-    <option value="facepalm">Fase 1 · Facepalm</option>
     <option value="panic">Fase 1 · Pánico</option>
     <option value="hug">Fase 1 · Abrazar</option>
     <option value="clap">Fase 1 · Aplaudir</option>
@@ -53,26 +60,34 @@ output{font-variant-numeric:tabular-nums;color:#ffc57f}
     <option value="lie">Fase 3 · Acostado (raíz horizontal)</option>
     <option value="rideMoto">Fase 3 · Moto (manillar + estribos)</option>
     <option value="rideCar">Fase 3 · Auto (volante + pedales)</option>
-    <option value="punch">Fase 5 · Golpe / Punch</option>
-    <option value="kick">Fase 5 · Patada alta / Kick</option>
-    <option value="block">Fase 5 · Bloqueo / Guardia</option>
-    <option value="aim">Fase 5 · Apuntar arma</option>
-    <option value="dash">Fase 5 · Dash anime</option>
-    <option value="powerUp">Fase 5 · Carga de aura (PowerUp)</option>
+    <option value="punch">Anime V1 · Golpe / Punch (clavícula)</option>
+    <option value="uppercut">Anime V1 · Uppercut (empuje escapular)</option>
+    <option value="kick">Anime V1 · Patada alta / Kick</option>
+    <option value="block">Anime V1 · Bloqueo / Guardia</option>
+    <option value="aim">Anime V1 · Apuntar arma</option>
+    <option value="dash">Anime V1 · Dash anime</option>
+    <option value="powerUp">Anime V1 · Carga de aura (PowerUp · Shorts)</option>
+    <option value="elastic">Elasticidad Cartoon · Pulso (vol. 1.000)</option>
     <option value="impossible">Objetivo imposible (compensación torso)</option>
   </select>
   <select id="expr" aria-label="Expresión">
     <option value="happy">happy</option><option value="neutral">neutral</option>
     <option value="angry">angry</option><option value="surprised">surprised</option><option value="anxious">anxious</option>
+    <option value="sad">sad</option><option value="confused">confused</option>
+  </select>
+  <select id="visualProfile" aria-label="Estilo visual">
+    <option value="cartoon9">Cartoon9 (Predeterminado)</option>
+    <option value="anime">Anime 3D (34 mechones + cuello)</option>
+    <option value="classic">Clásico V3 Calibrado</option>
   </select>
   <select id="headMode" aria-label="Modo de cabeza">
-    <option value="calibrated">Calibrado V3 + Proxy 3D (Nuevo)</option>
+    <option value="calibrated">Calibrado / 3D (Actual)</option>
     <option value="proxy">Prototipo anterior (Proxy directo)</option>
   </select>
 </header>
 <main>
   <figure id="refWrap"><figcaption>A · V3 APROBADO (REFERENCIA)</figcaption><canvas id="ref" width="640" height="440"></canvas></figure>
-  <figure><figcaption>B · RIG 3D INVISIBLE → 2D CARTOON</figcaption><canvas id="art" width="640" height="440"></canvas></figure>
+  <figure><figcaption id="artCaption">B · RIG 3D UNIFICADO → CARTOON9</figcaption><canvas id="art" width="640" height="440"></canvas></figure>
 </main>
 <nav>
   <button id="play">Reproducir 24 fps</button>
@@ -81,12 +96,26 @@ output{font-variant-numeric:tabular-nums;color:#ffc57f}
   <label><input type="checkbox" id="optAnatomy" checked>Límites anatómicos</label>
   <label><input type="checkbox" id="optUnified" checked>Ropa Mesh2 + Tenis V4</label>
   <label><input type="checkbox" id="optNatural" checked>Actuación natural</label>
-  <label><input type="checkbox" id="dbgProxy">Proxy 3D (malla)</label>
-  <label><input type="checkbox" id="dbgBones">Huesos 3D</label>
-  <label><input type="checkbox" id="dbgLandmarks">Landmarks + oclusión</label>
-  <label><input type="checkbox" id="dbgNormals">Normales</label>
-  <label><input type="checkbox" id="dbgDepth">Profundidad por fragmentos</label>
+  <label><input type="checkbox" id="optGpu" checked>GPU WebGL2</label>
+  <label><input type="checkbox" id="optLight">Luz ambiental sutil</label>
+  <label><input type="checkbox" id="optAnimeV1">Anime V1 (cinemática)</label>
+  <label><input type="checkbox" id="optUrban">Chaqueta urbana</label>
 </nav>
+<div class="bar-group">
+  <label>Estampado camiseta:
+    <select id="optPrint" aria-label="Estampado camiseta">
+      <option value="">(Sin estampado)</option>
+    </select>
+  </label>
+  <label>Holgura urbana: <span id="vUrbanRoom">1.00</span><input id="urbanRoom" type="range" min="0.6" max="1.4" step="0.05" value="1" style="width:105px"></label>
+  <label>Elasticidad: <span id="vElastic">0.00</span><input id="elasticVal" type="range" min="-0.20" max="0.24" step="0.01" value="0" style="width:110px"></label>
+  <span style="border-left:1px solid #354b5e;height:20px"></span>
+  <label><input type="checkbox" id="dbgProxy">Proxy 3D</label>
+  <label><input type="checkbox" id="dbgBones">Huesos 3D</label>
+  <label><input type="checkbox" id="dbgLandmarks">Landmarks</label>
+  <label><input type="checkbox" id="dbgNormals">Normales</label>
+  <label><input type="checkbox" id="dbgDepth">Profundidad</label>
+</div>
 <section class="sliders">
   <label>Órbita / Cuerpo Yaw: <span id="vYaw">0°</span><input id="yaw" type="range" min="-180" max="180" step="1" value="0"></label>
   <label>Cabeza Yaw extra: <span id="vHYaw">0°</span><input id="hyaw" type="range" min="-90" max="90" step="1" value="0"></label>
@@ -98,11 +127,13 @@ output{font-variant-numeric:tabular-nums;color:#ffc57f}
 </section>
 <footer>
   <output id="log"></output>
+  <a href="index.html">← Editor Principal</a>
   <a href="character-lab.html">Laboratorio de Personajes ↗</a>
   <a href="hand-rig-lab.html">Rig de Manos y Dedos 3D ↗</a>
   <a href="lab.html">Lab de Escenas ↗</a>
-  <a href="animation-lab.html">← Animation Lab</a>
-  <a href="performance-comparator.html">V3 / V4 / Performance ↗</a>
+  <a href="animation-lab.html">Animation Lab ↗</a>
+  <a href="acting-review.html">Revisión MP4 ↗</a>
+  <a href="performance-comparator.html">Comparador A/B/C ↗</a>
 </footer>
 <script type="module" src="src/animation-lab/rig3d/demo.js"></script>
 </html>

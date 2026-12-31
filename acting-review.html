@@ -1,37 +1,139 @@
 <!doctype html>
 <html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Capítulo 3 · Dirección de actuación</title>
+<title>M2 · Revisión de Actuación y Evidencias 24 fps</title>
 <style>
-*{box-sizing:border-box}body{background:#101821;color:#eef5ff;max-width:1380px;margin:auto;padding:16px;font:16px/1.4 system-ui}header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-h1{font-size:21px;margin:0 auto 0 0}video{display:block;width:100%;max-height:70vh;background:#090e15;margin:14px auto}
-button,a{font:inherit;color:#9affd6}button{background:#1a2b3a;padding:6px 10px;border-radius:6px;border:1px solid #537089;cursor:pointer}
-button:hover,button:focus-visible{background:#324f62}output{font-variant-numeric:tabular-nums}
-p{color:#c5d4e0}footer{margin-top:14px}#marks{margin-top:12px}b{color:#9affd6}
+*{box-sizing:border-box}body{background:#101821;color:#eef5ff;max-width:1380px;margin:auto;padding:16px;font:15px/1.45 system-ui}header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:21px;margin:0 auto 0 0}video{display:block;width:100%;max-height:68vh;background:#090e15;margin:14px auto;border-radius:10px}
+button,a,select{font:inherit;color:#9affd6}button,select{background:#1a2b3a;padding:6px 10px;border-radius:7px;border:1px solid #537089;cursor:pointer}
+button:hover,button:focus-visible,select:hover{background:#324f62}output{font-variant-numeric:tabular-nums}
+p{color:#c5d4e0}footer{margin-top:14px;padding-top:12px;border-top:1px solid #2c4052}#marks{margin-top:10px}b{color:#9affd6}
 </style>
-<header><h1>Capítulo 3 · Ensayo de actuación</h1><a href="animation-lab.html">Laboratorio</a><a href="demos/animation-lab/cap03-acting-abc.png">Seis fotogramas</a></header>
-<video id="film" controls playsinline preload="auto" src="demos/animation-lab/cap03-acting-abc.mp4"></video>
+<header>
+  <h1 id="title">Capítulo 3 · Ensayo de actuación</h1>
+  <select id="reel" aria-label="Seleccionar vídeo de revisión">
+    <option value="cap03">Cap. 3 · Actuación A/B/C (20s)</option>
+    <option value="interaccion" selected>Interacción, Deuda y Elasticidad Cartoon (16s 1080p24)</option>
+    <option value="integracion">Integración QA · Anime 3D + Cuello + Urbano GPU (10s 1080p24)</option>
+    <option value="urban">Vestuario Urbano · Chaqueta abierta (10s · 240 cuadros)</option>
+    <option value="animeTurn">Anime 3D Turnaround + Ciwa Shorts PowerUp (6s 24fps)</option>
+    <option value="anatomy">Anatomía Natural + Tenis A/B (20s)</option>
+  </select>
+  <a id="sheetLink" href="demos/interaccion-exageracion/interaccion-exageracion-sheet.jpg">Lámina de referencia</a>
+  <a href="animation-lab.html">Animation Lab</a>
+  <a href="index.html">← Editor</a>
+</header>
+<video id="film" controls playsinline preload="auto" src="demos/interaccion-exageracion/interaccion-exageracion.mp4"></video>
 <nav><button id="prev">← Anterior</button><button id="next">Siguiente →</button><button id="normal">Reproducir a 1×</button><button id="slow">A ¼×</button><output id="position"></output></nav>
 <nav id="marks"></nav>
-<p><b>A</b> Producción reconstruida desde ab5d4e9 · <b>B</b> Contacto de las 12:21 · <b>C</b> Dirección corporal experimental.</p>
-<p>Compara el apoyo de los pies, el arco del codo y la mirada antes de cada respuesta. En el fotograma 368 sigue la palma de Alex al soltar el plato. El anuncio del sexto plano pertenece al capítulo. Usa las flechas con el vídeo en pausa para avanzar a 24 fotogramas por segundo.</p>
-<footer><a href="demos/animation-lab/cap03-acting-abc.mp4">Abrir MP4 (Astra C)</a><a href="demos/animation-lab/cap03-acting-v2-abc.mp4">Abrir MP4 (Actuación v2 JSON)</a><a href="demos/animation-lab/antigravity-visual/anatomy-v2/anatomy-natural-AB-20s.mp4">Abrir MP4 (Anatomía + Tenis 20s)</a><a href="demos/animation-lab/new-scene-sitcom-24fps.mp4">Escena nueva JSON</a><a href="spatial-2d-rig-lab.html">Rig 3D Unificado ↗</a><a href="character-lab.html">Character Lab ↗</a><a href="ANTIGRAVITY-VISUAL.md">Informe visual</a></footer>
+<p id="mediaStatus" role="status" hidden></p>
+<p id="desc1"><b>A</b> Producción reconstruida desde ab5d4e9 · <b>B</b> Contacto de las 12:21 · <b>C</b> Dirección corporal experimental.</p>
+<p id="desc2">Compara el apoyo de los pies, el arco del codo y la mirada antes de cada respuesta. Usa las flechas con el vídeo en pausa para avanzar a 24 fotogramas por segundo.</p>
+<footer>
+  <a id="directMp4" href="demos/interaccion-exageracion/interaccion-exageracion.mp4">Abrir MP4 actual</a>
+  <a href="demos/interaccion-exageracion/interaccion-exageracion.mp4">MP4 Interacción + Elasticidad</a>
+  <a href="demos/integracion/gpu.mp4">MP4 Integración GPU</a>
+  <a href="demos/urban/movimiento.mp4">MP4 Vestuario Urbano</a>
+  <a href="demos/victor-sprint02-anime-turn-seq.mp4">MP4 Anime 3D Turn</a>
+  <a href="spatial-2d-rig-lab.html">Rig 3D Unificado ↗</a>
+  <a href="character-lab.html">Character Lab ↗</a>
+  <a href="hand-rig-lab.html">Manos 3D ↗</a>
+  <a href="lab.html">Lab de Escenas ↗</a>
+  <a href="INTEGRACION-QA.md">Informe Integración QA</a>
+</footer>
 <script>
-const film=document.querySelector('#film'),position=document.querySelector('#position');
-const frame=()=>Math.min(479,Math.floor(film.currentTime*24+.001));
-function jump(n){film.pause();film.currentTime=(Math.max(0,Math.min(n,479))+.25)/24}
+const REELS={
+  cap03:{
+    title:'Capítulo 3 · Ensayo de actuación A/B/C',
+    src:'demos/animation-lab/cap03-acting-abc.mp4',
+    sheet:'demos/animation-lab/cap03-acting-abc.png',
+    frames:480,
+    desc1:'<b>A</b> Producción reconstruida desde ab5d4e9 · <b>B</b> Contacto de las 12:21 · <b>C</b> Dirección corporal experimental.',
+    desc2:'Compara el apoyo de los pies, el arco del codo y la mirada antes de cada respuesta. En el fotograma 368 sigue la palma de Alex al soltar el plato. Usa las flechas con el vídeo en pausa para avanzar cuadro a cuadro (24 fps).',
+    marks:[[28,'Reservas'],[66,'Sin canción'],[116,'Toque'],[175,'Protesta'],[282,'Respuesta'],[349,'Turno'],[368,'Suelta'],[432,'Anuncio']]
+  },
+  interaccion:{
+    title:'Interacción Física, Deuda y Elasticidad Cartoon (16s · 1080p24)',
+    src:'demos/interaccion-exageracion/interaccion-exageracion.mp4',
+    sheet:'demos/interaccion-exageracion/interaccion-exageracion-sheet.jpg',
+    frames:384,
+    desc1:'<b>1080p24</b> · Apretón de manos social, confrontación por deuda, cintura escapular, alcance a cabeza y elasticidad cartoon del elenco.',
+    desc2:'Verifica los contactos mano-a-mano sin estiramiento óseo, la continuidad corporal y la conservación de volumen en las reacciones elásticas.',
+    marks:[[12,'Entrada'],[72,'Apretón de manos'],[144,'Confrontación'],[216,'Reacción elástica'],[288,'Clímax'],[348,'Cierre']]
+  },
+  integracion:{
+    title:'Integración QA · Anime 3D + Cuello Continuo + Vestuario Urbano GPU (10s)',
+    src:'demos/integracion/gpu.mp4',
+    sheet:'demos/integracion/extremos-gpu.png',
+    frames:240,
+    desc1:'<b>GPU WebGL2</b> · Kenji (Anime 3D + neck-join + chaqueta urbana + estampado) junto a Ciwa (Cartoon9 + shorts recortados) en el restaurante.',
+    desc2:'Comprueba la unión continua cuello-escote sin banda oscura, el estampado proyectado sobre la camiseta interior, el asiento anclado y la sincronía A/V.',
+    marks:[[12,'Inicio'],[48,'Giro y saludo'],[96,'Reacción a Ciwa'],[144,'Manos a cabeza'],[186,'Asiento continuo'],[220,'Cierre']]
+  },
+  urban:{
+    title:'Vestuario Urbano · Chaqueta abierta + Estampado (240 cuadros · GPU)',
+    src:'demos/urban/movimiento.mp4',
+    sheet:'demos/urban/secuencia.png',
+    frames:240,
+    desc1:'<b>Piloto Urbano Cartoon9</b> · 274 vértices / 480 triángulos en chaqueta abierta, camiseta interior, jeans y tenis coordinados.',
+    desc2:'Primera mitad: reposo, brazos elevados, caminata, postura sentada y flexión. Segunda mitad: frente, 3/4, perfil, 3/4 trasero y espalda.',
+    marks:[[6,'Reposo'],[42,'Brazos arriba'],[84,'Caminata'],[118,'Sentado'],[156,'Perfil 90°'],[210,'Espalda 180°']]
+  },
+  animeTurn:{
+    title:'Perfil Visual Anime 3D (34 mechones) + Ciwa PowerUp Shorts (6s)',
+    src:'demos/victor-sprint02-anime-turn-seq.mp4',
+    sheet:'demos/victor-sprint02-anime-closeup-ab.jpg',
+    frames:144,
+    desc1:'<b>Anime 3D opt-in</b> · 34 mechones 3D en Z-buffer compartido, cero ojos duplicados, párpados animados, interior oral y shorts sellados de Ciwa.',
+    desc2:'Revisa el giro continuo 0°→180°→0°, las expresiones con parpadeo y habla, y la malla de shorts de Ciwa en postura powerUp sin huecos.',
+    marks:[[0,'Frente 0°'],[24,'3/4 y perfil'],[52,'Espalda 180°'],[84,'Expresiones y boca'],[114,'Ciwa PowerUp']]
+  },
+  anatomy:{
+    title:'Anatomía Natural + Mesh2 + Tenis 3D · Comparativa A/B (20s)',
+    src:'demos/animation-lab/antigravity-visual/anatomy-v2/anatomy-natural-AB-20s.mp4',
+    sheet:'demos/animation-lab/antigravity-visual/anatomy-v2/ab-20s-keyframes.png',
+    frames:480,
+    desc1:'<b>Anatomía v1 + Mesh2</b> · Comparativa antes/después de apoyo de suela, rodillas, hombros, caminata y postura sentada.',
+    desc2:'Usa las flechas con el vídeo en pausa para inspeccionar el rodado talón-planta-punta y la continuidad de la ropa.',
+    marks:[[24,'Inicio'],[120,'Caminata'],[240,'Sentado'],[360,'Giro y gestos'],[450,'Final']]
+  }
+};
+const film=document.querySelector('#film'),position=document.querySelector('#position'),reelSel=document.querySelector('#reel');
+let currentReel=REELS.interaccion;
+const mediaStatus=document.querySelector("#mediaStatus");
+film.addEventListener("error",()=>{mediaStatus.hidden=false;mediaStatus.textContent="Este render de QA puede existir solo en la PC de desarrollo. Selecciona otra muestra publicada.";});
+film.addEventListener("loadedmetadata",()=>{mediaStatus.hidden=true;});
+const maxFrame=()=>Math.max(1,(Number.isFinite(film.duration)&&film.duration>0?Math.round(film.duration*24):currentReel.frames)-1);
+const frame=()=>Math.min(maxFrame(),Math.floor(film.currentTime*24+.001));
+function jump(n){film.pause();film.currentTime=(Math.max(0,Math.min(n,maxFrame()))+.25)/24}
 function play(rate){film.playbackRate=rate;film.play()}
+function loadReel(key){
+  const r=REELS[key]||REELS.interaccion;
+  mediaStatus.hidden=true;
+  currentReel=r;
+  document.querySelector('#title').textContent=r.title;
+  document.querySelector('#desc1').innerHTML=r.desc1;
+  document.querySelector('#desc2').textContent=r.desc2;
+  document.querySelector('#sheetLink').href=r.sheet;
+  document.querySelector('#directMp4').href=r.src;
+  film.pause();film.src=r.src;film.currentTime=0;
+  const host=document.querySelector('#marks');host.replaceChildren();
+  for(const [n,label] of r.marks){
+    const btn=document.createElement('button');btn.textContent=n+' · '+label;
+    btn.onclick=()=>jump(n);host.append(btn);
+  }
+}
+reelSel.onchange=()=>loadReel(reelSel.value);
 document.querySelector('#prev').onclick=()=>jump(frame()-1);
 document.querySelector('#next').onclick=()=>jump(frame()+1);
 document.querySelector('#normal').onclick=()=>play(1);
 document.querySelector('#slow').onclick=()=>play(.25);
 document.onkeydown=e=>{
-  if(e.target===film||!['ArrowRight','ArrowLeft'].includes(e.key))return;
+  if(e.target===film||e.target===reelSel||!['ArrowRight','ArrowLeft'].includes(e.key))return;
   e.preventDefault();jump(frame()+(e.key==='ArrowRight'?1:-1));
 };
-for(const [n,label] of [[28,'Reservas'],[66,'Sin canción'],[116,'Toque'],[175,'Protesta'],[282,'Respuesta'],[349,'Turno'],[368,'Suelta'],[432,'Anuncio']]){
-  const btn=document.createElement('button');btn.textContent=n+' · '+label;
-  btn.onclick=()=>jump(n);document.querySelector('#marks').append(btn);
-}
-function refresh(){position.value='Fotograma '+frame()+' / 479 · '+film.currentTime.toFixed(3)+' s';requestAnimationFrame(refresh)}
+const params=new URLSearchParams(location.search);
+if(params.has('reel')&&REELS[params.get('reel')]){reelSel.value=params.get('reel');}
+loadReel(reelSel.value);
+function refresh(){position.value='Fotograma '+frame()+' / '+maxFrame()+' · '+film.currentTime.toFixed(3)+' s';requestAnimationFrame(refresh)}
 refresh();
 </script></html>

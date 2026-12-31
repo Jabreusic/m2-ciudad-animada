@@ -139,7 +139,9 @@ function render(num,t,compare=false,override='',compareEngine='v3'){
     }
     const perf=evaluatePerformanceActor(spec,index,t,tau=>sample(tau).p);
     const {rig,soft,state}=perf;
-    state.lab=true;state.fabric=fabric;state.mesh=flags.mesh;state.drawHead=flags.rig3d?calibratedHead:drawV3Head;
+    state.lab=true;state.fabric=fabric;state.mesh=flags.mesh;
+    state.cartoon9Head=!!flags.cartoon9;state.animeHead=!!flags.anime;state.gpu=!!flags.gpu;
+    state.drawHead=(flags.rig3d||flags.cartoon9||flags.anime)?calibratedHead:drawV3Head;
     state.browRaiseL/=7;state.browRaiseR/=7;
     if(id==='episode'){
       const ch=voice.getChannelData(0);
@@ -203,8 +205,9 @@ function render(num,t,compare=false,override='',compareEngine='v3'){
 for(const [i,s] of scenes.entries())$('scene').add(new Option(String(i+1).padStart(2,'0')+'  '+s.title,i));
 $('cast').add(new Option('Elenco del guion',''));
 for(const s of cap.characters)$('cast').add(new Option(s.name,s.id));
-for(const [k,label] of Object.entries({rig3d:'Rig 3D experimental',bones:'Huesos',mesh:'Malla',anchors:'Anclajes',depth:'Profundidad',collisions:'Radios de contacto',limits:'Restricciones'})){
+for(const [k,label] of Object.entries({cartoon9:'Cabeza Cartoon9 3D',anime:'Cabeza Anime 3D',gpu:'GPU WebGL2',rig3d:'Rig 3D (manos/calibrado)',bones:'Huesos',mesh:'Malla',anchors:'Anclajes',depth:'Profundidad',collisions:'Radios de contacto',limits:'Restricciones'})){
   const l=document.createElement('label'),b=document.createElement('input');b.type='checkbox';
+  if(k==='cartoon9'||k==='gpu'){b.checked=true;flags[k]=true;}
   b.onchange=()=>{flags[k]=b.checked;draw()};l.append(b,label);$('tools').append(l);
 }
 let playing=false,start=0;

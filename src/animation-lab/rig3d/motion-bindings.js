@@ -1,6 +1,8 @@
 import {Quaternion,Vector3 as V} from '../../../vendor/three.module.js';
 import {buildHeadProxy3D} from './head-proxy.js';
 import {renderCalibratedV3Head} from './head-v3-morphed.js';
+import {renderCartoon9Head,supportsCartoon9Head} from './cartoon9-head.js';
+import {renderAnimeHead} from './anime-head.js';
 import {createHandRig3D,buildPropSolid3D,solveHandRig3D,renderHandRig3D} from './hand-rig.js';
 import {createCamera2D} from './camera.js';
 import {reach} from '../spatial.js';
@@ -11,7 +13,11 @@ export function calibratedHead(c,spec,index,rig,soft,state){
   const h=rig.bones.head;
   const params={...state,yaw:state.headYawOverride??h.yaw,roll:h.rot,pitch:h.nod??0,
     hairSway:soft?.hair?.x||0,jawOpen:state.audioLevel??0};
-  renderCalibratedV3Head(c,{proxy:heads.get(spec),params,centerProj:{x:h.pos[0],y:h.pos[1],k:1},scale:rig.skel.headScale});
+  const ev={proxy:heads.get(spec),params,centerProj:{x:h.pos[0],y:h.pos[1],k:1},scale:rig.skel.headScale,
+    cartoon9Backend:state.gpu?'gpu':'cpu',cartoon9Quality:'full'};
+  if(state.animeHead){renderAnimeHead(c,ev);return;}
+  if(state.cartoon9Head&&supportsCartoon9Head(spec)){renderCartoon9Head(c,ev);return;}
+  renderCalibratedV3Head(c,ev);
 }
 const barPoses=new WeakMap();
 export function mountHand(spec,limb,wheel){

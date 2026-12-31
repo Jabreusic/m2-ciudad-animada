@@ -1,26 +1,43 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>M2 | Laboratorio de Pruebas</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>M2 | Laboratorio de Escenas v3.0</title>
 <style>
 @font-face{font-family:Montserrat;src:url(assets/Montserrat_400Regular.ttf);font-weight:400}
 @font-face{font-family:Montserrat;src:url(assets/Montserrat_700Bold.ttf);font-weight:700}
-:root{color-scheme:dark;--bg:#0a141e;--panel:#13222e;--border:#304657;--gold:#f3bf72;--muted:#b2bbc5}
+:root{color-scheme:dark;--bg:#0a141e;--panel:#13222e;--border:#304657;--gold:#f3bf72;--mint:#8df1d6;--muted:#b2bbc5}
 *{box-sizing:border-box}body{margin:0;font:13px Montserrat,Arial;background:var(--bg);color:#f8f4ea}
-header{padding:14px 3vw;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
-header a{color:var(--gold);text-decoration:none;border:1px solid var(--border);padding:7px 12px;border-radius:8px;font-weight:700}
-main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;padding:18px 3vw}
+header{padding:14px 3vw;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header a{color:var(--gold);text-decoration:none;border:1px solid var(--border);padding:7px 12px;border-radius:8px;font-weight:700;font-size:12px}
+header a:hover{border-color:var(--mint);color:var(--mint)}
+main{display:grid;grid-template-columns:390px minmax(0,1fr);gap:18px;padding:18px 3vw}
 .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px}
 h2{margin:0 0 10px;font-size:14px;color:var(--gold)}
-label{display:block;color:var(--muted);font-size:11px;margin:8px 0}
-select,input{width:100%;margin-top:4px;background:#0d1b25;border:1px solid var(--border);border-radius:8px;padding:8px;color:#fff;font:inherit}
+h3{margin:12px 0 6px;font-size:11px;color:var(--mint);text-transform:uppercase;letter-spacing:.05em}
+label{display:block;color:var(--muted);font-size:11px;margin:7px 0}
+select,input{width:100%;margin-top:4px;background:#0d1b25;border:1px solid var(--border);border-radius:8px;padding:7px 8px;color:#fff;font:inherit}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 button{background:#263b47;border:1px solid #496274;padding:8px 11px;border-radius:8px;color:#fff;cursor:pointer;font:inherit}
 button.primary{background:var(--gold);color:#142128;font-weight:700;border-color:var(--gold)}
 .stage{background:#080d16;border-radius:12px;display:grid;place-items:center;padding:10px}
 .stage canvas{max-width:100%;max-height:56vh;display:block}
 pre{background:#09131c;border:1px solid var(--border);border-radius:10px;padding:10px;font:11px/1.45 monospace;overflow:auto;max-height:220px;color:#b8f2e6}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
-@media(max-width:860px){main{grid-template-columns:1fr}}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.checks{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.checks label{display:flex;align-items:center;gap:5px;margin:0;color:#dcebe8;cursor:pointer;font-size:11.5px}
+.checks input{width:auto;margin:0;accent-color:#72ddbf}
+.badge{font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid #2e665c;color:var(--mint);background:#0c1e24}
+.badge.warn{border-color:#7c582b;color:var(--gold);background:#241c0d}
+@media(max-width:900px){main{grid-template-columns:1fr}}
 </style></head><body>
-<header><div><strong>M2 Animation Engine · Laboratorio de Pruebas</strong></div><div style="display:flex;gap:8px;flex-wrap:wrap"><a href="character-lab.html">🎭 Personajes</a><a href="spatial-2d-rig-lab.html">🦴 Rig 3D Unificado</a><a href="hand-rig-lab.html">✋ Manos 3D</a><a href="animation-lab.html">🎬 Animation Lab</a><a href="index.html">← Volver al Editor</a></div></header>
+<header>
+ <div><strong>M2 Animation Engine · Laboratorio de Escenas</strong> <span class="badge" id="labBadge">v3.0 · Cartoon9</span></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <a href="character-lab.html">🎭 Personajes</a>
+  <a href="spatial-2d-rig-lab.html">🦴 Rig 3D Unificado</a>
+  <a href="hand-rig-lab.html">✋ Manos 3D</a>
+  <a href="animation-lab.html">🎬 Animation Lab</a>
+  <a href="acting-review.html">🎞 Revisión MP4</a>
+  <a href="index.html">← Volver al Editor</a>
+ </div>
+</header>
 <main>
 <section class="panel">
  <h2>Catálogo interactivo</h2>
@@ -29,12 +46,27 @@ pre{background:#09131c;border:1px solid var(--border);border-radius:10px;padding
   <label>Iluminación<select id="labLight"></select></label>
  </div>
  <div class="grid">
+  <label>Elenco de prueba
+   <select id="labCast">
+    <option value="tito_luna">Tito &amp; Luna (Cartoon9)</option>
+    <option value="kenji_ciwa">Kenji (Anime 3D) &amp; Ciwa (Cartoon9)</option>
+    <option value="japosai_lia">Japosai &amp; Lía (Cartoon9)</option>
+   </select>
+  </label>
+  <label>Arte visual
+   <select id="labVisual">
+    <option value="cartoon9">Cartoon9 (Predeterminado)</option>
+    <option value="classic">Clásico V3</option>
+   </select>
+  </label>
+ </div>
+ <div class="grid">
   <label>Acción<select id="labAction"></select></label>
   <label>Capa superior<select id="labUpper"></select></label>
  </div>
  <div class="grid">
   <label>Emoción<select id="labExpr"></select></label>
-  <label>Objeto / Prop<select id="labProp"></select></label>
+  <label>Objeto / Prop 3D<select id="labProp"></select></label>
  </div>
  <div class="grid">
   <label>Cámara<select id="labCam"></select></label>
@@ -48,15 +80,40 @@ pre{background:#09131c;border:1px solid var(--border);border-radius:10px;padding
   <label>Filtro<select id="labFilter"></select></label>
   <label>Velocidad<input id="labSpeed" type="range" min=".25" max="2" step=".05" value="1"></label>
  </div>
- <div class="row">
-  <label style="display:flex;align-items:center;gap:6px;margin:0;color:#8df1d6;cursor:pointer"><input id="labUnified" type="checkbox" checked style="width:auto;margin:0"> Rig 3D Unificado (Motor Principal · Anatomía + Mesh2 + Calzado 3D + Actuación)</label>
+
+ <h3>Mejoras v3.0 · Motor, Arte y Compositor</h3>
+ <div class="checks">
+  <label><input id="labUnified" type="checkbox" checked> Rig 3D Unificado</label>
+  <label><input id="labGpu" type="checkbox" checked> GPU WebGL2</label>
+  <label><input id="labSceneLight" type="checkbox"> Luz ambiental sutil</label>
+  <label><input id="labUrban" type="checkbox"> Chaqueta urbana (actor 0)</label>
+  <label><input id="labAnimeV1" type="checkbox"> Anime V1</label>
+  <label><input id="labElastic" type="checkbox"> Elasticidad Cartoon</label>
+  <label><input id="labChair" type="checkbox"> Silla plástica RD</label>
  </div>
+ <div class="grid">
+  <label>Estampado camiseta (m2Art)
+   <select id="labPrint"><option value="">(Sin estampado)</option></select>
+  </label>
+  <label>Compositor (m2Compositor)
+   <select id="labCompositor">
+    <option value="none">(Sin compositor)</option>
+    <option value="title">Título animado + Viñeta</option>
+    <option value="counter">Contador 73M+ + Glow</option>
+    <option value="split">Pantalla dividida + Letterbox</option>
+   </select>
+  </label>
+ </div>
+
  <div class="row">
   <button class="primary" id="labPlay">Ⅱ Pausar</button>
   <button id="labCopy">📋 Copiar JSON</button>
   <span id="labStatus" style="font-size:11px;color:var(--gold)"></span>
  </div>
- <h2 style="margin-top:12px">Ejemplo JSON generado</h2>
+ <div class="row">
+  <span class="badge" id="labValid">Validando...</span>
+ </div>
+ <h2 style="margin-top:10px">Ejemplo JSON generado (v3.0)</h2>
  <pre id="labJson"></pre>
 </section>
 <section class="panel">
@@ -67,11 +124,14 @@ pre{background:#09131c;border:1px solid var(--border);border-radius:10px;padding
 </main>
 <script type="module">
 import {CityEngine} from './src/engine.js';
-import {buildCapabilitiesManifest} from './src/schema.js';
+import {buildCapabilitiesManifest,validateProject,SCHEMA_VERSION} from './src/schema.js';
 import {actions,expressions,props,cameras} from './src/story.js';
 import {lights,moves,weathers,filters} from './src/zones.js';
 import {worldArchetypes} from './src/world-builder.js';
 import {fxTypes} from './src/vfx.js';
+import {decals,prepareArt} from './src/art.js';
+import {fabrics} from './src/urban.js';
+import {v3CastPresets} from './src/character-v3.js';
 
 const $=id=>document.getElementById(id);
 const fill=(id,obj,extra={})=>{
@@ -90,29 +150,114 @@ fill('labWeather',weathers);$('labWeather').value='clear';
 fill('labFx',fxTypes,{'':'(Sin VFX)'});$('labFx').value='';
 fill('labFilter',filters);$('labFilter').value='none';
 
+const orderedDecals=[...decals].sort((a,b)=>(a.group===1?-1:0)-(b.group===1?-1:0)||a.group-b.group);
+for(const d of orderedDecals)$('labPrint').add(new Option(`${d.id.replaceAll('-',' ')} (T${d.group})`,d.id));
+
 const manifest=buildCapabilitiesManifest();
 $('labVersion').textContent='v'+manifest.schemaVersion;
 $('labManifest').textContent=JSON.stringify(manifest,null,2);
+
+const CAST_PRESETS={
+ tito_luna:[
+  {id:'tito',name:'Tito',style:'short',outfit:'plainTee',bottom:'pants',shoes:'sneakers',color:'#f4ac41',cap:true,headwear:'cap',size:1},
+  {id:'luna',name:'Luna',style:'puffs',outfit:'jacket',bottom:'pants',shoes:'sneakers',color:'#7e80ee',cap:false,size:1}
+ ],
+ kenji_ciwa:[
+  {
+   id:'kenji_anime',name:'Kenji',gender:'male',build:'athletic',age:'adult',style:'spiky',
+   outfit:'plainTee',bottom:'pants',shoes:'sneakers',headwear:'none',eyewear:'none',accessory:'none',
+   color:'#2e5d9e',pants:'#222838',hair:'#1b2438',skin:'#e8bf9c',size:1.03,visualProfile:'anime',
+   face:{eyeColor:'#2c7be5',eyeSize:1.08,eyeSpacing:1,jawShape:'sharp',chinShape:'pointed'}
+  },
+  structuredClone(v3CastPresets.ciwa)
+ ],
+ japosai_lia:[
+  structuredClone(v3CastPresets.japosai),
+  {id:'lia',name:'Lía',gender:'female',age:'adult',build:'slim',skin:'#d69d78',color:'#d95c7a',hair:'#241b26',pants:'#2e3a52',style:'ponytail',outfit:'blouse',bottom:'pants',shoes:'sneakers',earrings:true,size:.95}
+ ]
+};
 
 function buildSample(){
  const world=$('labWorld').value;
  const upper=$('labUpper').value;
  const fx=$('labFx').value;
  const useUnified=$('labUnified')?.checked===true;
+ const visualVersion=$('labVisual')?.value||'cartoon9';
+ const useGpu=$('labGpu')?.checked===true;
+ const useSceneLight=$('labSceneLight')?.checked===true;
+ const useUrban=$('labUrban')?.checked===true;
+ const useAnimeV1=$('labAnimeV1')?.checked===true;
+ const useElastic=$('labElastic')?.checked===true;
+ const useChair=$('labChair')?.checked===true;
+ const printAsset=$('labPrint')?.value||'';
+ const compMode=$('labCompositor')?.value||'none';
+ const castKey=$('labCast')?.value||'tito_luna';
+ const characters=structuredClone(CAST_PRESETS[castKey]||CAST_PRESETS.tito_luna);
+
+ const rigCfg=useUnified?{
+  enabled:true,
+  engine:'m2-unified-rig-v1',
+  baseVersion:'v2',
+  skinVersion:'v3',
+  motionVersion:'v3',
+  wardrobeVersion:'v4',
+  garmentVersion:'mesh2',
+  anatomyVersion:'v1',
+  visualVersion,
+  naturalActing:true
+ }:{enabled:false,engine:'m2-unified-rig-v1'};
+
+ if(useUnified&&visualVersion==='cartoon9'&&useGpu)rigCfg.visualBackend='gpu';
+ if(useUnified&&visualVersion==='cartoon9'&&useSceneLight)rigCfg.sceneLighting='subtle';
+ if(useUnified&&useAnimeV1)rigCfg.animeV1={enabled:true,intensity:1,elasticity:true,clavicleCoupling:true};
+ if(useUnified&&useElastic&&visualVersion==='cartoon9'){
+  rigCfg.cartoonElasticity={cues:[{actor:characters[0].id,start:1.2,duration:1.6,strength:1}]};
+ }
+
+ const metadata={m2UnifiedRig:rigCfg};
+ if(useUrban){
+  metadata.m2Urban={'0':{cut:'open',room:1,...fabrics}};
+ }
+ if(printAsset){
+  metadata.m2Art=[{id:'lab_print',mode:'shirt',asset:printAsset,actor:0,width:useUrban?.31:.44,x:0,y:-.03,start:0,end:8}];
+ }
+ if(compMode==='title'){
+  metadata.m2Compositor={
+   version:1,
+   texts:[{id:'lab_txt',mode:'screen',start:.4,end:7.4,text:'M2 ENGINE v3.0',animation:'pop',intro:.45,outro:.4,x:.5,y:.18,size:74,color:'#ffda73',stroke:'#101824'}],
+   effects:[{id:'lab_vig',kind:'vignette',start:0,end:8,intensity:.45}]
+  };
+ }else if(compMode==='counter'){
+  metadata.m2Compositor={
+   version:1,
+   texts:[{id:'lab_cnt',mode:'screen',start:.5,end:7.2,text:'{value}M+ VISTAS',animation:'countUp',from:0,to:73,intro:1.8,outro:.4,x:.5,y:.20,size:82,color:'#8df1d6',stroke:'#0e1722'}],
+   effects:[{id:'lab_glow',kind:'glow',start:1,end:7,intensity:.4}]
+  };
+ }else if(compMode==='split'){
+  metadata.m2Compositor={
+   version:1,
+   effects:[{id:'lab_lb',kind:'letterbox',start:0,end:8,intensity:.55}],
+   splits:[{id:'lab_sp',start:2,end:6,offset:1.5,layout:'vertical',fit:'cover'}]
+  };
+ }
+
+ const objects=[];
+ if(useChair){
+  objects.push({id:'silla_lab',type:'plasticChair',label:'Silla blanca',color:'#edf2f6',x:-1.55,y:0,z:-.2,yaw:22,zone:world==='laia'?0:undefined,world:world==='laia'?undefined:world});
+ }
+
  return {
-  schemaVersion:'2.0',
-  title:'M2 Lab',
+  schemaVersion:SCHEMA_VERSION,
+  title:'M2 Lab v3.0',
   duration:8,
   demo:false,
   setting:world==='laia'?'laia':world,
   place:0,
   crowd:world==='laia'?8:0,
   traffic:world==='laia',
-  metadata:{m2UnifiedRig:useUnified?{enabled:true,engine:'m2-unified-rig-v1',baseVersion:'v2',skinVersion:'v3',motionVersion:'v3',wardrobeVersion:'v4',garmentVersion:'mesh2',anatomyVersion:'v1',naturalActing:true}:{enabled:false,engine:'m2-unified-rig-v1'}},
-  characters:[
-   {id:'tito',name:'Tito',style:'short',outfit:'hoodie',bottom:'pants',color:'#f4ac41',cap:true,size:1},
-   {id:'luna',name:'Luna',style:'puffs',outfit:'jacket',bottom:'pants',color:'#7e80ee',cap:false,size:1}
-  ],
+  metadata,
+  characters,
+  ...(objects.length?{objects}:{}),
   captions:[{
    id:'lab_01',start:0,end:8,
    zone:world==='laia'?0:-1,
@@ -124,7 +269,7 @@ function buildSample(){
    filter:$('labFilter').value,
    timeScale:+$('labSpeed').value,
    speaker:0,
-   text:'Prueba en vivo del motor M2.',
+   text:'Prueba en vivo del motor M2 v3.0.',
    actions:[$('labAction').value,'idle'],
    expressions:[$('labExpr').value,'neutral'],
    props:[$('labProp').value,'none'],
@@ -137,12 +282,25 @@ function buildSample(){
 await document.fonts.ready;
 const engine=new CityEngine($('labCanvas'),buildSample());
 engine.resize(960,540);
-let playing=true, t0=performance.now();
+let playing=true, t0=performance.now(), updateSeq=0;
 
-function update(){
+async function update(){
+ const seq=++updateSeq;
  const sample=buildSample();
  $('labJson').textContent=JSON.stringify(sample,null,2);
+ const report=validateProject(sample);
+ const vEl=$('labValid');
+ vEl.classList.toggle('warn',!report.ok||report.warnings.length>0);
+ vEl.textContent=report.ok
+  ?`✓ JSON ${SCHEMA_VERSION} válido · ${report.warnings.length} avisos`
+  :`✗ ${report.errors.length} error(es): ${report.errors[0]}`;
+ $('labBadge').textContent=`v${SCHEMA_VERSION} · ${$('labVisual').value==='cartoon9'?'Cartoon9':'Clásico'}${$('labGpu').checked&&$('labVisual').value==='cartoon9'?' GPU':''}`;
+ if(sample.metadata?.m2Art?.length){
+  try{await prepareArt(sample);}catch{/* ignore offline */}
+  if(seq!==updateSeq)return;
+ }
  engine.setProject(sample);
+ if(!playing)engine.renderAt(2);
 }
 for(const el of document.querySelectorAll('select,input'))el.oninput=update;
 $('labPlay').onclick=()=>{playing=!playing;$('labPlay').textContent=playing?'Ⅱ Pausar':'▶ Reproducir';if(playing)t0=performance.now();};
@@ -150,7 +308,8 @@ $('labCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('labJson').textContent);$('labStatus').textContent='JSON copiado.';}
  catch{$('labStatus').textContent='Selecciona el JSON manualmente.';}
 };
-update();
+await update();
+window.sceneLab={engine,buildSample,update};
 function loop(now){
  if(playing){
   const t=((now-t0)/1000)%8;

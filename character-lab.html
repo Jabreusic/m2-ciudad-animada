@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>M2 | Laboratorio de Personajes V3 / V4 / Rig 3D Unificado</title>
+<title>M2 | Laboratorio de Personajes · Cartoon9 / Anime 3D / Rig Unificado</title>
 <style>
 @font-face{font-family:Montserrat;src:url(assets/Montserrat_400Regular.ttf);font-weight:400}
 @font-face{font-family:Montserrat;src:url(assets/Montserrat_700Bold.ttf);font-weight:700}
@@ -133,7 +133,7 @@ pre{
  <div class="brand">
   <b>M2</b>
   <strong>Laboratorio de Personajes</strong>
-  <span>V3 · V4 · Rig 3D Unificado</span>
+  <span>Cartoon9 · Anime 3D · Rig Unificado · Urbano</span>
  </div>
  <nav class="top-links">
   <a href="index.html">← Editor Principal</a>
@@ -141,6 +141,7 @@ pre{
   <a href="spatial-2d-rig-lab.html">Rig 3D Unificado</a>
   <a href="hand-rig-lab.html">Manos 3D</a>
   <a href="animation-lab.html">Animation Lab</a>
+  <a href="acting-review.html">Revisión MP4</a>
  </nav>
 </header>
 
@@ -154,6 +155,7 @@ pre{
  <button class="pill" data-preset="lia">Lía</button>
  <button class="pill" data-preset="yeya">Doña Yeya</button>
  <button class="pill" data-preset="diablo">El Diablo</button>
+ <button class="pill" data-preset="kenji_anime" style="border-color:#5ea2ff;color:#b8d7ff">Kenji (Anime 3D)</button>
  <button class="pill gold" data-preset="cara_demo">Cara Demo</button>
  <button class="pill" data-preset="tito">Tito</button>
  <button class="pill" data-preset="luna">Luna</button>
@@ -258,11 +260,69 @@ pre{
    </div>
    <div class="grid">
     <label>Pantalón<input type="color" id="fPants"></label>
-    <div class="checks" style="align-items:flex-end">
-     <label><input type="checkbox" id="fEarrings"> Aros</label>
-     <label><input type="checkbox" id="fFreckles"> Pecas</label>
-    </div>
+    <label>Perfil Visual 3D
+     <select id="fVisualProfile">
+      <option value="cartoon9">Cartoon9 (Predeterminado)</option>
+      <option value="anime">Anime 3D (34 mechones + cuello)</option>
+     </select>
+    </label>
    </div>
+   <div class="checks">
+    <label><input type="checkbox" id="fEarrings"> Aros</label>
+    <label><input type="checkbox" id="fFreckles"> Pecas</label>
+   </div>
+
+   <details style="margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:#0b1721">
+    <summary style="cursor:pointer;font-weight:700;color:var(--mint);font-size:12px">Cartoon9 · Accesorios Avanzados (cartoon9Look)</summary>
+    <div class="checks" style="margin-top:8px">
+     <label><input type="checkbox" id="c9Enable"> Personalizar cartoon9Look</label>
+     <label><input type="checkbox" id="c9Watch"> Reloj adicional</label>
+    </div>
+    <div class="grid">
+     <label>Estilo gorra
+      <select id="c9CapStyle"><option value="forward">Al frente</option><option value="backward">Hacia atrás</option><option value="side">De lado</option></select>
+     </label>
+     <label>Forma lentes
+      <select id="c9LensShape"><option value="rounded">Redondeados</option><option value="round">Redondos</option><option value="narrow">Estrechos</option><option value="square">Cuadrados</option></select>
+     </label>
+    </div>
+    <div class="grid3">
+     <label>Cabeza<input type="color" id="c9HeadwearColor" value="#282936"></label>
+     <label>Visera<input type="color" id="c9BrimColor" value="#45454e"></label>
+     <label>Montura<input type="color" id="c9FrameColor" value="#31313b"></label>
+    </div>
+    <div class="grid3">
+     <label>Cristal<input type="color" id="c9LensColor" value="#51494b"></label>
+     <label>Metal<input type="color" id="c9MetalColor" value="#d8ad57"></label>
+     <label>Cadena<input type="color" id="c9ChainColor" value="#f0c040"></label>
+    </div>
+    <div class="grid3">
+     <label>Cadenas
+      <select id="c9ChainLayers"><option value="1">1 capa</option><option value="2">2 capas</option><option value="3">3 capas</option></select>
+     </label>
+     <label>Dije
+      <select id="c9Pendant"><option value="round">Redondo</option><option value="square">Cuadrado</option><option value="diamond">Diamante</option><option value="none">Ninguno</option></select>
+     </label>
+     <label>Oreja piercing
+      <select id="c9EarSide"><option value="both">Ambas</option><option value="left">Izquierda</option><option value="right">Derecha</option></select>
+     </label>
+    </div>
+    <div class="checks">
+     <label><input type="checkbox" id="c9NoseStud"> Piercing nariz</label>
+     <label><input type="checkbox" id="c9NoseRing"> Aro nariz</label>
+     <label><input type="checkbox" id="c9EarStud"> Arete punto</label>
+     <label><input type="checkbox" id="c9EarHoop"> Aro oreja</label>
+    </div>
+   </details>
+
+   <details style="margin-top:8px;border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:#0b1721">
+    <summary style="cursor:pointer;font-weight:700;color:var(--gold);font-size:12px">Vista previa · Vestuario Urbano y Estampado</summary>
+    <div class="checks" style="margin-top:8px">
+     <label><input type="checkbox" id="pUrban"> Chaqueta urbana abierta (piloto)</label>
+    </div>
+    <label>Holgura urbana (<output id="pUrbanRoomRead">1.00</output>)<input type="range" id="pUrbanRoom" min="0.6" max="1.4" step="0.05" value="1"></label>
+    <label>Estampado camiseta (catálogo M2)<select id="pPrint"><option value="">(Sin estampado)</option></select></label>
+   </details>
   </div>
 
   <!-- ACTING TAB -->
@@ -286,8 +346,12 @@ pre{
     <label><input type="checkbox" id="pSpeak"> Hablando (Lip-Sync)</label>
     <label><input type="checkbox" id="pSpin"> Rotar 360° automático</label>
     <label><input type="checkbox" id="pNatural" checked> Actuación natural (COM / mirada)</label>
+    <label><input type="checkbox" id="pGpu" checked> GPU WebGL2 (Cartoon9)</label>
+    <label><input type="checkbox" id="pLight"> Luz ambiental sutil</label>
+    <label><input type="checkbox" id="pAnimeV1"> Anime V1 (cinemática + clavícula)</label>
     <label><input type="checkbox" id="pSilhouette"> Modo Silueta Pura (sin colores ni ropa)</label>
    </div>
+   <label>Elasticidad Cartoon (<output id="pElasticRead">0.00</output>)<input type="range" id="pElastic" min="-0.20" max="0.24" step="0.01" value="0"></label>
    <label>Ángulo manual (<output id="pYawRead">0°</output>)<input type="range" id="pYaw" min="-180" max="180" step="1" value="0"></label>
   </div>
  </section>
@@ -297,8 +361,8 @@ pre{
    <div class="stage-card" id="fullCard">
     <h2 style="width:100%">Cuerpo Completo <span id="fullLabel" style="color:var(--mint);font-size:11px">Frente</span></h2>
     <div class="engine-bar" id="engineBar">
-     <button class="btn active" data-engine="compare3d">Comparar V3 vs Rig 3D</button>
-     <button class="btn" data-engine="rig3d">Solo Rig 3D Unificado</button>
+     <button class="btn active" data-engine="compare3d">V3 vs Rig 3D (Cartoon9/Anime)</button>
+     <button class="btn" data-engine="rig3d">Solo Rig 3D (Cartoon9/Anime)</button>
      <button class="btn" data-engine="compare">Comparar V3 vs V4</button>
      <button class="btn" data-engine="v4">Solo V4</button>
      <button class="btn" data-engine="v3">Solo V3</button>
