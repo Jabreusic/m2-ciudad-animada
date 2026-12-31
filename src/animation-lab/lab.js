@@ -11,8 +11,10 @@ import {drawV3Head} from './head-v3.js';
 
 const $=id=>document.getElementById(id), ctx=id=>$(id).getContext('2d',{willReadFrequently:true});
 const cap=await (await fetch('demos/animation-lab/cap03.json')).json();
-const wav=await (await fetch('demos/animation-lab/voz.wav')).arrayBuffer();
-const voice=await new OfflineAudioContext(1,1,24000).decodeAudioData(wav);
+// The local QA voice recording is optional. Published labs must boot without it.
+const voiceUrl='demos/animation-lab/voz.wav';let voice=null;
+try{const response=await fetch(voiceUrl);if(response.ok){voice=await new OfflineAudioContext(1,1,24000).decodeAudioData(await response.arrayBuffer());}}catch{/* no optional local voice; keep the visual timeline */}
+if(voice)$('voice').src=voiceUrl;else $('audioStatus').textContent='Voz de prueba local no incluida; el laboratorio funciona sin audio.';
 const flags={},stages={},black='#242039';
 let renderer,script;
 const buffer=document.createElement('canvas');buffer.width=960;buffer.height=540;
@@ -143,7 +145,7 @@ function render(num,t,compare=false,override='',compareEngine='v3'){
     state.cartoon9Head=!!flags.cartoon9;state.animeHead=!!flags.anime;state.gpu=!!flags.gpu;
     state.drawHead=(flags.rig3d||flags.cartoon9||flags.anime)?calibratedHead:drawV3Head;
     state.browRaiseL/=7;state.browRaiseR/=7;
-    if(id==='episode'){
+    if(id==='episode'&&voice){
       const ch=voice.getChannelData(0);
       state.audioLevel=voiceEnvelope(ch,voice.sampleRate,t);
       state.audioZcr=voiceZcr(ch,voice.sampleRate,t);
@@ -226,7 +228,7 @@ function stop(){playing=false;cancelAnimationFrame(raf);audio.pause();$('hit').p
 function tick(now){
   if(!playing)return;
   const previous=+$('time').value;
-  $('time').value=current().id==='episode'&&!audio.paused?audio.currentTime:(now-start)/1000;
+  $('time').value=current().id==='episode'&&voice&&!audio.paused?audio.currentTime:(now-start)/1000;
   if(current().id==='impact'&&previous<4&&+$('time').value>=4){
     $('hit').currentTime=0;$('hit').play().catch(e=>$('error').textContent=e.message);
   }
@@ -237,7 +239,7 @@ $('play').onclick=()=>{
   if(playing)return stop();
   if(+$('time').value>=current().duration-.001)$('time').value=0;
   playing=true;start=performance.now()-1000*$('time').value;
-  if(current().id==='episode'){audio.currentTime=+$('time').value;audio.play().catch(stop)}
+  if(current().id==='episode'&&voice){audio.currentTime=+$('time').value;audio.play().catch(()=>{$('audioStatus').textContent='Audio no disponible; reproducción visual activa.';});}
   $('play').textContent='Pausa';raf=requestAnimationFrame(tick);
 };
 $('scene').onchange=()=>{
@@ -266,4 +268,4 @@ $('clean').onclick=()=>{
   for(const key in flags)flags[key]=false;draw();
 };
 $('scene').onchange();
-window.lab={render,scenes,flags,load};
+window.lab={render,scenes,flags,load,hasVoice:!!voice};
